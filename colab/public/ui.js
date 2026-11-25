@@ -1,0 +1,408 @@
+// ui.js — a interface é toda SVG, no desenho do protótipo:
+// tiras de botões 50×50 (passo de 55) com gradiente laranja→amarelo, azuis quando
+// ativos, e "tampas" de 25px nas pontas que servem para arrastar, recolher e virar.
+
+export const NS = 'http://www.w3.org/2000/svg';
+
+export function setAttrs(node, attrs) {
+  for (const k in attrs) {
+    const v = attrs[k];
+    if (v === null || v === undefined || v === false) node.removeAttribute(k);
+    else node.setAttribute(k, v);
+  }
+  return node;
+}
+
+export function el(tag, attrs, parent) {
+  const node = document.createElementNS(NS, tag);
+  if (attrs) setAttrs(node, attrs);
+  if (parent) parent.appendChild(node);
+  return node;
+}
+
+export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+export const store = {
+  get(key, fallback) {
+    try {
+      const v = localStorage.getItem('mexendo.' + key);
+      return v === null ? fallback : JSON.parse(v);
+    } catch { return fallback; }
+  },
+  set(key, value) {
+    try { localStorage.setItem('mexendo.' + key, JSON.stringify(value)); } catch { /* sem armazenamento: segue sem lembrar */ }
+  },
+};
+
+// ------------------------------------------------------- elementos tocáveis
+// Um elemento registrado aqui recebe o ponteiro no lugar do canvas.
+// handler: { down(e), move(e, dx, dy, moved), up(e, moved), tap(e), cancel() }
+
+const handlers = new WeakMap();
+
+export function ui(node, handler) {
+  handlers.set(node, handler);
+  return node;
+}
+
+export function findUI(target) {
+  for (let n = target; n && n.nodeType === 1; n = n.parentNode) {
+    const h = handlers.get(n);
+    if (h) return h;
+  }
+  return null;
+}
+
+// ------------------------------------------------------------------ ícones
+
+const ICONS = {
+  select: [{ d: 'M16 10 L16 37 L23 31 L27.5 41 L32 39 L27.5 29.5 L37 29 Z', fill: true }],
+  pan: ['M25 10 V40 M10 25 H40', 'M20 15 L25 10 L30 15 M20 35 L25 40 L30 35 M15 20 L10 25 L15 30 M35 20 L40 25 L35 30'],
+  pen: ['M13 38 L15 29 L31 13 L37 19 L21 35 Z', 'M27 17 L33 23'],
+  eraser: ['M12 31 L26 13 L38 22 L27 37 H18 Z', 'M19 22 L31 31', 'M14 41 H38'],
+  line: ['M13 37 L37 13'],
+  arrow: ['M13 37 L37 13', 'M24 13 H37 V26'],
+  rect: [{ tag: 'rect', x: 12, y: 12, width: 26, height: 26 }],
+  ellipse: [{ tag: 'circle', cx: 25, cy: 25, r: 14 }],
+  polyline: ['M11 37 L19 15 L30 31 L39 13', { tag: 'rect', x: 8, y: 34, width: 6, height: 6, fill: true }, { tag: 'rect', x: 36, y: 10, width: 6, height: 6, fill: true }],
+  bezier: ['M12 37 C 14 14, 30 40, 38 14', { d: 'M12 37 L20 22 M38 14 L30 29', 'stroke-width': 1.6 }, { tag: 'rect', x: 9, y: 34, width: 6, height: 6, fill: true }, { tag: 'rect', x: 35, y: 11, width: 6, height: 6, fill: true }],
+  text: ['M14 15 V12 H36 V15', 'M25 12 V38 M20 38 H30'],
+  tex: ['M35 17 V12 H15 L26 25 L15 38 H35 V33'],
+  undo: ['M17 21 H30 a8 8 0 0 1 0 16 H21', 'M23 14 L16 21 L23 28'],
+  redo: ['M33 21 H20 a8 8 0 0 0 0 16 H29', 'M27 14 L34 21 L27 28'],
+  duplicate: [{ tag: 'rect', x: 12, y: 12, width: 18, height: 18, rx: 2 }, 'M34 20 H38 V38 H20 V34'],
+  group: [
+    { tag: 'rect', x: 10, y: 10, width: 30, height: 30, rx: 3, 'stroke-width': 2, 'stroke-dasharray': '4 3.5' },
+    { tag: 'rect', x: 15, y: 15, width: 11, height: 11, fill: true }, { tag: 'circle', cx: 31, cy: 31, r: 5.5, fill: true },
+  ],
+  ungroup: [
+    { tag: 'rect', x: 10, y: 10, width: 19, height: 19, rx: 3, 'stroke-width': 2, 'stroke-dasharray': '4 3.5' },
+    { tag: 'rect', x: 15, y: 15, width: 9, height: 9, fill: true },
+    { tag: 'rect', x: 24, y: 24, width: 17, height: 17, rx: 3, 'stroke-width': 2, 'stroke-dasharray': '4 3.5' },
+    { tag: 'circle', cx: 32.5, cy: 32.5, r: 4.5, fill: true },
+  ],
+  trash: ['M13 17 H37', 'M21 17 V13 H29 V17', 'M16.5 17 L18.5 39 H31.5 L33.5 17', 'M22.5 23 V33 M27.5 23 V33'],
+  front: ['M12 38 H38 M12 31 H38', 'M25 24 V10 M19 16 L25 10 L31 16'],
+  back: ['M12 12 H38 M12 19 H38', 'M25 26 V40 M19 34 L25 40 L31 34'],
+  fit: ['M12 19 V12 H19 M31 12 H38 V19 M38 31 V38 H31 M19 38 H12 V31', { tag: 'rect', x: 20, y: 20, width: 10, height: 10 }],
+  grid: ['M19 11 V39 M31 11 V39 M11 19 H39 M11 31 H39'],
+  theme: ['M25 11 a14 14 0 1 0 0 28 a14 14 0 1 0 0 -28', { d: 'M25 11 a14 14 0 0 1 0 28 Z', fill: true }],
+  // grudar na grade: a bolinha presa num cruzamento (grade miúda / grade graúda)
+  snap: ['M19 11 V39 M31 11 V39 M11 19 H39 M11 31 H39', { tag: 'circle', cx: 31, cy: 19, r: 5, fill: true }],
+  snapMajor: ['M25 9 V41 M9 25 H41', { tag: 'circle', cx: 25, cy: 25, r: 6, fill: true }],
+  export: ['M25 10 V30', 'M17 23 L25 31 L33 23', 'M12 35 V40 H38 V35'],
+  import: ['M25 31 V11', 'M17 18 L25 10 L33 18', 'M12 35 V40 H38 V35'],
+  github: ['M17 33 H34 a6.5 6.5 0 0 0 0.6 -13 a9.5 9.5 0 0 0 -18.4 -1.2 a7.2 7.2 0 0 0 0.8 14.2', 'M25 41 V26', 'M20 30.5 L25 25.5 L30 30.5'],
+  isolate: ['M27 12 H38 V23', 'M38 12 L23 27', 'M31 29 V38 H12 V19 H21'],
+  finger: ['M21 29 V14 a3 3 0 0 1 6 0 V24', 'M27 24 a3 3 0 0 1 6 1.5 a3 3 0 0 1 5 2 V32 a9 9 0 0 1 -9 9 H26 a8 8 0 0 1 -7 -4 L14.5 30 a2.6 2.6 0 0 1 4.5 -2.5 L21 30'],
+  // ícones pequenos (painel de camadas), desenhados numa caixa 24×24
+  eye: ['M3 12 Q12 2 21 12 Q12 22 3 12 Z', { tag: 'circle', cx: 12, cy: 12, r: 3, fill: true }],
+  eyeoff: ['M3 12 Q12 2 21 12 Q12 22 3 12 Z', 'M5 20 L19 4'],
+  lock: [{ tag: 'rect', x: 5, y: 11, width: 14, height: 10, rx: 2, fill: true }, 'M8 11 V8 a4 4 0 0 1 8 0 V11'],
+  unlock: [{ tag: 'rect', x: 5, y: 11, width: 14, height: 10, rx: 2 }, 'M8 11 V8 a4 4 0 0 1 7.5 -2'],
+  plus: ['M12 5 V19 M5 12 H19'],
+  up: ['M12 19 V5 M6 11 L12 5 L18 11'],
+  down: ['M12 5 V19 M6 13 L12 19 L18 13'],
+  bin: ['M4 7 H20', 'M9 7 V4 H15 V7', 'M6.5 7 L8 21 H16 L17.5 7'],
+  into: ['M4 12 H15 M10 7 L15 12 L10 17', 'M19 4 V20'],
+  minus: ['M5 12 H19'],
+};
+
+export function icon(name, { width = 3 } = {}) {
+  const g = el('g', {
+    fill: 'none', stroke: 'currentColor', 'stroke-width': width,
+    'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none',
+  });
+  for (const s of ICONS[name] || []) {
+    if (typeof s === 'string') { el('path', { d: s }, g); continue; }
+    const { tag = 'path', fill, ...attrs } = s;
+    el(tag, { ...attrs, fill: fill ? 'currentColor' : 'none' }, g);
+  }
+  return g;
+}
+
+// ------------------------------------------------------------------ botões
+
+const DARK = 'var(--ink)'; // as cores da interface vêm das variáveis do tema (index.html)
+
+export function button({ icon: iconName, title, tap, dragOut, hold, w = 50, h = 50, small = false }) {
+  const g = el('g', { color: DARK });
+  if (title) el('title', null, g).textContent = title;
+  const r = el('rect', {
+    x: 0, y: 0, width: w, height: h, rx: small ? 7 : 10,
+    fill: 'url(#gradOff)', 'fill-opacity': 0.88, stroke: 'var(--off-edge)', 'stroke-width': 'var(--off-edge-w)',
+  }, g);
+  let ic = null;
+  const api = {
+    g, w, h, active: false,
+    setIcon(name) {
+      if (ic) ic.remove();
+      ic = icon(name, { width: small ? 2 : 3 });
+      const s = small ? 24 : 50;
+      ic.setAttribute('transform', `translate(${(w - s) / 2} ${(h - s) / 2})`);
+      g.appendChild(ic);
+    },
+    setActive(on) {
+      api.active = !!on;
+      setAttrs(r, { fill: on ? 'url(#gradOn)' : 'url(#gradOff)', stroke: on ? 'var(--on-edge)' : 'var(--off-edge)', 'stroke-width': on ? 3 : 'var(--off-edge-w)', 'fill-opacity': on ? 1 : 0.88 });
+      g.setAttribute('color', on ? 'var(--ink-on)' : DARK);
+    },
+  };
+  api.setIcon(iconName);
+  let out = false;
+  const release = () => r.setAttribute('fill-opacity', api.active ? 1 : 0.88);
+  ui(g, {
+    down() { out = false; r.setAttribute('fill-opacity', 0.6); },
+    move(e, dx, dy) {
+      // arrastar o botão para fora da tira (como no protótipo): solta a figura no canvas
+      if (dragOut && !out && Math.hypot(dx, dy) > 16) { out = true; release(); dragOut(e); }
+    },
+    up: release,
+    cancel: release,
+    tap(e) { if (!out && tap) tap(e); },
+    // dedo parado em cima do botão: "descola" o botão para levá-lo a outra paleta
+    hold: hold && ((e) => { out = true; release(); hold(e); }),
+  });
+  return api;
+}
+
+// barra deslizante: valor normalizado de 0 a 1
+export function slider({ w, set }) {
+  const g = el('g');
+  el('rect', { x: 12, y: 15, width: w - 24, height: 6, rx: 3, fill: 'var(--track)' }, g);
+  const fill = el('rect', { x: 12, y: 15, width: 0, height: 6, rx: 3, fill: 'url(#gradSl)' }, g);
+  const thumb = el('circle', { cx: 12, cy: 18, r: 11, fill: 'url(#gradSl)', stroke: 'var(--thumb-edge)', 'stroke-width': 2 }, g);
+  const hit = el('rect', { x: 0, y: 0, width: w, height: 36, fill: 'transparent' }, g);
+  const render = (t) => {
+    const x = 12 + clamp(t, 0, 1) * (w - 24);
+    thumb.setAttribute('cx', x);
+    fill.setAttribute('width', x - 12);
+  };
+  const at = (e, phase) => {
+    const m = g.getScreenCTM();
+    if (!m) return; // a barra foi refeita no meio do arrasto
+    const t = clamp((e.clientX - m.e - 12) / (w - 24), 0, 1);
+    render(t);
+    set(t, phase);
+  };
+  ui(hit, { down: (e) => at(e, 'drag'), move: (e) => at(e, 'drag'), up: (e) => at(e, 'end'), cancel: () => set(null, 'cancel') });
+  return { g, render };
+}
+
+// ------------------------------------------------------------------ tampas
+
+function cap(parent, title) {
+  const g = el('g', null, parent);
+  el('title', null, g).textContent = title;
+  const r = el('rect', { fill: 'url(#gradOff)', stroke: 'var(--cap-edge)', 'stroke-width': 1, rx: 4 }, g);
+  const glyph = el('path', {
+    fill: 'none', stroke: DARK, 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none',
+  }, g);
+  return { g, r, glyph };
+}
+
+export function animate(ms, step, done) {
+  const t0 = performance.now();
+  const tick = (now) => {
+    const t = clamp((now - t0) / ms, 0, 1);
+    step(t * (2 - t)); // desacelera no fim
+    if (t < 1) requestAnimationFrame(tick); else if (done) done();
+  };
+  requestAnimationFrame(tick);
+}
+
+let clipSeq = 0;
+
+class Movable {
+  constructor(parent, { x, y, horizontal = false, open = true }) {
+    this.x = x;
+    this.y = y;
+    this.horizontal = !!horizontal;
+    this.open = !!open;
+    this.t = this.open ? 1 : 0; // fração aberta (animação de recolher)
+    this.g = el('g', null, parent);
+  }
+  save() { this.persist(); }
+  place() { this.g.setAttribute('transform', `translate(${Math.round(this.x)} ${Math.round(this.y)})`); }
+  // nunca deixa a tampa sair da tela
+  clampToView() {
+    const [w, h] = this.capSize();
+    this.x = clamp(this.x, 0, Math.max(0, window.innerWidth - w));
+    this.y = clamp(this.y, 0, Math.max(0, window.innerHeight - h));
+    this.place();
+  }
+  dragHandler(tap, hold) {
+    let x0 = 0, y0 = 0;
+    return {
+      down: () => { x0 = this.x; y0 = this.y; this.g.parentNode.appendChild(this.g); /* traz para a frente */ },
+      move: (e, dx, dy, moved) => { if (moved) { this.x = x0 + dx; this.y = y0 + dy; this.clampToView(); } },
+      up: (e, moved) => { if (moved) { this.save(); this.onMoved?.(); } },
+      tap,
+      hold,
+    };
+  }
+  toggle() {
+    this.open = !this.open;
+    this.save();
+    const from = this.t, to = this.open ? 1 : 0;
+    animate(160, (k) => { this.t = from + (to - from) * k; this.layout(); });
+  }
+}
+
+// Paleta de botões: uma tira vertical ou horizontal, com tampa nas duas pontas.
+// Os botões podem entrar e sair (insert/remove), então qualquer botão pode morar em qualquer paleta.
+export class Strip extends Movable {
+  constructor(parent, { id, x, y, horizontal, open, onChange, onHold }) {
+    super(parent, { x, y, horizontal, open });
+    this.id = id;
+    this.onChange = onChange;
+    this.buttons = [];
+    this.gap = null; // posição do espaço aberto enquanto um botão é arrastado por cima
+    this.g.setAttribute('data-strip', id);
+    this.back = ui(el('rect', { fill: 'transparent' }, this.g), {}); // os vãos entre botões não deixam o toque vazar para o desenho
+    this.clipId = 'clip-pal-' + ++clipSeq;
+    this.clipRect = el('rect', null, el('clipPath', { id: this.clipId }, this.g));
+    this.body = el('g', { 'clip-path': `url(#${this.clipId})` }, this.g);
+    this.slot = el('rect', {
+      width: 50, height: 50, rx: 10, fill: 'rgba(128,128,128,0.18)', stroke: 'var(--accent)', 'stroke-width': 1.5, 'stroke-dasharray': '5 4', 'pointer-events': 'none',
+    }, this.body);
+    const more = '; hold to create or delete palettes';
+    this.a = cap(this.g, 'Palette: drag to move, tap to collapse' + more);
+    this.b = cap(this.g, 'Palette: drag to move, tap to flip' + more);
+    this.a.g.setAttribute('data-cap', 'a');
+    this.b.g.setAttribute('data-cap', 'b');
+    const hold = onHold && ((e) => onHold(this, e));
+    ui(this.a.g, this.dragHandler(() => this.toggle(), hold));
+    ui(this.b.g, this.dragHandler(() => this.flip(), hold));
+  }
+  persist() { this.onChange?.(); }
+  insert(btn, index = this.buttons.length) {
+    this.buttons.splice(clamp(index, 0, this.buttons.length), 0, btn);
+    this.body.appendChild(btn.g);
+    btn.strip = this;
+    this.gap = null;
+    this.layout();
+  }
+  // tira o botão da paleta (quem chamou decide para onde vai o elemento); devolve a posição que ele ocupava
+  remove(btn) {
+    const i = this.buttons.indexOf(btn);
+    if (i >= 0) this.buttons.splice(i, 1);
+    btn.strip = null;
+    this.layout();
+    return i;
+  }
+  setGap(i) {
+    if (this.gap === i) return;
+    this.gap = i;
+    this.layout();
+  }
+  // o ponteiro está em cima (ou bem perto) desta paleta?
+  near(cx, cy, margin = 18) {
+    const r = this.back.getBoundingClientRect();
+    return cx >= r.left - margin && cx <= r.right + margin && cy >= r.top - margin && cy <= r.bottom + margin;
+  }
+  // em que posição um botão solto neste ponto entraria
+  indexAt(cx, cy) {
+    if (this.t < 0.5) return this.buttons.length; // recolhida: entra no fim
+    const along = (this.horizontal ? cx - this.x : cy - this.y) - 30;
+    const across = this.horizontal ? cy - this.y : cx - this.x;
+    const row = Math.max(0, Math.floor(along / 55)), col = clamp(Math.floor(across / 55), 0, this.per - 1);
+    return clamp(row * this.per + col, 0, this.buttons.length);
+  }
+  destroy() { this.g.remove(); }
+  flip() { this.horizontal = !this.horizontal; this.save(); this.layout(); this.clampToView(); }
+  capSize() { return this.horizontal ? [25, this.span] : [this.span, 25]; }
+  layout() {
+    const slots = this.buttons.slice();
+    if (this.gap !== null) slots.splice(Math.min(this.gap, slots.length), 0, null);
+    const empty = slots.length === 0;
+    const n = Math.max(slots.length, 1); // paleta vazia mostra um lugar tracejado: "solte um botão aqui"
+    const avail = (this.horizontal ? window.innerWidth : window.innerHeight) - 16;
+    let per = 1; // quantos botões lado a lado; dobra a tira se não couber na tela
+    while (per < 4 && 55 + 55 * Math.ceil(n / per) > avail) per++;
+    this.per = per;
+    const rows = Math.ceil(n / per);
+    const span = (this.span = 55 * per - 5);
+    const len = 55 * rows; // comprimento do miolo
+    const end = 25 + this.t * (len + 5); // onde começa a tampa final
+    const H = this.horizontal;
+    const at = (i) => {
+      const along = 30 + 55 * Math.floor(i / per), across = 55 * (i % per);
+      return H ? `translate(${along} ${across})` : `translate(${across} ${along})`;
+    };
+    let hole = empty ? 0 : -1;
+    slots.forEach((b, i) => { if (b) b.g.setAttribute('transform', at(i)); else hole = i; });
+    setAttrs(this.slot, { transform: at(Math.max(hole, 0)), visibility: hole >= 0 ? 'visible' : 'hidden' });
+    setAttrs(this.clipRect, H ? { x: 25, y: -4, width: Math.max(0, end - 25), height: span + 8 } : { x: -4, y: 25, width: span + 8, height: Math.max(0, end - 25) });
+    this.body.setAttribute('visibility', this.t > 0.02 ? 'visible' : 'hidden');
+    setAttrs(this.back, H ? { x: 0, y: 0, width: end + 25, height: span } : { x: 0, y: 0, width: span, height: end + 25 });
+    setAttrs(this.a.r, H ? { x: 0, y: 0, width: 25, height: span } : { x: 0, y: 0, width: span, height: 25 });
+    setAttrs(this.b.r, H ? { x: end, y: 0, width: 25, height: span } : { x: 0, y: end, width: span, height: 25 });
+    const mid = span / 2, open = this.t > 0.5;
+    // tampa A: seta que indica recolher/abrir; tampa B: duas setas (virar a tira)
+    const chev = H
+      ? (open ? `M${15} ${mid - 6} L${9} ${mid} L${15} ${mid + 6}` : `M${10} ${mid - 6} L${16} ${mid} L${10} ${mid + 6}`)
+      : (open ? `M${mid - 6} 15 L${mid} 9 L${mid + 6} 15` : `M${mid - 6} 10 L${mid} 16 L${mid + 6} 10`);
+    this.a.glyph.setAttribute('d', chev);
+    const cx = H ? end + 12.5 : mid, cy = H ? mid : end + 12.5;
+    this.b.glyph.setAttribute('d',
+      `M${cx - 7} ${cy + 5} H${cx + 5} V${cy - 7} M${cx - 3} ${cy + 1} L${cx - 7} ${cy + 5} L${cx - 3} ${cy + 9} M${cx + 1} ${cy - 3} L${cx + 5} ${cy - 7} L${cx + 9} ${cy - 3}`);
+    this.place();
+  }
+}
+
+// Painel (traço, camadas): tampa com título em cima e um corpo de conteúdo livre.
+export class Panel extends Movable {
+  constructor(parent, { id, x, y, width, title, build, open }) {
+    const saved = store.get('pal.' + id, null) || {};
+    super(parent, { x: saved.x ?? x, y: saved.y ?? y, open: saved.o ?? open ?? true });
+    this.id = id;
+    this.home = { x, y, open: open ?? true }; // posição de fábrica (para "restaurar")
+    this.g.setAttribute('data-panel', id);
+    this.width = width;
+    this.build = build;
+    this.clipId = 'clip-pal-' + ++clipSeq;
+    this.clipRect = el('rect', { x: -2, y: 25, width: width + 4, height: 0 }, el('clipPath', { id: this.clipId }, this.g));
+    this.wrap = el('g', { 'clip-path': `url(#${this.clipId})` }, this.g);
+    this.bg = el('rect', { x: 0, y: 30, width, rx: 8, fill: 'var(--panel)', stroke: 'var(--panel-edge)', 'stroke-width': 1 }, this.wrap);
+    ui(this.bg, {}); // o fundo do painel engole o toque (não desenha por baixo)
+    this.body = el('g', { transform: 'translate(0 30)' }, this.wrap);
+    this.a = cap(this.g, `${title}: drag to move, tap to collapse`);
+    setAttrs(this.a.r, { x: 0, y: 0, width, height: 25 });
+    el('text', {
+      x: 10, y: 17, 'font-size': 12, 'font-weight': 'bold', 'font-family': 'Helvetica, Arial, sans-serif', fill: DARK, 'pointer-events': 'none',
+    }, this.a.g).textContent = title;
+    ui(this.a.g, this.dragHandler(() => this.toggle()));
+    this.height = 0;
+    this.shown = true;
+  }
+  capSize() { return [this.width, 25]; }
+  // painel de contexto: some quando não tem o que mostrar (a posição continua guardada)
+  setShown(on) {
+    if (this.shown === on) return false;
+    this.shown = on;
+    this.g.style.display = on ? '' : 'none';
+    return true;
+  }
+  persist() { store.set('pal.' + this.id, { x: this.x, y: this.y, o: this.open }); }
+  reset() {
+    Object.assign(this, this.home);
+    this.t = this.open ? 1 : 0;
+    store.set('pal.' + this.id, null);
+    this.refresh();
+    this.clampToView();
+  }
+  refresh() {
+    this.body.textContent = '';
+    this.height = this.build(this.body, this.width);
+    this.bg.setAttribute('height', this.height);
+    this.layout();
+  }
+  layout() {
+    this.clipRect.setAttribute('height', this.t * (this.height + 7));
+    this.wrap.setAttribute('visibility', this.t > 0.02 ? 'visible' : 'hidden');
+    const x = this.width - 16, open = this.t > 0.5;
+    this.a.glyph.setAttribute('d', open ? `M${x - 6} 15 L${x} 9 L${x + 6} 15` : `M${x - 6} 10 L${x} 16 L${x + 6} 10`);
+    this.place();
+  }
+}

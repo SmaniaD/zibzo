@@ -1,0 +1,207 @@
+# Mexendo — collaborative drawing (local test version)
+
+An SVG drawing editor that several people can edit at the same time.
+The whole interface is SVG, in the style of the prototype (`../moving-2022-02-28.html`):
+strips of 50×50 buttons with the orange→yellow gradient, blue when active, and caps
+at the ends to drag, collapse and flip them.
+
+## Run
+
+You only need Node 18 or newer. There is no `npm install`.
+
+```
+cd colab
+node --watch server.mjs
+```
+
+`--watch` makes the server restart by itself when the project files change (the
+drawing is saved first, and open pages reconnect). Plain `node server.mjs` also works,
+but after updating the files you must stop it with Ctrl+C and start it again: a server
+still running old code rejects what it does not know yet. When that happens the editor
+says so — the dot next to the room name turns orange and the text reads
+"restart the server".
+
+- on this computer: <http://localhost:3000>
+- on a tablet (same wi-fi): the `http://192.168.x.x:3000` address the server prints at startup
+- another port: `PORT=8080 node --watch server.mjs`
+
+Each drawing is a **room**: `http://localhost:3000/?room=class-1`. Everyone who opens
+the same address edits the same drawing. To test alone, open two windows.
+
+The server accepts anyone on the local network, with no password — it is a test version.
+
+## Where the drawing lives
+
+- `data/<room>.json` — written by the server on every change (atomic file replace)
+- `http://localhost:3000/api/room/<room>.svg` — the drawing as plain SVG (each level becomes a `<g>`, which Inkscape reads as a layer)
+- `http://localhost:3000/api/room/<room>.pdf` and `.eps` — the same drawing as vector PDF and as encapsulated PostScript
+- `http://localhost:3000/api/room/<room>.tikz` and `.tex` — as a TikZ picture and as a standalone LaTeX file
+- `http://localhost:3000/api/room/<room>.json` — the document
+- the download button on the actions strip — saves the drawing on the device, in the format you pick (see below)
+
+The default room is `main`. It used to be called `principal`: a drawing saved under
+that name is still opened as `main`, and old `?sala=` / `?foco=` links keep working.
+
+## Using it
+
+| | |
+|---|---|
+| **Tools** | select/move, pan, pen, eraser, line, arrow, rectangle, circle/ellipse, polyline/polygon, Bézier curve, text, LaTeX formula |
+| **Shapes** | drag on the drawing; or drag the shape's **button** out of the strip and drop it on the drawing (as in the prototype). Shift = square / circle / 15° angles |
+| **Arrows** | the arrow button (key A). While the arrow tool is active, or a line or arrow is selected, the **Info** panel appears with its options: which ends have a head (end, start, both, none); the head shape (open, filled triangle, diamond, dot, bar); the body — thin, or **thick**: a closed outline whose stroke, color, fill and fill type come from the Stroke panel, with a body-width slider; the **head size** — a slider from 40% to 300% that sets how big the head is relative to the stroke (in a thick arrow, relative to the body), without changing the line itself; and the path — straight, curved or circular (an arc through the two ends). With one line or arrow selected, drag the round handle in the middle to bend it by hand; near the straight line it snaps back to straight. A plain line also opens the panel, so it can get heads later. **Frame:** a selected line or arrow also gets the usual frame, lying along it: the round handle on the stalk rotates it (Shift = 15° steps); the side handles along it stretch its length; the side handles across it widen a thick body or deepen a curve; a corner does both (Shift = same proportion). The two blue dots are the ends, which still drag freely |
+| **Snap to grid** | the button with a dot on a grid crossing, next to the grid button. Each tap switches: off → small squares (8) → large squares (80) → off; the button is blue while it is on. With it on, vertices only stop on grid crossings: the corners of a new rectangle or ellipse box, both ends of a line or arrow, Bézier anchor points, the side you pull when resizing, and an end you drag. Moving snaps the first vertex (the start of a line, or the top-left corner of the selection); the arrow keys move one square at a time. Shift on a line keeps the 15° angle instead of the grid. A rotated object, the arrow frame and the pen are not snapped. The choice is yours alone and is stored in this browser; hiding the grid does not turn it off |
+| **Selection** | tap an object's stroke; drag on empty space to select by area. Square handles resize, the round handle rotates. Double-tap a text to edit it |
+| **Polyline / polygon** | the zigzag button (key Y). Each tap adds a corner; dragging while placing only adjusts where the corner goes. Tap the last point again (or Enter) to finish an open polyline; tap the first point to close it into a polygon, which can be filled. Shift keeps the stretch at a multiple of 15°. Backspace removes the last point, Esc cancels |
+| **Bézier curve** | the curve button with two small squares (key B). Each tap adds a corner point; tap-and-drag adds a smooth point, pulling its handles. Finishing, closing and cancelling work as in the polyline; a closed curve can be filled |
+| **While placing points** | the **Info** panel shows Finish, Close shape, Undo point and Cancel, so none of this needs a keyboard |
+| **Editing points** | works on polylines, polygons, Bézier curves and **pen strokes**. Select the shape and tap *Edit points* in the Info panel, or double-tap it with the arrow tool. Drag a point to move it; drag a round handle to bend the curve (the opposite handle follows; Alt frees it). The Info panel then has: **Add point** (in the middle of the stretch after the highlighted point; or double-tap the line exactly where you want it), **Remove point** (the highlighted one; also Delete, or the small red circle with a minus sign that appears beside the highlighted point), **Corner ↔ smooth** (or double-tap the point), **Close / Open shape**, and **Done** (or Esc, or a tap outside). A polyline is a curve whose points are all corners, so any corner can be made smooth later. **Pen strokes:** a stroke has hundreds of points, so the first time you edit it, it is turned into a curve with a few points that follows it within about 1.5 px on screen; that is one undo step, and from then on it is an ordinary curve |
+| **Groups** | select two or more objects and tap group (Ctrl+G); ungroup is Ctrl+Shift+G. Tapping any object of a group selects all of it, and the group moves, resizes, duplicates and deletes as one (the eraser takes the whole group too). Grouping a group with other objects gives a single group. In the exported SVG each group is a `<g>` |
+| **Open in another tab** | select an object (or a group) and tap the arrow-out-of-a-square button: a browser tab opens showing only it, in the same room — what you change there shows up at once in the whole drawing and for everyone else. Everything drawn in that tab joins the object's group (the group is created the first time) and stays next to it in the stack. In there, the group's members are edited one by one; "bring to front" and "send to back" act inside the group; the download button exports only what is open. The blue notice at the bottom goes back to the whole drawing. The address is `?room=name&focus=<id>` |
+| **Formulas** | the Σ button (key M): tap the drawing and type LaTeX; the formula appears below the box as you type, and errors show in red. Tap outside (or Ctrl+Enter) to confirm, Esc to cancel. Double-tap a formula to edit its code. Its color is the stroke color; its size is the thickness slider or the handles |
+| **Stroke** | stroke color, fill, fill type, hatch spacing, thickness, line type, opacity. With something selected, changes apply to the selection. For text, the thickness slider is the font size. **Fill types** (rectangle, ellipse, closed curve, thick arrow): solid color, hatch leaning either way, horizontal, vertical, cross hatch, grid, checkerboard, dots or zigzag, with a spacing slider (3 to 60 px); the hatch uses the fill color and moves and rotates with the object. **Line types:** solid; dashed normal, long, short and spaced; dotted normal and spaced; dash-dot; dash-dot-dot; long-short dashes |
+| **Levels** | every object is on a level: **1 is the front; the larger the number, the further back**, and the drawing is painted in that order. The panel lists the levels; the active level (blue) is where you draw, and it follows what you select. Eye = hide, padlock = lock. Below: new level (created at the back); up / down arrow = move the selection one level forward / back (PageUp / PageDown) — past the last one, the next level is created; with nothing selected, the whole active level swaps with its neighbour; move the selection to the active level; delete the level. Inside one level the order is still the one set by "front" and "back" |
+| **Highlight a level** | the "Highlight this level" button in the Levels panel: the active level stays normal and the others are dimmed (more transparent and greyer) and do not respond to taps, the eraser or selection. The slider that appears sets how much they dim (0% = just locked). Tapping another level moves the highlight to it. It only affects your screen: it does not change the drawing or lock anything for other people, and turning it off puts everything back |
+| **Palettes** | drag by a cap to move; tap the cap with the arrow to collapse, the one with two arrows to flip (vertical ↔ horizontal). **Hold a button** (half a second) and drag to take it to another palette or reorder it; dropped on empty space it becomes a new palette. A palette left without buttons disappears. **Hold a cap** for the menu: new palette, delete this palette (its buttons go to another one), restore the originals. The arrangement is stored in this browser and comes back the same next time |
+| **Themes** | the half-filled circle button opens the list of interface themes: Classic (the prototype's orange), Professional (white and grey buttons, navy when active), Dark, Pastel and Ocean. **A theme never changes the drawing:** the paper, the grid and the colors of the objects look exactly the same in all of them; only the buttons, panels, labels and the color of the selection frame change. The choice is stored in this browser and other people keep theirs. A theme is one block of CSS variables at the top of `public/index.html`, so adding another is a matter of copying a block and adding its name to `THEMES` in `public/app.js` |
+| **Tablet** | two fingers: zoom and pan. Once a pen touches the screen, the finger only pans (the hand button turns that off/on). The pen's eraser end erases |
+| **Keyboard** | V H P E L A R O Y B T M = tools · Ctrl+Z / Ctrl+Shift+Z · Ctrl+C/V/D/A · Ctrl+G / Ctrl+Shift+G · Delete · arrows nudge · `[` `]` order · PageUp / PageDown level · `+` `-` `0` zoom · Ctrl+wheel = zoom · space = pan |
+| **People** | bottom left: the room and who is online. Tap the room name to copy the link; tap your own dot to change your name |
+
+## Export formats
+
+The download button opens a list: the Mexendo file, SVG, PDF, EPS, TikZ, LaTeX, PNG, PNG 3×, JPG, JPG 3×, and PNG 3× with a transparent background. Every format
+has the same box as the SVG (the drawing plus a 20 px margin), so they overlay exactly.
+
+- **Mexendo file** (`.mexendo`) — the drawing itself, complete and editable: every object,
+  level, group and formula, as JSON (`{ format, version, room, saved, doc }`). It is the
+  format for keeping a copy or sending a drawing to someone else who uses Mexendo. To open
+  one, use the **open file** button (the arrow pointing up, next to the download button) or
+  drag the file onto the drawing. Opening *adds* the file's drawing to the current one — in
+  an empty room that gives exactly the drawing of the file. Everything gets new identifiers,
+  so opening the same file twice gives two copies; groups stay groups; level N of the file
+  goes to level N here, and missing levels are created at the back. The file is checked
+  like anything that reaches the server: objects that are not valid are left out. The
+  `.json` from `/api/room/<room>.json` opens the same way.
+- **PDF** — vector, written directly from the drawing (`public/export.js`, no library).
+  The page is exactly the size of the drawing: 1 px of the SVG = 0.75 pt, the same physical
+  size. Shapes, arrows, dashes, hatch fills (real tiling patterns), rotation, opacity (a
+  transparency group per object, like the SVG) and LaTeX formulas (outlines) are the same
+  as in the SVG. Text is real text (selectable, searchable) in the standard Helvetica.
+- **EPS** — encapsulated PostScript, level 2, with the same shapes and the same bounding
+  box. PostScript has no transparency: an object with opacity comes out in its color mixed
+  with white, so it no longer shows what is underneath.
+- **TikZ** (`.tikz`) — the drawing as a `tikzpicture`, to `\input` in a LaTeX document
+  that loads `tikz` (and `amsmath`/`amssymb` if there are formulas). **LaTeX** (`.tex`) — the
+  same picture inside a complete `standalone` document that compiles by itself (tested with
+  pdflatex and xelatex) into a PDF of exactly the size of the drawing. In both, the point
+  is that **formulas go as their LaTeX code and text as text**, so they are typeset by
+  LaTeX in the fonts of the document, instead of being outlines. Shapes, arrows, dashes,
+  rotation and opacity (a transparency group) are the same as in the SVG; hatch fills are
+  drawn line by line inside the shape, so nothing beyond plain TikZ is needed. Coordinates
+  are the px of the drawing (`x=0.75bp, y=-0.75bp`). Notes: a formula is set by real LaTeX,
+  so its width can differ a little from the screen (which uses MathJax), and a macro from a
+  MathJax extension needs the matching package in your preamble; fonts must be scalable to
+  any size (the standalone file loads `lmodern`, and `helvet` so plain text looks as on
+  screen). Also at `/api/room/<room>.tikz` and `.tex`.
+- **PNG / JPG** — the SVG itself painted by the browser on a white background, like the
+  paper of the editor, at 1 or 3 points per px. The last item of the list gives a PNG with a
+  transparent background instead, for placing the drawing over something else (image
+  viewers with a black background show such a file as if it were dark). Sizes are
+  reduced automatically if the drawing is too big for the browser. PNG and JPG exist only on
+  the button, not in the server address.
+
+Limits of PDF and EPS text: only Latin characters (accents included) — anything else comes
+out as "?" — and the font is the viewer's Helvetica, so letter shapes can differ slightly
+from the screen. A LaTeX formula has neither limit. Hidden levels are left out.
+
+## Saving figures to GitHub
+
+The cloud button keeps your figures in a GitHub repository of yours, straight from the
+browser. Each save is a commit, so every figure has its history there.
+
+1. Create a repository for the figures (it can be private and it can be empty).
+2. On GitHub: Settings, Developer settings, Personal access tokens, **Fine-grained tokens**.
+   Create one restricted to *only that repository*, with the repository permission
+   **Contents: Read and write**. Give it an expiry date.
+3. Tap the cloud button and fill in the repository (`user/name`), the folder inside it
+   (default `figures`), the branch (empty = the default one) and the token. *Test* checks them.
+
+What the menu of the button does once that is set:
+
+- **Save to GitHub now** — writes `<folder>/<room>.mexendo` (the editable drawing, one
+  object per line so that git diffs are readable) and, if the option is on, an SVG copy next
+  to it. Nothing is committed when the drawing has not changed.
+- **Auto-save every 5 min** — the same, by itself, every five minutes, only when the
+  drawing has changed. The button is blue while this is on.
+- **Versions of this figure** — the last ten commits of the figure; tapping one opens that
+  version in another tab, in a room of its own, without touching the current drawing.
+- **Open a figure from GitHub** — lists the figures in the folder and opens the chosen one in
+  the room with its name (if that room is empty).
+
+Things to know:
+
+- The token is stored only in this browser (local storage) and is sent only to GitHub. It
+  is not sent to the Mexendo server and is not written into any exported file. Anyone who
+  can use this browser profile can use it — hence the single-repository token with an
+  expiry date. *Disconnect* in the settings removes it.
+- If the figure on GitHub was changed somewhere else since this browser last saved it (another
+  person, another device, or a different figure with the same name), *Save now* asks before
+  replacing it, and auto-save does not replace it by itself. The history keeps both anyway.
+  When several people edit the same room, it is simplest if only one of them saves to GitHub.
+- It stays far below GitHub's limits: a save is at most four requests and two commits.
+- In a public repository the figures are visible to everyone.
+
+## How collaboration works
+
+The drawing is a document with levels and objects (`public/shared.js`). Every change
+is a small operation — create, change properties, delete, and the level operations.
+
+1. Whoever edits applies the change on their own screen at once and sends it to the server.
+2. The server validates it, applies operations in arrival order, saves, and relays them to the others.
+3. Last write wins **per property**: one person can move an object while another
+   changes its color, and both changes stay.
+4. While one of your changes has not been confirmed, whatever arrives for the same
+   property is ignored (yours arrives later and wins). That is what makes everyone
+   end up the same.
+5. If the connection drops you keep drawing; when it comes back, what was pending is resent.
+6. The cursor and the draft of what each person is drawing are sent separately and are not saved.
+
+Undo is per person: it undoes your actions, not other people's.
+
+## How LaTeX works
+
+MathJax 3 (the one the prototype used) is copied into `public/vendor/mathjax`, so it
+works offline. It is only loaded in the browser of whoever uses the Σ tool.
+
+A formula goes into the document in two forms: the LaTeX code (to edit later) and the
+finished drawing, as SVG outlines. So people who only look do not need MathJax, and the
+SVG exported by the server already contains the formulas. Because that drawing comes
+from a browser, the server checks every element and attribute against an allow-list
+before accepting it.
+
+Extra packages (`\cancel`, `\color`, `mhchem`, `physics`, `braket`...) load by themselves the first time they are used.
+
+## Files
+
+```
+server.mjs          server: files, WebSocket, rooms, saving, export
+public/index.html   the page: one <svg> and the prototype's gradients
+public/shared.js    drawing model, validation, operations, object -> SVG (used by server and browser)
+public/export.js    vector PDF, EPS, TikZ and LaTeX from the same drawing description (used by server and browser)
+public/ui.js        strips, panels, buttons, icons — all SVG
+public/app.js       the editor: tools, selection, undo, network, pen/touch
+public/fit.js       pen stroke -> curve with few points (curve fitting), for point editing
+public/github.js    saving figures to a GitHub repository (REST API, from the browser)
+public/tex.js       LaTeX -> SVG tree, with MathJax
+public/vendor/      MathJax 3.2.2 (Apache 2.0 license, LICENSE file included)
+```
+
+The interface is in English; the comments in the code are still in Portuguese.
+
+## Not there yet (in the prototype, or the natural next step)
+
+- **rotating a whole group** (or several selected objects). Today only one object rotates at a time; a group with something rotated inside only resizes proportionally. To do it: each member rotates around the centre of the frame (new centre + angle added to its `rot`), and the group must store its own angle so the frame stays tilted — today a group is just the `group` field of each object, with no record of its own
+- groups inside groups
+- login, projects, friends and permissions (what used to be Firebase)
+- pen pressure
+- video call between collaborators

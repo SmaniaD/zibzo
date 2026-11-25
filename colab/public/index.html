@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Mexendo — collaborative drawing</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 50'%3E%3Crect width='50' height='50' rx='10' fill='%23F60'/%3E%3Ccircle cx='25' cy='25' r='13' fill='none' stroke='%231b1b1b' stroke-width='5'/%3E%3C/svg%3E">
+<script>
+  // o tema escolhido entra antes do primeiro desenho, para a página não piscar na cor errada
+  try { document.documentElement.setAttribute('data-theme', (JSON.parse(localStorage.getItem('mexendo.theme')) || 'classic').replace('dusk', 'dark')); } catch (e) {}
+</script>
+<style>
+  /* ---- temas da interface. Cada tema é só um bloco de variáveis. Um tema NUNCA mexe no
+     desenho: o papel, a grade e as cores dos objetos são os mesmos em todos; só mudam os
+     botões, os painéis, as etiquetas e a cor da moldura de seleção.
+     off/on = gradiente do botão normal e do ativo; ink = ícones e letras sobre o botão;
+     panel = fundo dos painéis e das etiquetas; sl = barra deslizante; accent = seleção. */
+  :root {
+    --paper: #ffffff; --paper-focus: #fffdf3; --grid-minor: #c9d3de; --grid-major: #a9b7c6;
+    --off1: #F60; --off2: #FF6; --on1: #0667C2; --on2: #99C4EC; --sl1: #F60; --sl2: #FF6;
+    --ink: #1b1b1b; --ink-on: #ffffff; --off-edge: #ffffff; --off-edge-w: 0; --on-edge: #ffffff;
+    --cap-edge: #000000; --thumb-edge: #ffffff;
+    --panel: rgba(0,0,0,0.72); --panel-edge: none; --panel-text: #ffffff; --row: #3b3b3b; --row-text: #dddddd;
+    --track: #666666; --tile-edge: rgba(255,255,255,0.45);
+    --popup: rgba(0,0,0,0.85); --popup-text: #ffffff; --accent: #0667C2; --pick: #0667C2; --tile: #f4f4f4;
+  }
+  [data-theme="pro"] {
+    --off1: #ffffff; --off2: #e1e6ed; --on1: #1e3a5f; --on2: #4a7ab5; --sl1: #4a7ab5; --sl2: #a9c4e6;
+    --ink: #1f2933; --off-edge: #9aa5b1; --off-edge-w: 1; --on-edge: #16304f;
+    --cap-edge: #7b8794; --thumb-edge: #f5f7fa;
+    --panel: rgba(31,41,51,0.93); --panel-text: #f5f7fa; --row: #3e4c59; --row-text: #cbd2d9;
+    --track: #52606d; --tile-edge: rgba(255,255,255,0.35);
+    --popup: rgba(31,41,51,0.97); --accent: #2563eb; --pick: #3b82f6;
+  }
+  [data-theme="dark"] {
+    --off1: #2a2e35; --off2: #3d434d; --on1: #1d4ed8; --on2: #60a5fa; --sl1: #2563eb; --sl2: #93c5fd;
+    --ink: #e6e8eb; --off-edge: #555e6b; --off-edge-w: 1; --on-edge: #bfdbfe;
+    --cap-edge: #5b6470; --thumb-edge: #e6e8eb;
+    --panel: rgba(28,30,34,0.95); --panel-edge: #3a3f47; --panel-text: #e6e8eb; --row: #2a2e35; --row-text: #c3c9d1;
+    --track: #4d5562; --tile-edge: rgba(255,255,255,0.3);
+    --popup: rgba(18,19,22,0.97); --popup-text: #e6e8eb; --accent: #2563eb; --pick: #60a5fa; --tile: #d3d6db;
+  }
+  [data-theme="pastel"] {
+    --off1: #ffd3e0; --off2: #fff0c7; --on1: #7fcfc0; --on2: #c8f2e6; --sl1: #f59ab5; --sl2: #ffd3e0;
+    --ink: #4b3f57; --ink-on: #1f4038; --off-edge: #f0b3c6; --off-edge-w: 1; --on-edge: #5fb8a8;
+    --cap-edge: #d9a7b8; --thumb-edge: #ffffff;
+    --panel: rgba(246,240,252,0.96); --panel-edge: #d6c8ea; --panel-text: #4b3f57; --row: #e6dcf3; --row-text: #4b3f57;
+    --track: #d3c5e6; --tile-edge: rgba(75,63,87,0.3);
+    --popup: rgba(246,240,252,0.98); --popup-text: #4b3f57; --accent: #7c6fd6; --pick: #7c6fd6;
+  }
+  [data-theme="ocean"] {
+    --off1: #22a6b8; --off2: #a5ecf2; --on1: #e8590c; --on2: #ffc078; --sl1: #22a6b8; --sl2: #a5ecf2;
+    --ink: #053b44; --cap-edge: #0b5561;
+    --panel: rgba(5,45,52,0.84); --row: #0e4f5a; --row-text: #cdeff3; --track: #2c6e78;
+    --popup: rgba(5,45,52,0.95); --accent: #0b7285; --pick: #ff922b;
+  }
+  #gradOff stop:nth-child(1) { stop-color: var(--off1); }  #gradOff stop:nth-child(2) { stop-color: var(--off2); }
+  #gradOn  stop:nth-child(1) { stop-color: var(--on1); }   #gradOn  stop:nth-child(2) { stop-color: var(--on2); }
+  #gradSl  stop:nth-child(1) { stop-color: var(--sl1); }   #gradSl  stop:nth-child(2) { stop-color: var(--sl2); }
+
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: var(--paper); overscroll-behavior: none;
+  }
+  #everything {
+    position: fixed; left: 0; top: 0; width: 100%; height: 100%;
+    display: block;
+    touch-action: none;                 /* caneta e dedo vão para o editor, não para o navegador */
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    font-family: Helvetica, Arial, sans-serif;
+  }
+  #everything text { -webkit-user-select: none; user-select: none; }
+
+  /* área de toque dos objetos: um traço invisível com ~22px na tela, em qualquer zoom */
+  .hit  { stroke: transparent; fill: none; pointer-events: stroke; stroke-width: calc(22px / var(--k, 1)); }
+  .thit { fill: transparent; stroke: none; pointer-events: fill; }
+  .layer.hidden { display: none; }
+  .layer.locked, .layer.locked * { pointer-events: none !important; }
+  .layer.dim, .layer.dim * { pointer-events: none !important; }   /* níveis fora do destaque */
+  #Drafts, #Drafts *, .nohit, .nohit * { pointer-events: none !important; }
+
+  /* janela de ajustes do GitHub: um formulário HTML comum (campo de senha de verdade, colar no tablet) */
+  dialog {
+    border: 1px solid #8a94a3; border-radius: 12px; padding: 18px 20px; width: min(430px, calc(100vw - 40px));
+    font: 14px Helvetica, Arial, sans-serif; color: #1f2933; background: #fff; box-shadow: 0 12px 40px rgba(0,0,0,0.35);
+  }
+  dialog::backdrop { background: rgba(0,0,0,0.35); }
+  dialog h2 { margin: 0 0 8px; font-size: 17px; }
+  dialog p { margin: 6px 0; font-size: 12.5px; line-height: 1.4; color: #52606d; }
+  dialog label { display: block; margin: 9px 0 0; font-weight: bold; font-size: 12.5px; }
+  dialog label.check { font-weight: normal; font-size: 13.5px; display: flex; gap: 8px; align-items: flex-start; }
+  dialog input[type=text], dialog input[type=password] {
+    display: block; width: 100%; box-sizing: border-box; margin-top: 3px; padding: 7px 8px;
+    font: 14px Helvetica, Arial, sans-serif; border: 1px solid #9aa5b1; border-radius: 6px;
+  }
+  dialog .row { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  dialog .row .gap { flex: 1; }
+  dialog button { font: bold 13px Helvetica, Arial, sans-serif; padding: 8px 12px; border-radius: 7px; border: 1px solid #7b8794; background: #e4e7eb; color: #1f2933; }
+  dialog button.main { background: #0667C2; border-color: #0667C2; color: #fff; }
+  #ghStatus { min-height: 1.4em; font-weight: bold; color: #1f2933; }
+  #ghStatus.bad { color: #c92a2a; }
+
+  /* caixa de digitação (texto no canvas, renomear camada) */
+  #editor {
+    position: fixed; display: none; z-index: 10;
+    margin: 0; padding: 0 2px; border: 1px dashed #0667C2; outline: none;
+    background: rgba(255,255,255,0.85); resize: none; overflow: hidden;
+    font-family: Helvetica, Arial, sans-serif; line-height: 1.25; white-space: pre;
+  }
+  #colorpick, #filepick { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; }
+</style>
+</head>
+<body>
+
+<svg id="everything" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- os dois gradientes do protótipo: botão normal e botão ativo -->
+    <linearGradient id="gradOff" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="40%" stop-color="#F60"/>
+      <stop offset="95%" stop-color="#FF6"/>
+    </linearGradient>
+    <linearGradient id="gradOn" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="40%" stop-color="#0667C2"/>
+      <stop offset="95%" stop-color="#99C4EC"/>
+    </linearGradient>
+    <linearGradient id="gradSl" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="40%" stop-color="#F60"/>
+      <stop offset="95%" stop-color="#FF6"/>
+    </linearGradient>
+    <linearGradient id="rainbow" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0%" stop-color="#e03131"/>
+      <stop offset="30%" stop-color="#ffd43b"/>
+      <stop offset="55%" stop-color="#2f9e44"/>
+      <stop offset="80%" stop-color="#1971c2"/>
+      <stop offset="100%" stop-color="#9c36b5"/>
+    </linearGradient>
+    <pattern id="smallGrid" width="8" height="8" patternUnits="userSpaceOnUse">
+      <path id="smallGridPath" d="M 8 0 L 0 0 0 8" fill="none" stroke="var(--grid-minor)" stroke-width="0.5"/>
+    </pattern>
+    <pattern id="grid" width="80" height="80" patternUnits="userSpaceOnUse">
+      <rect width="80" height="80" fill="url(#smallGrid)"/>
+      <path d="M 80 0 L 0 0 0 80" fill="none" stroke="var(--grid-major)" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect id="paper" width="100%" height="100%" fill="var(--paper)"/>
+  <rect id="gridRect" width="100%" height="100%" fill="url(#grid)" class="nohit"/>
+
+  <!-- Canvas: a imagem que está sendo editada (recebe o zoom e o deslocamento) -->
+  <g id="Canvas">
+    <g id="Layers"></g>
+    <g id="Drafts"></g>
+  </g>
+  <!-- por cima de tudo, em coordenadas de tela -->
+  <g id="Overlay"></g>
+  <g id="Menu"></g>
+  <g id="Top"></g>
+</svg>
+
+<textarea id="editor" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+<input type="color" id="colorpick" tabindex="-1" aria-hidden="true">
+<input type="file" id="filepick" accept=".mexendo,.json,application/json" tabindex="-1" aria-hidden="true">
+
+<dialog id="ghDialog">
+  <form id="ghForm" autocomplete="off">
+    <h2>Save figures to GitHub</h2>
+    <p>Each save is a commit in a repository of yours, so every figure keeps its history. The repository can be private.</p>
+    <label>Repository <input type="text" name="repo" placeholder="your-user/figures" spellcheck="false" autocapitalize="off"></label>
+    <label>Folder inside it <input type="text" name="dir" placeholder="figures" spellcheck="false" autocapitalize="off"></label>
+    <label>Branch <input type="text" name="branch" placeholder="(the default branch)" spellcheck="false" autocapitalize="off"></label>
+    <label>Access token <input type="password" name="token" placeholder="github_pat_..." autocomplete="new-password" spellcheck="false"></label>
+    <p>Use a <b>fine-grained personal access token</b> restricted to this one repository, with the permission <b>Contents: Read and write</b> (GitHub: Settings, Developer settings, Personal access tokens). It is kept only in this browser and is sent only to GitHub.</p>
+    <label class="check"><input type="checkbox" name="svg"> <span>Also save an SVG copy next to each figure</span></label>
+    <label class="check"><input type="checkbox" name="auto"> <span>Save automatically every 5 minutes, when the drawing has changed</span></label>
+    <p id="ghStatus"></p>
+    <div class="row">
+      <button type="button" data-do="forget">Disconnect</button>
+      <span class="gap"></span>
+      <button type="button" data-do="cancel">Cancel</button>
+      <button type="button" data-do="test">Test</button>
+      <button type="button" data-do="ok" class="main">Save settings</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
