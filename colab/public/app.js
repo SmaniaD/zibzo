@@ -152,7 +152,7 @@ const isTexty = (o) => o.type === 'text' || o.type === 'tex'; // tamanho de letr
 
 // ---- destaque de nível
 // Só nesta tela: o nível ativo fica normal e os outros aparecem apagados (mais transparentes
-// e mais cinzas) e não respondem ao toque. Não muda o desenho nem trava nada para os outros
+// e mais cinzas, na medida do ajuste: de totalmente visíveis a invisíveis) e não respondem ao toque. Não muda o desenho nem trava nada para os outros
 // colaboradores; desligar volta tudo como estava.
 
 const hl = { on: false, amount: clamp(store.get('dim', 0.6), 0, 1) };
@@ -180,7 +180,8 @@ function applyDim(force = false) {
     if (!g) continue;
     const d = dimmed(l.id);
     g.classList.toggle('dim', d);
-    setAttrs(g, { opacity: d ? r2(1 - hl.amount * 0.8) : null });
+    // o ajuste vai de 0 (os outros níveis inteiros, com todas as cores) a 1 (invisíveis)
+    setAttrs(g, { opacity: d ? r2(1 - hl.amount) : null });
   }
   if (!changed) return;
   for (const [id, g] of nodes) if (S.doc.objects[id]) drawObject(S.doc.objects[id], g);
@@ -3075,7 +3076,7 @@ function buildLayersPanel(body, width) {
   y += 32;
   if (hl.on) {
     y += 20;
-    const text = () => `Dim other levels ${Math.round(hl.amount * 100)}%`;
+    const text = () => (hl.amount <= 0 ? 'Other levels: fully visible' : hl.amount >= 1 ? 'Other levels: hidden' : `Dim other levels ${Math.round(hl.amount * 100)}%`);
     const t = label(body, pad, y, text());
     const sd = slider({
       w: inner,
