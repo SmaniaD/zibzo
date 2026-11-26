@@ -480,7 +480,10 @@ export function toPDF(doc, { margin = 20, title = 'drawing' } = {}) {
 // ------------------------------------------------------------------------ EPS
 
 export function toEPS(doc, { margin = 20, title = 'drawing' } = {}) {
-  const { box, nodes, bg } = scene(doc, margin);
+  return epsOf(scene(doc, margin), title);
+}
+
+function epsOf({ box, nodes, bg }, title) {
   const W = box.w * PT, H = box.h * PT;
   const base = [PT, 0, 0, -PT, -box.x * PT, (box.y + box.h) * PT];
   // PostScript não tem transparência: a cor é misturada com o fundo (branco, se não houver
@@ -704,4 +707,111 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
     picture,
     '\\end{document}', '',
   ].join('\n');
+}
+
+// -------------------------------------------------------------- LaTeX + PSfrag
+// Duas peças: um EPS do desenho em que cada linha de texto e cada fórmula virou uma etiqueta
+// curta (texto PostScript de verdade, "tx1", "eq2"...), e um .tex standalone que inclui esse
+// EPS e troca cada etiqueta, com \psfrag, pelo texto ou pela fórmula composta pelo LaTeX. O
+// usuário afina à mão fonte, tamanho e posição de cada \psfrag.
+// Posição: o ponto de referência é o começo da linha de base, dos dois lados ([Bl][Bl]): é
+// onde o texto da tela começa. A rotação não precisa ir no \psfrag: ele herda a inclinação
+// com que a etiqueta foi escrita no PostScript.
+
+export function toPSfrag(doc, { margin = 20, title = 'drawing', name = 'drawing' } = {}) {
+  const sc = scene(doc, margin);
+  const paper = sc.bg || [1, 1, 1];
+  const labels = [];
+  const n2 = (v) => String(+(+v).toFixed(2));
+  const scaleOf = (m) => Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
+  // troca, numa cópia da cena, cada texto e cada fórmula por uma etiqueta
+  const walk = (list, ctm, op) => list.map((n) => {
+    if (n.t === 'alpha') return { ...n, kids: walk(n.kids, ctm, op * n.op) };
+    if (n.t === 'text') {
+      const tag = `tx${labels.length + 1}`;
+      labels.push({ tag, kind: 'text', str: n.str, m: ctm, size: n.size, fill: n.fill, op, font: n.font });
+      return { ...n, str: tag };
+    }
+    if (n.t !== 'q') return n;
+    const m = mul(ctm, n.m);
+    if (n.tex) {
+      const tag = `eq${labels.length + 1}`;
+      labels.push({ tag, kind: 'tex', str: n.tex.src, m, size: n.tex.size, fill: n.tex.fill, op });
+      return { ...n, kids: [{ t: 'text', x: n.tex.x, y: n.tex.y, size: n.tex.size, str: tag, fill: n.tex.fill, font: 'F1' }] };
+    }
+    return { ...n, kids: walk(n.kids, m, op) };
+  });
+  const eps = epsOf({ ...sc, nodes: walk(sc.nodes, IDENT, 1) }, title);
+
+  const frags = labels.map((l) => {
+    const c = l.fill.map((v, i) => paper[i] * (1 - l.op) + l.op * v);
+    const fs = l.size * scaleOf(l.m) * PT;
+    const font = `\\fontsize{${n2(fs)}bp}{${n2(fs * 1.25)}bp}\\selectfont`;
+    const body = l.kind === 'tex' ? `$\\displaystyle ${l.str.replace(/\s*\n\s*/g, ' ').trim()}$` : `${l.font === 'F2' ? '\\rmfamily' : '\\sffamily'} ${texText(l.str)}`;
+    const what = l.kind === 'tex' ? 'formula' : 'text';
+    return `% ${what}\n\\psfrag{${l.tag}}[Bl][Bl]{\\color${texColorArg(c)}${font} ${body}}`;
+  });
+  const safe = String(title).replace(/[^\x20-\x7e]/g, '?').replace(/[%\\{}]/g, '');
+  const tex = [
+    `% ${safe} - drawn with Mexendo. LaTeX + PSfrag: ${name}.eps has short tags (tx1, eq2, ...) where`,
+    '% the texts and formulas go; each \\psfrag below replaces one tag by text typeset by LaTeX.',
+    '% Edit them freely: \\psfrag{tag}[where on the LaTeX text][where on the tag][scale][rotation]{text}.',
+    '% The reference point Bl = baseline, left (as on the screen); B,t,b,c x l,r,c also work.',
+    '%',
+    '% PSfrag does not work with pdflatex directly. Compile with latex + dvips + ps2pdf:',
+    `%   latex ${name}.tex && dvips ${name}.dvi && ps2pdf ${name}.ps`,
+    '% The page comes out with exactly the size of the drawing (do not use dvips -E: it gets the box wrong).',
+    '% dvips may warn that Helvetica is "not in the mapping file": harmless, the tags are all replaced.',
+    '% For pdflatex, the auto-pst-pdf package runs these steps for you (pdflatex -shell-escape).',
+    '\\documentclass[border=0pt]{standalone}',
+    '\\usepackage[T1]{fontenc}',
+    '\\usepackage[utf8]{inputenc}',
+    '\\usepackage{lmodern}  % scalable fonts: text and formulas at the exact size of the drawing',
+    '\\usepackage{helvet}   % plain text in Helvetica, as on the screen (remove to use the default sans serif)',
+    '\\usepackage{amsmath, amssymb}',
+    '\\usepackage{xcolor}',
+    '\\usepackage{graphicx}',
+    '\\usepackage{psfrag}',
+    '\\begin{document}',
+    ...frags,
+    `\\includegraphics{${name}.eps}`,
+    '\\end{document}', '',
+  ].join('\n');
+  return { eps, tex };
+}
+const texColorArg = (c) => `[RGB]{${c.map((v) => Math.round(v * 255)).join(',')}}`;
+
+// Um .zip sem compressão (só "guardado"), para baixar vários arquivos de uma vez.
+// files: [{ name, data: string (ASCII/UTF-8) | Uint8Array }] -> Uint8Array
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+export function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  let off = 0;
+  const now = new Date(), dt = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)), dd = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate());
+  for (const f of files) {
+    const data = typeof f.data === 'string' ? enc.encode(f.data) : f.data, nm = enc.encode(f.name);
+    let crc = 0xffffffff;
+    for (const b of data) crc = CRC[(crc ^ b) & 0xff] ^ (crc >>> 8);
+    crc = (crc ^ 0xffffffff) >>> 0;
+    const head = (sig, extra) => {
+      const h = new DataView(new ArrayBuffer(extra ? 46 : 30));
+      let i = 0;
+      const u32 = (v) => { h.setUint32(i, v, true); i += 4; }, u16 = (v) => { h.setUint16(i, v, true); i += 2; };
+      u32(sig); if (extra) u16(20); u16(20); u16(0x800); u16(0); u16(dt); u16(dd); u32(crc); u32(data.length); u32(data.length); u16(nm.length); u16(0);
+      if (extra) { u16(0); u16(0); u16(0); u32(0); u32(off); }
+      return new Uint8Array(h.buffer);
+    };
+    const local = head(0x04034b50, false);
+    parts.push(local, nm, data);
+    central.push(head(0x02014b50, true), nm);
+    off += local.length + nm.length + data.length;
+  }
+  const csize = central.reduce((a, b) => a + b.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, csize, true); end.setUint32(16, off, true);
+  const all = [...parts, ...central, new Uint8Array(end.buffer)], out = new Uint8Array(all.reduce((a, b) => a + b.length, 0));
+  let p = 0;
+  for (const a of all) { out.set(a, p); p += a.length; }
+  return out;
 }

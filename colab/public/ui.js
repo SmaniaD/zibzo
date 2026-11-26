@@ -73,6 +73,8 @@ const ICONS = {
   undo: ['M17 21 H30 a8 8 0 0 1 0 16 H21', 'M23 14 L16 21 L23 28'],
   redo: ['M33 21 H20 a8 8 0 0 0 0 16 H29', 'M27 14 L34 21 L27 28'],
   duplicate: [{ tag: 'rect', x: 12, y: 12, width: 18, height: 18, rx: 2 }, 'M34 20 H38 V38 H20 V34'],
+  // copiar estilo: o conta-gotas e a amostra cheia
+  copystyle: [{ d: 'M31 11.5 a4.3 4.3 0 0 1 6.5 6.5 l-4.2 4.2 l-6.5 -6.5 Z', fill: true }, 'M29.5 18.5 L15.5 32.5 L13.5 38.5 L19.5 36.5 L33.5 22.5', { tag: 'rect', x: 9, y: 9, width: 12, height: 12, rx: 2.5, fill: true }],
   group: [
     { tag: 'rect', x: 10, y: 10, width: 30, height: 30, rx: 3, 'stroke-width': 2, 'stroke-dasharray': '4 3.5' },
     { tag: 'rect', x: 15, y: 15, width: 11, height: 11, fill: true }, { tag: 'circle', cx: 31, cy: 31, r: 5.5, fill: true },
@@ -101,6 +103,8 @@ const ICONS = {
   // grudar na grade: a bolinha presa num cruzamento (grade miúda / grade graúda)
   snap: ['M19 11 V39 M31 11 V39 M11 19 H39 M11 31 H39', { tag: 'circle', cx: 31, cy: 19, r: 5, fill: true }],
   snapMajor: ['M25 9 V41 M9 25 H41', { tag: 'circle', cx: 25, cy: 25, r: 6, fill: true }],
+  // alinhar: dois blocos com o topo na mesma guia tracejada
+  align: [{ d: 'M7 14 H43', 'stroke-width': 2, 'stroke-dasharray': '3 3' }, { tag: 'rect', x: 11, y: 14, width: 11, height: 16, fill: true }, { tag: 'rect', x: 28, y: 14, width: 11, height: 24 }],
   export: ['M25 10 V30', 'M17 23 L25 31 L33 23', 'M12 35 V40 H38 V35'],
   import: ['M25 31 V11', 'M17 18 L25 10 L33 18', 'M12 35 V40 H38 V35'],
   github: ['M17 33 H34 a6.5 6.5 0 0 0 0.6 -13 a9.5 9.5 0 0 0 -18.4 -1.2 a7.2 7.2 0 0 0 0.8 14.2', 'M25 41 V26', 'M20 30.5 L25 25.5 L30 30.5'],

@@ -130,6 +130,10 @@ const COMMON = {
   grad: (v) => GRADS.includes(v),
   fill2: paint,
   gang: num(-360, 360),
+  // Pontas do degradê, arrastadas no desenho: [x1, y1, x2, y2] em frações da caixa do objeto
+  // (0 a 1 = de uma borda à outra; podem passar para fora). Linear: começo e fim. Radial: centro
+  // e um ponto da borda. [] = automático (linear no ângulo `gang`, radial no meio da forma).
+  gpts: (v) => Array.isArray(v) && (v.length === 0 || (v.length === 4 && v.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 50))),
   z: num(-1e12, 1e12),
   stroke: paint,
   fill: paint,
@@ -728,6 +732,9 @@ export function flipPatch(o, axis, c, g = 0) {
     const p1 = ref({ x: o.x1, y: o.y1 }), p2 = ref({ x: o.x2, y: o.y2 });
     const p = { x1: rd(p1.x), y1: rd(p1.y), x2: rd(p2.x), y2: rd(p2.y), ...gp };
     if (o.bend) p.bend = -o.bend; // o espelho inverte o lado para onde o arco se curva
+    const k = axis === 'x' ? 0 : 1;
+    if (o.gpts?.length === 4) p.gpts = o.gpts.map((v, i) => (i % 2 === k ? Math.round((1 - v) * 1e4) / 1e4 : v));
+    if (o.grad === 'linear') { const ga = o.gang || 0; p.gang = rd(((((k ? -ga : 180 - ga) + 180) % 360) + 360) % 360 - 180); }
     return p;
   }
   const oc = boxCenter(localBox(o)), nc = ref(oc);
@@ -745,6 +752,7 @@ export function flipPatch(o, axis, c, g = 0) {
   else if (o.hatch === 'diag2') p.hatch = 'diag1';
   // o degradê linear também se espelha (no referencial do objeto)
   if (o.grad === 'linear') { const ga = o.gang || 0; p.gang = rd(((((axis === 'x' ? 180 - ga : -ga) + 180) % 360) + 360) % 360 - 180); }
+  if (o.gpts?.length === 4) p.gpts = o.gpts.map((v, i) => (i % 2 === k ? Math.round((1 - v) * 1e4) / 1e4 : v));
   return p;
 }
 
@@ -788,18 +796,37 @@ export function fillLayers(o) {
   return { base, grad, c2: grad ? o.fill2 : base, pat: hasPat && pcol !== 'none' ? o.hatch : '', pcol };
 }
 
+// A caixa a que as pontas do degradê se referem (no espaço do objeto, antes da rotação). Na seta
+// grossa, a linha do meio mais a largura do corpo e das pontas.
+export function gradBox(o) {
+  const b = localBox(o), m = o.type === 'line' ? lineMargin(o) : 0;
+  return { x: b.x - m, y: b.y - m, w: Math.max(b.w + 2 * m, 1), h: Math.max(b.h + 2 * m, 1) };
+}
+
+// As pontas do degradê em frações da caixa: as do objeto ou, sem elas, as automáticas
+// (linear: atravessa a caixa toda no ângulo `gang`; radial: do meio até a borda da elipse, ou
+// até os cantos nas outras formas)
+export function gradPts(o, kind = o.grad) {
+  if (o.gpts?.length === 4) return o.gpts;
+  if (kind === 'radial') return [0.5, 0.5, 0.5 + (o.type === 'ellipse' ? 0.5 : Math.SQRT1_2), 0.5];
+  const b = gradBox(o), a = ((o.gang || 0) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  const he = (Math.abs(b.w * c) + Math.abs(b.h * s)) / 2;
+  return [0.5 - (c * he) / b.w, 0.5 - (s * he) / b.h, 0.5 + (c * he) / b.w, 0.5 + (s * he) / b.h];
+}
+
 // Geometria do degradê, no espaço do objeto (antes da rotação: gira junto com ele).
-//   linear: a reta (x1, y1) -> (x2, y2) atravessa a caixa toda no ângulo `gang`
-//   radial: círculo de raio 1 levado pela matriz m = [rx, 0, 0, ry, cx, cy] (elipse da caixa)
+//   linear: a reta (x1, y1) -> (x2, y2)
+//   radial: círculo de raio 1 levado pela matriz m = [rx, 0, 0, ry, cx, cy] (elipse que acompanha
+//   a proporção da caixa; o raio é a distância entre as pontas, em frações da caixa)
 export function gradGeom(o, kind) {
-  const b = localBox(o), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  const b = gradBox(o), [u1, v1, u2, v2] = gradPts(o, kind);
+  const x1 = b.x + u1 * b.w, y1 = b.y + v1 * b.h, x2 = b.x + u2 * b.w, y2 = b.y + v2 * b.h;
   if (kind === 'radial') {
-    const k = o.type === 'ellipse' ? 0.5 : Math.SQRT1_2; // na elipse, a borda; nas outras, os cantos
-    return { m: [Math.max(b.w * k, 0.5), 0, 0, Math.max(b.h * k, 0.5), cx, cy] };
+    const r = Math.max(Math.hypot(u2 - u1, v2 - v1), 0.005);
+    return { m: [r * b.w, 0, 0, r * b.h, x1, y1] };
   }
-  const a = ((o.gang || 0) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
-  const he = Math.max((Math.abs(b.w * c) + Math.abs(b.h * s)) / 2, 0.5);
-  return { x1: cx - c * he, y1: cy - s * he, x2: cx + c * he, y2: cy + s * he };
+  if (Math.hypot(x2 - x1, y2 - y1) < 0.5) return { x1, y1, x2: x1 + 0.5, y2: y1 }; // pontas juntas: corte seco
+  return { x1, y1, x2, y2 };
 }
 
 export function dashArray(o) {
