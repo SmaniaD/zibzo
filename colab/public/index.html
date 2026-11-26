@@ -101,6 +101,8 @@
   dialog .row .gap { flex: 1; }
   dialog button { font: bold 13px Helvetica, Arial, sans-serif; padding: 8px 12px; border-radius: 7px; border: 1px solid #7b8794; background: #e4e7eb; color: #1f2933; }
   dialog button.main { background: #0667C2; border-color: #0667C2; color: #fff; }
+  dialog .kinds { margin-top: 0; gap: 18px; }
+  dialog .kinds label.check { font-weight: bold; align-items: center; }
   #ghStatus { min-height: 1.4em; font-weight: bold; color: #1f2933; }
   #ghStatus.bad { color: #c92a2a; }
 
@@ -172,13 +174,34 @@
 
 <dialog id="ghDialog">
   <form id="ghForm" autocomplete="off">
-    <h2>Save figures to GitHub</h2>
-    <p>Each save is a commit in a repository of yours, so every figure keeps its history. The repository can be private.</p>
-    <label>Repository <input type="text" name="repo" placeholder="your-user/figures" spellcheck="false" autocapitalize="off"></label>
-    <label>Folder inside it <input type="text" name="dir" placeholder="figures" spellcheck="false" autocapitalize="off"></label>
-    <label>Branch <input type="text" name="branch" placeholder="(the default branch)" spellcheck="false" autocapitalize="off"></label>
-    <label>Access token <input type="password" name="token" placeholder="github_pat_..." autocomplete="new-password" spellcheck="false"></label>
-    <p>Use a <b>fine-grained personal access token</b> restricted to this one repository, with the permission <b>Contents: Read and write</b> (GitHub: Settings, Developer settings, Personal access tokens). It is kept only in this browser and is sent only to GitHub.</p>
+    <h2>Save figures to the cloud</h2>
+    <div class="row kinds">
+      <label class="check"><input type="radio" name="kind" value="github"> <span>GitHub</span></label>
+      <label class="check"><input type="radio" name="kind" value="dropbox"> <span>Dropbox</span></label>
+    </div>
+    <div id="ghPart">
+      <p>Each save is a commit in a repository of yours, so every figure keeps its history. The repository can be private.</p>
+      <label>Repository <input type="text" name="repo" placeholder="your-user/figures" spellcheck="false" autocapitalize="off"></label>
+      <label>Folder inside it <input type="text" name="dir" placeholder="figures" spellcheck="false" autocapitalize="off"></label>
+      <label>Branch <input type="text" name="branch" placeholder="(the default branch)" spellcheck="false" autocapitalize="off"></label>
+      <label>Access token <input type="password" name="token" placeholder="github_pat_..." autocomplete="new-password" spellcheck="false"></label>
+      <p>Use a <b>fine-grained personal access token</b> restricted to this one repository, with the permission <b>Contents: Read and write</b> (GitHub: Settings, Developer settings, Personal access tokens). It is kept only in this browser and is sent only to GitHub.</p>
+    </div>
+    <div id="dbxPart">
+      <p>Each save is a new version of the file in the app's own folder of your Dropbox (<b>Apps</b>, then the name of the app). Dropbox keeps the versions for 30 days or more, depending on the plan.</p>
+      <label>App key <input type="text" name="appKey" placeholder="the App key of your Dropbox app" spellcheck="false" autocapitalize="off"></label>
+      <label>Folder inside the app's folder <input type="text" name="dbxDir" placeholder="(none: straight in the app's folder)" spellcheck="false" autocapitalize="off"></label>
+      <p id="dbxWho"></p>
+      <div class="row">
+        <button type="button" data-do="connect">Connect to Dropbox</button>
+        <button type="button" data-do="code">Connect with a code</button>
+      </div>
+      <div id="dbxCodeRow">
+        <p><a id="dbxLink" target="_blank" rel="noopener noreferrer">Open the Dropbox page again</a></p>
+        <label>Code shown by Dropbox <input type="text" name="code" spellcheck="false" autocapitalize="off"></label>
+      </div>
+      <p>The app is created once at dropbox.com/developers/apps: <b>Scoped access</b>, <b>App folder</b>, with the permissions <b>files.content.write</b> and <b>files.content.read</b>. The connection is kept only in this browser and is used only with Dropbox.</p>
+    </div>
     <label class="check"><input type="checkbox" name="svg"> <span>Also save an SVG copy next to each figure</span></label>
     <label class="check"><input type="checkbox" name="auto"> <span>Save automatically every 5 minutes, when the drawing has changed</span></label>
     <p id="ghStatus"></p>

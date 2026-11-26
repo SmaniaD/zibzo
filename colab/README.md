@@ -177,6 +177,39 @@ Things to know:
 - It stays far below GitHub's limits: a save is at most four requests and two commits.
 - In a public repository the figures are visible to everyone.
 
+## Saving figures to Dropbox
+
+The same cloud button can keep the figures in your Dropbox instead. Its settings window has
+two choices at the top, **GitHub** and **Dropbox**; the one you save settings for is the one
+in use in this browser. The menu, the auto-save and the dot work the same way.
+
+Set it up once:
+
+1. At <https://www.dropbox.com/developers/apps>, *Create app*: **Scoped access**, **App folder**,
+   any name. In the *Permissions* tab tick `files.content.write` and `files.content.read` and
+   press *Submit*. In *Settings*, add the redirect URI `http://localhost:3000/` (the address of
+   the editor, with no `?room=`) and copy the **App key**.
+2. In the editor: cloud button, *Dropbox*, paste the App key, choose a folder if you want one.
+3. **Connect to Dropbox** takes you to Dropbox and back. It only exists on `https` or
+   `localhost`, because Dropbox accepts nothing else as a return address. Anywhere else (a
+   tablet at `http://192.168.x.x:3000`), or if the redirect URI is not registered, use
+   **Connect with a code**: Dropbox shows a code, you paste it and press *Save settings*.
+
+To spare everyone from typing the App key, write it in `DROPBOX_APP_KEY` at the top of
+`public/dropbox.js` (it is not a secret). While the app is in *Development* only your account
+can connect; *Enable additional users* in the app's settings lets others in.
+
+What is different from GitHub:
+
+- The figures go to `Apps/<name of the app>/<folder>` in the Dropbox of whoever connects. The
+  app cannot see anything else there.
+- *Versions of this figure* lists the file's revisions, by date and size: Dropbox has no commit
+  message. It keeps revisions for 30 days or more, depending on the plan, not forever.
+- There is no token to paste and none that expires: the connection renews itself. It is stored
+  only in this browser (local storage) and used only with Dropbox. *Disconnect* removes it and
+  tells Dropbox to cancel it.
+- The check before replacing a figure that changed elsewhere is the same.
+
 ## How collaboration works
 
 The drawing is a document with levels and objects (`public/shared.js`). Every change
@@ -218,6 +251,7 @@ public/ui.js        strips, panels, buttons, icons — all SVG
 public/app.js       the editor: tools, selection, undo, network, pen/touch
 public/fit.js       pen stroke -> curve with few points (curve fitting), for point editing
 public/github.js    saving figures to a GitHub repository (REST API, from the browser)
+public/dropbox.js   saving figures to Dropbox (HTTP API and OAuth with PKCE, from the browser)
 public/tex.js       LaTeX -> SVG tree, with MathJax
 public/boolean.js   unite / intersect / subtract shapes, with Paper.js
 public/vendor/      MathJax 3.2.2 (Apache 2.0 license, LICENSE file included)
