@@ -6022,7 +6022,9 @@ const gh = {
 const ghReady = () => !!(gh.cfg.repo && gh.cfg.token);
 const ghPath = (ext, name = room) => (gh.cfg.dir ? gh.cfg.dir + '/' : '') + name + '.' + ext;
 const ghKey = (path) => `${gh.cfg.repo}@${gh.cfg.branch}/${path}`;
-const ghRemember = (path, sha) => { gh.shas[ghKey(path)] = sha; store.set('ghsha', gh.shas); };
+// (relido do armazenamento a cada vez: outras abas deste navegador também gravam)
+const ghRemember = (path, sha) => { gh.shas = { ...store.get('ghsha', null), [ghKey(path)]: sha }; store.set('ghsha', gh.shas); };
+const ghKnownSha = (path) => (store.get('ghsha', null) || {})[ghKey(path)];
 // A bolinha no canto do botão da nuvem diz como a figura está em relação ao GitHub:
 //   verde = gravada lá;  vermelha = há mudanças que ainda não foram gravadas;
 //   laranja = gravando agora;  cinza = ainda não conferiu.  Sem ajustes, não aparece.
@@ -6064,7 +6066,7 @@ async function ghCheck() {
     const remote = await github(gh.cfg).read(path);
     let same = false;
     if (remote) try { same = canonical(JSON.parse(remote.text).doc) === docText; } catch { /* não é um arquivo nosso */ }
-    if (same) { gh.lastText = docText; ghRemember(path, remote.sha); return ghSaved(rev); }
+    if (same) { gh.lastText = docText; ghRemember(path, remote.sha); ghTellTabs(path, docText); return ghSaved(rev); }
     gh.known = true; // conferido: o que está lá é diferente (ou não há nada lá)
     return ghDot();
   } catch { return ghDot(); } // sem conexão ou token recusado: continua "não conferido"
@@ -6092,10 +6094,10 @@ async function saveToGitHub({ auto = false, replace = false } = {}) {
     if (remote) {
       let same = false;
       try { same = canonical(JSON.parse(remote.text).doc) === docText; } catch { /* arquivo que não é nosso: será substituído se a pessoa quiser */ }
-      if (same) { gh.lastText = docText; ghRemember(path, remote.sha); gh.busy = false; ghSaved(rev); return auto ? null : toast('GitHub already has this version'); }
+      if (same) { gh.lastText = docText; ghRemember(path, remote.sha); ghTellTabs(path, docText); gh.busy = false; ghSaved(rev); return auto ? null : toast('GitHub already has this version'); }
       // Mudou lá desde a última vez que este navegador gravou (ou nunca gravou): outra pessoa,
       // outro aparelho, ou uma figura diferente com o mesmo nome. Só a pessoa decide.
-      if (!replace && remote.sha !== gh.shas[ghKey(path)]) {
+      if (!replace && remote.sha !== ghKnownSha(path)) {
         if (!auto) return ghAskReplace();
         if (gh.warned !== remote.sha) { gh.warned = remote.sha; toast('GitHub has another version of this figure: use "Save to GitHub now" to decide'); }
         return null;
@@ -6104,6 +6106,7 @@ async function saveToGitHub({ auto = false, replace = false } = {}) {
     const w = await api.write(path, fileText, `${room}: ${auto ? 'auto-save' : 'save'} (${n} object${n === 1 ? '' : 's'})`, remote ? remote.sha : undefined);
     ghRemember(path, w.sha);
     gh.lastText = docText;
+    ghTellTabs(path, docText);
     gh.warned = '';
     gh.busy = false;
     ghSaved(rev, true); // a bolinha fica verde e pisca
@@ -6131,10 +6134,62 @@ function ghAskReplace() {
   ], 300);
 }
 
-// a cada 5 minutos, se a opção estiver ligada e o desenho tiver mudado
+// ---- Gravação automática: só uma aba por figura
+// Com a mesma figura aberta em várias abas deste navegador, só uma delas grava sozinha: a que tem
+// a vez. A vez é um bilhete no localStorage (a aba e a hora), que a dona renova a cada passada do
+// relógio. Ao fechar, a aba devolve a vez na hora; se ela travar ou sumir sem avisar, o bilhete
+// vence em 90 s e outra aba assume (90 s porque o navegador acorda abas escondidas só uma vez por minuto).
+// Gravar à mão continua valendo em qualquer aba.
+const GH_TAB = Math.random().toString(36).slice(2) + Date.now().toString(36);
+const GH_LEASE = 90000;
+const ghLeadKey = () => 'ghlead:' + ghKey(ghPath('mexendo'));
+function ghLetGo() {
+  if (!gh.leadKey) return;
+  try { if (store.get(gh.leadKey, null)?.id === GH_TAB) localStorage.removeItem('mexendo.' + gh.leadKey); } catch { /* sem armazenamento */ }
+  gh.leadKey = '';
+}
+// esta aba é a que grava sozinha? (pega a vez se ela estiver livre ou vencida, e renova a sua)
+function ghLead() {
+  if (!(gh.cfg.auto && ghReady() && !focus)) { ghLetGo(); return false; }
+  const k = ghLeadKey(), now = Date.now();
+  if (gh.leadKey && gh.leadKey !== k) ghLetGo(); // os ajustes mudaram: a vez antiga não vale mais
+  const cur = store.get(k, null);
+  if (cur && cur.id !== GH_TAB && now - cur.t < GH_LEASE) return false;
+  store.set(k, { id: GH_TAB, t: now });
+  if (store.get(k, null)?.id !== GH_TAB) return false; // sem armazenamento, ou outra aba pegou no mesmo instante
+  gh.leadKey = k;
+  return true;
+}
+addEventListener('pagehide', ghLetGo);
+
+// Quando uma aba grava (ou confere), as outras ficam sabendo: a bolinha delas fica verde se o
+// desenho delas é o mesmo, e a próxima a ter a vez conta os 5 minutos a partir dessa gravação.
+function ghHash(text) { // FNV-1a de 32 bits: basta para saber se dois desenhos são iguais
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36) + ':' + text.length;
+}
+function ghTellTabs(path, docText) { store.set('ghsaved', { key: ghKey(path), h: ghHash(docText), t: Date.now(), tab: GH_TAB }); }
+addEventListener('storage', (e) => {
+  if (e.key === 'mexendo.github' && e.newValue) { // ajustes mudados noutra aba (ligar/desligar a gravação automática etc.)
+    try { gh.cfg = { ...gh.cfg, ...JSON.parse(e.newValue) }; } catch { return; }
+    actionButtons.github?.setActive(ghReady() && gh.cfg.auto);
+    ghDot();
+  } else if (e.key === 'mexendo.ghsaved' && e.newValue) {
+    let m;
+    try { m = JSON.parse(e.newValue); } catch { return; }
+    if (!m || m.tab === GH_TAB || !ghReady() || m.key !== ghKey(ghPath('mexendo'))) return;
+    gh.lastTry = Math.max(gh.lastTry, m.t || 0);
+    if (gh.busy || focus) return;
+    const docText = canonical(S.doc);
+    if (ghHash(docText) === m.h) { gh.lastText = docText; ghSaved(S.rev); }
+  }
+});
+
+// a cada 5 minutos, se a opção estiver ligada, o desenho tiver mudado e esta aba tiver a vez
 setInterval(() => {
   const every = Math.max(0.01, +gh.cfg.every || 5) * 60000;
-  if (gh.cfg.auto && ghReady() && !focus && S.online && Date.now() - gh.lastTry >= every) saveToGitHub({ auto: true });
+  if (ghLead() && S.online && Date.now() - gh.lastTry >= every) saveToGitHub({ auto: true });
 }, Math.min(30000, Math.max(250, ((+gh.cfg.every || 5) * 60000) / 4)));
 
 // Abre uma figura do repositório (ou uma versão antiga dela) numa aba nova, numa sala própria.
