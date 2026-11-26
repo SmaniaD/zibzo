@@ -6270,6 +6270,8 @@ function ghShowKind() {
   $('dbxPart').style.display = d ? '' : 'none';
   ghForm.querySelector('[data-do=connect]').style.display = dropboxCanRedirect() ? '' : 'none';
   $('dbxCodeRow').style.display = dbxLoginNow ? '' : 'none';
+  // o endereço de volta tem de estar cadastrado no app, letra por letra: mostra qual é
+  $('dbxBack').textContent = dropboxCanRedirect() ? `"Connect to Dropbox" only works if the app's Redirect URIs (Settings tab) has exactly: ${location.origin + location.pathname} — "Connect with a code" needs none.` : '';
   $('dbxWho').textContent = dbx.cfg.refresh ? `Connected${dbx.cfg.who ? ' as ' + dbx.cfg.who : ''}.` : 'Not connected yet.';
 }
 function openGitHubDialog() {
