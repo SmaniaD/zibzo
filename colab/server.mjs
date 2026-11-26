@@ -17,8 +17,8 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { fileURLToPath } from 'node:url';
-import { applyOp, cleanDoc, cleanObject, isLayerOp, isPts, newDoc, toSVG } from './public/shared.js';
-import { toEPS, toPDF, toTikZ } from './public/export.js';
+import { applyOp, cleanDoc, cleanObject, fontFaceCSS, fontsUsed, isLayerOp, isPts, newDoc, toSVG } from './public/shared.js';
+import { fontFiles, toEPS, toPDF, toTikZ } from './public/export.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(DIR, 'public');
@@ -345,6 +345,28 @@ const MIME = {
   '.json': 'application/json',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
+  '.otf': 'font/otf',
+  '.pfa': 'application/x-font-type1',
+};
+
+// as fontes que vêm com o editor (public/fonts), para o PDF, o EPS e o SVG do endereço /api
+const fontCache = new Map();
+const fontFile = (file) => {
+  if (!fontCache.has(file)) {
+    let v = null;
+    try { v = fs.readFileSync(path.join(PUBLIC, 'fonts', file)); } catch { /* sem o arquivo: a fonte padrão parecida */ }
+    fontCache.set(file, v);
+  }
+  return fontCache.get(file);
+};
+const fontsFor = (doc, ext) => {
+  const out = {};
+  for (const file of fontFiles(doc, ext)) { const b = fontFile(file); if (b) out[file] = ext === '.otf' ? new Uint8Array(b) : b.toString('latin1'); }
+  return out;
+};
+const svgFontCSS = (doc) => {
+  const ok = new Set([...fontsUsed(doc)].filter((id) => fontFile(id + '.otf')));
+  return fontFaceCSS((id) => `data:font/otf;base64,${fontFile(id + '.otf').toString('base64')}`, ok);
 };
 
 async function onRequest(req, res) {
@@ -364,10 +386,10 @@ async function onRequest(req, res) {
       const doc = live ? (await live).doc : await loadDoc(name);
       if (api[2] !== 'json') {
         const extra = (url.searchParams.has('download') || url.searchParams.has('baixar')) ? { 'Content-Disposition': `attachment; filename="${api[1]}.${api[2]}"` } : {};
-        if (api[2] === 'pdf') return reply(200, toPDF(doc, { title: api[1] }), 'application/pdf', extra);
-        if (api[2] === 'eps') return reply(200, toEPS(doc, { title: api[1] }), 'application/postscript', extra);
+        if (api[2] === 'pdf') return reply(200, toPDF(doc, { title: api[1], fonts: fontsFor(doc, '.otf') }), 'application/pdf', extra);
+        if (api[2] === 'eps') return reply(200, toEPS(doc, { title: api[1], fonts: fontsFor(doc, '.pfa') }), 'application/postscript', extra);
         if (api[2] === 'tikz' || api[2] === 'tex') return reply(200, toTikZ(doc, { title: api[1], standalone: api[2] === 'tex' }), 'text/plain; charset=utf-8', extra);
-        return reply(200, toSVG(doc), MIME['.svg'], extra);
+        return reply(200, toSVG(doc, { fontCSS: svgFontCSS(doc) }), MIME['.svg'], extra);
       }
       return reply(200, JSON.stringify(doc), MIME['.json']);
     }
@@ -376,7 +398,9 @@ async function onRequest(req, res) {
     const file = path.normalize(path.join(PUBLIC, p));
     if (!file.startsWith(PUBLIC + path.sep)) return reply(403, 'forbidden');
     const body = await fsp.readFile(file);
-    return reply(200, body, MIME[path.extname(file)] || 'application/octet-stream');
+    // as fontes não mudam: o navegador pode guardar
+    const keep = /[\\/]fonts[\\/][^\\/]+\.(otf|pfa)$/.test(file) ? { 'Cache-Control': 'max-age=604800' } : {};
+    return reply(200, body, MIME[path.extname(file)] || 'application/octet-stream', keep);
   } catch (err) {
     if (err.code === 'ENOENT' || err.code === 'EISDIR') return reply(404, 'not found');
     if (err instanceof URIError) return reply(400, 'bad address');

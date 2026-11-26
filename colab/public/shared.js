@@ -21,6 +21,66 @@ export const MAX_OBJECTS = 20000;
 export const MAX_LAYERS = 40;
 export const FONT = 'Helvetica, Arial, sans-serif';
 export const LINE_HEIGHT = 1.25;
+// As famílias de letra de um texto. As três primeiras são as do aparelho (Helvetica, Times e
+// Courier, que todo PDF e PostScript já tem). As outras vêm com o editor (public/fonts), para a
+// tela, o PNG, o SVG e o PDF mostrarem a mesma letra: TeX Gyre (Palatino, Bookman, New Century
+// Schoolbook, Avant Garde e Zapf Chancery, com as medidas de cada uma) e Latin Modern (a do
+// LaTeX). faces: 4 = normal, negrito, itálico e os dois; 1 = só uma (negrito e itálico não mudam
+// nada). sym: fonte de símbolos, em que o código de cada letra escolhe o glifo, como na Symbol e
+// na ZapfDingbats do PDF ("a" vira α).
+export const FONTS = {
+  sans: { name: 'Helvetica', css: FONT, faces: 4 },
+  serif: { name: 'Times', css: "Times, 'Times New Roman', serif", faces: 4 },
+  mono: { name: 'Courier', css: "Courier, 'Courier New', monospace", faces: 4 },
+  palatino: { name: 'Palatino', web: 'Mexendo Palatino', also: "'TeX Gyre Pagella', Palatino, 'Palatino Linotype'", faces: 4, generic: 'serif' },
+  bookman: { name: 'Bookman', web: 'Mexendo Bookman', also: "'TeX Gyre Bonum', 'Bookman Old Style', Bookman", faces: 4, generic: 'serif' },
+  schoolbook: { name: 'New Century Schoolbook', web: 'Mexendo Schoolbook', also: "'TeX Gyre Schola', 'New Century Schoolbook', 'Century Schoolbook'", faces: 4, generic: 'serif' },
+  avantgarde: { name: 'Avant Garde', web: 'Mexendo Avant Garde', also: "'TeX Gyre Adventor', 'ITC Avant Garde Gothic', 'Avant Garde'", faces: 4, generic: 'sans-serif' },
+  chancery: { name: 'Zapf Chancery', web: 'Mexendo Chancery', also: "'TeX Gyre Chorus', 'Zapf Chancery', 'URW Chancery L'", faces: 1, generic: 'cursive' },
+  lmodern: { name: 'Latin Modern', web: 'Mexendo Latin Modern', also: "'Latin Modern Roman', 'LM Roman 10'", faces: 4, generic: 'serif' },
+  symbol: { name: 'Symbol', web: 'Mexendo Symbol', also: "'Standard Symbols PS', Symbol", faces: 1, sym: true, generic: 'serif' },
+  dingbats: { name: 'Zapf Dingbats', web: 'Mexendo Dingbats', also: "D050000L, 'Zapf Dingbats', ZapfDingbats", faces: 1, sym: true, generic: 'serif' },
+};
+// reserva das fontes que vêm com o editor: gregos e símbolos de matemática, tirados da Symbol
+const GREEK = 'Mexendo Greek';
+// (depois da que vem com o editor, a mesma instalada no aparelho: é o que o Inkscape, que não lê
+// as fontes de dentro do SVG, vai usar)
+for (const f of Object.values(FONTS)) if (f.web) f.css = `'${f.web}', ${f.also}, ${f.sym ? '' : `'${GREEK}', `}${f.generic}`;
+// na tela, a primeira que houver
+export const FONT_FAMILIES = Object.fromEntries(Object.entries(FONTS).map(([k, f]) => [k, f.css]));
+// família, negrito e itálico de um texto (o que de fato aparece: família de uma face só não tem
+// negrito nem itálico)
+export const textFont = (o) => {
+  const family = Object.hasOwn(FONTS, o.font) ? o.font : 'sans', one = FONTS[family].faces === 1;
+  return { family, bold: !one && !!o.bold, italic: !one && !!o.italic };
+};
+const STY = ['r', 'b', 'i', 'bi'];
+// o arquivo (public/fonts/<id>.otf) da face de uma fonte que vem com o editor; null nas do aparelho
+export const faceId = (f) => {
+  const F = FONTS[f.family];
+  return !F?.web ? null : F.sym ? f.family : `${f.family}-${STY[(f.bold ? 1 : 0) + (f.italic ? 2 : 0)]}`;
+};
+// as regras @font-face; url(id) dá o endereço de cada arquivo; only: só essas faces
+export function fontFaceCSS(url, only) {
+  const rules = [];
+  const add = (family, id, i) => {
+    if (!only || only.has(id)) rules.push(`@font-face{font-family:'${family}';src:url(${url(id)}) format('opentype');font-weight:${i & 1 ? 700 : 400};font-style:${i & 2 ? 'italic' : 'normal'};font-display:block}`);
+  };
+  for (const [k, F] of Object.entries(FONTS)) if (F.web) for (let i = 0; i < F.faces; i++) add(F.web, faceId({ family: k, bold: !!(i & 1), italic: !!(i & 2) }), i);
+  add(GREEK, 'greek', 0);
+  return rules.join('\n');
+}
+// as faces que vêm com o editor usadas pelos textos do desenho ('greek': algum grego ou símbolo)
+export function fontsUsed(doc) {
+  const s = new Set();
+  for (const o of Object.values(doc.objects)) {
+    if (o.type !== 'text') continue;
+    const f = textFont(o), id = faceId(f);
+    if (id) s.add(id);
+    if (!FONTS[f.family].sym) for (const c of o.text) if (UNI2SYM.has(c)) { s.add('greek'); break; }
+  }
+  return s;
+}
 
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
@@ -172,14 +232,21 @@ const PROPS = {
     ...COMMON, x1: num(), y1: num(), x2: num(), y2: num(), arrow: bool,
     h1: (v) => HEADS.includes(v), h2: (v) => HEADS.includes(v), bend: num(-5, 5), thick: num(0, 300), hs: num(0.2, 5),
   },
+  // font: família ('sans' = Helvetica, o padrão; 'serif' = Times; 'mono' = Courier), bold e
+  // italic: as 12 fontes que todo PDF/PostScript já tem, então as exportações não embutem fonte
   text: {
     ...COMMON, x: num(), y: num(), rot: num(-360, 360), size: num(1, 5000),
     text: (v) => typeof v === 'string' && v.length <= 5000,
+    font: (v) => Object.hasOwn(FONTS, v), bold: bool, italic: bool,
+    // contorno das letras, em fração do tamanho da letra (cresce junto quando o texto aumenta);
+    // 0 ou ausente = sem contorno. Ver textPaint.
+    ow: num(0, 0.5),
   },
   tex: {
     ...COMMON, x: num(), y: num(), rot: num(-360, 360), size: num(1, 5000),
     tex: (v) => typeof v === 'string' && v.length >= 1 && v.length <= 4000, // o código LaTeX
     mj: isFormula, // o desenho da fórmula
+    ow: num(0, 0.5), // contorno, como no texto
   },
 };
 const REQUIRED = {
@@ -638,13 +705,87 @@ export function scaleLine(o, fx, fy) {
 let textMeasurer = null;
 export function setTextMeasurer(fn) { textMeasurer = fn; }
 
+const W_CHARS = ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\u00a0\u00a1\u00a2\u00a3\u00a4\u00a5\u00a6\u00a7\u00a8\u00a9\u00aa\u00ab\u00ac\u00ad\u00ae\u00af\u00b0\u00b1\u00b2\u00b3\u00b4\u00b5\u00b6\u00b7\u00b8\u00b9\u00ba\u00bb\u00bc\u00bd\u00be\u00bf\u00c0\u00c1\u00c2\u00c3\u00c4\u00c5\u00c6\u00c7\u00c8\u00c9\u00ca\u00cb\u00cc\u00cd\u00ce\u00cf\u00d0\u00d1\u00d2\u00d3\u00d4\u00d5\u00d6\u00d7\u00d8\u00d9\u00da\u00db\u00dc\u00dd\u00de\u00df\u00e0\u00e1\u00e2\u00e3\u00e4\u00e5\u00e6\u00e7\u00e8\u00e9\u00ea\u00eb\u00ec\u00ed\u00ee\u00ef\u00f0\u00f1\u00f2\u00f3\u00f4\u00f5\u00f6\u00f7\u00f8\u00f9\u00fa\u00fb\u00fc\u00fd\u00fe\u00ff\u20ac\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u017d\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u017e\u0178';
+// Larguras das letras (milésimos do tamanho), duas letras por número (base 64, abaixo). Geradas
+// das métricas: Helvetica e Times das AFM da Adobe; as fontes que vêm com o editor, dos próprios
+// arquivos (public/fonts); symbol e dingbats: por código, de 0 a 255. Courier tem 600 em todas.
+const W_B64 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
+const b64n = (t, i) => W_B64.indexOf(t[i]) * 64 + W_B64.indexOf(t[i + 1]);
+const W_TABLES = {
+  'sans': '4M4M5Z8i8iDvAR2_5D5D65984M5D4M4M8i8i8i8i8i8i8i8i8i8i4M4M9898988iFtARARBIBIAR9ZCABI4M7qAR8iD1BICAARCABIAR9ZBIAREmARAR9Z4M4M4M7L8i5D8i8i7q8i8i4M8i8i3U3U7q3UD18i8i8i8i5D7q4M8i7qBI7q7q7q5E445E984M5D8i8i8i8i448i5DBX5o8i985DBX5D6G985D5D5D8i8P4M5D5D5j8iD2D2D29ZARARARARARARFeBIARARARAR4M4M4M4MBIBICACACACACA98CABIBIBIBIARAR9Z8i8i8i8i8i8iDv7q8i8i8i8i4M4M4M4M8i8i8i8i8i8i8i989Z8i8i8i8i7q8i7q8i3U8i5DFe8i8i5DFeAR5DFe9Z3U3U5D5D5U8iFe5DFe7q5DEm7qAR',
+  'sansB': '4M5D7Q8i8iDvBI3k5D5D65984M5D4M4M8i8i8i8i8i8i8i8i8i8i5D5D9898989ZFFBIBIBIBIAR9ZCABI4M8iBI9ZD1BICAARCABIAR9ZBIAREmARAR9Z5D4M5D988i5D8i9Z8i9Z8i5D9Z9Z4M4M8i4MDv9Z9Z9Z9Z658i5D9Z8iCA8i8i7q654O65984M5D8i8i8i8i4O8i5DBX5o8i985DBX5D6G985D5D5D9Z8i4M5D5D5j8iD2D2D29ZBIBIBIBIBIBIFeBIARARARAR4M4M4M4MBIBICACACACACA98CABIBIBIBIARAR9Z8i8i8i8i8i8iDv8i8i8i8i8i4M4M4M4M9Z9Z9Z9Z9Z9Z9Z989Z9Z9Z9Z9Z8i9Z8i8i4M8i7qFe8i8i5DFeAR5DFe9Z4M4M7q7q5U8iFe5DFe8i5DEm7qAR',
+  'serif': '3w5D6O7q7qD1CA2q5D5D7q8q3w5D3w4M7q7q7q7q7q7q7q7q7q7q4M4M8q8q8q6yEPBIARARBI9Z8iBIBI5D65BI9ZDvBIBI8iBIAR8i9ZBIBIEmBIBI9Z5D4M5D7L7q5D6y7q6y7q6y5D7q7q4M4M7q4MCA7q7q7q7q5D654M7q7qBI7q7q6y7W387W8T3w5D7q7q7q7q387q5DBu4K7q8q5DBu5D6G8q4i4i5D7q753w5D4i4s7qBkBkBk6yBIBIBIBIBIBIDvAR9Z9Z9Z9Z5D5D5D5DBIBIBIBIBIBIBI8qBIBIBIBIBIBI8i7q6y6y6y6y6y6yAR6y6y6y6y6y4M4M4M4M7q7q7q7q7q7q7q8q7q7q7q7q7q7q7q7q7q5D7q6yFe7q7q5DFe8i5DDv9Z5D5D6y6y5U7qFe5DFK655DBI6yBI',
+  'serifB': '3w5D8h7q7qFeD14M5D5D7q8w3w5D3w4M7q7q7q7q7q7q7q7q7q7q5D5D8w8w8w7qEYBIARBIBIAR9ZCACA657qCAAREmBICA9ZCABI8iARBIBIFeBIBIAR5D4M5D957q5D7q8i6y8i6y5D7q8i4M5D8i4MD18i7q8i8i6y655D8i7qBI7q7q6y6A3S6A883w5D7q7q7q7q3S7q5DBh4i7q8w5DBh5D6G8w4i4i5D8i8S3w5D4i5A7qBkBkBk7qBIBIBIBIBIBIFeBIARARARAR65656565BIBICACACACACA8wCABIBIBIBIBI9Z8i7q7q7q7q7q7qBI6y6y6y6y6y4M4M4M4M7q8i7q7q7q7q7q8w7q8i8i8i8i7q8i7q7q5D7q7qFe7q7q5DFe8i5DFeAR5D5D7q7q5U7qFe5DFe655DBI6yBI',
+  'serifI': '3w5D6a7q7qD1CA3M5D5D7qAZ3w5D3w4M7q7q7q7q7q7q7q7q7q7q5D5DAZAZAZ7qEO9Z9ZARBI9Z9ZBIBI5D6yAR8iD1ARBI9ZBI9Z7q8iBI9ZD19Z8i8i654M656c7q5D7q7q6y7q6y4M7q7q4M4M6y4MBI7q7q7q7q65654M7q6yAR6y6y656G4J6G8T3w657q7q7q7q4J7q5DBu4K7qAZ5DBu5D6GAZ4i4i5D7q8B3w5D4i4s7qBkBkBk7q9Z9Z9Z9Z9Z9ZDvAR9Z9Z9Z9Z5D5D5D5DBIARBIBIBIBIBIAZBIBIBIBIBI8i9Z7q7q7q7q7q7q7qAR6y6y6y6y6y4M4M4M4M7q7q7q7q7q7q7qAZ7q7q7q7q7q6y7q6y7q5D7q8iDv7q7q5DFe7q5DEm8i5D5D8i8i5U7qDv5DFK655DAR658i',
+  'serifBI': '3w658h7q7qD1CA4M5D5D7q8w3w5D3w4M7q7q7q7q7q7q7q7q7q7q5D5D8w8w8w7qD0ARARARBIARARBICA657qAR9ZDvBIBI9ZBIAR8i9ZBIARDvAR9Z9Z5D4M5D8w7q5D7q7q6y7q6y5D7q8i4M4M7q4MCA8i7q7q7q65654M8i6yAR7q6y655S3S5S8w3w657q7q7q7q3S7q5DBh4A7q9U5DBh5D6G8w4i4i5D907q3w5D4i4i7qBkBkBk7qARARARARARAREmARARARARAR65656565BIBIBIBIBIBIBI8wBIBIBIBIBI9Z9Z7q7q7q7q7q7q7qBI6y6y6y6y6y4M4M4M4M7q8i7q7q7q7q7q8w7q8i8i8i8i6y7q6y7q5D7q7qFe7q7q5DFe8i5DEm9Z5D5D7q7q5U7qFe5DFe655DBI659Z',
+  'palatino-r': '3w4M5p7q7qD8CA3G787866Bu3w5D3w7c7q7q7q7q7q7q7q7q7q7q3w3wB_BuB_6yBhCA9ZB5C69Z8iBxD05H5DBM9ZEoC_CI9SCIAS8D9bCABIFeARARAR6i7c6i9U7q5D7q8f6y9Z7V5D8i964V3g8i4ZDp968Y9P8m6B6e569R8rD2848i7q6v3G6v9U3w4M7q7q7q7q9U7q5DBh5D7qCM5DBh5D6GBu4i4i5DAf9q4O5D4i5D7qBkBkBk6yCACACACACACAEmB59Z9Z9Z9Z5H5H5H5HC6C_CICICICICI9pD1CACACACAAR9S8i7q7q7q7q7q7qBs6y7V7V7V7V4V4V4V4V8Y968Y8Y8Y8Y8YBu8i9R9R9R9R8i9P8i7q4M7q7qDS7q7q5DFe8D5BFcAR4M4M7q7q8m7qFe5DFJ6e5BCx7qAR',
+  'palatino-b': '3w4M6I7q7qDvD13Z7g7g6bBu3w5D3w7_7q7q7q7q7q7q7q7q7q7q3w3wC1BuC16yBhCAARBID19Z8iD1D16565CA9ZFeD1D19ZD1BI9ZARCACAFeARARAR797_799U7q5D7q9Z6y9Z7q658i9Z5D5D9Z5DDv9Z8i9Z9Z656y5D9Z8iD17q8i7q7O3e7O9U3w4M7q7q7q7q9U7q5DBh6s7qCb5DBh5D6GBu4i4i5DBPA1505D4i7e7qBkBkBk6yCACACACACACAFeBI9Z9Z9Z9Z65656565D1D1D1D1D1D1D1A8D1CACACACAAR9Z9Z7q7q7q7q7q7qCA6y7q7q7q7q5D5D5D5D8i9Z8i8i8i8i8iBu8i9Z9Z9Z9Z8i9Z8i7q5D7q7qDS7q7q5DFe9Z65FeAR4M4M7q7q9O7qFe5DFc6y65D17qAR',
+  'palatino-i': '3w5D7q7q7qDvCA3f787866Bu3w5D3w7c7q7q7q7q7q7q7q7q7q7q3w3wB_BuB_7qBhBI9ZARCA9Z8iBICA5D5DAR8iEmCACA9ZCAAR8i9ZCABIEmBIARAR6i7c6i9U7q5D6y7F6N7q654M7q7q4M4M6y4MCA8i6y7q7F65655D8i7qBI7q7q6y6v3G6v9U3w5D7q7q7q7q9U7q5DBh5D7qCM5DBh5D6GBu4i4i5DA57q4O5D4i5D7qBkBkBk7qBIBIBIBIBIBIEjAR9Z9Z9Z9Z5D5D5D5DCACACACACACACA9pCACACACACAAR9Z7q6y6y6y6y6y6y9-6N656565654M4M4M4M6y8i6y6y6y6y6yBu6y8i8i8i8i7q7q7q7q4M7q7qDS7q7q5DFe8i5DG4AR4M4M7q7q8m7qFe5DG1655DAT6yAR',
+  'palatino-bi': '3w5D7q7q7qDvD13w7g7g6bBu3w653w7_7q7q7q7q7q7q7q7q7q7q3w3wC1BuC16yD1BIARAjCA9Z8iCACA6565BI9ZEmCAD1ARD1BI8i9ZCAARFeBI9ZAR797_799U7q5D8i8P6y8i6y5D7q8i5D5D8i5DD18i8i8i8P656y658i8iD17q8i7q7O3e7O9U3w5D7q7q7q7q9U8i5DBh5D7qCb65Bh5D6GBu4i4i5DAk8i505D4i5D7qBkBkBk6yBIBIBIBIBIBIEmAj9Z9Z9Z9Z65656565CACAD1D1D1D1D1A8D1CACACACA9ZAR8i8i8i8i8i8i8iBY6y6y6y6y6y5D5D5D5D8i8i8i8i8i8i8iBu8i8i8i8i8i8i8i8i7q3w7q7qDS8i8i5DFe8i5DEmAR4M4M7q7q9O7qFe5DG76y5DCA7q9Z',
+  'bookman-r': '504i5y9i9iE4CW3S4i4i6u9O506G509O9i9i9i9i9i9i9i9i9i9i50509O9O9O8SCqAeBaBaCWBGA0CWCW5K9OBG9OEOBaCW9iCqBGAK9iCCAyF0BGA0A04i9O4i9O7q5K949i889i88508SAK4i4i9i4iEiAK8m9i946u885yAe88CC8m8S7W4O9O4O9O5D4i9i9i9i9i9O886aBa6a5e9O6GBa6u6G9O5q5q5KAe9O50505q6a5eEYEYEY8SAeAeAeAeAeAeJiBaBGBGBGBG5K5K5K5KCWBaCWCWCWCWCW9OCWCCCCCCCCA09iAK949494949494DS88888888884i4i4i4i8mAK8m8m8m8m8m9O8mAeAeAeAe8S9i8S9i3S9i6GFe8S8S6aK0AK3mJOA03S3S6G6G7C7qFe6uFK883mE47WA0',
+  'bookman-b': '5K5e6aAKAKEiCW3m50507C9O5K5e5K9OAKAKAKAKAKAKAKAKAKAK5K5K9O9O9OAKCqBGBGBaCCBGAeCCCq6GA0CWA0EiBaCWAKCWCCAKAyBaBGEiCCAyA04i9O4i9O7q6G949O94A0945y94Ae5e5KAK5KFeAe9iA09i7C887CAK9OCW9O9i8m509O509O5D5eAKAKAKAK9O9O7qBa6G6G9O5eBa7C6G9O6C6C6GAKCW5K5e6C6G6GFUFUFUAKBGBGBGBGBGBGHqBaBGBGBGBG6G6G6G6GCCBaCWCWCWCWCW9OCWBaBaBaBaAyAKAK949494949494Dm94949494945e5e5e5e9iAe9i9i9i9i9i9O9iAKAKAKAK9iA09iAK50AK8SFe6u5y7qLGAK3SJ4A050508S8S7C7qFe7WFK883SEi8mAy',
+  'bookman-i': '4i505e9i9iCWCq384O4O6u9O4i504i9O9i9i9i9i9i9i9i9i9i9i4i4i9O9O9O8SCCAyBGBGBaAe9iBuCW508mBG94DSBGBu9OCCAyA09OBGAeF0AyAK94449O449O7q5K9i9O7WA08S5K8m9i4O4O9O4ODm9i8S9O8m6G8S5K9i8SDm8S9O885e9O5e9O5D509i9i9i9i9O9i6aBa6u4i9O50Ba6u6G9O5q5q509i9i4i505q6G4iEYEYEY8SAyAyAyAyAyAyJ4BGAeAeAeAe50505050BaBGBuBuBuBuBu9OBuBGBGBGBGAK9O9i9i9i9i9i9i9iDm7W8S8S8S8S4O4O4O4O8S9i8S8S8S8S8S9O8S9i9i9i9i9O9O9O9i509i7WFe9i9i6uISA02qIS944O4O6u6u7C7qFe6uFG8S2qE488AK',
+  'bookman-bi': '5K505yAeAeDmFK2q44447C9O5K4O5K5eAeAeAeAeAeAeAeAeAeAe5K5K9i9O9i9iCCBGBGAyBuBGAKBuCW5y9iCCA0DSBaBuA0BuBaAyAyBaAKFeBaAKAe4494449i7q5yAe9O8mAe8m6a9iAy5y50Ay5yF0Ae9OAK9i7q8S6uAe8SDS9i9O8m4i9i4i9i5D50AeAeAeAe9i9i88CC6u5y9i4OCC7W6G9O6O6O5KAeAe5K5e6O6u5yFyFyFy9iBGBGBGBGBGBGHqAyBGBGBGBG5y5y5y5yBuBaBuBuBuBuBu9OBuBaBaBaBaAKA0AKAeAeAeAeAeAeDm8m8m8m8m8m5y5y5y5y9OAe9O9O9O9O9O9O9OAeAeAeAe9OAK9OAe4iAe88Fe6a6a7WLGAy3SISAe505088885e7qFe7WEe8S3SEO8mAK',
+  'schoolbook-r': '4M4e658i8iD1Cl3C5D5D7q9U4M5D4M4M8i8i8i8i8i8i8i8i8i8i4M4M9U9U9U6yBXBIBIBICABIARCAD16N8iCAAREmClCAARCABI9sARClBIFLB0B09Z5D9U5D9U7q5D8i8i6y8-7q5D8P9Z4x4e9H4xDv9Z7q8-8i6y7F659Z8PCA8P8P7X5D9U5D9U5D4e8i8i8i8i9U7q5DBX5E6g9U5DBX5D6G9U5D5D5D9Z9U4M5D5D4i6gD2D2D26yBIBIBIBIBIBIFeBIBIBIBIBI6N6N6N6NCAClCACACACACA9UCAClClClClB0AR8-8i8i8i8i8i8iCS6y7q7q7q7q4x4x4x4x7q9Z7q7q7q7q7q9U7q9Z9Z9Z9Z8P8-8P8i3C8i65Fe7q7q5DFe9s43Fe9Z3C3C65659U8iFe5DFe7F43D17XB0',
+  'schoolbook-b': '4V4e5D8-8-D1DK3n65657q9U4M5D4M4M8-8-8-8-8-8-8-8-8-8-4M4M9U9U9U7qBhBtCACAD1BtBID1Dc6yA8ClBIFLD1D1BtD1ClARBID1BtFLBIBIAR659U659U7q5D9ZA88iAR8-659ZAj5o5WAR5WF3Aj9ZARA8877q6gAj9ZDv9Z9Z8P659U659U5D4e8-8-8-8-9U7q5DBh5l7q9U5DBh5D6G9U5O5O5DAjBh4M5D5O5l7qDTDTDT7qBtBtBtBtBtBtFLCABtBtBtBt6y6y6y6yD1D1D1D1D1D1D19UD1D1D1D1D1BIBt9Z9Z9Z9Z9Z9Z9ZDc8i8-8-8-8-5o5o5o5o9ZAj9Z9Z9Z9Z9Z9U9ZAjAjAjAj9ZAR9Z8-3n8-7XFe7q7q5DFeAR5DFeAR3n3n7X7X9U7qFe5DFe7q5DEB8PBI',
+  'schoolbook-i': '4M5D6G8i8iD1DK4M5D5D7q9U4M5D4M9U8i8i8i8i8i8i8i8i8i8i4M4M9U9U9U6yBhB0BIBICABIARCAD16N9ZBbAREmClCAARCABbARAjClB0EUB0AjAR5D9U5D9U7q5D8-8i6y9Z6y5D8P9Z5D4x8i5DDv9Z7q8-8i6y6y5W9Z87CA7q7q7F5D9U5D9U5D5D8i8i8i8i9U7q5DBh6c6g9U5DBh5D6G9U5D5D5D9ZAA4M5D5D5q6gD2D2D26yB0B0B0B0B0B0DcBIBIBIBIBI6N6N6N6NCAClCACACACACA9UCAClClClClAjAR8i8-8-8-8-8-8-BI6y6y6y6y6y5D5D5D5D7q9Z7q7q7q7q7q9U7q9Z9Z9Z9Z7q8-7q8i3C8i65Fe7q7q5DFeAR5DFLAR3C3C65659U7qFe5DEn6y5DCA7FAj',
+  'schoolbook-bi': '4V5D6G8-8-DvDv4V6N6N7q9U4V5D4V4M8-8-8-8-8-8-8-8-8-8-4V4V9U9U9U7XBhBbBtBtD1BbB0ClDc6yARCAB0EmDKD1BbD1CSAjBID1BbEmBbB0B06N9U6N9U7q5DAR9Z8PAR87659ZAj655oA865EmAj8-A89s877X6NAj8iD18-87876N9U6N9U5D5D8-8-8-8-9U7q5DBh6S7X9U5DBh5D6G9U5O5O5DAjAA4V5D5O5a7XDTDTDT7XBbBbBbBbBbBbDvBtBbBbBbBb6y6y6y6yD1DKD1D1D1D1D19UD1D1D1D1D1B0Bb8-ARARARARARARCl8P87878787656565658-Aj8-8-8-8-8-9U8-AjAjAjAj87A8878-438-7XFe7q7q5DIFAj4MF3B043437X7X9U7qFe5DEn7X4MDK87B0',
+  'avantgarde-r': '4L4d4r8g8gC7Br365m5m6kBG4L5C4L818g8g8g8g8g8g8g8g8g8g4L4LBQBGBQ9FDZBa8-CjBe8O7bDeAh3Y7Y9F7EENBaDb9GDd9V7o6gAFA-F09X9G7W5S815S9U7q5tAhAgA7AjAA4wAX9Y383B7s38Eg9YAFAgAg4j645J9W8gC_7W8O6f5m3g5m9U4L4d8g8g8g8g9U9d5nBh5n6fBr5CBh7b6GBG5C5C5t9W8q3g545C5n6fC_C_C_9FBaBaBaBaBaBaFWCj8O8O8O8O3Y3Y3Y3YCMBaDbDbDbDbDb9WDaAFAFAFAF9G9G8gAhAhAhAhAhAhI5A7AAAAAAAA38383838AF9YAFAFAFAFAFBGAD9W9W9W9W8OAg8O8g5Y8g7sCm8f8f7sIM7o3xIg7W5V5V7s7a887qFe6tFe643xHn6f9G',
+  'avantgarde-b': '4O4O5e8m8mDSAe3S6e6e7iBG4O6a4O8w8m8m8m8m8m8m8m8m8m8m4O4OBVBGBV8mBaBa94CCAy887WD8Ae4O7W9i6uE4BaD88mD894886aA0AyE4Ae9i7q6K8w6K9O7q6aAKAKA0AKA04OAK9O3m44943mEi9OA0AKAK506u4i9O8mCW8m947C6e4W6e9O4O4O8m8m8m8m9O8m7qBa5e7CCG6aBa6a6GBG5G5G6a909O4b5K5G5e7CD8D8D88mBaBaBaBaBaBaE4CC888888884O4O4O4OBcBaD8D8D8D8D8A6D8A0A0A0A09i8m9OAKAKAKAKAKAKGuA0A0A0A0A03m3m3m3mA09OA0A0A0A0A0BGAK9O9O9O9O94AK948m4O8m7WCB8m8m8SK0883mGa7q4O4O7W7W947qFe7WFe6u3mGu7C9i',
+  'avantgarde-i': '4L4d4r8g8gC7Br365m5m6kBG4L5C4L818g8g8g8g8g8g8g8g8g8g4L4LBQBGBQ9FDZBa8-CjBe8O7bDeAh3Y7Y9F7EENBaDb9GDd9V7o6gAFA-F09X9G7W5S815S9U7q5tAhAgA7AjAA4wAX9Y383B7s38Eg9YAFAgAg4j645J9W8gC_7W8O6f5m3g5m9U4L4d8g8g8g8g9U9d5nBh5n6fBr5CBh7b6GBG5C5C5t9W8q3g545C5n6fC_C_C_9FBaBaBaBaBaBaFWCj8O8O8O8O3Y3Y3Y3YCMBaDbDbDbDbDb9WDaAFAFAFAF9G9G8gAhAhAhAhAhAhI5A7AAAAAAAA38383838AF9YAFAFAFAFAFBGAD9W9W9W9W8OAg8O8g5Y8g7sCm8f8f7sIM7o3xIg7W5V5V7s7a887qFe6tF_643xHn6f9G',
+  'avantgarde-bi': '4O4O5e8m8mDSAe3S6e6e7iBG4O6a4O8w8m8m8m8m8m8m8m8m8m8m4O4OBVBGBV8mBaBa94CCAy887WD8Ae4O7W9i6uE4BaD88mD894886aA0AyE4Ae9i7q6K8w6K9O7q6aAKAKA0AKA04OAK9O3m44943mEi9OA0AKAK506u4i9O8mCW8m947C6e4W6e9O4O4O8m8m8m8m9O8m7qBa5e7CCG6aBa6a6GBG5G5G6a909O4b5K5G5e7CD8D8D88mBaBaBaBaBaBaE4CC888888884O4O4O4OBcBaD8D8D8D8D8A6D8A0A0A0A09i8m9OAKAKAKAKAKAKGuA0A0A0A0A03m3m3m3mA09OA0A0A0A0A0BGAK9O9O9O9O94AK948m4O8m7WCB8m8m8SK0883mGa7q4O4O7W7W947qFe7WFz6u3mGu7C9i',
+  'chancery-r': '3S4O3S6u6uAeCC2W443S6a883S4O3S5K6u6u6u6u6u6u6u6u6u6u443m8888885yAy9i9O88Ay9i949iAe5y6GAK94D8Ay9O8S9O9O7C7qBaA0Dm8m8m9i3m7W50887q4i6a6a5K6u5K506G6u3m3S6u3m9i7C6G6u6G4i50507C6uAe6a6G6u3m883m885D4O6u6u6u6u886a5eBa445K884OBa6u6G8848484i7C7q3S4i48445yAKAKAK5y9i9i9i9i9i9iBa889i9i9i9i5y5y5y5yAyAy9O9O9O9O9O88AKBaBaBaBa8m8S6a6a6a6a6a6a6a8S5K5K5K5K5K3m3m3m3m6G7C6G6G6G6G6G886u7C7C7C7C6G6u6G6u2q6u4OFe7C7W5KF07C3mCq9i3m3m5K5e9O7qFe6uFe50448m6u8m',
+  'lmodern-r': '5D4M5sD17qD1CA4M65657qCA4M5D4M7q7q7q7q7q7q7q7q7q7q7q4M4MCACACA7OCABkB4BIByAfADCHBk5f82CA9nELBkCAAfCABW8iBIBkBkG4BkBk9Z4M7q4M8iBk7q7q8i6y8i6y4o7q8i4M4o8G4MD18i7q8i8G686A658i8GBI8G8G6y7q4M7q8i7q4M6yBkCABk4M7a7qAh718iCA5DAh7q5tCA5d5d7q8i9ZCA6y5k6Z8iCvCvCv7OBkBkBkBkBkBkE7BIAfAfAfAf5f5f5f5fByBkCACACACACACACABkBkBkBkBk9n7q7q7q7q7q7q7qBI6y6y6y6y6y4M4M4M4M7q8i7q7q7q7q7qCA7q8i8i8i8i8G8i8G9p4M4o7OAU6y6y7qHq8i65Fs9Z4M4M7O7OCA7qFe7qFN6A65CA6yBk',
+  'lmodern-b': '5_5U7XE-8_E-D-4_6_6_8_D-4_5_4_8_8_8_8_8_8_8_8_8_8_8_4_4_D-D-D-8VD-DbCoC_DoBqBKE8E46q9IE5AqH4E4DWCIDWDV9_CWDrDbIbDbDbA_4_8_4_8iDb8_8l9_7_9_8F5V8_9_4_5V9V4_E-9_8_9_9V7Q766_9_9VC_9V9V7_8_4_8_8i8_5U7_DbD-Db4_At8_Ak7m9_D-5_Ak8_6lD-6T6T8_9_A_D-7_6X7Y9_FNFNFN8VDbDbDbDbDbDbGIC_BqBqBqBq6q6q6q6qDoE4DWDWDWDWDWD-D-DrDrDrDrDbBK9L8l8l8l8l8l8lC_7_8F8F8F8F4_4_4_4_8_9_8_8_8_8_8_D-8_9_9_9_9_9V9_9VBG4_5V8xD67_7_8_K89_6zIHA_4_4_8x8xD-8_H-8_Hl766zD-7_Db',
+  'lmodern-i': '5c4p6HCo7qCoB_4p6P6P7_B_4p5c4p7_7_7_7_7_7_7_7_7_7_7_4p4pCAB_CA7_B_BdB0BCBpAcADC6Bd628DC19pE1BdB_AcB_BP8oBCBdBdFdBdBd9b4p7q4p8iBd7_7_7C7C7_7C4p7C7_4p4p7C40Co8o7_7_7C6c6P5C8P7CAO7G7c6P7q4M7q8i7_4p7CC1B_Bd4M7g7_Ah7P8oB_5cAh7_5_B_625d7_7_9ZB_7C5t6j8oCdCdCd7_BdBdBdBdBdBdDpBCAcAcAcAc62626262BpBdB_B_B_B_B_B_B_BdBdBdBdBd9p8P7_7_7_7_7_7_BC7C7C7C7C7C4p4p4p4p7_8o7_7_7_7_7_B_7_8P8P8P8P7c7_7c904p4p7gAi6y6y7_Gx8o5cFP9b4p4p7g7gB_7_F-7_F76P5cBC6PBd',
+  'lmodern-bi': '6U6286Em8_EmDs5a7P7P9FDs5a6U5a9F9F9F9F9F9F9F9F9F9F9F5a5aD-DsD-9FDsDYCnCxDiBrBND_E07O9ZD_AwGnE0DNCJDNDRAACSDnDYI8DYDYB55a8_5a8iDY9F9F8K8K9F8K6G8K9F5a5a8K4fEmAA9F9F8K7s7d619j8KC08n8o7h8_4_8_8i9F628KDbDsDY4_Aj9FAk8WAADs6UAk9F6xDs6_6V9F9FA_Ds8K6i7mAAF6F6F69FDYDYDYDYDYDYF_CxBrBrBrBr7O7O7O7ODiE0DNDNDNDNDNDsDsDnDnDnDnDYBOAP9F9F9F9F9F9FCx8K8K8K8K8K5a5a5a5a9FAA9F9F9F9F9FDs9F9j9j9j9j8o9F8oAO5a6G9EDA7_7_9FJ6AA6PHrB55a5a9E9EDs9FIU9FHX7d6PCx7hDY',
+  'symbol': '00000000000000000000000000000000000000000000000000000000000000003w5DB97q8bD1CA6t5D5D7q8b3w8b3w4M7q7q7q7q7q7q7q7q7q7q4M4M8b8b8b6y8bBIARBI9a9ZBx9RBI5D9tBIAkDvBIBIC0Bb8i9G9ZAo6tC0A5CR9Z5DDV5DAI7q7q9t8b8b7k6t896R9R599R8b8b90898b8b898b9R6t90B9Ak7jAk7k7W387W8b00CM00000000000000000000000000000000000000000000000000000000000000Bk9i3t8b2dB97qBnBnBnBnGIFR9RFR9R6G8b6R8b8bB97k7C8b8b8b8bFe9RFeAICtAkCRFRC0C0CtC0C0B9B9B9B9B9B9B9C0B9CMCMDwCt8b3wB99R9RGIFR9RFR9R7k59CMCMCIB96060606060607k7k7k7k00594IAkAkAk6060606060607k7k7k00',
+  'dingbats': '00000000000000000000000000000000000000000000000000000000000000004MFEF1FEFKBFCLCMCNAoF0Eh8bDNEFEbEFEnFEBpDEBwBv8xAbBxBuBtBo7k8e8P91AqCICKCKCMCPCQCmCtCLD9CtD1CmC_ERBeBJBjCMCOAtC8C0COBtB3B4AgAzCwClCLCLB3AlAuAnCICJB9CNCHCNDfBvBwBwBtBtDyDyCKCG6s2A4L6V6868ASAS0066664z4z4K4K7z7z6Q6Q3g3g5E5E0000000000000000000000000000000000004MBS8W8WEEARBuBuC89JAs9oCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKD-D6Fu7ABiESBiEMEVEWEWD2DfCyESESELEYEZ7FDpD4D4DZDZAuAuDg00DgBuEoC3DXC3DuF7DuC_DfEVFAEM00',
+};
+// gregos e símbolos de matemática que a fonte Symbol tem: caractere -> código nela. O PDF e o EPS
+// tiram dela o que a fonte do texto não tem; na tela, a fonte de reserva ("Mexendo Greek") é a mesma.
+const SYM_CHARS = '\u0391\u0392\u0393\u0395\u0396\u0397\u0398\u0399\u039a\u039b\u039c\u039d\u039e\u039f\u03a0\u03a1\u03a3\u03a4\u03a5\u03a6\u03a7\u03a8\u03b1\u03b2\u03b3\u03b4\u03b5\u03b6\u03b7\u03b8\u03b9\u03ba\u03bb\u03bd\u03be\u03bf\u03c0\u03c1\u03c2\u03c3\u03c4\u03c5\u03c6\u03c7\u03c8\u03c9\u03d1\u03d2\u03d5\u03d6\u2022\u2026\u2032\u2033\u2044\u20ac\u2111\u2118\u211c\u2126\u2135\u2190\u2191\u2192\u2193\u2194\u21b5\u21d0\u21d1\u21d2\u21d3\u21d4\u2200\u2202\u2203\u2205\u2206\u2207\u2208\u2209\u220b\u220f\u2211\u2212\u2217\u221a\u221d\u221e\u2220\u2223\u2227\u2228\u2229\u222a\u222b\u2234\u223c\u2245\u2248\u2260\u2261\u2264\u2265\u2282\u2283\u2284\u2286\u2287\u2295\u2297\u22a5\u22c5\u2320\u2321\u2329\u232a\u25ca\u2660\u2663\u2665\u2666\uf6d9\uf6da\uf6db\uf8e5\uf8e6\uf8e7\uf8e8\uf8e9\uf8ea\uf8eb\uf8ec\uf8ed\uf8ee\uf8ef\uf8f0\uf8f1\uf8f2\uf8f3\uf8f4\uf8f5\uf8f6\uf8f7\uf8f8\uf8f9\uf8fa\uf8fb\uf8fc\uf8fd\uf8fe\uf8ff';
+const SYM_CODES = '111217151Q181H191B1C1D1E1O1F1G1I1J1K1L16131P1X1Y1d1a1b1w1e1n1f1h1i1k1u1l1m1o1M1p1q1r1c1Z1v1t1A2X1g1s2t2y2Y2o2a2W3133321N302i2j2k2l2h2_3S3T3U3V3R0Y2s0a36143H3E3F0d3L3b0j0g3M2r2b3G1y3P3Q37383o1S1-102x2v2w2Z2p3C393B3D3A35341U3N3p3r3X3n3W2g2d2f2e3J3I3K1W2z2-3Y3Z3a3c3d3e3f3g3h3i3j3k3l3q3s3t3u3v3w3x3y3z3-20';
+export const UNI2SYM = new Map([...SYM_CHARS].map((c, i) => [c, b64n(SYM_CODES, 2 * i)]));
+const W_INDEX = new Map([...W_CHARS].map((c, i) => [c, i]));
+const W_CACHE = {};
+export const widthsOf = (key) => (W_CACHE[key] ||= Array.from({ length: W_TABLES[key].length / 2 }, (_, i) => b64n(W_TABLES[key], 2 * i)));
+// largura (milésimos) de um caractere da tabela numa fonte (undefined: fora da tabela)
+export const charWidth = (key, ch) => { const i = W_INDEX.get(ch); return i === undefined ? undefined : widthsOf(key)[i]; };
+// Largura de uma linha em "em" (frações do tamanho da letra), pelas métricas da fonte. Itálico
+// da Helvetica tem as larguras da normal; Courier tem 0,6 em todas. Grego e símbolos: os da
+// Symbol (como no PDF). Outra letra fora da tabela (outros alfabetos, emoji): a largura de um
+// "n" maiúsculo, mais ou menos.
+export function textWidth(str, f) {
+  f = textFont({ font: f.family, bold: f.bold, italic: f.italic });
+  const sym = widthsOf('symbol');
+  let t = 0;
+  if (FONTS[f.family].sym) {
+    const w = widthsOf(f.family);
+    for (const c of str) { const u = c === '\t' ? 32 : c.codePointAt(0); t += u < 256 && w[u] ? w[u] : 600; }
+    return t / 1000;
+  }
+  const key = f.family === 'mono' ? null : f.family === 'serif' ? 'serif' + (f.bold ? 'B' : '') + (f.italic ? 'I' : '') : f.family === 'sans' ? 'sans' + (f.bold ? 'B' : '') : faceId(f);
+  const w = key && widthsOf(key);
+  for (const c of str) {
+    const i = W_INDEX.get(c === '\t' ? ' ' : c);
+    if (i !== undefined) t += w ? w[i] : 600;
+    else if (UNI2SYM.has(c)) t += sym[UNI2SYM.get(c)];
+    else t += 720;
+  }
+  return t / 1000;
+}
+
+// Sem a medida do navegador (no servidor, ou antes de o texto aparecer): a conta pelas métricas.
+// Em cima, a caixa começa no topo das letras altas; embaixo vai até o fim das descendentes
+// (é o que o navegador mede, com ~1 px de diferença).
 function textBox(o) {
   const m = textMeasurer && textMeasurer(o);
   if (m) return m;
-  const lines = o.text.split('\n');
+  const lines = o.text.split('\n'), f = textFont(o);
   let longest = 0;
-  for (const l of lines) longest = Math.max(longest, l.length);
-  return { x: o.x, y: o.y, w: Math.max(longest * o.size * 0.56, o.size * 0.3), h: lines.length * o.size * LINE_HEIGHT };
+  for (const l of lines) longest = Math.max(longest, textWidth(l, f));
+  return { x: o.x, y: o.y, w: Math.max(longest * o.size, o.size * 0.3), h: o.size * ((lines.length - 1) * LINE_HEIGHT + 1.14) };
 }
 
 // caixa do objeto antes da rotação
@@ -782,7 +923,7 @@ export function hatchTile(kind, g, color) {
   }
 }
 
-const canFill = (o) => o.type === 'rect' || o.type === 'ellipse' || (o.type === 'bezier' && o.closed) || (o.type === 'line' && o.thick > 0);
+const canFill = (o) => o.type === 'text' || o.type === 'tex' || o.type === 'rect' || o.type === 'ellipse' || (o.type === 'bezier' && o.closed) || (o.type === 'line' && o.thick > 0);
 
 // As duas camadas do preenchimento de um objeto:
 //   base: cor do fundo ('none' = sem fundo); grad: '' | 'linear' | 'radial'; c2: a outra cor do degradê
@@ -858,6 +999,38 @@ export function smoothPath(p) {
   return d + `L${r2(p[2 * n - 2])} ${r2(p[2 * n - 1])}`;
 }
 
+const matMul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+// a geometria do degradê (gradGeom) levada pela matriz m
+function innerGeom(gg, m) {
+  if (gg.m) return { m: matMul(m, gg.m) };
+  const ap = (x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  const [x1, y1] = ap(gg.x1, gg.y1), [x2, y2] = ap(gg.x2, gg.y2);
+  return { x1, y1, x2, y2 };
+}
+// A fórmula como um caminho só (d do SVG), no espaço dela: unidades do MathJax, a partir do
+// canto da viewBox. Quem sabe ler o desenho (export.js) registra a função; guardado por fórmula.
+let formulaFlat = null;
+export const setFormulaFlattener = (fn) => { formulaFlat = fn; };
+const flatCache = new WeakMap();
+function formulaPath(mj) {
+  if (!formulaFlat) return '';
+  if (!flatCache.has(mj.n)) flatCache.set(mj.n, formulaFlat(mj));
+  return flatCache.get(mj.n);
+}
+
+// Como um texto é pintado:
+//   - sem preenchimento (fill 'none', sem padrão) e sem contorno: o formato de sempre, a letra
+//     inteira na cor do traço (`stroke`)
+//   - com preenchimento: o miolo das letras leva o fundo/degradê/padrão, como numa forma
+//   - contorno (`ow` > 0, em fração do tamanho da letra): na cor do traço, com o tipo de linha
+// legacy: true = formato de sempre (color = cor da letra); outline: há contorno; ow: a fração
+export function textPaint(o, fl = fillLayers(o)) {
+  const filled = fl.base !== 'none' || !!fl.pat, ow = o.ow > 0 ? o.ow : 0;
+  const outline = ow > 0 && o.stroke !== 'none';
+  if (!filled && !outline) return { legacy: true, outline: false, ow: 0, color: o.stroke === 'none' ? '#1e1e1e' : o.stroke };
+  return { legacy: false, outline, ow };
+}
+
 // Descreve um objeto como elementos SVG:
 //   { opacity, transform, els: [ {tag, a:{atributos}, geo:[atributos de geometria], lines?} ] }
 // O navegador transforma isso em DOM; o servidor, em texto (exportação).
@@ -873,11 +1046,15 @@ export function spec(o) {
   const els = [];
   let under = null; // fundo que vai por baixo do padrão
   const fl = canFill(o) ? fillLayers(o) : null;
+  // Fórmula: o desenho do MathJax tem as próprias unidades (1000 por "em"); degradê, padrão e
+  // contorno vão nesse espaço de dentro. inner leva o espaço do objeto (px) para ele.
+  const inner = o.type === 'tex' ? [1000 / o.size, 0, 0, 1000 / o.size, -(o.x * 1000) / o.size, -(o.y * 1000) / o.size] : null;
   if (fl) {
     paintA.fill = fl.base;
     if (fl.grad) {
       // Degradê: um <linearGradient>/<radialGradient> do próprio objeto
-      const gg = gradGeom(o, fl.grad);
+      let gg = gradGeom(o, fl.grad);
+      if (inner) gg = innerGeom(gg, inner);
       const stops = [['stop', { offset: 0, 'stop-color': fl.base }, []], ['stop', { offset: 1, 'stop-color': fl.c2 }, []]];
       const a = fl.grad === 'radial'
         ? { id: `g-${o.id}`, gradientUnits: 'userSpaceOnUse', cx: 0, cy: 0, r: 1, gradientTransform: `matrix(${gg.m.map((v) => +v.toFixed(4)).join(' ')})` }
@@ -890,7 +1067,10 @@ export function spec(o) {
       const g = o.hgap || 10;
       els.push({
         tag: 'pattern', defs: true, geo: [],
-        a: { id: `h-${o.id}`, patternUnits: 'userSpaceOnUse', width: g, height: g, patternTransform: `translate(${r2(o.x ?? Math.min(o.x1, o.x2))} ${r2(o.y ?? Math.min(o.y1, o.y2))})` },
+        a: {
+          id: `h-${o.id}`, patternUnits: 'userSpaceOnUse', width: g, height: g,
+          patternTransform: inner ? `matrix(${matMul(inner, [1, 0, 0, 1, o.x, o.y]).map((v) => +v.toFixed(5)).join(' ')})` : `translate(${r2(o.x ?? Math.min(o.x1, o.x2))} ${r2(o.y ?? Math.min(o.y1, o.y2))})`,
+        },
         tree: hatchTile(fl.pat, g, fl.pcol),
       });
       if (fl.base !== 'none') under = paintA.fill;
@@ -923,11 +1103,46 @@ export function spec(o) {
     }
     case 'text': {
       const lines = o.text.split('\n').map((t, i) => ({ x: r2(o.x), y: r2(o.y + o.size * (0.92 + LINE_HEIGHT * i)), t }));
+      const tp = textPaint(o, fl), f = textFont(o), ow = tp.ow * o.size;
       els.push({
         tag: 'text',
-        a: { 'font-size': r2(o.size), 'font-family': FONT, fill: o.stroke === 'none' ? '#1e1e1e' : o.stroke, style: 'white-space:pre' },
+        // tudo sempre escrito (também 'normal' e null): a tela reaproveita o elemento
+        a: {
+          'font-size': r2(o.size), 'font-family': FONT_FAMILIES[f.family], 'font-weight': f.bold ? 'bold' : 'normal', 'font-style': f.italic ? 'italic' : 'normal',
+          fill: tp.legacy ? tp.color : paintA.fill, style: 'white-space:pre',
+          stroke: tp.outline ? o.stroke : null, 'stroke-width': tp.outline ? r2(ow) : null,
+          'stroke-dasharray': tp.outline && dashArray({ dash: o.dash, sw: ow }) !== 'none' ? dashArray({ dash: o.dash, sw: ow }) : null,
+          'stroke-linejoin': tp.outline ? 'round' : null, 'stroke-linecap': tp.outline ? 'round' : null,
+        },
         geo: [],
         lines,
+      });
+      if (tp.legacy) under = null;
+      break;
+    }
+    case 'tex': {
+      // como o texto (ver textPaint): sem preenchimento nem contorno, a fórmula inteira na cor do
+      // traço (o desenho do MathJax como veio); com eles, a fórmula vira um caminho só, no espaço
+      // dela (1000 por "em", a partir do canto), pintado como uma forma: assim o degradê e o
+      // padrão atravessam a fórmula toda (dentro do desenho do MathJax cada símbolo tem o seu espaço)
+      const tp = textPaint(o, fl), d = tp.legacy ? '' : formulaPath(o.mj);
+      const place = `translate(${r2(o.x)} ${r2(o.y)}) scale(${+(o.size / 1000).toFixed(6)})`;
+      if (tp.legacy || !d) {
+        const color = tp.legacy ? tp.color : o.stroke === 'none' ? '#1e1e1e' : o.stroke;
+        els.push({ tag: 'g', a: { transform: `${place} translate(${-o.mj.vb[0]} ${-o.mj.vb[1]})`, fill: color, stroke: color, 'stroke-width': 0 }, geo: [], tree: o.mj.n });
+        under = null;
+        break;
+      }
+      const ow = tp.ow * 1000, dash = tp.outline ? dashArray({ dash: o.dash, sw: ow }) : 'none';
+      els.push({
+        tag: 'path',
+        a: {
+          transform: place, d, fill: paintA.fill,
+          stroke: tp.outline ? o.stroke : 'none', 'stroke-width': tp.outline ? r2(ow) : null,
+          'stroke-dasharray': dash !== 'none' ? dash : null,
+          'stroke-linejoin': 'round', 'stroke-linecap': 'round',
+        },
+        geo: ['d', 'transform'],
       });
       break;
     }
@@ -935,19 +1150,7 @@ export function spec(o) {
   if (under) {
     // fundo e padrão juntos: a mesma forma duas vezes, primeiro o fundo (sem traço), depois o padrão com o traço
     const i = els.findIndex((e) => !e.defs);
-    if (i >= 0) els.splice(i, 0, { tag: els[i].tag, a: { ...els[i].a, fill: under, stroke: 'none' }, geo: els[i].geo, under: true });
-  }
-  if (o.type === 'tex') {
-    const color = o.stroke === 'none' ? '#1e1e1e' : o.stroke;
-    els.push({
-      tag: 'g',
-      a: {
-        transform: `translate(${r2(o.x)} ${r2(o.y)}) scale(${+(o.size / 1000).toFixed(6)}) translate(${-o.mj.vb[0]} ${-o.mj.vb[1]})`,
-        fill: color, stroke: color, 'stroke-width': 0,
-      },
-      geo: [],
-      tree: o.mj.n,
-    });
+    if (i >= 0) els.splice(i, 0, { tag: els[i].tag, a: { ...els[i].a, fill: under, stroke: 'none', 'stroke-width': null, 'stroke-dasharray': null }, geo: els[i].geo, ...(els[i].lines ? { lines: els[i].lines } : {}), ...(els[i].tree ? { tree: els[i].tree } : {}), under: true });
   }
   let transform;
   if (o.rot && o.type !== 'line') {
@@ -975,7 +1178,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 const attrText = (a) => {
   let out = '';
-  for (const k in a) out += ` ${k}="${esc(a[k])}"`;
+  for (const k in a) if (a[k] !== null && a[k] !== undefined) out += ` ${k}="${esc(a[k])}"`;
   return out;
 };
 const treeText = ([tag, a, kids]) =>
@@ -991,7 +1194,7 @@ export function drawingBox(doc, margin = 20) {
   for (const l of doc.layers) {
     if (!l.visible) continue;
     for (const o of by.get(l.id)) {
-      const b = aabb(o), m = o.type === 'text' || o.type === 'tex' ? 0 : o.type === 'line' ? lineMargin(o) : o.sw / 2;
+      const b = aabb(o), m = o.type === 'text' || o.type === 'tex' ? (o.ow > 0 && o.stroke !== 'none' ? (o.ow * o.size) / 2 : 0) : o.type === 'line' ? lineMargin(o) : o.sw / 2;
       box = unionBox(box, { x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m });
     }
   }
@@ -999,13 +1202,16 @@ export function drawingBox(doc, margin = 20) {
   return { x: Math.floor(box.x - margin), y: Math.floor(box.y - margin), w: Math.ceil(box.w + 2 * margin), h: Math.ceil(box.h + 2 * margin) };
 }
 
-export function toSVG(doc, { margin = 20 } = {}) {
+// fontCSS: regras @font-face (com os arquivos dentro, em data:) das fontes que vêm com o editor,
+// para o SVG mostrar a mesma letra em qualquer lugar (e no PNG, que é pintado a partir dele)
+export function toSVG(doc, { margin = 20, fontCSS = '' } = {}) {
   const by = sortedObjects(doc);
   const { x, y, w, h } = drawingBox(doc, margin);
   const out = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}">`,
   ];
+  if (fontCSS) out.push(`  <defs><style>${fontCSS}</style></defs>`);
   // fundo escolhido: um retângulo do tamanho da página, antes de tudo (fora dos níveis)
   const bg = docBg(doc);
   if (bg && bg !== 'none') out.push(`  <rect id="background" x="${x}" y="${y}" width="${w}" height="${h}" fill="${bg}"/>`);

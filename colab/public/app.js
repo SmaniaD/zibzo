@@ -7,9 +7,9 @@
 
 import {
   GEO, MAX_OBJECTS, aabb, applyOp, cleanDoc, bezBox, dashArray, lineCurve, lineFrame, lineHeads, scaleLine, bezierNodes, bezierPath, bezierRings, bezierSegRefs, bezierSegments, boxCenter, corners, cubicAt, hatchTile, layerIndex,
-  BOPS, docBg, drawingBox, fillLayers, flipPatch, gradBox, gradPts, localBox, rectRadius, newDoc, pathPoints, ptsBox, rotatePoint, setTextMeasurer, sortedObjects, spec, toSVG, unionBox,
+  BOPS, FONTS, FONT_FAMILIES, LINE_HEIGHT, fontFaceCSS, fontsUsed, textFont, textPaint, docBg, drawingBox, fillLayers, flipPatch, gradBox, gradPts, localBox, rectRadius, newDoc, pathPoints, ptsBox, rotatePoint, setTextMeasurer, sortedObjects, spec, toSVG, unionBox,
 } from './shared.js';
-import { toEPS, toPDF, toPSfrag, toTikZ, zipStore } from './export.js';
+import { fontFiles, formulaPieces, textGlyphs, toEPS, toPDF, toPSfrag, toTikZ, zipStore } from './export.js';
 import { strokeToNodes } from './fit.js';
 import { canCombine, combineSeq, compoundShape, loadPaper, membersOf } from './boolean.js';
 import { canonical, cleanDir, github, parseRepo, repoFile } from './github.js';
@@ -138,12 +138,60 @@ function fitView() {
 const nodes = new Map(); // id do objeto -> <g>
 const layerNodes = new Map(); // id da camada -> <g>
 const metrics = new Map(); // medidas reais dos textos, relativas ao tamanho da fonte
+const fontSig = (o) => { const f = textFont(o); return `${f.family}${f.bold ? 'b' : ''}${f.italic ? 'i' : ''}`; };
 
 const layerOf = (id) => S.doc.layers[layerIndex(S.doc, id)];
 
+// As fontes que vêm com o editor (public/fonts): o navegador só baixa as que algum texto usa.
+// Quando uma chega, os textos são medidos de novo (antes, a medida era da fonte de reserva).
+document.head.appendChild(document.createElement('style')).textContent = fontFaceCSS((id) => `fonts/${id}.otf`);
+function remeasureTexts() {
+  for (const o of Object.values(S.doc.objects)) if (o.type === 'text' && nodes.has(o.id)) { metrics.delete(o.id); drawObject(o, nodes.get(o.id)); }
+  queueOverlay();
+}
+document.fonts?.addEventListener('loadingdone', remeasureTexts);
+// antes de exportar: as fontes carregadas e os textos medidos com elas
+async function fontsReady() {
+  if (!document.fonts) return;
+  const want = new Set();
+  for (const o of Object.values(S.doc.objects)) {
+    if (o.type !== 'text') continue;
+    const f = textFont(o), F = FONTS[f.family];
+    if (F.web) want.add(`${f.italic ? 'italic ' : ''}${f.bold ? 'bold ' : ''}16px '${F.web}'`);
+  }
+  if (fontsUsed(S.doc).has('greek')) want.add("16px 'Mexendo Greek'");
+  if (!want.size) return;
+  await Promise.all([...want].map((w) => document.fonts.load(w).catch(() => null)));
+  remeasureTexts();
+}
+// os arquivos, para pôr dentro do PDF, do EPS, do SVG e do PNG
+const fontCache = new Map();
+function loadFont(file) {
+  if (!fontCache.has(file)) {
+    fontCache.set(file, fetch(`fonts/${file}`).then((r) => (!r.ok ? null : file.endsWith('.otf') ? r.arrayBuffer().then((b) => new Uint8Array(b)) : r.text())).catch(() => null));
+  }
+  return fontCache.get(file);
+}
+async function loadFonts(files) {
+  const out = {};
+  for (const [f, v] of await Promise.all(files.map(async (f) => [f, await loadFont(f)]))) if (v) out[f] = v;
+  return out;
+}
+// @font-face com os arquivos dentro (data:), para o SVG e o PNG
+async function embeddedFontCSS(doc) {
+  const ids = [...fontsUsed(doc)], urls = {};
+  for (const [id, b] of await Promise.all(ids.map(async (id) => [id, await loadFont(id + '.otf')]))) {
+    if (!b) continue;
+    let bin = '';
+    for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode(...b.subarray(i, i + 0x8000));
+    urls[id] = `data:font/otf;base64,${btoa(bin)}`;
+  }
+  return fontFaceCSS((id) => urls[id], new Set(Object.keys(urls)));
+}
+
 setTextMeasurer((o) => {
   const m = metrics.get(o.id);
-  if (!m || m.text !== o.text) return null;
+  if (!m || m.text !== o.text || m.font !== fontSig(o)) return null;
   return { x: o.x + m.rx * o.size, y: o.y + m.ry * o.size, w: m.rw * o.size, h: m.rh * o.size };
 });
 
@@ -242,7 +290,7 @@ function drawObject(o, g) {
     let bb = null;
     try { bb = m.getBBox(); } catch { /* camada oculta: sem medida */ }
     if (bb && (bb.width > 0 || bb.height > 0)) {
-      metrics.set(o.id, { text: o.text, rx: (bb.x - o.x) / o.size, ry: (bb.y - o.y) / o.size, rw: bb.width / o.size, rh: bb.height / o.size });
+      metrics.set(o.id, { text: o.text, font: fontSig(o), rx: (bb.x - o.x) / o.size, ry: (bb.y - o.y) / o.size, rw: bb.width / o.size, rh: bb.height / o.size });
       s = spec(o);
     }
     const b = localBox(o);
@@ -482,7 +530,7 @@ function apply(op) {
 const clone = (v) => JSON.parse(JSON.stringify(v));
 // valor atual de uma propriedade, com o padrão das opcionais (seta no formato antigo: ponta aberta no fim)
 const current = (o, k) => o[k] ?? (k === 'h2' && o.arrow ? 'open' : UNSET[k]);
-const UNSET = { rot: 0, grot: 0, slock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, sides: 0, star: 0 }; // valor de uma propriedade opcional que o objeto ainda não tem
+const UNSET = { rot: 0, grot: 0, slock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false }; // valor de uma propriedade opcional que o objeto ainda não tem
 
 // a op que desfaz `op`, calculada ANTES de aplicá-la
 function inverse(op) {
@@ -1123,7 +1171,9 @@ function selectionChanged(adopt = true) {
         if (o.fill2) S.style.fill2 = o.fill2;
         if (fl.pat) S.style.hcol = fl.pcol;
       }
-      S.style.sw = isTexty(o) ? clamp((o.size - 8) / 4, 1, 60) : o.sw;
+      // texto: a espessura é a do contorno das letras (sem contorno, a barra fica como estava)
+      if (isTexty(o)) { if (o.ow > 0) S.style.sw = Math.max(0.5, Math.round(o.ow * o.size * 2) / 2); }
+      else S.style.sw = o.sw;
       panels.style?.refresh();
     }
     // o painel de níveis acompanha: mostra em que nível está o que foi selecionado
@@ -1138,6 +1188,11 @@ function selectionChanged(adopt = true) {
       A.bend = line.bend || 0;
       A.hs = line.hs ?? 1;
     }
+    // e a letra do texto selecionado (o tamanho vale também o de uma fórmula, para as próximas)
+    const tsz = selected().find(isTexty);
+    if (tsz) S.text.size = tsz.size;
+    const txt = selected().find((x) => x.type === 'text');
+    if (txt) { const f = textFont(txt); Object.assign(S.text, { font: f.family, bold: f.bold, italic: f.italic, size: txt.size }); }
     // e o raio dos cantos do retângulo selecionado
     const box = selected().find((x) => x.type === 'rect');
     if (box) S.rect.rr = box.rr || 0;
@@ -1392,7 +1447,7 @@ function renderOverlay() {
 // ------------------------------------------------------- estilo e criação
 
 // formas fechadas aceitam preenchimento
-const fillable = (o) => o.type === 'rect' || o.type === 'ellipse' || (o.type === 'bezier' && o.closed) || (o.type === 'line' && o.thick > 0);
+const fillable = (o) => o.type === 'text' || o.type === 'tex' || o.type === 'rect' || o.type === 'ellipse' || (o.type === 'bezier' && o.closed) || (o.type === 'line' && o.thick > 0);
 
 // ---- setas: o que o painel Info escolhe
 // sides: 'end' | 'start' | 'both' | 'none'; head: formato da ponta; thick: seta grossa (corpo
@@ -1449,6 +1504,19 @@ function setCorner(rr, phase = 'set') {
   if (phase === 'end') { rectTx.commit(); rectTx = null; }
 }
 
+// ---- texto: família da letra, negrito e itálico (o painel Info mostra os botões). Vale para os
+// textos selecionados e para os próximos que forem escritos.
+S.text = { font: 'sans', bold: false, italic: false, size: 24, ...store.get('text', null) };
+// só o que foge do padrão vai para o objeto novo
+const textStyleNew = () => ({ ...(S.text.font !== 'sans' ? { font: S.text.font } : {}), ...(S.text.bold ? { bold: true } : {}), ...(S.text.italic ? { italic: true } : {}) });
+function setTextStyle(key, val) {
+  S.text[key] = val;
+  store.set('text', S.text);
+  const ops = selected().filter((o) => o.type === 'text' && textFont(o)[key === 'font' ? 'family' : key] !== val).map((o) => ({ k: 'set', id: o.id, p: { [key]: val } }));
+  if (ops.length) exec(ops);
+  panels.info?.refresh();
+}
+
 // ---- polígono regular: número de lados (o painel Info mostra a barra)
 S.poly = { n: 5, ...store.get('poly', null) };
 const SIDES_MAX = 24; // a barra vai até aqui
@@ -1488,6 +1556,171 @@ function convertSelection() {
   toast(`${list.length} shapes are now editable curves: double-tap one to edit its points`);
 }
 
+// ---- texto -> formas: cada letra vira contorno (curva de Bézier), com o mesmo desenho do PDF
+// (as mesmas fontes e larguras). O texto todo vira uma curva só (com os furos das letras), para o
+// degradê atravessar as letras como antes; texto longo demais para uma curva vira várias,
+// agrupadas. O estilo vai junto: preenchimento, degradê, padrão e contorno das letras.
+let opentypeLib = null;
+const glyphFonts = new Map();
+function loadOpentype() {
+  return (opentypeLib ||= new Promise((ok, fail) => {
+    const sc = document.createElement('script');
+    sc.src = 'vendor/opentype/opentype.min.js';
+    sc.onload = () => ok(window.opentype);
+    sc.onerror = () => { opentypeLib = null; fail(new Error('opentype.js')); };
+    document.head.appendChild(sc);
+  }));
+}
+async function glyphFont(file) {
+  if (!glyphFonts.has(file)) {
+    glyphFonts.set(file, (async () => {
+      const [ot, b] = await Promise.all([loadOpentype(), loadFont(file + '.otf')]);
+      return b ? ot.parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)) : null;
+    })());
+  }
+  return glyphFonts.get(file);
+}
+
+const MAX_NODES = 1900; // uma curva guarda no máximo 2000 nós
+
+// os contornos de um caminho do opentype.js (M, L, C, Q, Z) como listas de nós [x, y, entra, sai]
+function glyphRings(cmds) {
+  const rings = [];
+  let pts = null, segs = null;
+  const close = () => {
+    if (!pts || pts.length < 2) { pts = null; return; }
+    const a = pts[0], z = pts[pts.length - 1];
+    if (Math.hypot(a[0] - z[0], a[1] - z[1]) < 1e-3) pts.pop(); // a última volta ao começo
+    else segs.push([z[0], z[1], a[0], a[1]]); // fecha com uma reta
+    const n = pts.length;
+    if (n >= 2) {
+      const nodes = [];
+      for (let k = 0; k < n; k++) {
+        const ein = segs[(k - 1 + n) % n], out = segs[k];
+        nodes.push(pts[k][0], pts[k][1], ein[2], ein[3], out[0], out[1]);
+      }
+      rings.push(nodes);
+    }
+    pts = null;
+  };
+  for (const c of cmds) {
+    if (c.type === 'M') { close(); pts = [[c.x, c.y]]; segs = []; continue; }
+    if (!pts) continue;
+    const p = pts[pts.length - 1];
+    if (c.type === 'L') segs.push([p[0], p[1], c.x, c.y]);
+    else if (c.type === 'C') segs.push([c.x1, c.y1, c.x2, c.y2]);
+    else if (c.type === 'Q') segs.push([p[0] + (2 / 3) * (c.x1 - p[0]), p[1] + (2 / 3) * (c.y1 - p[1]), c.x + (2 / 3) * (c.x1 - c.x), c.y + (2 / 3) * (c.y1 - c.y)]);
+    else if (c.type === 'Z') { close(); continue; }
+    if (c.type !== 'Z') pts.push([c.x, c.y]);
+  }
+  close();
+  return rings;
+}
+
+// as formas de um texto: ops para trocar o texto por elas (null: nada para desenhar)
+// perLetter: uma forma por letra, todas num grupo (o do texto, se ele já estava num)
+async function textShapeOps(o, perLetter = false) {
+  // as letras, no espaço do texto antes da rotação; uma lista de contornos por letra (numa
+  // fórmula, por peça do desenho do MathJax, com a cor própria dela, se tiver)
+  const letters = [];
+  if (o.type === 'tex') {
+    for (const pc of formulaPieces(o)) {
+      const cmds = pc.segs.map((g) => (g[0] === 'C' ? { type: 'C', x1: g[1], y1: g[2], x2: g[3], y2: g[4], x: g[5], y: g[6] } : g[0] === 'Z' ? { type: 'Z' } : { type: g[0], x: g[1], y: g[2] }));
+      const rings = glyphRings(cmds);
+      if (rings.length) letters.push({ rings, color: pc.color });
+    }
+  }
+  const lines = o.type === 'tex' ? [] : textGlyphs(o);
+  for (let i = 0; i < lines.length; i++) {
+    let x = o.x;
+    const y = o.y + o.size * (0.92 + LINE_HEIGHT * i);
+    for (const { file, ch } of lines[i]) {
+      const f = await glyphFont(file);
+      if (!f) continue;
+      const g = f.charToGlyph(ch);
+      const rings = glyphRings(g.getPath(x, y, o.size).commands);
+      if (rings.length) letters.push({ rings, color: null });
+      x += ((g.advanceWidth || 0) * o.size) / f.unitsPerEm;
+    }
+  }
+  if (!letters.length) return null;
+  // pedaços de até MAX_NODES nós
+  const pieces = [];
+  let cur = null;
+  const tp = textPaint(o);
+  for (const { rings, color } of letters) {
+    const n = rings.reduce((a, r) => a + r.length / 6, 0);
+    // na cor de sempre, peças de cores diferentes (\color) não se juntam
+    const c = tp.legacy ? color || tp.color : null;
+    if (!cur || perLetter || cur.color !== c || (cur.n + n > MAX_NODES && cur.n > 0) || cur.rings.length + rings.length > 1990) pieces.push((cur = { rings: [], n: 0, color: c }));
+    cur.rings.push(...rings);
+    cur.n += n;
+  }
+  // o estilo: o que pinta a letra passa a pintar a forma
+  const fl = fillLayers(o), rot = o.rot || 0, ct = boxCenter(localBox(o));
+  const keep = pick(o, ['layer', 'z', 'group', 'grot', 'slock', 'op', 'dash', 'cmp', 'bop', 'boff']);
+  const paint = tp.legacy
+    ? { stroke: 'none', fill: tp.color, sw: DEFAULTS_SW }
+    : {
+      fill: o.fill, ...pick(o, ['grad', 'fill2', 'gang', 'hatch', 'hgap', 'hcol']),
+      stroke: tp.outline ? o.stroke : 'none', sw: tp.outline ? Math.max(0.1, r2(tp.ow * o.size)) : DEFAULTS_SW,
+    };
+  // degradê: as pontas, em px no espaço do texto (para ficar no mesmo lugar em cada pedaço)
+  let gAbs = null;
+  if (!tp.legacy && fl.grad) {
+    const B = gradBox(o), P = gradPts(o, fl.grad);
+    gAbs = { kind: fl.grad, B, p1: { x: B.x + P[0] * B.w, y: B.y + P[1] * B.h }, p2: { x: B.x + P[2] * B.w, y: B.y + P[3] * B.h }, r: Math.hypot(P[2] - P[0], P[3] - P[1]) };
+  }
+  const R = (v) => rotatePoint(v, { x: 0, y: 0 }, rot);
+  const group = pieces.length > 1 ? o.group || uid() : o.group;
+  const ops = [{ k: 'del', id: o.id }];
+  pieces.forEach((pc, i) => {
+    const T = pc.rings.flat();
+    const parts = pc.rings.map((r) => r.length / 6);
+    const b0 = bezBox(T, true, parts.length > 1 ? parts : undefined), c0 = boxCenter(b0);
+    // mesma rotação, em torno do meio do pedaço: desloca para cair no mesmo lugar
+    const q = R({ x: ct.x - c0.x, y: ct.y - c0.y }), d = { x: ct.x - c0.x - q.x, y: ct.y - c0.y - q.y };
+    const nodes = T.map((v, j) => r2(v + (j % 2 ? d.y : d.x)));
+    const b = bezBox(nodes, true, parts.length > 1 ? parts : undefined);
+    const n = {
+      ...keep, ...paint, ...(tp.legacy ? { fill: pc.color } : {}), id: i === 0 ? o.id : uid(), type: 'bezier', closed: true, nodes,
+      x: r2(b.x), y: r2(b.y), w: r2(b.w), h: r2(b.h), rot,
+      ...(parts.length > 1 ? { parts } : {}), ...(group ? { group } : {}),
+    };
+    if (i > 0) n.z = o.z + i * 1e-6;
+    if (gAbs) {
+      const L = (p) => ({ x: p.x + d.x, y: p.y + d.y }), u = (p) => [(p.x - b.x) / Math.max(b.w, 1), (p.y - b.y) / Math.max(b.h, 1)];
+      const [u1, v1] = u(L(gAbs.p1));
+      if (gAbs.kind === 'linear') n.gpts = [u1, v1, ...u(L(gAbs.p2))].map((v) => +v.toFixed(4));
+      else {
+        // radial: o mesmo centro; o raio, na média das duas direções (a caixa muda de proporção)
+        const rr = gAbs.r * Math.sqrt((gAbs.B.w * gAbs.B.h) / (Math.max(b.w, 1) * Math.max(b.h, 1)));
+        n.gpts = [u1, v1, u1 + rr, v1].map((v) => +v.toFixed(4));
+      }
+      if (n.gpts.some((v) => Math.abs(v) > 50)) delete n.gpts;
+    }
+    ops.push({ k: 'add', o: n });
+  });
+  return ops;
+}
+const DEFAULTS_SW = 4;
+
+async function textToShapes(perLetter = false) {
+  const list = selected().filter(isTexty);
+  if (!list.length) return;
+  let ops = [];
+  try {
+    for (const o of list) { const r = await textShapeOps(o, perLetter); if (r) ops = ops.concat(r); }
+  } catch (err) {
+    console.error(err);
+    return toast('Could not read the font outlines');
+  }
+  if (!ops.length) return toast('Nothing to convert: the text has no visible letters');
+  if (!exec(ops)) return;
+  select(ops.filter((op) => op.k === 'add').map((op) => op.o.id));
+  toast(perLetter ? 'Each letter or symbol is now a shape, all in one group' : 'Now it is a shape: double-tap to edit the points');
+}
+
 // O painel Info é de contexto. O que ele mostra:
 //   'draw'   pondo os pontos de uma curva/polilinha/polígono: terminar, fechar, tirar o último
 //   'nodes'  editando os pontos de uma curva: acrescentar, remover, canto ↔ suave, abrir ↔ fechar
@@ -1509,6 +1742,8 @@ function infoKind() {
   if (S.tool === 'star' || (loose && sel.some(isStar))) return 'star';
   if (S.tool === 'polygon' || (loose && sel.some(isPoly))) return 'poly';
   if (sel.length === 1 && hasPoints(sel[0])) return 'points';
+  if (S.tool === 'text' || (loose && sel.length && sel.every((o) => o.type === 'text'))) return 'text';
+  if (loose && sel.length && sel.every((o) => o.type === 'tex')) return 'tex';
   if (S.tool === 'rect' || (loose && sel.some((o) => o.type === 'rect'))) return 'rect';
   if (loose && sel.some(convertible)) return 'shape';
   return null;
@@ -1540,10 +1775,9 @@ function styleFor(type) {
   return { stroke, fill, sw, dash, op };
 }
 
-const textSize = (sw) => 8 + sw * 4; // a barra de espessura também regula o tamanho do texto
 
 function stylePatch(o, key, val) {
-  if (key === 'sw') return isTexty(o) ? { size: textSize(val) } : { sw: val };
+  if (key === 'sw') return isTexty(o) ? textOutline(o, val) : { sw: val };
   if (FILL_KEYS.has(key)) {
     if (!fillable(o)) return null;
     const p = {};
@@ -1557,10 +1791,23 @@ function stylePatch(o, key, val) {
     if (key === 'grad' && o.gpts?.length && val !== (o.grad || 'none')) p.gpts = [];
     // não deixa o objeto ficar invisível (sem traço, sem fundo e sem padrão)
     const fl = fillLayers({ ...o, ...p });
+    // texto só com padrão (sem fundo): as letras ganham contorno, senão ficariam só riscadas
+    if (isTexty(o) && !(o.ow > 0) && fl.base === 'none' && fl.pat && o.stroke !== 'none') p.ow = textOutline(o, S.style.sw).ow;
     return o.stroke === 'none' && fl.base === 'none' && !fl.pat ? null : p;
   }
   if (key === 'stroke' && val === 'none') { if (!fillable(o)) return null; const fl = fillLayers(o); return fl.base !== 'none' || fl.pat ? { stroke: val } : null; }
+  // texto com preenchimento: o traço é o contorno das letras; escolher uma cor sem ter contorno o liga
+  if (key === 'stroke' && isTexty(o) && !(o.ow > 0)) { const fl = fillLayers(o); if (fl.base !== 'none' || fl.pat) return { stroke: val, ...textOutline(o, S.style.sw) }; }
   return { [key]: val };
+}
+
+// Espessura num texto = contorno das letras (`ow`, guardado em fração do tamanho da letra). Texto
+// no formato de sempre (letra inteira na cor do traço): o miolo passa a ser essa mesma cor, para
+// ele não ficar vazado.
+function textOutline(o, px) {
+  const p = { ow: Math.min(0.5, Math.max(0, Math.round((px / o.size) * 10000) / 10000)) };
+  if (textPaint(o).legacy) p.fill = o.stroke === 'none' ? '#1e1e1e' : o.stroke;
+  return p;
 }
 
 const FILL_KEYS = new Set(['fill', 'grad', 'fill2', 'gang', 'hatch', 'hcol', 'hgap']);
@@ -1580,7 +1827,7 @@ function setStyle(key, val, phase = 'set') {
     panels.style?.refresh();
     return;
   }
-  if (!styleTx) styleTx = beginTx([...S.sel], (o) => (isTexty(o) ? ['size', 'op'] : fillable(o) ? ['sw', 'op', 'hgap', 'gang'] : ['sw', 'op']));
+  if (!styleTx) styleTx = beginTx([...S.sel], (o) => (isTexty(o) ? ['ow', 'fill', 'op', 'hgap', 'gang'] : fillable(o) ? ['sw', 'op', 'hgap', 'gang'] : ['sw', 'op']));
   transient(ops);
   if (phase === 'end') endStyleDrag();
 }
@@ -2759,11 +3006,11 @@ function dropAction(tool, e) {
   if (tool === 'polygon' || tool === 'star') Object.assign(o, polyProps(tool));
   else if (isPointTool(tool)) Object.assign(o, { closed: false, nodes: DROP_SAMPLE[tool].slice() });
   const texty = type === 'text' || type === 'tex';
-  if (type === 'text') Object.assign(o, { size: textSize(S.style.sw), text: DROP_SAMPLE.text });
+  if (type === 'text') Object.assign(o, { size: S.text.size, text: DROP_SAMPLE.text, ...textStyleNew() });
   // a fórmula é desenhada pelo MathJax (demora um pouco): até lá, o fantasma mostra o código
   let ready = null;
   if (type === 'tex') {
-    Object.assign(o, { size: textSize(S.style.sw), tex: DROP_SAMPLE.tex });
+    Object.assign(o, { size: S.text.size, tex: DROP_SAMPLE.tex });
     ready = renderTex(DROP_SAMPLE.tex).then((r) => { if (r.mj) { o.mj = r.mj; if (action === me) update(lastEv); } return r; }).catch((err) => ({ error: err.message }));
   }
   const look = () => (type === 'tex' && !o.mj ? { ...o, type: 'text', text: DROP_SAMPLE.tex } : o);
@@ -3381,13 +3628,14 @@ svg.addEventListener('wheel', (e) => {
 let editing = null;
 
 // anchorBottom: em vez de crescer para baixo a partir de y, a caixa fica com a base presa nessa altura
-function openEditor({ x, y = 0, size, color = '#1e1e1e', value = '', single = false, width = null, mono = false, placeholder = '', anchorBottom = null, onInput = null, done }) {
+function openEditor({ x, y = 0, size, color = '#1e1e1e', value = '', single = false, width = null, mono = false, font = null, placeholder = '', anchorBottom = null, onInput = null, done }) {
   if (editing) closeEditor(true);
-  editing = { done, single, width, anchorBottom, onInput };
+  editing = { done, single, width, anchorBottom, onInput, font: font && { ...font } };
   Object.assign(editor.style, {
     display: 'block', left: x + 'px', top: y + 'px', fontSize: size + 'px',
     color: color === '#ffffff' ? '#888' : color,
-    fontFamily: mono ? 'ui-monospace, Menlo, Consolas, monospace' : '',
+    fontFamily: mono ? 'ui-monospace, Menlo, Consolas, monospace' : font ? FONT_FAMILIES[font.family] : '',
+    fontWeight: font?.bold ? 'bold' : '', fontStyle: font?.italic ? 'italic' : '',
     borderColor: '',
   });
   editor.placeholder = placeholder;
@@ -3414,7 +3662,7 @@ function closeEditor(commit) {
   editing = null;
   editor.style.display = 'none';
   editor.blur();
-  e.done(commit ? editor.value : null);
+  e.done(commit ? editor.value : null, e.font);
   queueOverlay();
 }
 
@@ -3424,26 +3672,43 @@ editor.addEventListener('keydown', (e) => {
   e.stopPropagation();
   if (e.key === 'Escape') closeEditor(false);
   else if (e.key === 'Enter' && (editing?.single || e.ctrlKey || e.metaKey)) { e.preventDefault(); closeEditor(true); }
+  else if (editing?.font && (e.ctrlKey || e.metaKey) && !e.altKey && /^[bi]$/i.test(e.key)) {
+    // negrito / itálico do texto inteiro enquanto se digita
+    e.preventDefault();
+    const key = e.key.toLowerCase() === 'b' ? 'bold' : 'italic';
+    editing.font[key] = !editing.font[key];
+    editor.style.fontWeight = editing.font.bold ? 'bold' : '';
+    editor.style.fontStyle = editing.font.italic ? 'italic' : '';
+    fitEditor();
+  }
 });
 
 function editText(o, at) {
-  const size = o ? o.size : textSize(S.style.sw);
+  const size = o ? o.size : S.text.size;
   const st = o || styleFor('text');
   const pos = toScreen(o || at);
   const node = o && nodes.get(o.id);
   if (node) node.setAttribute('visibility', 'hidden');
   openEditor({
     x: pos.x - 3, y: pos.y - size * S.view.k * 0.1, size: size * S.view.k, color: st.stroke, value: o ? o.text : '',
-    done(value) {
+    font: o ? textFont(o) : { family: S.text.font, bold: S.text.bold, italic: S.text.italic },
+    done(value, font) {
       if (node) node.removeAttribute('visibility');
       if (value === null) return;
       const text = value.replace(/\s+$/, '');
+      const f0 = o ? textFont(o) : null;
       if (o) {
         if (!S.doc.objects[o.id]) return;
+        const p = {};
+        if (text !== o.text) p.text = text;
+        if (font.bold !== f0.bold) p.bold = font.bold;
+        if (font.italic !== f0.italic) p.italic = font.italic;
         if (!text.trim()) { exec([{ k: 'del', id: o.id }]); select([]); }
-        else if (text !== o.text) exec([{ k: 'set', id: o.id, p: { text } }]);
+        else if (Object.keys(p).length) exec([{ k: 'set', id: o.id, p }]);
       } else if (text.trim()) {
-        const n = { id: uid(), type: 'text', ...newProps(), x: r2(at.x), y: r2(at.y), size, text, ...styleFor('text') };
+        const n = { id: uid(), type: 'text', ...newProps(), x: r2(at.x), y: r2(at.y), size, text, ...styleFor('text'), ...textStyleNew(), ...(font.bold ? { bold: true } : {}), ...(font.italic ? { italic: true } : {}) };
+        if (!font.bold) delete n.bold;
+        if (!font.italic) delete n.italic;
         if (addNew([n])) select([n.id], false);
       }
     },
@@ -3453,7 +3718,7 @@ function editText(o, at) {
 // Fórmula LaTeX: digita-se o código numa caixa acima; a fórmula aparece desenhada
 // embaixo, no lugar onde vai ficar, e é refeita a cada tecla.
 function editTex(o, at, initial) {
-  const size = o ? o.size : textSize(S.style.sw);
+  const size = o ? o.size : S.text.size;
   const st = o || styleFor('tex');
   const origin = o ? { x: o.x, y: o.y } : at;
   const node = o && nodes.get(o.id);
@@ -3938,13 +4203,14 @@ function restoreLayout() {
 //   def = { id, s: { stroke, sw | size, dash, op, fill, grad, fill2, gang, hatch, hgap, hcol, h1, h2, hs }, a: [aspectos] }
 
 const STYLE_ASPECTS = [
-  ['stroke', 'Stroke color'], ['sw', 'Thickness (text: size)'], ['dash', 'Line type'], ['op', 'Opacity'],
+  ['stroke', 'Stroke color'], ['sw', 'Thickness (text: letter outline)'], ['dash', 'Line type'], ['op', 'Opacity'],
   ['fill', 'Fill color'], ['grad', 'Gradient'], ['hatch', 'Pattern and its color'], ['heads', 'Arrowheads'],
+  ['font', 'Font, bold and italic'],
 ];
 const styleDefs = new Map(); // nome do botão ('style:<id>') -> def
 const saveStyles = () => store.set('styles', [...styleDefs.values()]);
 // os aspectos que um estilo tem como mudar (um traço não tem preenchimento; só a seta tem pontas)
-const styleHas = (s, k) => (k === 'fill' || k === 'grad' || k === 'hatch' ? 'fill' in s : k === 'heads' ? 'h1' in s : k === 'sw' ? 'sw' in s || 'size' in s : true);
+const styleHas = (s, k) => (k === 'fill' || k === 'grad' || k === 'hatch' ? 'fill' in s : k === 'heads' ? 'h1' in s : k === 'font' ? 'font' in s : k === 'sw' ? 'sw' in s || 'size' in s : true);
 
 let pickingStyle = false; // conta-gotas ligado: o próximo toque numa figura copia o estilo dela
 let styleMove = null; // botão de estilo esperando o toque na paleta para onde vai
@@ -3959,6 +4225,7 @@ function setPickStyle(on) {
 function captureStyle(o) {
   const s = { stroke: o.stroke, dash: o.dash || 'solid', op: o.op ?? 1 };
   if (isTexty(o)) s.size = o.size; else s.sw = o.sw;
+  if (isTexty(o)) s.sw = o.ow > 0 ? Math.round(o.ow * o.size * 100) / 100 : 0; // contorno das letras
   const a = ['stroke', 'sw', 'dash', 'op'];
   if (fillable(o)) {
     // o preenchimento em duas camadas (fundo e padrão), já no formato novo
@@ -3970,6 +4237,11 @@ function captureStyle(o) {
     const [h1, h2] = lineHeads(o);
     Object.assign(s, { h1, h2, hs: o.hs ?? 1 });
     a.push('heads');
+  }
+  if (o.type === 'text') {
+    const f = textFont(o);
+    Object.assign(s, { font: f.family, bold: f.bold, italic: f.italic });
+    a.push('font');
   }
   return { s, a };
 }
@@ -3995,11 +4267,18 @@ const visible = (o) => isTexty(o) || o.stroke !== 'none' || (fillable(o) && (() 
 function styleOnto(o, s, a) {
   const on = (k) => a.includes(k) && styleHas(s, k);
   const p = {};
-  if (on('stroke')) p.stroke = s.stroke;
+  if (on('stroke')) {
+    p.stroke = s.stroke;
+    // de um texto para outro, o contorno das letras vai junto com a cor do traço
+  }
   if (on('op')) p.op = s.op;
-  if (on('dash') && !isTexty(o)) p.dash = s.dash;
+  if (on('dash') && o.type !== 'tex') p.dash = s.dash;
   // espessura de traço vai para traços; tamanho de letra, para textos
-  if (on('sw')) { if (isTexty(o)) { if (s.size) p.size = s.size; } else if (s.sw) p.sw = s.sw; }
+  // espessura: traço nas formas, contorno das letras nos textos, tamanho nas fórmulas
+  if (on('sw')) {
+    if (isTexty(o)) { if ('sw' in s) Object.assign(p, s.sw > 0 ? textOutline({ ...o, ...p }, s.sw) : { ow: 0 }); }
+    else if (s.sw) p.sw = s.sw;
+  }
   if (fillable(o) && (on('fill') || on('grad') || on('hatch'))) {
     // formato antigo (hachura na cor do preenchimento, sem fundo): passa para o de duas camadas
     if (o.hatch && o.hatch !== 'solid' && !o.hcol) { p.hcol = o.fill; p.fill = 'none'; }
@@ -4013,6 +4292,7 @@ function styleOnto(o, s, a) {
     if (on('hatch')) { p.hatch = s.hatch; if (s.hatch !== 'solid') Object.assign(p, { hgap: s.hgap, hcol: s.hcol }); }
   }
   if (o.type === 'line' && on('heads')) Object.assign(p, { h1: s.h1, h2: s.h2, hs: s.hs });
+  if (o.type === 'text' && on('font')) Object.assign(p, { font: s.font, bold: !!s.bold, italic: !!s.italic });
   // não deixa o objeto ficar invisível (sem traço, sem fundo e sem padrão): aí o traço fica como estava
   if (!visible({ ...o, ...p })) { delete p.stroke; if (!visible({ ...o, ...p })) return null; }
   for (const k of Object.keys(p)) if (current(o, k) === p[k]) delete p[k];
@@ -4067,7 +4347,7 @@ function stylePreview(parent, d, key) {
     }
     el('rect', { ...box, ...line }, art);
   } else if (s.size) {
-    el('text', { x: 25, y: 32, 'text-anchor': 'middle', 'font-size': 19, 'font-weight': 'bold', 'font-family': 'Helvetica, Arial, sans-serif', fill: stroke === 'none' ? '#1e1e1e' : stroke }, art).textContent = 'Aa';
+    el('text', { x: 25, y: 32, 'text-anchor': 'middle', 'font-size': 19, 'font-weight': on('font') ? (s.bold ? 'bold' : 'normal') : 'bold', 'font-style': on('font') && s.italic ? 'italic' : 'normal', 'font-family': FONT_FAMILIES[on('font') ? s.font : 'sans'] || FONT_FAMILIES.sans, fill: stroke === 'none' ? '#1e1e1e' : stroke }, art).textContent = 'Aa';
   } else {
     el('path', { d: 'M13 37 L37 13', ...line }, art);
     const solid = { ...line, 'stroke-dasharray': null, 'stroke-width': Math.min(w, 3) };
@@ -4241,7 +4521,7 @@ function styleValue(s, k) {
   const pct = (v) => `${Math.round(v * 100)}%`;
   switch (k) {
     case 'stroke': return { text: colorName(s.stroke), colors: [s.stroke] };
-    case 'sw': return { text: s.size ? `Text ${Math.round(s.size)} px` : `${s.sw} px` };
+    case 'sw': return { text: s.size ? (s.sw > 0 ? `Letter outline ${s.sw} px` : 'No letter outline') : `${s.sw} px` };
     case 'dash': return { text: nameOf(LINE_BUTTONS, s.dash), dash: s.dash };
     case 'op': return { text: pct(s.op) };
     case 'fill': return { text: colorName(s.fill), colors: [s.fill] };
@@ -4641,12 +4921,65 @@ function buildStarPanel(body, width) {
   return convertButton(body, width, y - 6) - 6;
 }
 
+// texto: três famílias (cada botão escreve "Aa" na própria letra) e os botões de negrito e itálico
+function buildTextPanel(body, width) {
+  const pad = 8, inner = width - 2 * pad, T = S.text, H = 40;
+  let y = 16;
+  const tile = (x, w, on, tip, txt, attrs, tap) => {
+    const g = el('g', { transform: `translate(${x} ${y})` }, body);
+    el('title', null, g).textContent = tip;
+    el('rect', { width: w, height: H, rx: 7, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
+    el('text', { x: w / 2, y: 27, 'font-size': 20, 'text-anchor': 'middle', fill: '#1b1b1b', 'pointer-events': 'none', ...attrs }, g).textContent = txt;
+    ui(g, { tap });
+  };
+  label(body, pad, y, 'Font');
+  y += 7;
+  // uma peça por família, três por linha: "Aa" na própria letra e o nome embaixo
+  const fams = Object.keys(FONTS), fw = (inner - 12) / 3;
+  const SAMPLE = { symbol: 'Ab', dingbats: '4n' }; // na Symbol, "Ab" é Αβ; na Dingbats, "4n" é ✔■
+  const SHORT = { sans: 'Helvetica', serif: 'Times', mono: 'Courier', schoolbook: 'Schoolbook', avantgarde: 'Avant Garde', chancery: 'Chancery', lmodern: 'Latin Mod.', dingbats: 'Dingbats' };
+  fams.forEach((f, i) => {
+    if (i && i % 3 === 0) y += H + 6;
+    tile(pad + (i % 3) * (fw + 6), fw, T.font === f, FONTS[f].name + (FONTS[f].sym ? ' (symbols: each letter is a symbol)' : ''), SAMPLE[f] || 'Aa', { 'font-family': FONT_FAMILIES[f], 'font-size': 17, y: 21 }, () => setTextStyle('font', f));
+    el('text', { x: pad + (i % 3) * (fw + 6) + fw / 2, y: y + 35, 'font-size': 9.5, 'text-anchor': 'middle', fill: '#52606d', 'pointer-events': 'none' }, body).textContent = SHORT[f] || FONTS[f].name;
+  });
+  y += H + 20;
+  label(body, pad, y, 'Style');
+  y += 7;
+  // família de uma face só (Zapf Chancery, Symbol, Zapf Dingbats): sem negrito nem itálico
+  const one = (FONTS[T.font] || FONTS.sans).faces === 1;
+  const sw = (inner - 6) / 2, fam = FONT_FAMILIES[T.font] || FONT_FAMILIES.sans, dim = one ? { opacity: 0.35 } : {};
+  const why = one ? ` — ${(FONTS[T.font] || FONTS.sans).name} has a single style` : '';
+  tile(pad, sw, !one && T.bold, 'Bold (Ctrl+B while typing)' + why, 'Bold', { 'font-family': one ? FONT_FAMILIES.sans : fam, 'font-weight': 'bold', ...dim }, () => !one && setTextStyle('bold', !T.bold));
+  tile(pad + sw + 6, sw, !one && T.italic, 'Italic (Ctrl+I while typing)' + why, 'Italic', { 'font-family': one ? FONT_FAMILIES.sans : fam, 'font-style': 'italic', ...dim }, () => !one && setTextStyle('italic', !T.italic));
+  y += H + 14;
+  if (selected().some((o) => o.type === 'text')) y = convertTextButtons(body, pad, inner, y, 'text');
+  return y - 6;
+}
+
+// texto/fórmula -> formas: tudo numa forma só, ou uma por letra/símbolo (agrupadas)
+function convertTextButtons(body, pad, inner, y, what) {
+  y += 6;
+  label(body, pad, y, 'Convert to shapes');
+  const bw = (inner - 6) / 2, why = `with the same fill, gradient, pattern and outline. The ${what} can no longer be edited as ${what}.`;
+  textButton(body, pad, y + 6, bw, 'One shape', () => textToShapes(false), `Turn the whole ${what} into a single shape ${why}`);
+  textButton(body, pad + bw + 6, y + 6, bw, what === 'text' ? 'Each letter' : 'Each symbol', () => textToShapes(true), `Turn each ${what === 'text' ? 'letter' : 'symbol'} into its own shape, all in one group, ${why}`);
+  return y + 52;
+}
+
+// fórmula selecionada: os botões de converter em formas
+function buildTexPanel(body, width) {
+  return convertTextButtons(body, 8, width - 16, 10, 'formula') - 6;
+}
+
 function buildInfoPanel(body, width) {
   const kindNow = infoKind();
   if (kindNow === 'star') return buildStarPanel(body, width);
   if (kindNow === 'poly') return buildPolyPanel(body, width);
   if (kindNow === 'shape') { label(body, 8, 16, 'Shape'); return convertButton(body, width, 23) - 6; }
   if (kindNow === 'rect') return buildRectPanel(body, width);
+  if (kindNow === 'text') return buildTextPanel(body, width);
+  if (kindNow === 'tex') return buildTexPanel(body, width);
   if (kindNow && kindNow !== 'arrow') return buildPointsPanel(body, width, kindNow);
   const pad = 8, inner = width - 2 * pad, A = S.arrow, SZ = 36;
   let y = 16;
@@ -4771,9 +5104,40 @@ function buildStylePanel(body, width) {
   const pad = 8, inner = width - 2 * pad, st = S.style;
   let y = 18, sec;
 
-  // traço: a cor
-  sec = styleSection(body, y, width, 'stroke', 'Stroke', { colors: [st.stroke], text: colorName(st.stroke) });
-  y = sec.open ? swatchRow(body, sec.y, 'stroke', pad) + 16 : sec.y + 10;
+  // traço: a cor e a espessura (num texto, a do contorno das letras)
+  const strokeSum = () => `${colorName(S.style.stroke)} · ${S.style.sw} px`;
+  sec = styleSection(body, y, width, 'stroke', 'Stroke', { colors: [st.stroke], text: strokeSum() });
+  const strokeText = sec.text;
+  if (sec.open) {
+    y = swatchRow(body, sec.y, 'stroke', pad) + 16;
+    // espessura, com amostra do traço ao lado do nome
+    const swLabel = label(body, pad, y, `Thickness ${st.sw} px`);
+    const sample = el('line', { x1: pad + 110, x2: width - pad - 6, 'stroke-linecap': 'round', 'pointer-events': 'none' }, body);
+    const showSw = () => {
+      const s = S.style;
+      swLabel.textContent = `Thickness ${s.sw} px`;
+      strokeText.textContent = strokeSum();
+      setAttrs(sample, {
+        y1: y - 4, y2: y - 4, stroke: s.stroke === 'none' || s.stroke === '#1e1e1e' ? 'var(--panel-text)' : s.stroke, 'stroke-opacity': s.stroke === 'none' ? 0.25 : 1,
+        // amostra: com linha interrompida a espessura é limitada, para o desenho dela caber
+        'stroke-width': Math.min(s.sw, s.dash === 'solid' ? 10 : 4),
+        'stroke-dasharray': s.dash === 'solid' ? null : dashArray({ dash: s.dash, sw: Math.min(s.sw, 4) }),
+      });
+    };
+    showSw();
+    const s1 = slider({
+      w: inner,
+      set: (t, phase) => {
+        if (t === null) return endStyleDrag();
+        setStyle('sw', swFromT(t), phase);
+        showSw();
+      },
+    });
+    s1.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
+    s1.render(tFromSw(st.sw));
+    body.appendChild(s1.g);
+    y += 52;
+  } else y = sec.y + 10;
 
   // preenchimento: o fundo (cor lisa ou degradê) e o padrão por cima, com uma grade de cores só;
   // as abas escolhem qual cor ela muda (fundo ou começo do degradê, fim do degradê, padrão)
@@ -4814,36 +5178,6 @@ function buildStylePanel(body, width) {
       y += 54;
     }
     y += 2;
-  } else y = sec.y + 10;
-
-  // espessura, com amostra do traço (a amostra fica no título, aberto ou recolhido)
-  sec = styleSection(body, y, width, 'sw', 'Thickness', { text: `${st.sw} px` });
-  const sample = el('line', { x1: pad + 76, x2: width - pad - 46, 'stroke-linecap': 'round', 'pointer-events': 'none' }, sec.g);
-  const swText = sec.text;
-  const showSw = () => {
-    const s = S.style;
-    swText.textContent = `${s.sw} px`;
-    setAttrs(sample, {
-      y1: -4, y2: -4, stroke: s.stroke === 'none' || s.stroke === '#1e1e1e' ? 'var(--panel-text)' : s.stroke, 'stroke-opacity': s.stroke === 'none' ? 0.25 : 1,
-      // amostra: com linha interrompida a espessura é limitada, para o desenho dela caber
-      'stroke-width': Math.min(s.sw, s.dash === 'solid' ? 10 : 4),
-      'stroke-dasharray': s.dash === 'solid' ? null : dashArray({ dash: s.dash, sw: Math.min(s.sw, 4) }),
-    });
-  };
-  showSw();
-  if (sec.open) {
-    const s1 = slider({
-      w: inner,
-      set: (t, phase) => {
-        if (t === null) return endStyleDrag();
-        setStyle('sw', swFromT(t), phase);
-        showSw();
-      },
-    });
-    s1.g.setAttribute('transform', `translate(${pad} ${sec.y})`);
-    s1.render(tFromSw(st.sw));
-    body.appendChild(s1.g);
-    y = sec.y + 50;
   } else y = sec.y + 10;
 
   // tipos de linha, no mesmo formato dos tipos de preenchimento
@@ -5557,16 +5891,19 @@ function saveFile(parts, type, ext, note = '') {
   toast(`${a.download} downloaded${note}`);
 }
 
-function exportSVG() { saveFile([toSVG(exportDoc())], 'image/svg+xml', 'svg'); }
-function exportPDF() { saveFile([toPDF(exportDoc(), { title: room })], 'application/pdf', 'pdf'); }
-function exportEPS() { saveFile([toEPS(exportDoc(), { title: room })], 'application/postscript', 'eps'); }
+async function exportSVG() { await fontsReady(); const doc = exportDoc(); saveFile([toSVG(doc, { fontCSS: await embeddedFontCSS(doc) })], 'image/svg+xml', 'svg'); }
+async function exportPDF() { await fontsReady(); const doc = exportDoc(); saveFile([toPDF(doc, { title: room, fonts: await loadFonts(fontFiles(doc, '.otf')) })], 'application/pdf', 'pdf'); }
+async function exportEPS() { await fontsReady(); const doc = exportDoc(); saveFile([toEPS(doc, { title: room, fonts: await loadFonts(fontFiles(doc, '.pfa')) })], 'application/postscript', 'eps'); }
 // TikZ: só a figura, para dar \input num documento; LaTeX: um .tex completo, que compila sozinho
-function exportTikZ(standalone) { saveFile([toTikZ(exportDoc(), { title: room, standalone })], 'text/plain', standalone ? 'tex' : 'tikz'); }
+async function exportTikZ(standalone) { await fontsReady(); saveFile([toTikZ(exportDoc(), { title: room, standalone })], 'text/plain', standalone ? 'tex' : 'tikz'); }
 // LaTeX + PSfrag: um .zip com o EPS (textos e fórmulas trocados por etiquetas) e o .tex que
 // as substitui com \psfrag; os dois com o mesmo nome, simples, para o \includegraphics achar
-function exportPSfrag() {
+async function exportPSfrag() {
+  await fontsReady();
   const name = (room + (focus ? '-object' : '')).replace(/[^A-Za-z0-9_-]/g, '_') || 'drawing';
-  const { eps, tex } = toPSfrag(exportDoc(), { title: room, name });
+  const doc = exportDoc();
+  // fontes: só para os textos com degradê, padrão ou contorno, que continuam desenhados no EPS
+  const { eps, tex } = toPSfrag(doc, { title: room, name, fonts: await loadFonts(fontFiles(doc, '.pfa')) });
   saveFile([zipStore([{ name: `${name}.tex`, data: tex }, { name: `${name}.eps`, data: eps }])], 'application/zip', 'zip', ` (${name}.tex + ${name}.eps, compile with latex + dvips)`);
 }
 
@@ -5574,14 +5911,15 @@ function exportPSfrag() {
 // já vem no SVG), transparente se o fundo escolhido for transparente, ou branco, como o papel
 // do editor, se nada foi escolhido. JPG não tem transparência: fica branco. A opção "fundo
 // transparente" do menu tira qualquer fundo.
-function exportImage(kind, scale, transparent = false) {
+async function exportImage(kind, scale, transparent = false) {
+  await fontsReady();
   let doc = exportDoc();
   if (transparent) doc = { ...doc, bg: 'none' };
   else if (docBg(doc) === 'none') transparent = true;
   const box = drawingBox(doc);
   // as telas de pintura dos navegadores têm limite de tamanho (o do iPad é o mais apertado)
   const k = Math.min(scale, 8192 / box.w, 8192 / box.h, Math.sqrt(16e6 / (box.w * box.h)));
-  const url = URL.createObjectURL(new Blob([toSVG(doc)], { type: 'image/svg+xml' }));
+  const url = URL.createObjectURL(new Blob([toSVG(doc, { fontCSS: await embeddedFontCSS(doc) })], { type: 'image/svg+xml' }));
   const img = new Image();
   const fail = () => { URL.revokeObjectURL(url); toast('Could not create the image'); };
   img.onload = () => {
