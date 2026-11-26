@@ -20,7 +20,7 @@
 //
 // Usado pelo servidor (/api/room/<nome>.pdf, .eps, .tikz e .tex) e pelo navegador (botão de baixar).
 
-import { drawingBox, sortedObjects, spec } from './shared.js';
+import { docBg, drawingBox, fillLayers, sortedObjects, spec } from './shared.js';
 
 const PT = 0.75;
 
@@ -200,7 +200,17 @@ function shapeSegs(tag, a) {
     case 'path': return parsePath(String(a.d || ''));
     case 'rect': {
       const x = N('x'), y = N('y'), w = N('width'), h = N('height');
-      return w > 0 && h > 0 ? [['M', x, y], ['L', x + w, y], ['L', x + w, y + h], ['L', x, y + h], ['Z']] : [];
+      if (!(w > 0 && h > 0)) return [];
+      // cantos arredondados (rx/ry): cada canto é um quarto de elipse em curva de Bézier
+      const rx = Math.min(N('rx') || N('ry'), w / 2), ry = Math.min(N('ry') || N('rx'), h / 2);
+      if (!(rx > 0 && ry > 0)) return [['M', x, y], ['L', x + w, y], ['L', x + w, y + h], ['L', x, y + h], ['Z']];
+      const kx = rx * KAPPA, ky = ry * KAPPA, X = x + w, Y = y + h;
+      return [
+        ['M', x + rx, y], ['L', X - rx, y], ['C', X - rx + kx, y, X, y + ry - ky, X, y + ry],
+        ['L', X, Y - ry], ['C', X, Y - ry + ky, X - rx + kx, Y, X - rx, Y],
+        ['L', x + rx, Y], ['C', x + rx - kx, Y, x, Y - ry + ky, x, Y - ry],
+        ['L', x, y + ry], ['C', x, y + ry - ky, x + rx - kx, y, x + rx, y], ['Z'],
+      ];
     }
     case 'ellipse': return N('rx') > 0 && N('ry') > 0 ? ellipseSegs(N('cx'), N('cy'), N('rx'), N('ry')) : [];
     case 'circle': return N('r') > 0 ? ellipseSegs(N('cx'), N('cy'), N('r'), N('r')) : [];
@@ -218,7 +228,8 @@ function shapeSegs(tag, a) {
 
 // ----------------------------------------------------------------------- cena
 // nós:  { t: 'q', m, clip?, kids }          salva o estado, aplica a matriz (e o recorte), desenha, restaura
-//       { t: 'path', segs, fill, stroke, sw, dash, cap, join }     fill: null | [r,g,b] | { pat }
+//       { t: 'path', segs, fill, stroke, sw, dash, cap, join }     fill: null | [r,g,b] | { pat } | { grad }
+//         grad: { kind: 'linear' | 'radial', c1, c2 ([r,g,b]), x1, y1, x2, y2 | m }  (no espaço do objeto)
 //       { t: 'text', x, y, size, str, fill, font }
 //       { t: 'alpha', op, kids }            um objeto com opacidade (o conjunto fica translúcido)
 
@@ -226,10 +237,12 @@ function shapeSegs(tag, a) {
 const SVG_DEFAULT = { fill: [0, 0, 0], stroke: null, sw: 1, dash: null, cap: 0, join: 0 };
 const CAPS = { butt: 0, round: 1, square: 2 }, JOINS = { miter: 0, round: 1, bevel: 2 };
 
-function styleOf(a, inh, pattern) {
+// paints: o que um fill="url(#id)" quer dizer (padrão ou degradê do próprio objeto)
+function styleOf(a, inh, paints) {
   const s = { ...inh };
   if (a.fill !== undefined) {
-    if (pattern && typeof a.fill === 'string' && a.fill.startsWith('url(')) s.fill = { pat: pattern };
+    const u = typeof a.fill === 'string' && /^url\(#(.+)\)$/.exec(a.fill);
+    if (u) { if (paints && paints[u[1]]) s.fill = paints[u[1]]; }
     else { const c = parseColor(a.fill); if (c !== undefined) s.fill = c; }
   }
   if (a.stroke !== undefined) { const c = parseColor(a.stroke); if (c !== undefined) s.stroke = c; }
@@ -289,12 +302,16 @@ function treeNode([tag, a, kids], inh) {
 function objectNode(o) {
   const s = spec(o);
   const kids = [];
-  let pattern = null;
+  const paints = {};
   for (const e of s.els) {
     if (e.tag === 'pattern') {
-      const g = +e.a.width;
+      const g = +e.a.width, fl = fillLayers(o);
       // (kind e color servem ao TikZ, que redesenha a hachura linha por linha)
-      pattern = { g, m: parseTransform(e.a.patternTransform), kids: e.tree.flatMap((k) => treeNode(k, SVG_DEFAULT)), kind: o.hatch, color: parseColor(o.fill) || [0, 0, 0] };
+      paints[e.a.id] = { pat: { g, m: parseTransform(e.a.patternTransform), kids: e.tree.flatMap((k) => treeNode(k, SVG_DEFAULT)), kind: fl.pat, color: parseColor(fl.pcol) || [0, 0, 0] } };
+      continue;
+    }
+    if (e.grad) {
+      paints[e.a.id] = { grad: { ...e.grad, c1: parseColor(e.grad.c1) || [0, 0, 0], c2: parseColor(e.grad.c2) || [0, 0, 0] } };
       continue;
     }
     if (e.lines) {
@@ -303,7 +320,7 @@ function objectNode(o) {
       continue;
     }
     if (e.tree) { kids.push(...treeNode([e.tag, e.a, e.tree], SVG_DEFAULT)); continue; }
-    const p = pathNode(e.tag, e.a, styleOf(e.a, SVG_DEFAULT, pattern));
+    const p = pathNode(e.tag, e.a, styleOf(e.a, SVG_DEFAULT, paints));
     if (p) kids.push(p);
   }
   if (!kids.length) return null;
@@ -319,12 +336,29 @@ function objectNode(o) {
 // o desenho inteiro: a caixa (a mesma do SVG) e os objetos na ordem em que são pintados
 function scene(doc, margin) {
   const box = drawingBox(doc, margin), by = sortedObjects(doc), nodes = [];
+  // fundo escolhido (doc.bg): um retângulo do tamanho da página, pintado antes de tudo.
+  // Transparente ou sem escolha: nada atrás, como sempre foi.
+  const bg = parseColor(docBg(doc)) || null;
+  if (bg) {
+    const { x, y, w, h } = box;
+    nodes.push({ t: 'path', segs: [['M', x, y], ['L', x + w, y], ['L', x + w, y + h], ['L', x, y + h], ['Z']], fill: bg, stroke: null });
+  }
   for (const l of doc.layers) {
     if (!l.visible) continue;
     for (const o of by.get(l.id)) { const n = objectNode(o); if (n) nodes.push(n); }
   }
-  return { box, nodes };
+  return { box, nodes, bg };
 }
+
+// Degradê no PDF/EPS: o dicionário do sombreamento (axial ou radial, cores nas pontas, sem
+// cortar antes ou depois) e a matriz que leva o espaço dele para o de quem pinta.
+// mix: ajuste das cores (o EPS mistura com branco para imitar a opacidade).
+function shading(g, f, mix = (c) => c) {
+  const fn = `<< /FunctionType 2 /Domain [0 1] /C0 [${mix(g.c1).map(f).join(' ')}] /C1 [${mix(g.c2).map(f).join(' ')}] /N 1 >>`;
+  const coords = g.kind === 'radial' ? '0 0 0 0 0 1' : [g.x1, g.y1, g.x2, g.y2].map(f).join(' ');
+  return `<< /ShadingType ${g.kind === 'radial' ? 3 : 2} /ColorSpace /DeviceRGB /Coords [${coords}] /Function ${fn} /Extend [true true] >>`;
+}
+const gradMatrix = (ctm, g) => (g.kind === 'radial' ? mul(ctm, g.m) : ctm);
 
 // números sem notação científica e sem casas à toa
 const f = (v) => String(+(+v).toFixed(3));
@@ -394,6 +428,11 @@ export function toPDF(doc, { margin = 20, title = 'drawing' } = {}) {
           const id = add(stream(`/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /Matrix [${mat(mul(base, mul(ctm, p.m)))}] /Resources << >>`, draw(p.kids, IDENT)));
           pats.push(id);
           s += `/Pattern cs /P${id} scn\n`;
+        } else if (n.fill && n.fill.grad) {
+          // degradê: um padrão de sombreamento (axial ou radial), preso ao espaço do objeto
+          const id = add(`<< /PatternType 2 /Shading ${shading(n.fill.grad, f)} /Matrix [${mat(mul(base, gradMatrix(ctm, n.fill.grad)))}] >>`);
+          pats.push(id);
+          s += `/Pattern cs /P${id} scn\n`;
         } else if (n.fill) s += `${n.fill.map(f).join(' ')} rg\n`;
         if (n.stroke) s += `${n.stroke.map(f).join(' ')} RG ${f(n.sw)} w ${n.cap} J ${n.join} j [${n.dash ? n.dash.map(f).join(' ') : ''}] 0 d\n`;
         s += pdfPath(n.segs) + (n.fill && n.stroke ? 'B\n' : n.fill ? 'f\n' : 'S\n');
@@ -441,11 +480,14 @@ export function toPDF(doc, { margin = 20, title = 'drawing' } = {}) {
 // ------------------------------------------------------------------------ EPS
 
 export function toEPS(doc, { margin = 20, title = 'drawing' } = {}) {
-  const { box, nodes } = scene(doc, margin);
+  const { box, nodes, bg } = scene(doc, margin);
   const W = box.w * PT, H = box.h * PT;
   const base = [PT, 0, 0, -PT, -box.x * PT, (box.y + box.h) * PT];
-  // PostScript não tem transparência: a cor é misturada com branco na medida da opacidade
-  const rgb = (c, op) => c.map((v) => f(1 - op + op * v)).join(' ');
+  // PostScript não tem transparência: a cor é misturada com o fundo (branco, se não houver
+  // cor de fundo) na medida da opacidade
+  const paper = bg || [1, 1, 1];
+  const mix = (c, op) => c.map((v, i) => paper[i] * (1 - op) + op * v);
+  const rgb = (c, op) => mix(c, op).map(f).join(' ');
   const path = (segs) => {
     let s = 'n\n';
     for (const g of segs) {
@@ -472,6 +514,10 @@ export function toEPS(doc, { margin = 20, title = 'drawing' } = {}) {
           const p = n.fill.pat;
           // o padrão fica preso ao espaço do objeto no momento em que é criado (gira junto)
           fill = `<< /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /PaintProc { pop\n${draw(p.kids, op)}} >> [${mat(p.m)}] makepattern setpattern fill\n`;
+        } else if (n.fill && n.fill.grad) {
+          // degradê: recorta na forma e pinta o sombreamento (PostScript nível 3)
+          const g = n.fill.grad;
+          fill = `gsave clip [${mat(gradMatrix(IDENT, g))}] concat ${shading(g, f, (c) => mix(c, op))} shfill grestore\n`;
         } else if (n.fill) fill = `${rgb(n.fill, op)} rg fill\n`;
         const stroke = n.stroke ? `${rgb(n.stroke, op)} rg ${f(n.sw)} w ${n.cap} J ${n.join} j [${n.dash ? n.dash.map(f).join(' ') : ''}] 0 d stroke\n` : '';
         s += fill && stroke ? `gsave\n${fill}grestore\n${stroke}` : fill || stroke;
@@ -489,7 +535,7 @@ export function toEPS(doc, { margin = 20, title = 'drawing' } = {}) {
     `%%HiResBoundingBox: 0 0 ${f(W)} ${f(H)}`,
     `%%Title: ${safe}`,
     '%%Creator: Mexendo',
-    '%%LanguageLevel: 2',
+    '%%LanguageLevel: 3', // nível 3 por causa dos degradês (shfill)
     '%%DocumentNeededResources: font Helvetica Times-Roman',
     '%%EndComments',
     '%%BeginProlog',
@@ -608,6 +654,18 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
             s += `${pad}\\end{scope}\n`;
           }
           if (n.stroke) s += `${pad}\\path[${strokeOpts(n, k).join(', ')}] ${d};\n`;
+        } else if (n.fill && n.fill.grad) {
+          // degradê: o sombreamento do TikZ, que se ajusta à caixa da forma. Linear: mesmo ângulo,
+          // mas o começo e o fim são as bordas da caixa; radial: circular (aproximação)
+          const g = n.fill.grad, o = [];
+          if (g.kind === 'radial') o.push(`inner color=${texColor(g.c1)}`, `outer color=${texColor(g.c2)}`);
+          else {
+            const v = [g.x2 - g.x1, g.y2 - g.y1], dx = ctm[0] * v[0] + ctm[2] * v[1], dy = ctm[1] * v[0] + ctm[3] * v[1];
+            const ang = (Math.atan2(dy, dx) * 180) / Math.PI; // na tela (y para baixo)
+            o.push(`bottom color=${texColor(g.c1)}`, `top color=${texColor(g.c2)}`, `shading angle=${n2(-ang - 90)}`);
+          }
+          if (n.stroke) o.push(...strokeOpts(n, k));
+          s += `${pad}\\path[${o.join(', ')}] ${d};\n`;
         } else {
           const o = n.fill ? [`fill=${texColor(n.fill)}`] : [];
           if (n.stroke) o.push(...strokeOpts(n, k));

@@ -98,6 +98,10 @@ export const HEADS = ['none', 'open', 'tri', 'dot', 'diamond', 'bar'];
 
 export const HATCHES = ['solid', 'diag1', 'diag2', 'horiz', 'vert', 'cross', 'grid', 'dots', 'checker', 'zig'];
 
+// Preenchimento em degradê: 'none' = cor lisa, 'linear' (na direção `gang`), 'radial' (do centro para a borda)
+export const GRADS = ['none', 'linear', 'radial'];
+
+export const BOPS = ['unite', 'subtract', 'intersect', 'exclude'];
 const COMMON = {
   layer: isId,
   // Grupo: objetos com o mesmo `group` andam juntos ('' = sem grupo). O grupo não tem
@@ -107,9 +111,25 @@ const COMMON = {
   // a moldura continua inclinada, como a de um objeto girado. Só a direção importa; o
   // tamanho e o centro saem dos membros.
   grot: num(-360, 360),
-  // tipo de preenchimento (a cor é `fill`) e espaçamento das linhas da hachura
+  // Cadeado de escala (o da moldura): true = as alças só ampliam por igual (x e y juntos). Num grupo, vai
+  // repetido em cada membro, como o `grot`.
+  slock: bool,
+  // Forma combinada "viva" (unir/cruzar/subtrair sem perder as formas usadas): cada forma usada
+  // continua no desenho, escondida, com `cmp` = id do resultado e `bop` = o que ela faz com as
+  // de baixo dela (a de baixo de todas é a base). `boff` = fica fora da conta por enquanto.
+  // O resultado é uma curva com `live: true`, refeita sempre que uma das formas muda.
+  cmp: (v) => v === '' || isId(v),
+  bop: (v) => BOPS.includes(v),
+  boff: bool,
+  // Preenchimento em duas camadas: o fundo (`fill`: cor lisa ou, com `grad`, degradê de `fill`
+  // para `fill2` no ângulo `gang`) e, por cima, um padrão (`hatch`, com linhas a cada `hgap` px)
+  // na cor `hcol`. `hcol` = '' é o formato antigo: o padrão usa a cor `fill` e não há fundo.
   hatch: (v) => HATCHES.includes(v),
   hgap: num(2, 200),
+  hcol: (v) => v === '' || paint(v),
+  grad: (v) => GRADS.includes(v),
+  fill2: paint,
+  gang: num(-360, 360),
   z: num(-1e12, 1e12),
   stroke: paint,
   fill: paint,
@@ -119,7 +139,8 @@ const COMMON = {
 };
 const BOX = { x: num(), y: num(), w: num(0), h: num(0), rot: num(-360, 360) };
 const PROPS = {
-  rect: { ...COMMON, ...BOX },
+  // rr: raio dos cantos arredondados (0 = cantos vivos). Fica limitado a meia largura/altura.
+  rect: { ...COMMON, ...BOX, rr: num(0, 1e5) },
   ellipse: { ...COMMON, ...BOX },
   path: { ...COMMON, ...BOX, pts: (v) => isPts(v) },
   // Curva de Bézier: `nodes` tem 6 números por nó — âncora (x, y), alça de entrada, alça de
@@ -128,6 +149,17 @@ const PROPS = {
     ...COMMON, ...BOX,
     nodes: (v) => isPts(v, 12000) && v.length >= 12 && v.length % 6 === 0,
     closed: bool,
+    // Vários contornos numa curva só (o resultado de unir, subtrair ou cruzar formas, que pode
+    // ter furos e pedaços soltos): quantos nós vai cada contorno, em ordem. Sem `parts` = um
+    // contorno só. Um furo é o contorno que corre no sentido contrário ao de fora.
+    parts: (v) => Array.isArray(v) && v.length >= 1 && v.length <= 2000 && v.every((n) => Number.isInteger(n) && n >= 1),
+    live: bool,
+    // Polígono regular: número de lados (0 = curva comum). Os nós são os cantos; mudar o número
+    // de lados refaz os nós. "Converter em forma" põe 0, e aí os pontos se editam como em qualquer curva.
+    sides: (v) => Number.isInteger(v) && (v === 0 || (v >= 3 && v <= 100)),
+    // Estrela: com `sides` = número de pontas, `star` = raio de dentro ÷ raio de fora (0 = polígono).
+    // Os nós alternam ponta e vão, começando por uma ponta.
+    star: (v) => v === 0 || (typeof v === 'number' && v >= 0.05 && v <= 0.99),
   },
   // Linha / seta. h1 e h2: ponta no começo e no fim. bend: curvatura (flecha do arco ÷ corda;
   // 0 = reta, acima de 0,5 o arco passa de meia volta). thick: largura do corpo de uma seta
@@ -229,6 +261,26 @@ export function newDoc() {
   return { v: 1, layers: [{ id: 'base', name: 'Level', visible: true, locked: false }], objects: {} };
 }
 
+// Propriedades do desenho inteiro (op 'dset'). bg = cor de fundo: '#rrggbb' ou 'none'
+// (transparente). Sem bg é o desenho de antes da opção: papel branco na tela, nada atrás
+// no SVG/PDF/EPS/TikZ e branco no PNG/JPG.
+// '' numa op tira a propriedade (volta ao padrão de antes: serve para desfazer).
+const isBg = (v) => v === 'none' || (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v));
+const DOC_PROPS = { bg: (v) => v === '' || isBg(v) };
+export const docBg = (doc) => (doc && isBg(doc.bg) ? doc.bg : '');
+
+function cleanDocPatch(p) {
+  if (!p || typeof p !== 'object') return null;
+  const out = {};
+  let n = 0;
+  for (const k in p) {
+    if (!Object.hasOwn(DOC_PROPS, k) || !DOC_PROPS[k](p[k])) return null;
+    out[k] = p[k];
+    n++;
+  }
+  return n ? out : null;
+}
+
 // Confere um documento lido do disco (ou recebido); devolve um documento válido.
 export function cleanDoc(raw) {
   const doc = newDoc();
@@ -240,6 +292,7 @@ export function cleanDoc(raw) {
     if (c && !seen.has(c.id)) { seen.add(c.id); layers.push(c); }
   }
   if (layers.length) doc.layers = layers; else seen.add('base');
+  if (isBg(raw.bg)) doc.bg = raw.bg;
   if (raw.objects && typeof raw.objects === 'object') {
     let n = 0;
     for (const id in raw.objects) {
@@ -307,6 +360,12 @@ export function applyOp(doc, op) {
       for (const id in doc.objects) if (doc.objects[id].layer === op.id) delete doc.objects[id];
       return 'ok';
     }
+    case 'dset': {
+      const p = cleanDocPatch(op.p);
+      if (!p) return 'bad';
+      for (const k in p) if (p[k] === '') delete doc[k]; else doc[k] = p[k];
+      return 'ok';
+    }
     case 'lmove': {
       const i = layerIndex(doc, op.id);
       if (i < 0) return 'gone';
@@ -345,13 +404,30 @@ export function ptsBox(pts) {
 // ---- curvas de Bézier
 
 // os trechos da curva: cada um é [p0x,p0y, c1x,c1y, c2x,c2y, p1x,p1y]
-export function bezierSegments(n, closed) {
-  const count = n.length / 6, out = [];
-  for (let i = 0; i + 1 < count + (closed ? 1 : 0); i++) {
-    const a = 6 * i, b = 6 * ((i + 1) % count);
-    out.push([n[a], n[a + 1], n[a + 4], n[a + 5], n[b + 2], n[b + 3], n[b], n[b + 1]]);
+// Os contornos de uma curva: [{ s: primeiro nó, c: quantos nós }]. `parts` que não fecha a
+// conta com os nós é ignorado (vira um contorno só). Com vários contornos, todos são fechados.
+export function bezierRings(count, parts) {
+  if (Array.isArray(parts) && parts.length > 1 && parts.reduce((a, b) => a + b, 0) === count) {
+    let s = 0;
+    return parts.map((c) => { const r = { s, c }; s += c; return r; });
   }
+  return [{ s: 0, c: count }];
+}
+
+// os trechos (cúbicas) da curva, com os nós de onde cada um sai e chega
+export function bezierSegRefs(count, closed, parts) {
+  const rings = bezierRings(count, parts), shut = closed || rings.length > 1, out = [];
+  rings.forEach(({ s, c }, r) => {
+    for (let j = 0; j + 1 < c + (shut ? 1 : 0); j++) out.push({ a: s + j, b: s + ((j + 1) % c), r, j });
+  });
   return out;
+}
+
+export function bezierSegments(n, closed, parts) {
+  return bezierSegRefs(n.length / 6, closed, parts).map(({ a, b }) => {
+    a *= 6; b *= 6;
+    return [n[a], n[a + 1], n[a + 4], n[a + 5], n[b + 2], n[b + 3], n[b], n[b + 1]];
+  });
 }
 
 export const cubicAt = (p0, p1, p2, p3, t) => {
@@ -361,13 +437,13 @@ export const cubicAt = (p0, p1, p2, p3, t) => {
 
 const bezCache = new WeakMap();
 // caixa justa da curva (pelos pontos extremos de cada trecho, não pelas alças)
-export function bezBox(nodes, closed) {
+export function bezBox(nodes, closed, parts) {
   const hit = bezCache.get(nodes);
-  if (hit && hit.closed === !!closed) return hit.box;
+  if (hit && hit.closed === !!closed && hit.parts === parts) return hit.box;
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
   const see = (x, y) => { if (x < x1) x1 = x; if (x > x2) x2 = x; if (y < y1) y1 = y; if (y > y2) y2 = y; };
   for (let i = 0; i < nodes.length; i += 6) see(nodes[i], nodes[i + 1]);
-  for (const s of bezierSegments(nodes, closed)) {
+  for (const s of bezierSegments(nodes, closed, parts)) {
     for (const k of [0, 1]) { // eixo x, depois y: onde a derivada zera
       const p0 = s[k], p1 = s[2 + k], p2 = s[4 + k], p3 = s[6 + k];
       const a = p3 - 3 * p2 + 3 * p1 - p0, b = 2 * (p2 - 2 * p1 + p0), c = p1 - p0;
@@ -383,21 +459,29 @@ export function bezBox(nodes, closed) {
     }
   }
   const box = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
-  bezCache.set(nodes, { closed: !!closed, box });
+  bezCache.set(nodes, { closed: !!closed, parts, box });
   return box;
 }
 
 // nós na posição/tamanho atuais do objeto (sem a rotação, que vai no <g>)
 export function bezierNodes(o) {
-  const b = bezBox(o.nodes, o.closed);
+  const b = bezBox(o.nodes, o.closed, o.parts);
   const sx = b.w > 0 ? o.w / b.w : 1, sy = b.h > 0 ? o.h / b.h : 1;
   return o.nodes.map((v, i) => (i % 2 ? o.y + (v - b.y) * sy : o.x + (v - b.x) * sx));
 }
 
-export function bezierPath(n, closed) {
-  let d = `M${r2(n[0])} ${r2(n[1])}`;
-  for (const s of bezierSegments(n, closed)) d += `C${r2(s[2])} ${r2(s[3])} ${r2(s[4])} ${r2(s[5])} ${r2(s[6])} ${r2(s[7])}`;
-  return closed ? d + 'Z' : d;
+export function bezierPath(n, closed, parts) {
+  const rings = bezierRings(n.length / 6, parts), shut = closed || rings.length > 1;
+  let d = '';
+  for (const { s, c } of rings) {
+    d += `M${r2(n[6 * s])} ${r2(n[6 * s + 1])}`;
+    for (let j = 0; j + 1 < c + (shut ? 1 : 0); j++) {
+      const a = 6 * (s + j), b = 6 * (s + ((j + 1) % c));
+      d += `C${r2(n[a + 4])} ${r2(n[a + 5])} ${r2(n[b + 2])} ${r2(n[b + 3])} ${r2(n[b])} ${r2(n[b + 1])}`;
+    }
+    if (shut) d += 'Z';
+  }
+  return d;
 }
 
 // ---- linhas e setas
@@ -618,6 +702,52 @@ export function unionBox(a, b) {
   return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
 }
 
+// raio dos cantos de um retângulo, já limitado ao que cabe nele
+export const rectRadius = (o) => Math.max(0, Math.min(o.rr || 0, o.w / 2, o.h / 2));
+
+// ---- espelhar
+// Espelha o objeto numa reta que passa por c. A reta é um eixo da moldura de ângulo g (graus):
+// axis 'x' = espelho horizontal (troca esquerda e direita: a reta é o eixo vertical da moldura),
+// 'y' = espelho vertical (troca cima e baixo). Devolve as propriedades que mudam.
+// Um objeto girado de r espelhado assim fica girado de 2g − r, com o desenho espelhado por
+// dentro (no próprio referencial). Texto e fórmula só mudam de lugar e de ângulo: as letras
+// não ficam ao contrário.
+export function flipPatch(o, axis, c, g = 0) {
+  const a = (g * Math.PI) / 180, ux = Math.cos(a), uy = Math.sin(a);
+  const ref = (p) => {
+    const dx = p.x - c.x, dy = p.y - c.y;
+    let lx = dx * ux + dy * uy, ly = -dx * uy + dy * ux; // no referencial da moldura
+    if (axis === 'x') lx = -lx; else ly = -ly;
+    return { x: c.x + lx * ux - ly * uy, y: c.y + lx * uy + ly * ux };
+  };
+  const rd = (v) => Math.round(v * 100) / 100;
+  const mirror = (r) => rd(((((2 * g - r + 180) % 360) + 360) % 360) - 180); // ângulo espelhado
+  // a moldura do grupo também se espelha (num grupo sozinho, g = grot e ela fica igual)
+  const gp = o.grot !== undefined ? { grot: mirror(o.grot) } : {};
+  if (o.type === 'line') {
+    const p1 = ref({ x: o.x1, y: o.y1 }), p2 = ref({ x: o.x2, y: o.y2 });
+    const p = { x1: rd(p1.x), y1: rd(p1.y), x2: rd(p2.x), y2: rd(p2.y), ...gp };
+    if (o.bend) p.bend = -o.bend; // o espelho inverte o lado para onde o arco se curva
+    return p;
+  }
+  const oc = boxCenter(localBox(o)), nc = ref(oc);
+  const p = { x: rd(o.x + nc.x - oc.x), y: rd(o.y + nc.y - oc.y), rot: mirror(o.rot || 0), ...gp };
+  const k = axis === 'x' ? 0 : 1; // índice par = x, ímpar = y
+  if (o.type === 'path') {
+    const b = ptsBox(o.pts), s = k ? 2 * b.y + b.h : 2 * b.x + b.w;
+    p.pts = o.pts.map((v, i) => (i % 2 === k ? s - v : v));
+  } else if (o.type === 'bezier') {
+    const b = bezBox(o.nodes, o.closed, o.parts), s = k ? 2 * b.y + b.h : 2 * b.x + b.w;
+    p.nodes = o.nodes.map((v, i) => (i % 2 === k ? s - v : v));
+  }
+  // hachura inclinada vira para o outro lado
+  if (o.hatch === 'diag1') p.hatch = 'diag2';
+  else if (o.hatch === 'diag2') p.hatch = 'diag1';
+  // o degradê linear também se espelha (no referencial do objeto)
+  if (o.grad === 'linear') { const ga = o.gang || 0; p.gang = rd(((((axis === 'x' ? 180 - ga : -ga) + 180) % 360) + 360) % 360 - 180); }
+  return p;
+}
+
 // ---------------------------------------------------------- descrição em SVG
 
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -645,6 +775,32 @@ export function hatchTile(kind, g, color) {
 }
 
 const canFill = (o) => o.type === 'rect' || o.type === 'ellipse' || (o.type === 'bezier' && o.closed) || (o.type === 'line' && o.thick > 0);
+
+// As duas camadas do preenchimento de um objeto:
+//   base: cor do fundo ('none' = sem fundo); grad: '' | 'linear' | 'radial'; c2: a outra cor do degradê
+//   pat: tipo do padrão por cima ('' = nenhum); pcol: cor do padrão
+export function fillLayers(o) {
+  const hasPat = !!o.hatch && o.hatch !== 'solid';
+  const old = hasPat && !o.hcol; // formato antigo: hachura na cor do preenchimento, sem fundo
+  const base = old ? 'none' : o.fill;
+  const pcol = hasPat ? (old ? o.fill : o.hcol) : 'none';
+  const grad = base !== 'none' && (o.grad === 'linear' || o.grad === 'radial') && o.fill2 && o.fill2 !== 'none' ? o.grad : '';
+  return { base, grad, c2: grad ? o.fill2 : base, pat: hasPat && pcol !== 'none' ? o.hatch : '', pcol };
+}
+
+// Geometria do degradê, no espaço do objeto (antes da rotação: gira junto com ele).
+//   linear: a reta (x1, y1) -> (x2, y2) atravessa a caixa toda no ângulo `gang`
+//   radial: círculo de raio 1 levado pela matriz m = [rx, 0, 0, ry, cx, cy] (elipse da caixa)
+export function gradGeom(o, kind) {
+  const b = localBox(o), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  if (kind === 'radial') {
+    const k = o.type === 'ellipse' ? 0.5 : Math.SQRT1_2; // na elipse, a borda; nas outras, os cantos
+    return { m: [Math.max(b.w * k, 0.5), 0, 0, Math.max(b.h * k, 0.5), cx, cy] };
+  }
+  const a = ((o.gang || 0) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  const he = Math.max((Math.abs(b.w * c) + Math.abs(b.h * s)) / 2, 0.5);
+  return { x1: cx - c * he, y1: cy - s * he, x2: cx + c * he, y2: cy + s * he };
+}
 
 export function dashArray(o) {
   const d = Object.hasOwn(DASHES, o.dash) ? DASHES[o.dash] : null;
@@ -688,20 +844,38 @@ export function spec(o) {
     'stroke-linejoin': 'round',
   };
   const els = [];
-  if (o.hatch && o.hatch !== 'solid' && o.fill !== 'none' && canFill(o)) {
-    // Hachura: um <pattern> do próprio objeto, ancorado no canto dele (anda e gira junto).
-    const g = o.hgap || 10;
-    els.push({
-      tag: 'pattern', defs: true, geo: [],
-      a: { id: `h-${o.id}`, patternUnits: 'userSpaceOnUse', width: g, height: g, patternTransform: `translate(${r2(o.x ?? Math.min(o.x1, o.x2))} ${r2(o.y ?? Math.min(o.y1, o.y2))})` },
-      tree: hatchTile(o.hatch, g, o.fill),
-    });
-    paintA.fill = `url(#h-${o.id})`;
+  let under = null; // fundo que vai por baixo do padrão
+  const fl = canFill(o) ? fillLayers(o) : null;
+  if (fl) {
+    paintA.fill = fl.base;
+    if (fl.grad) {
+      // Degradê: um <linearGradient>/<radialGradient> do próprio objeto
+      const gg = gradGeom(o, fl.grad);
+      const stops = [['stop', { offset: 0, 'stop-color': fl.base }, []], ['stop', { offset: 1, 'stop-color': fl.c2 }, []]];
+      const a = fl.grad === 'radial'
+        ? { id: `g-${o.id}`, gradientUnits: 'userSpaceOnUse', cx: 0, cy: 0, r: 1, gradientTransform: `matrix(${gg.m.map((v) => +v.toFixed(4)).join(' ')})` }
+        : { id: `g-${o.id}`, gradientUnits: 'userSpaceOnUse', x1: r2(gg.x1), y1: r2(gg.y1), x2: r2(gg.x2), y2: r2(gg.y2) };
+      els.push({ tag: fl.grad === 'radial' ? 'radialGradient' : 'linearGradient', defs: true, geo: [], a, tree: stops, grad: { kind: fl.grad, c1: fl.base, c2: fl.c2, ...gg } });
+      paintA.fill = `url(#g-${o.id})`;
+    }
+    if (fl.pat) {
+      // Padrão: um <pattern> do próprio objeto, ancorado no canto dele (anda e gira junto).
+      const g = o.hgap || 10;
+      els.push({
+        tag: 'pattern', defs: true, geo: [],
+        a: { id: `h-${o.id}`, patternUnits: 'userSpaceOnUse', width: g, height: g, patternTransform: `translate(${r2(o.x ?? Math.min(o.x1, o.x2))} ${r2(o.y ?? Math.min(o.y1, o.y2))})` },
+        tree: hatchTile(fl.pat, g, fl.pcol),
+      });
+      if (fl.base !== 'none') under = paintA.fill;
+      paintA.fill = `url(#h-${o.id})`;
+    }
   }
   switch (o.type) {
-    case 'rect':
-      els.push({ tag: 'rect', a: { x: r2(o.x), y: r2(o.y), width: r2(o.w), height: r2(o.h), ...paintA }, geo: ['x', 'y', 'width', 'height'] });
+    case 'rect': {
+      const rr = r2(rectRadius(o));
+      els.push({ tag: 'rect', a: { x: r2(o.x), y: r2(o.y), width: r2(o.w), height: r2(o.h), rx: rr, ry: rr, ...paintA }, geo: ['x', 'y', 'width', 'height', 'rx', 'ry'] });
       break;
+    }
     case 'ellipse':
       els.push({
         tag: 'ellipse',
@@ -713,7 +887,7 @@ export function spec(o) {
       els.push({ tag: 'path', a: { d: smoothPath(pathPoints(o)), ...paintA, fill: 'none' }, geo: ['d'] });
       break;
     case 'bezier':
-      els.push({ tag: 'path', a: { d: bezierPath(bezierNodes(o), o.closed), ...paintA, fill: o.closed ? paintA.fill : 'none' }, geo: ['d'] });
+      els.push({ tag: 'path', a: { d: bezierPath(bezierNodes(o), o.closed, o.parts), ...paintA, fill: o.closed ? paintA.fill : 'none' }, geo: ['d'] });
       break;
     case 'line': {
       const cv = lineCurve(o);
@@ -730,6 +904,11 @@ export function spec(o) {
       });
       break;
     }
+  }
+  if (under) {
+    // fundo e padrão juntos: a mesma forma duas vezes, primeiro o fundo (sem traço), depois o padrão com o traço
+    const i = els.findIndex((e) => !e.defs);
+    if (i >= 0) els.splice(i, 0, { tag: els[i].tag, a: { ...els[i].a, fill: under, stroke: 'none' }, geo: els[i].geo, under: true });
   }
   if (o.type === 'tex') {
     const color = o.stroke === 'none' ? '#1e1e1e' : o.stroke;
@@ -751,10 +930,13 @@ export function spec(o) {
   return { opacity: o.op < 1 ? o.op : undefined, transform, els };
 }
 
-export function sortedObjects(doc) {
+// members = false: sem as formas guardadas dentro de uma forma combinada (elas não aparecem
+// no desenho nem nas exportações; só o resultado)
+export function sortedObjects(doc, members = false) {
   const by = new Map(doc.layers.map((l) => [l.id, []]));
   for (const id in doc.objects) {
     const o = doc.objects[id];
+    if (o.cmp && !members) continue;
     const arr = by.get(o.layer);
     if (arr) arr.push(o);
   }
@@ -797,6 +979,9 @@ export function toSVG(doc, { margin = 20 } = {}) {
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}">`,
   ];
+  // fundo escolhido: um retângulo do tamanho da página, antes de tudo (fora dos níveis)
+  const bg = docBg(doc);
+  if (bg && bg !== 'none') out.push(`  <rect id="background" x="${x}" y="${y}" width="${w}" height="${h}" fill="${bg}"/>`);
   doc.layers.forEach((l, li) => {
     // nível 1 é o da frente, ou seja, o último a ser desenhado
     out.push(`  <g id="level-${esc(l.id)}" inkscape:groupmode="layer" inkscape:label="Level ${doc.layers.length - li}"${l.visible ? '' : ' display="none"'}>`);

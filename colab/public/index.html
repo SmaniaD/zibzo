@@ -74,8 +74,10 @@
   #everything text { -webkit-user-select: none; user-select: none; }
 
   /* área de toque dos objetos: um traço invisível com ~22px na tela, em qualquer zoom */
+  .nopick, .nopick * { pointer-events: none !important; } /* resultado na aba das formas, formas apagadas pelo destaque */
   .hit  { stroke: transparent; fill: none; pointer-events: stroke; stroke-width: calc(22px / var(--k, 1)); }
   .thit { fill: transparent; stroke: none; pointer-events: fill; }
+  .erase-hover { opacity: 0.25; }   /* o que a borracha vai apagar (ver setEraseHover) */
   .layer.hidden { display: none; }
   .layer.locked, .layer.locked * { pointer-events: none !important; }
   .layer.dim, .layer.dim * { pointer-events: none !important; }   /* níveis fora do destaque */
@@ -138,6 +140,11 @@
     </linearGradient>
     <pattern id="smallGrid" width="8" height="8" patternUnits="userSpaceOnUse">
       <path id="smallGridPath" d="M 8 0 L 0 0 0 8" fill="none" stroke="var(--grid-minor)" stroke-width="0.5"/>
+    </pattern>
+    <!-- fundo transparente: o xadrez de sempre dos editores de imagem -->
+    <pattern id="checker" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#ffffff"/>
+      <path d="M0 0 H8 V8 H0 Z M8 8 H16 V16 H8 Z" fill="#e6e9ed"/>
     </pattern>
     <pattern id="grid" width="80" height="80" patternUnits="userSpaceOnUse">
       <rect width="80" height="80" fill="url(#smallGrid)"/>

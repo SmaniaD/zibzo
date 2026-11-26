@@ -64,6 +64,8 @@ const ICONS = {
   arrow: ['M13 37 L37 13', 'M24 13 H37 V26'],
   rect: [{ tag: 'rect', x: 12, y: 12, width: 26, height: 26 }],
   ellipse: [{ tag: 'circle', cx: 25, cy: 25, r: 14 }],
+  star: ['M25 9 L29.4 19 L40.2 20.1 L32.1 27.4 L34.4 38 L25 32.5 L15.6 38 L17.9 27.4 L9.8 20.1 L20.6 19 Z'],
+  polygon: ['M25 10 L39.3 20.4 L33.8 37.1 L16.2 37.1 L10.7 20.4 Z'],
   polyline: ['M11 37 L19 15 L30 31 L39 13', { tag: 'rect', x: 8, y: 34, width: 6, height: 6, fill: true }, { tag: 'rect', x: 36, y: 10, width: 6, height: 6, fill: true }],
   bezier: ['M12 37 C 14 14, 30 40, 38 14', { d: 'M12 37 L20 22 M38 14 L30 29', 'stroke-width': 1.6 }, { tag: 'rect', x: 9, y: 34, width: 6, height: 6, fill: true }, { tag: 'rect', x: 35, y: 11, width: 6, height: 6, fill: true }],
   text: ['M14 15 V12 H36 V15', 'M25 12 V38 M20 38 H30'],
@@ -81,11 +83,20 @@ const ICONS = {
     { tag: 'rect', x: 24, y: 24, width: 17, height: 17, rx: 3, 'stroke-width': 2, 'stroke-dasharray': '4 3.5' },
     { tag: 'circle', cx: 32.5, cy: 32.5, r: 4.5, fill: true },
   ],
+  // espelhar: a reta do espelho tracejada, o triângulo cheio de um lado e o reflexo vazado do outro
+  flipH: [{ d: 'M25 9 V41', 'stroke-width': 2, 'stroke-dasharray': '3 3.5' }, { d: 'M20 15 L10 34 H20 Z', fill: true }, 'M30 15 L40 34 H30 Z'],
+  flipV: [{ d: 'M9 25 H41', 'stroke-width': 2, 'stroke-dasharray': '3 3.5' }, { d: 'M15 20 L34 10 V20 Z', fill: true }, 'M15 30 L34 40 V30 Z'],
+  // unir / cruzar / subtrair: dois quadrados que se sobrepõem; o cheio é o que fica
+  unite: [{ d: 'M10 10 H30 V20 H40 V40 H20 V30 H10 Z', fill: true }],
+  intersect: [{ d: 'M10 10 H30 V30 H10 Z M20 20 H40 V40 H20 Z', 'stroke-width': 2, 'stroke-dasharray': '3 3' }, { tag: 'rect', x: 20, y: 20, width: 10, height: 10, fill: true }],
+  subtract: [{ d: 'M10 10 H30 V20 H20 V30 H10 Z', fill: true }, { d: 'M20 20 H40 V40 H20 Z', 'stroke-width': 2, 'stroke-dasharray': '3 3' }],
   trash: ['M13 17 H37', 'M21 17 V13 H29 V17', 'M16.5 17 L18.5 39 H31.5 L33.5 17', 'M22.5 23 V33 M27.5 23 V33'],
   front: ['M12 38 H38 M12 31 H38', 'M25 24 V10 M19 16 L25 10 L31 16'],
   back: ['M12 12 H38 M12 19 H38', 'M25 26 V40 M19 34 L25 40 L31 34'],
   fit: ['M12 19 V12 H19 M31 12 H38 V19 M38 31 V38 H31 M19 38 H12 V31', { tag: 'rect', x: 20, y: 20, width: 10, height: 10 }],
   grid: ['M19 11 V39 M31 11 V39 M11 19 H39 M11 31 H39'],
+  // fundo do desenho: a folha com metade xadrez (transparente) e metade cheia (cor)
+  background: [{ tag: 'rect', x: 11, y: 11, width: 28, height: 28, rx: 2 }, { d: 'M39 11 V39 H11 Z', fill: true }, { tag: 'rect', x: 15, y: 15, width: 5, height: 5, fill: true }, { tag: 'rect', x: 20, y: 20, width: 5, height: 5, fill: true }],
   theme: ['M25 11 a14 14 0 1 0 0 28 a14 14 0 1 0 0 -28', { d: 'M25 11 a14 14 0 0 1 0 28 Z', fill: true }],
   // grudar na grade: a bolinha presa num cruzamento (grade miúda / grade graúda)
   snap: ['M19 11 V39 M31 11 V39 M11 19 H39 M11 31 H39', { tag: 'circle', cx: 31, cy: 19, r: 5, fill: true }],
@@ -103,6 +114,11 @@ const ICONS = {
   plus: ['M12 5 V19 M5 12 H19'],
   up: ['M12 19 V5 M6 11 L12 5 L18 11'],
   down: ['M12 5 V19 M6 13 L12 19 L18 13'],
+  // operação de uma forma dentro de uma forma combinada (no painel Shapes)
+  opUnite: [{ d: 'M3 3 H14 V9 H21 V21 H10 V15 H3 Z', fill: true }],
+  opSubtract: [{ d: 'M3 3 H14 V9 H10 V15 H3 Z', fill: true }, { d: 'M10 9 H21 V21 H10 Z', 'stroke-dasharray': '2 2' }],
+  opIntersect: [{ d: 'M3 3 H14 V15 H3 Z M10 9 H21 V21 H10 Z', 'stroke-dasharray': '2 2' }, { tag: 'rect', x: 10, y: 9, width: 4, height: 6, fill: true }],
+  opExclude: [{ d: 'M3 3 H14 V9 H10 V15 H3 Z M14 9 H21 V21 H10 V15 H14 Z', fill: true }],
   bin: ['M4 7 H20', 'M9 7 V4 H15 V7', 'M6.5 7 L8 21 H16 L17.5 7'],
   into: ['M4 12 H15 M10 7 L15 12 L10 17', 'M19 4 V20'],
   minus: ['M5 12 H19'],
@@ -377,6 +393,14 @@ export class Panel extends Movable {
     this.shown = true;
   }
   capSize() { return [this.width, 25]; }
+  // muda a largura (painel que se redimensiona, como o Result)
+  setWidth(w) {
+    this.width = w;
+    this.clipRect.setAttribute('width', w + 4);
+    this.bg.setAttribute('width', w);
+    this.a.r.setAttribute('width', w);
+    this.refresh();
+  }
   // painel de contexto: some quando não tem o que mostrar (a posição continua guardada)
   setShown(on) {
     if (this.shown === on) return false;

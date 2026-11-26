@@ -127,6 +127,6 @@ export function canonical(v) {
 // fixa, para o "diff" do git mostrar só o que mudou.
 export function repoFile(room, doc, saved) {
   const ids = Object.keys(doc.objects).sort();
-  const head = `{"format":"mexendo-drawing","version":1,"room":${JSON.stringify(room)},"saved":${JSON.stringify(saved)},"doc":{"v":${JSON.stringify(doc.v ?? 1)},"layers":[\n`;
+  const head = `{"format":"mexendo-drawing","version":1,"room":${JSON.stringify(room)},"saved":${JSON.stringify(saved)},"doc":{"v":${JSON.stringify(doc.v ?? 1)},${doc.bg ? `"bg":${JSON.stringify(doc.bg)},` : ''}"layers":[\n`;
   return head + doc.layers.map((l) => canonical(l)).join(',\n') + '\n],"objects":{\n' + ids.map((id) => `${JSON.stringify(id)}:${canonical(doc.objects[id])}`).join(',\n') + '\n}}}\n';
 }
