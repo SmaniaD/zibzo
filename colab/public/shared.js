@@ -101,9 +101,12 @@ export const HATCHES = ['solid', 'diag1', 'diag2', 'horiz', 'vert', 'cross', 'gr
 const COMMON = {
   layer: isId,
   // Grupo: objetos com o mesmo `group` andam juntos ('' = sem grupo). O grupo não tem
-  // registro próprio: é só esse vínculo. Quando o grupo puder ser girado como um todo,
-  // o ângulo da moldura dele vai precisar de um lugar (um registro por grupo no documento).
+  // registro próprio: é só esse vínculo.
   group: (v) => v === '' || isId(v),
+  // Ângulo da moldura do grupo (graus), repetido em cada membro: depois de girar o grupo,
+  // a moldura continua inclinada, como a de um objeto girado. Só a direção importa; o
+  // tamanho e o centro saem dos membros.
+  grot: num(-360, 360),
   // tipo de preenchimento (a cor é `fill`) e espaçamento das linhas da hachura
   hatch: (v) => HATCHES.includes(v),
   hgap: num(2, 200),

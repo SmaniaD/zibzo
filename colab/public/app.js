@@ -69,6 +69,7 @@ const S = {
   me: { id: null, name: store.get('name', '') || 'Guest ' + Math.floor(100 + Math.random() * 900), color: '#888' },
   grid: store.get('grid', true),
   theme: document.documentElement.getAttribute('data-theme') || 'classic', // tema da interface, deste navegador
+  rev: 0, // conta as mudanças do desenho
   snap: store.get('snap', 'off'), // grudar na grade: 'off' | 'minor' (8) | 'major' (80)
   fingerDraws: true, // desligado sozinho quando uma caneta aparece: aí o dedo só move a tela
   online: false,
@@ -427,14 +428,16 @@ function reflect(op) {
 
 function apply(op) {
   if (applyOp(S.doc, op) !== 'ok') return false;
+  S.rev++; // o desenho mudou (minha mudança ou de outra pessoa): a bolinha do GitHub fica sabendo
   reflect(op);
+  ghDot();
   return true;
 }
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 // valor atual de uma propriedade, com o padrão das opcionais (seta no formato antigo: ponta aberta no fim)
 const current = (o, k) => o[k] ?? (k === 'h2' && o.arrow ? 'open' : UNSET[k]);
-const UNSET = { rot: 0, arrow: false, group: '', hatch: 'solid', hgap: 10, h1: 'none', h2: 'none', bend: 0, thick: 0, hs: 1 }; // valor de uma propriedade opcional que o objeto ainda não tem
+const UNSET = { rot: 0, grot: 0, arrow: false, group: '', hatch: 'solid', hgap: 10, h1: 'none', h2: 'none', bend: 0, thick: 0, hs: 1 }; // valor de uma propriedade opcional que o objeto ainda não tem
 
 // a op que desfaz `op`, calculada ANTES de aplicá-la
 function inverse(op) {
@@ -646,6 +649,7 @@ const net = {
   // recebeu o documento inteiro: recoloca por cima o que ainda não foi confirmado
   adopt(doc) {
     S.doc = doc;
+    S.rev++;
     for (const b of this.unacked) for (const op of b.ops) applyOp(S.doc, op);
     if (this.cur) for (const op of this.cur.ops) applyOp(S.doc, op);
     renderAll();
@@ -664,7 +668,7 @@ const net = {
         for (const p of m.peers) S.peers.set(p.id, { ...p });
         this.adopt(m.doc);
         for (const b of this.unacked) this.ws.send(JSON.stringify({ t: 'op', n: b.n, ops: b.ops })); // reenvia o que ficou pendente
-        if (first) ghPending();
+        if (first) { ghPending(); if (!gh.known) ghCheck(); }
         if (first && !S.hadView) fitView();
         // servidor antigo não manda `fresh`; servidor novo manda false se os arquivos mudaram depois que ele iniciou
         S.stale = m.fresh !== true;
@@ -887,6 +891,11 @@ const LINE_KEYS = ['x1', 'y1', 'x2', 'y2', 'bend', 'thick'];
 const geoKeys = (o) => (o.type === 'line' ? LINE_KEYS : GEO[o.type]);
 
 const boxCorners = (b) => [{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }, { x: b.x + b.w, y: b.y + b.h }, { x: b.x, y: b.y + b.h }];
+const frameCorners = (F) => boxCorners({ x: F.c.x - F.w / 2, y: F.c.y - F.h / 2, w: F.w, h: F.h }).map((p) => rotatePoint(p, F.c, F.rot));
+const normDeg = (r) => ((((r + 180) % 360) + 360) % 360) - 180;
+
+// enquanto se gira uma seleção solta, a moldura gira junto (ela não tem onde guardar o ângulo)
+let liveFrame = null;
 
 function renderOverlay() {
   overlayQueued = false;
@@ -908,14 +917,11 @@ function renderOverlay() {
       handle(ov.sel, toScreen({ x: o.x2, y: o.y2 }), 'p2', 0, 'dot');
     } else frame(corners(o), o.rot || 0, { handles: true, rotate: true, movable: true });
   } else if (objs.length > 1) {
-    let b = null;
-    for (const o of objs) b = unionBox(b, aabb(o));
-    // Vários objetos (ou um grupo): moldura reta em volta de todos. Com algum objeto girado
-    // dentro, só estica mantendo a proporção (ver resizeAction).
-    // FALTA: girar o conjunto. Cada membro giraria em torno do centro da moldura (centro novo
-    // + ângulo somado ao `rot` dele); para a moldura continuar inclinada depois, o grupo
-    // precisa guardar o próprio ângulo.
-    frame(boxCorners(b), 0, { handles: true, rotate: false, movable: true });
+    // Vários objetos (ou um grupo): moldura em volta de todos. Um grupo girado mantém a
+    // moldura inclinada (ângulo em `grot`); seleção solta volta a ficar reta. Com algum
+    // objeto girado dentro, só estica mantendo a proporção (ver resizeAction).
+    const F = liveFrame || selFrame(objs);
+    frame(frameCorners(F), F.rot, { handles: true, rotate: true, movable: true });
   }
   // cursores das outras pessoas
   for (const p of S.peers.values()) {
@@ -1110,14 +1116,14 @@ function groupSelection() {
   }
   if (below === -Infinity) below = topObj.z - n;
   const step = (topObj.z - below) / n, group = uid();
-  exec(sorted.map((o, i) => ({ k: 'set', id: o.id, p: { group, layer: topObj.layer, z: topObj.z - (n - 1 - i) * step } })));
+  exec(sorted.map((o, i) => ({ k: 'set', id: o.id, p: { group, grot: 0, layer: topObj.layer, z: topObj.z - (n - 1 - i) * step } })));
   select(sorted.map((o) => o.id), false);
   toast(`${n} objects grouped`);
 }
 
 function ungroupSelection() {
   if (focus) return toast('To ungroup, use the whole drawing');
-  const ops = selected().filter((o) => o.group).map((o) => ({ k: 'set', id: o.id, p: { group: '' } }));
+  const ops = selected().filter((o) => o.group).map((o) => ({ k: 'set', id: o.id, p: { group: '', grot: 0 } }));
   if (!ops.length) return toast('No group in the selection');
   exec(ops);
   queueOverlay();
@@ -1413,14 +1419,17 @@ function resizeAction(h, e) {
   if (single && objs[0].type === 'line') return lineResizeAction(h, objs[0]);
   const snap = objs.map((o) => ({ ...pick(o, ['id', 'type', 'text', ...geoKeys(o)]), mj: o.mj }));
   const tx = beginTx(objs.map((o) => o.id), geoKeys);
-  const rot = single ? objs[0].rot || 0 : 0;
-  let b0 = null;
-  for (const o of objs) b0 = unionBox(b0, single ? localBox(o) : aabb(o));
+  // Um objeto: a caixa dele, no ângulo dele. Vários: a moldura do conjunto (inclinada, se
+  // for um grupo girado), descrita no referencial dela, em volta do mesmo centro.
+  const F = single ? null : selFrame(objs);
+  const rot = single ? objs[0].rot || 0 : F.rot;
+  const b0 = single ? localBox(objs[0]) : { x: F.c.x - F.w / 2, y: F.c.y - F.h / 2, w: F.w, h: F.h };
   const c0 = boxCenter(b0);
   const x1 = b0.x, y1 = b0.y, x2 = b0.x + b0.w, y2 = b0.y + b0.h;
   const W = h.includes('w'), E = h.includes('e'), N = h.includes('n'), So = h.includes('s');
   // texto, fórmula e conjuntos com algo girado só esticam por igual (senão o girado entortaria)
-  const hasText = objs.some(isTexty) || (!single && objs.some((o) => o.rot));
+  // (moldura inclinada de um conjunto também: esticar por igual é o mesmo em qualquer ângulo)
+  const hasText = objs.some(isTexty) || (!single && (rot || objs.some((o) => o.rot)));
   return {
     move(ev) {
       let p = rotatePoint(toWorld(ev.clientX, ev.clientY), c0, -rot); // ponteiro no referencial do objeto
@@ -1515,6 +1524,77 @@ function lineResizeAction(h, o) {
   };
 }
 
+// ---- moldura de vários objetos / de um grupo
+
+// Ângulo da moldura: o `grot` do grupo, quando a seleção é um grupo só; senão, reta.
+function selRot(objs) {
+  const g = objs[0].group;
+  if (!g || !objs.every((o) => o.group === g)) return 0;
+  const m = objs.find((o) => Object.hasOwn(o, 'grot'));
+  return m ? m.grot : 0;
+}
+
+// pontos que contornam o objeto (para a caixa da seleção em qualquer ângulo)
+function outline(o) {
+  if (o.type !== 'line') return corners(o);
+  if (!o.bend) return [{ x: o.x1, y: o.y1 }, { x: o.x2, y: o.y2 }];
+  const cv = lineCurve(o), pts = [];
+  for (let i = 0; i <= 32; i++) pts.push(cv.at((cv.len * i) / 32));
+  return pts;
+}
+
+// a caixa que envolve todos, no referencial girado da moldura: { c, w, h, rot }
+function selFrame(objs, rot = selRot(objs)) {
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+  const O = { x: 0, y: 0 };
+  for (const o of objs) {
+    for (const p of outline(o)) {
+      const q = rotatePoint(p, O, -rot);
+      if (q.x < x1) x1 = q.x; if (q.x > x2) x2 = q.x; if (q.y < y1) y1 = q.y; if (q.y > y2) y2 = q.y;
+    }
+  }
+  return { c: rotatePoint({ x: (x1 + x2) / 2, y: (y1 + y2) / 2 }, O, rot), w: x2 - x1, h: y2 - y1, rot };
+}
+
+
+// Girar vários objetos / um grupo, como se gira um retângulo: cada membro gira em torno do
+// centro da moldura (o centro dele vai para o lugar novo e o ângulo soma ao `rot` dele;
+// linha/seta gira as duas pontas). Num grupo, o ângulo da moldura fica guardado em `grot`.
+function groupRotateAction(e, objs) {
+  const F0 = selFrame(objs), c = F0.c;
+  const isGroup = !!objs[0].group && objs.every((o) => o.group === objs[0].group);
+  const snap = objs.map((o) => ({ ...o }));
+  const tx = beginTx(objs.map((o) => o.id), (o) => (isGroup ? [...geoKeys(o), 'grot'] : geoKeys(o)));
+  const ang = (ev) => { const p = toWorld(ev.clientX, ev.clientY); return (Math.atan2(p.y - c.y, p.x - c.x) * 180) / Math.PI; };
+  const a0 = ang(e);
+  const done = () => { liveFrame = null; queueOverlay(); };
+  return {
+    move(ev) {
+      let d = ang(ev) - a0;
+      if (ev.shiftKey) d = Math.round((F0.rot + d) / 15) * 15 - F0.rot;
+      const grot = Math.round(normDeg(F0.rot + d) * 100) / 100;
+      const ops = [];
+      for (const o of snap) {
+        if (!S.doc.objects[o.id]) continue;
+        let p;
+        if (o.type === 'line') {
+          const a = rotatePoint({ x: o.x1, y: o.y1 }, c, d), b = rotatePoint({ x: o.x2, y: o.y2 }, c, d);
+          p = { x1: r2(a.x), y1: r2(a.y), x2: r2(b.x), y2: r2(b.y) };
+        } else {
+          const oc = boxCenter(localBox(o)), nc = rotatePoint(oc, c, d);
+          p = { x: r2(o.x + nc.x - oc.x), y: r2(o.y + nc.y - oc.y), rot: Math.round(normDeg((o.rot || 0) + d) * 100) / 100 };
+        }
+        if (isGroup) p.grot = grot;
+        ops.push({ k: 'set', id: o.id, p });
+      }
+      liveFrame = { ...F0, rot: F0.rot + d };
+      transient(ops);
+    },
+    up() { tx.commit(); done(); },
+    cancel() { tx.revert(); done(); },
+  };
+}
+
 // girar uma linha/seta: as duas pontas giram em torno do centro da moldura
 function lineRotateAction(e, o) {
   const id = o.id, a = { x: o.x1, y: o.y1 }, b = { x: o.x2, y: o.y2 }, F = lineFrame(o), c = F.c;
@@ -1535,7 +1615,9 @@ function lineRotateAction(e, o) {
 }
 
 function rotateAction(e) {
-  const o = selected()[0];
+  const objs = selected();
+  if (objs.length > 1) return groupRotateAction(e, objs);
+  const o = objs[0];
   if (!o) return null;
   if (o.type === 'line') return lineRotateAction(e, o);
   const tx = beginTx([o.id]);
@@ -2436,6 +2518,7 @@ function makeButtons() {
   setSnap(S.snap);
   setTheme(S.theme);
   actionButtons.github.setActive(ghReady() && gh.cfg.auto);
+  ghDot();
 }
 
 // ---- arranjo das paletas: quais existem, onde estão e que botões cada uma tem.
@@ -3350,12 +3433,61 @@ const gh = {
   cfg: { repo: '', dir: 'figures', branch: '', token: '', svg: true, auto: false, every: 5, ...store.get('github', null) },
   shas: store.get('ghsha', null) || {}, // o último estado de cada arquivo que este navegador viu ou gravou
   lastText: null, // o desenho como estava na última gravação (para saber se mudou)
-  busy: false, lastTry: Date.now(), warned: '',
+  savedRev: -1, // S.rev do desenho que está no GitHub (-1: ainda não se sabe)
+  known: false, // já se conferiu com o GitHub nesta sessão?
+  busy: false, lastTry: Date.now(), warned: '', dot: null, dotState: '',
 };
 const ghReady = () => !!(gh.cfg.repo && gh.cfg.token);
 const ghPath = (ext, name = room) => (gh.cfg.dir ? gh.cfg.dir + '/' : '') + name + '.' + ext;
 const ghKey = (path) => `${gh.cfg.repo}@${gh.cfg.branch}/${path}`;
 const ghRemember = (path, sha) => { gh.shas[ghKey(path)] = sha; store.set('ghsha', gh.shas); };
+// A bolinha no canto do botão da nuvem diz como a figura está em relação ao GitHub:
+//   verde = gravada lá;  vermelha = há mudanças que ainda não foram gravadas;
+//   laranja = gravando agora;  cinza = ainda não conferiu.  Sem ajustes, não aparece.
+const GH_DOT = {
+  saved: ['#2f9e44', 'Saved to GitHub'],
+  dirty: ['#e03131', 'Changes not saved to GitHub yet'],
+  busy: ['#f08c00', 'Saving to GitHub…'],
+  unknown: ['#868e96', 'Not checked against GitHub yet'],
+};
+function ghDot(flash = false) {
+  const b = actionButtons.github;
+  if (!b) return;
+  const state = !ghReady() || focus ? '' : gh.busy ? 'busy' : !gh.known ? 'unknown' : S.rev === gh.savedRev ? 'saved' : 'dirty';
+  if (state === gh.dotState && !flash) return; // chamada a cada mudança do desenho: só mexe na tela quando o estado muda
+  gh.dotState = state;
+  if (!gh.dot) {
+    gh.dot = el('g', { transform: 'translate(41 9)', 'pointer-events': 'none' }, b.g);
+    gh.dotTip = el('title', null, gh.dot);
+    gh.dotCircle = el('circle', { r: 6.5, stroke: 'white', 'stroke-width': 2 }, gh.dot);
+  }
+  gh.dot.setAttribute('display', state ? 'inline' : 'none');
+  gh.dot.setAttribute('data-state', state);
+  if (!state) return;
+  gh.dotCircle.setAttribute('fill', GH_DOT[state][0]);
+  gh.dotTip.textContent = GH_DOT[state][1];
+  if (flash) { // acabou de gravar: a bolinha cresce por um instante
+    gh.dotCircle.setAttribute('r', 10);
+    setTimeout(() => gh.dotCircle.setAttribute('r', 6.5), 700);
+  }
+}
+// marca que o desenho de número `rev` é o que está no GitHub
+function ghSaved(rev, flash = false) { gh.savedRev = rev; gh.known = true; ghDot(flash); }
+
+// ao abrir a sala (e ao mudar os ajustes): a figura que está no GitHub é igual a esta?
+async function ghCheck() {
+  if (!ghReady() || focus || gh.busy) return ghDot();
+  const rev = S.rev, docText = canonical(S.doc), path = ghPath('mexendo');
+  try {
+    const remote = await github(gh.cfg).read(path);
+    let same = false;
+    if (remote) try { same = canonical(JSON.parse(remote.text).doc) === docText; } catch { /* não é um arquivo nosso */ }
+    if (same) { gh.lastText = docText; ghRemember(path, remote.sha); return ghSaved(rev); }
+    gh.known = true; // conferido: o que está lá é diferente (ou não há nada lá)
+    return ghDot();
+  } catch { return ghDot(); } // sem conexão ou token recusado: continua "não conferido"
+}
+
 const ghSpot = () => { const r = actionButtons.github.g.getBoundingClientRect(); return [r.left, r.bottom + 8]; };
 
 // Grava a figura. `auto`: chamada do relógio (não pergunta nada, não insiste);
@@ -3364,20 +3496,21 @@ async function saveToGitHub({ auto = false, replace = false } = {}) {
   if (focus) return auto ? null : toast('Go back to the whole drawing to save it to GitHub');
   if (!ghReady()) return auto ? null : openGitHubDialog();
   if (gh.busy) return null;
-  const docText = canonical(S.doc);
-  if (docText === gh.lastText) return auto ? null : toast('No changes since the last save to GitHub');
+  const rev = S.rev, docText = canonical(S.doc);
+  if (docText === gh.lastText) { ghSaved(rev); return auto ? null : toast('No changes since the last save to GitHub'); }
   // o que vai ser gravado é o desenho deste instante, mesmo que ele mude enquanto o GitHub responde
   const n = Object.keys(S.doc.objects).length;
   const fileText = repoFile(room, S.doc, new Date().toISOString()), svgText = gh.cfg.svg ? toSVG(S.doc) : null;
   gh.busy = true;
   gh.lastTry = Date.now();
+  ghDot();
   try {
     const api = github(gh.cfg), path = ghPath('mexendo');
     const remote = await api.read(path);
     if (remote) {
       let same = false;
       try { same = canonical(JSON.parse(remote.text).doc) === docText; } catch { /* arquivo que não é nosso: será substituído se a pessoa quiser */ }
-      if (same) { gh.lastText = docText; ghRemember(path, remote.sha); return auto ? null : toast('GitHub already has this version'); }
+      if (same) { gh.lastText = docText; ghRemember(path, remote.sha); gh.busy = false; ghSaved(rev); return auto ? null : toast('GitHub already has this version'); }
       // Mudou lá desde a última vez que este navegador gravou (ou nunca gravou): outra pessoa,
       // outro aparelho, ou uma figura diferente com o mesmo nome. Só a pessoa decide.
       if (!replace && remote.sha !== gh.shas[ghKey(path)]) {
@@ -3390,6 +3523,8 @@ async function saveToGitHub({ auto = false, replace = false } = {}) {
     ghRemember(path, w.sha);
     gh.lastText = docText;
     gh.warned = '';
+    gh.busy = false;
+    ghSaved(rev, true); // a bolinha fica verde e pisca
     if (svgText !== null) {
       try {
         const sp = ghPath('svg'), old = await api.read(sp);
@@ -3401,6 +3536,8 @@ async function saveToGitHub({ auto = false, replace = false } = {}) {
     return toast(e.status === 409 || e.status === 422 ? 'The figure changed on GitHub this very moment: try again' : (auto ? 'Auto-save to GitHub failed: ' : '') + e.message);
   } finally {
     gh.busy = false;
+    gh.known = true;
+    ghDot();
   }
 }
 
@@ -3440,7 +3577,7 @@ function ghPending() {
   store.set('pending.' + room, null);
   if (Object.keys(S.doc.objects).length) return toast('This room already has a drawing: the figure from GitHub was not loaded');
   importDrawing(p.text);
-  if (p.path) { ghRemember(p.path, p.sha); gh.lastText = canonical(S.doc); }
+  if (p.path) { ghRemember(p.path, p.sha); gh.lastText = canonical(S.doc); ghSaved(S.rev); }
 }
 
 const ghWhen = (iso) => { const d = new Date(iso); return Number.isNaN(+d) ? '' : d.toLocaleString('en', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }); };
@@ -3479,6 +3616,7 @@ function ghMenu() {
 function ghStore() {
   store.set('github', gh.cfg);
   actionButtons.github?.setActive(ghReady() && gh.cfg.auto);
+  ghDot();
 }
 
 // a janela de ajustes (HTML): repositório, pasta, ramo, token e as duas opções
@@ -3528,8 +3666,11 @@ ghForm.addEventListener('click', async (e) => {
   }
   gh.cfg = r.cfg;
   gh.lastText = null;
+  gh.savedRev = -1;
+  gh.known = false;
   gh.lastTry = Date.now();
   ghStore();
+  ghCheck();
   ghDialog.close();
   return toast(`GitHub: figures go to ${gh.cfg.repo}${gh.cfg.dir ? '/' + gh.cfg.dir : ''}`);
 });

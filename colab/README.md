@@ -138,6 +138,12 @@ What the menu of the button does once that is set:
 - **Open a figure from GitHub** — lists the figures in the folder and opens the chosen one in
   the room with its name (if that room is empty).
 
+The small dot on the cloud button shows where the figure stands: **green** = what is on
+screen is saved on GitHub; **red** = there are changes not saved yet; orange = saving now;
+grey = not checked yet (no connection, for example). It turns red as soon as anyone changes
+the drawing, and green (with a short pulse) when a save goes through. When the room is
+opened, the editor asks GitHub once whether the figure there is the same.
+
 Things to know:
 
 - The token is stored only in this browser (local storage) and is sent only to GitHub. It
