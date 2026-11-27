@@ -4223,6 +4223,8 @@ const CURSORS = {
   eraser: makeCursor(curPaper('M12 31 L26 13 L38 22 L27 37 H18 Z') + curFill('M12 31 L19 22 L31 31 L27 37 H18 Z'), [9, 9, 32], [15, 34], 'cell'),
   dropper: makeCursor(curPaper('M29.5 18.5 L15.5 32.5 L13.5 38.5 L19.5 36.5 L33.5 22.5') + curFill('M31 11.5 a4.3 4.3 0 0 1 6.5 6.5 l-4.2 4.2 l-6.5 -6.5 Z'), [8, 8, 34], [13.5, 38.5], 'copy'),
   cross: makeCursor(curLine('M16 2 V12 M16 20 V30 M2 16 H12 M20 16 H30') + '<circle cx="16" cy="16" r="1" fill="currentColor"/>', [0, 0, 32], [16, 16], 'crosshair', [4.5, 1.5]),
+  // cruz fina para pegar pontos com precisão (o centro fica livre para ver o ponto)
+  fine: makeCursor(curLine('M16 1 V13 M16 19 V31 M1 16 H13 M19 16 H31'), [0, 0, 32], [16, 16], 'crosshair', [3, 1]),
   rotate: makeCursor(`<g transform="translate(16 16) scale(1.15) translate(-12 -12)">${curLine('M23 4 V10 H17 M20.49 15 a9 9 0 1 1 -2.12 -9.36 L23 10')}</g>`, [0, 0, 32], [16, 16], 'grab', [5.2, 2.2]),
   // sobre objeto travado: seta com cadeado aberto (o toque seleciona; daí dá para destravar)
   locked: makeCursor(curFill('M4 3 V21.4 L8.8 17.3 L11.8 24.1 L14.9 22.7 L11.8 16.3 L18.3 15.9 Z') + '<rect x="18" y="21" width="11" height="8" rx="1.5" fill="currentColor"/>' + curLine('M20.5 21 V14.5 A3 3 0 0 1 26.5 14.5 V15.5'), [0, 0, 32], [4, 3], 'pointer', [4, 1.6]),
@@ -4233,7 +4235,7 @@ let cursorNow = '', hoverAt = null;
 function setCursor(c) { if (c !== cursorNow) { cursorNow = c; svg.style.cursor = c; } }
 function selectCursor(t) {
   const n = t.closest?.('[data-n]')?.getAttribute('data-n');
-  if (n && nodeEdit) return n[0] === 'd' ? 'pointer' : 'move';
+  if (n && nodeEdit) return n[0] === 'd' ? 'pointer' : CURSORS.fine; // pontos e pontos de controle: cruz fina
   const hg = t.closest?.('[data-h]'), h = hg?.getAttribute('data-h');
   if (h === 'rot') return CURSORS.rotate;
   if (h === 'lock' || h === 'unlock') return 'pointer';
@@ -4241,7 +4243,7 @@ function selectCursor(t) {
     const r = +(/rotate\(([-\d.e]+)/.exec(hg.getAttribute('transform') || '')?.[1] || 0);
     return RESIZE_CURSORS[Math.round((((HANDLE_DIR[h] + r) % 180) + 180) % 180 / 45) % 4];
   }
-  if (h) return 'move';
+  if (h) return h === 'move' ? 'move' : CURSORS.fine; // pontas da linha, curvar, alças do degradê
   const o = S.doc.objects[objectAt(t)];
   if (!o) return 'default';
   if (o.lock) return CURSORS.locked;
@@ -6628,13 +6630,19 @@ function buildResultPanel(body, width) {
   el('rect', { x: pad, y: 8, width: inner, height: H, rx: 7, fill: 'var(--paper, #fff)', stroke: 'var(--on-edge)', 'stroke-width': 1 }, body);
   const b = aabb(R);
   if (b.w > 0 && b.h > 0) {
-    const k = Math.min((inner - 16) / b.w, (H - 16) / b.h);
+    const sw = R.stroke && R.stroke !== 'none' ? +R.sw || 0 : 0; // o traço grosso também cabe
+    const k = Math.min((inner - 16) / (b.w + sw), (H - 16) / (b.h + sw));
     const g = el('g', { transform: `translate(${r2(pad + inner / 2)} ${r2(8 + H / 2)}) scale(${k}) translate(${r2(-(b.x + b.w / 2))} ${r2(-(b.y + b.h / 2))})`, 'pointer-events': 'none' }, body);
-    const s = spec(R), inner2 = el('g', s.transform ? { transform: s.transform } : null, g);
+    const s = spec(R), inner2 = el('g', { transform: s.transform, opacity: s.opacity }, g);
+    // a miniatura é o resultado como no desenho: degradê, padrão, espessura e tracejado (em
+    // escala). Os degradês/padrões ganham ids próprios para não depender dos da tela.
+    const sfx = '-res', fix = (v) => (typeof v === 'string' ? v.replace(/url\(#([^)]+)\)/g, `url(#$1${sfx})`) : v);
     for (const e of s.els) {
-      if (e.defs || e.tag !== 'path') continue;
-      // na miniatura a hachura vira cor lisa, e o traço tem a espessura da tela
-      el('path', { ...e.a, fill: R.fill === 'none' ? 'none' : R.fill, 'vector-effect': 'non-scaling-stroke', 'stroke-width': 1.5 }, inner2);
+      if (e.lines || e.box) continue;
+      const a = {};
+      for (const [k, v] of Object.entries(e.a)) a[k] = k === 'id' ? v + sfx : fix(v);
+      const m = el(e.tag, a, inner2);
+      if (e.tree) buildTree(e.tree, m);
     }
   }
   return 8 + H + 10;

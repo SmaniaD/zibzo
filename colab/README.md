@@ -9,19 +9,57 @@
 
 © 2026 Daniel Smania · [MIT License](../LICENSE) · bundled components: [third-party notices](../THIRD-PARTY-NOTICES.md)
 
-An SVG drawing editor. It runs in two ways, from the same files:
+A vector drawing editor for figures: shapes, arrows, LaTeX formulas, styled text and
+images, exported to SVG, PDF, EPS, TikZ, LaTeX, PNG and JPG.
 
-- **Without a server (the app):** a static site, <https://smaniad.github.io/zibzo/>. It
-  installs as an app, works offline, keeps the drawings on the device, and several tabs of
-  the same drawing stay in sync. No collaboration between devices or people. See
-  [zibzo without a server](#zibzo-without-a-server-the-app).
-- **With the server (collaborative):** `node server.mjs` on a computer; everyone on the
-  network edits the same drawing at the same time. That is the rest of this section.
+<p align="center">
+  <a href="https://smaniad.github.io/zibzo/"><b>▶&nbsp; Open zibzo in your browser: smaniad.github.io/zibzo</b></a><br>
+  <sub>Nothing to install, no account, no server. Works offline after the first visit.</sub>
+</p>
+
+## The standalone app (no server)
+
+The easiest way to use zibzo is the static site, <https://smaniad.github.io/zibzo/>. It
+runs entirely in the browser (Chrome, Edge, Firefox, Safari; Mac, Windows, Linux, iPad,
+Android):
+
+- **Installable** as an app: the install icon in Chrome / Edge, *Add to Dock* in Safari,
+  *Add to Home Screen* on iPad / iPhone.
+- **Works offline**: code, fonts and MathJax are kept by the browser; new versions arrive on
+  the next visit with internet.
+- **Drawing library** inside the browser (*Drawings* button): previews, new, open, rename,
+  duplicate, trash for 30 days, open `.zibzo` files, back up everything as a `.zip`.
+- **Several tabs** (or app windows) of the same drawing stay in sync; if the leading tab
+  closes, another takes over.
+- **Cloud saving** to **GitHub** and **Dropbox**, with auto-save, straight from the browser.
+- **Exports**: zibzo file, SVG (levels as Inkscape layers), vector PDF, EPS, TikZ, standalone
+  LaTeX, LaTeX + PSfrag, PNG and JPG (1× and 3×, transparent PNG).
+- **Drawing tools**: pen with **pen tips** (round, fountain pen, pressure brush, marker,
+  pencil, highlighter), lines, arrows (straight, curved, thick), rectangles, ellipses,
+  polygons, Bézier curves with point editing, text in 11 font families, LaTeX formulas.
+- **Styles**: solid or gradient fills, patterns, outlined and filled text, line types with
+  adjustable dashes, copy style, saved style buttons.
+- **Images**: paste or drop PNG, JPG or the first page of a PDF; they go into every export.
+- **Organizing**: levels, groups, lock, unite / intersect / subtract, align and distribute,
+  smart guides, snap to grid, exact position and size fields.
+- **Touch and pen** friendly (two-finger zoom, pen eraser), movable palettes that dock as
+  edge tabs, themes, a help page and a user manual
+  ([English](public/zibzo-manual.pdf), [português](public/zibzo-manual-pt.pdf)).
+
+What it does not do: real-time collaboration between devices or people. For that, run the
+server below. Details of the standalone mode are in
+[zibzo without a server](#zibzo-without-a-server-the-app).
+
+## The collaborative version (with the server)
+
+`node server.mjs` on a computer: everyone on the network edits the same drawing at the same
+time. It uses the same files as the app.
+
 The whole interface is SVG, in the style of the prototype (`../moving-2022-02-28.html`):
 strips of 50×50 buttons with the orange→yellow gradient, blue when active, and caps
 at the ends to drag, collapse and flip them.
 
-## Run
+### Run the server
 
 You only need Node 18 or newer. There is no `npm install`.
 
