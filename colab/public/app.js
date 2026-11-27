@@ -3985,69 +3985,51 @@ function saveLayout() {
       id: s.id, x: Math.round(s.x), y: Math.round(s.y), h: s.horizontal, o: s.open, b: s.buttons.map((b) => b.name),
       d: s.dock ? { s: s.dock.s, p: Math.round(s.dock.p), o: s.dock.o } : undefined, // aleta na borda da tela
       n: s.name || undefined, // nome da aleta
+      c: s.cols > 1 ? s.cols : undefined, // mínimo de colunas
     })),
   });
 }
 
-// O arranjo de fábrica tem três paletas, pelo que cada botão faz:
-//  - à esquerda, as ferramentas (o que desenha);
-//  - em cima, o que age sobre a seleção, terminando no conta-gotas de estilo, com a paleta dos
-//    estilos copiados logo ao lado;
-//  - embaixo, o que configura o desenho e a tela (grade, fundo, salvar, abrir, baixar, tema).
-// Um botão novo que não esteja nestas listas vai para a de cima (antes do conta-gotas).
-const DEFAULT_TOP = ['undo', 'redo', 'duplicate', 'trash', 'group', 'ungroup', 'flipH', 'flipV', 'unite', 'subtract', 'intersect', 'front', 'back', 'lockobj', 'isolate', 'copystyle'];
-const DEFAULT_BOTTOM = ['fit', 'grid', 'snap', 'align', 'background', 'finger', 'library', 'github', 'import', 'export', 'theme', 'help'];
+// O arranjo de fábrica (desenhado pelo Daniel em 2026-11-27) tem três paletas verticais, lado a
+// lado à esquerda, cada uma com nome (que aparece quando ela vira aleta):
+//  - Objects: selecionar, mover a vista, borracha e o que cria figuras;
+//  - Modify, em duas colunas: desfazer e o que age sobre a seleção, terminando no conta-gotas de estilo (os estilos copiados vão numa paleta ao lado);
+//  - Config: o que configura o desenho e a tela (grade, fundo, salvar, abrir, baixar, ajuda, tema).
+// Um botão novo que não esteja nestas listas vai para a Modify (antes do conta-gotas).
+const DEFAULT_OBJECTS = ['select', 'pan', 'eraser', 'pen', 'ellipse', 'line', 'arrow', 'rect', 'polygon', 'star', 'polyline', 'bezier', 'text', 'tex'];
+const DEFAULT_TOP = ['undo', 'redo', 'trash', 'duplicate', 'group', 'ungroup', 'flipH', 'flipV', 'unite', 'subtract', 'intersect', 'front', 'back', 'isolate', 'lockobj', 'copystyle'];
+const DEFAULT_BOTTOM = ['fit', 'grid', 'snap', 'align', 'background', 'finger', 'library', 'github', 'import', 'export', 'help', 'theme'];
 
 // tamanho de uma paleta com n botões, como Strip.layout calcula: [comprimento, largura]
-function stripSize(n, horizontal) {
+function stripSize(n, horizontal, cols = 1) {
   const avail = (horizontal ? window.innerWidth : window.innerHeight) - 16;
-  let per = 1;
+  let per = Math.min(cols, Math.max(n, 1));
   while (per < 4 && 55 + 55 * Math.ceil(Math.max(n, 1) / per) > avail) per++;
   return [55 + 55 * Math.ceil(Math.max(n, 1) / per), 55 * per - 5];
 }
-const stripLen = (s) => stripSize(s.buttons.length, s.horizontal)[0];
+const stripLen = (s) => stripSize(s.buttons.length, s.horizontal, s.cols)[0];
 
 function defaultLayout() {
-  const W = window.innerWidth, H = window.innerHeight;
-  const acts = Object.keys(actionButtons);
-  const bottom = DEFAULT_BOTTOM.filter((n) => acts.includes(n));
-  const extra = acts.filter((n) => !DEFAULT_TOP.includes(n) && !DEFAULT_BOTTOM.includes(n));
-  const top = DEFAULT_TOP.filter((n) => acts.includes(n));
-  top.splice(top.includes('copystyle') ? top.indexOf('copystyle') : top.length, 0, ...extra);
-
-  // Embaixo: numa tela larga, na mesma linha da etiqueta da sala e do zoom, à direita do painel
-  // Info; senão, logo acima da etiqueta da sala (e aí as ferramentas terminam antes dela).
-  const [bLen, bSpan] = stripSize(bottom.length, true);
-  let bx = Math.max(360, Math.round((W - bLen) / 2)), by = H - 10 - bSpan;
-  const inline = !focus && bx + bLen <= W - 152 && bSpan <= 50;
-  if (!inline) { bx = 10; by = H - 44 - 12 - bSpan; }
-
-  // Esquerda: numa tela baixa (tablet deitado) as ferramentas não cabem numa coluna só: viram
-  // duas (65 = a folga de cima e as duas tampas)
-  const names = TOOLS.map((t) => t[0]);
-  const floor = inline ? H - 45 : by - 15; // onde a coluna tem que terminar
-  const fits = Math.max(4, Math.floor((floor - 65) / 55));
-  const half = Math.ceil(names.length / 2);
-  const cols = names.length > fits ? [names.slice(0, half), names.slice(half)] : [names];
-  const x0 = cols[1] ? 140 : 75;
-
-  // Em cima: as ações numa fila; numa tela estreita, em mais de uma
-  const per = Math.max(4, Math.floor((W - x0 - 65) / 55));
-  const rows = [];
-  for (let i = 0; i < top.length; i += per) rows.push(top.slice(i, i + per));
-  const out = [
-    { id: 'tools', x: 10, y: 10, h: false, o: true, b: cols[0] },
-    ...(cols[1] ? [{ id: 'tools2', x: null, y: 10, h: false, o: true, b: cols[1] }] : []),
-    ...rows.map((b, i) => ({ id: i ? 'actions' + (i + 1) : 'actions', x: x0, y: 10 + 65 * i, h: true, o: true, b })),
-  ];
-  // os estilos copiados: ao lado do conta-gotas, se couber antes dos painéis; senão, embaixo
-  if (styleDefs.size) {
-    const st = [...styleDefs.keys()], [sLen] = stripSize(st.length, true);
-    const last = rows.length - 1, end = x0 + stripSize(rows[last].length, true)[0] + 15;
-    const room = end + sLen <= W - 232;
-    out.push({ id: 'styles', x: room ? end : x0, y: 10 + 65 * (room ? last : rows.length), h: true, o: true, b: st });
+  const acts = Object.keys(actionButtons), all = Object.keys(buttons);
+  const listed = new Set([...DEFAULT_OBJECTS, ...DEFAULT_TOP, ...DEFAULT_BOTTOM]);
+  const objects = DEFAULT_OBJECTS.filter((n) => all.includes(n));
+  const config = DEFAULT_BOTTOM.filter((n) => all.includes(n));
+  const modify = DEFAULT_TOP.filter((n) => all.includes(n));
+  // botões que não estão nas listas (de uma versão mais nova): ferramentas vão para Objects,
+  // ações para a Modify, antes do conta-gotas
+  const extra = all.filter((n) => !listed.has(n) && !n.startsWith('style:') && Object.hasOwn(buttons, n) && !styleDefs.has(n));
+  for (const n of extra) {
+    if (acts.includes(n)) modify.splice(modify.includes('copystyle') ? modify.indexOf('copystyle') : modify.length, 0, n);
+    else objects.push(n);
   }
-  out.push({ id: 'view', x: bx, y: by, h: true, o: true, b: bottom });
+  const out = [
+    // Objects em duas colunas quando não cabe acima da etiqueta da sala (canto de baixo)
+    { id: 'tools', x: 10, y: 10, h: false, o: true, b: objects, n: 'Objects', c: 65 + 55 * objects.length > window.innerHeight - 50 ? 2 : 1 },
+    { id: 'actions', x: null, y: 10, h: false, o: true, b: modify, n: 'Modify', c: 2 },
+    { id: 'view', x: null, y: 10, h: false, o: true, b: config, n: 'Config' },
+  ];
+  // os estilos copiados: numa paleta vertical logo à direita da Config
+  if (styleDefs.size) out.push({ id: 'styles', x: null, y: 10, h: false, o: true, b: [...styleDefs.keys()] });
   return out;
 }
 
@@ -4055,7 +4037,8 @@ function defaultLayout() {
 function stripBounds() {
   const H = window.innerHeight, W = window.innerWidth;
   let top = 60, bottom = H - 45;
-  const left = strips.some((s) => s.id === 'tools2') ? 140 : 75;
+  // à direita das paletas verticais encostadas no lado esquerdo
+  const left = Math.max(75, ...strips.filter((s) => !s.horizontal && !s.dock && s.x < W / 3).map((s) => s.x + s.span + 15));
   for (const s of strips) {
     if (!s.horizontal) continue;
     if (s.y < H / 3) top = Math.max(top, s.y + s.span);
@@ -4074,7 +4057,7 @@ function loadLayout() {
   for (const st of saved.strips.slice(0, 30)) {
     if (!st || typeof st.id !== 'string' || !Number.isFinite(st.x) || !Number.isFinite(st.y) || !Array.isArray(st.b)) continue;
     const b = st.b.filter((n) => typeof n === 'string' && Object.hasOwn(buttons, n) && !seen.has(n) && seen.add(n));
-    out.push({ id: st.id.slice(0, 40), x: st.x, y: st.y, h: !!st.h, o: st.o !== false, b, d: st.d, n: typeof st.n === 'string' ? st.n : '' });
+    out.push({ id: st.id.slice(0, 40), x: st.x, y: st.y, h: !!st.h, o: st.o !== false, b, d: st.d, n: typeof st.n === 'string' ? st.n : '', c: st.c });
   }
   if (!out.length) return defaultLayout();
   // Botões que o arranjo guardado não conhece (criados numa versão mais nova): cada um entra
@@ -4094,7 +4077,7 @@ function loadLayout() {
 }
 
 function addStrip(st) {
-  const s = new Strip(G.menu, { id: st.id, x: st.x ?? 0, y: st.y, horizontal: st.h, open: st.o, dock: st.d, name: st.n, onChange: saveLayout, onHold: stripMenu });
+  const s = new Strip(G.menu, { id: st.id, x: st.x ?? 0, y: st.y, horizontal: st.h, open: st.o, dock: st.d, name: st.n, cols: st.c, onChange: saveLayout, onHold: stripMenu });
   for (const name of st.b) s.insert(buttons[name]);
   s.layout();
   strips.push(s);

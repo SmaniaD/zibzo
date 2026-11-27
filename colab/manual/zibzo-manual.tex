@@ -259,16 +259,16 @@ Open \url{https://smaniad.github.io/zibzo/} in the browser. The window fills wit
 
 \begin{figure}[!htbp]\centering
 \framed{width=\linewidth}{labels}
-\caption{The zibzo window with the button names turned on. Left: the tools. Top: actions on the selection.
-Bottom: view, files and settings. Right: the \ui{Levels} and \ui{Styles} panels. Bottom left: the room and who
+\caption{The zibzo window with the button names turned on. From the left: the \ui{Objects}, \ui{Modify} and
+\ui{Config} palettes. Right: the \ui{Levels} and \ui{Styles} panels. Bottom left: the room and who
 is online; bottom right: the zoom.}\label{fig:screen}
 \end{figure}
 
 The parts of the window are:
 \begin{description}
-  \item[Tools palette] (left) --- what a tap or a drag on the canvas does: select, draw a shape, write text, and so on (Chapter~\ref{ch:tools}).
-  \item[Actions palette] (top) --- undo and redo, duplicate, delete, group, flip, combine, order, lock (Chapter~\ref{ch:select}).
-  \item[View palette] (bottom) --- fit, grid, snap, guides, background, finger mode, library, cloud, open, export, theme and help.
+  \item[Objects palette] (left) --- what a tap or a drag on the canvas does: select, pan, erase, draw a shape, write text, and so on (Chapter~\ref{ch:tools}).
+  \item[Modify palette] (next to it, two columns) --- undo and redo, delete, duplicate, group, flip, combine, order, open alone, lock, copy style (Chapter~\ref{ch:select}).
+  \item[Config palette] (third) --- fit, grid, snap, guides, background, finger mode, library, cloud, open, export, help and theme.
   \item[Levels panel] --- the levels (layers) of the drawing (Chapter~\ref{ch:levels}).
   \item[Styles panel] --- stroke, fill, line type and opacity of what you draw or select (Chapter~\ref{ch:styles}).
   \item[Info panel] --- appears when it has something to show: the position and size of the selection, and the options of the current tool or object.
@@ -364,12 +364,14 @@ box. The guides are drawn on your screen only.
 
 \section{Palettes}\label{sec:palettes}\index{palette|textbf}
 The buttons live in \emph{palettes}: strips with a \term{cap} at each end. By default there are three:
-the tools on the left, the actions at the top and the view and file buttons at the bottom. On a short screen
-the tools are split in two columns, and on a narrow one the top palette has more rows.
+\ui{Objects} (select, pan, eraser and the shapes), \ui{Modify} (in two columns: undo, redo and the actions on the
+selection) and \ui{Config} (view, files and settings), side by side on the left. On a short screen
+\ui{Objects} is split in two columns too. Each one has a name, shown when it becomes a tab (see below).
 
 \begin{itemize}
   \item \textbf{Move} a palette by dragging either cap.
-  \item \textbf{Collapse} it with a tap on the cap with the chevron; tap again to open it.
+  \item \textbf{Collapse} it with a tap on the cap with the chevron; tap again (or on its name, which shows
+        between the caps while it is collapsed) to open it.
   \item \textbf{Flip} it between vertical and horizontal with a tap on the cap with the two arrows.
   \item \textbf{Move a button:} hold it for half a second, then drag it to another palette or to another
         place in the same one. Dropped on an empty part of the screen, it starts a new palette. A palette
@@ -448,7 +450,7 @@ panel has buttons for finishing curves and for every point operation.
 % ================================================================ 4
 \chapter{Drawing tools}\label{ch:tools}
 
-The tools are on the left palette. A tool stays active until you choose another one; \keys{Esc} cancels what you are
+The tools are on the \ui{Objects} palette, on the left. A tool stays active until you choose another one; \keys{Esc} cancels what you are
 drawing and \btn{Select}{Select} (\keys{V}) goes back to selecting.
 
 \begin{tip}[Drag a shape button]\index{drag a button onto the drawing}
@@ -696,7 +698,7 @@ eyedropper onto the figure): a new button appears next to it, painted with that 
 Style buttons are stored in the browser, like the palettes, not in the drawing, so they are there for every drawing.
 
 \begin{figure}[!htbp]\centering\framed{width=0.5\linewidth}{copystyle}
-\caption{Two style buttons taken from the sphere and from the green box, to the right of the actions palette.}\label{fig:copystyle}\end{figure}
+\caption{Two style buttons taken from the sphere and from the green box, next to a palette.}\label{fig:copystyle}\end{figure}
 
 % ================================================================ 7
 \chapter{Text and formulas}\label{ch:text}

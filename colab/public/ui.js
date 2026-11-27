@@ -486,7 +486,8 @@ class Movable {
   placeDock() {
     const d = this.dock, W = window.innerWidth, H = window.innerHeight;
     this.makeTab();
-    const [fw, fh] = this.fullSize(), L = this.tabLen(), k = this.k;
+    // gaveta aberta: a aleta encolhe e mostra só a seta de fechar (o nome não precisa aparecer)
+    const [fw, fh] = this.fullSize(), L = d.o ? 36 : this.tabLen(), k = this.k;
     const side = d.s === 'l' || d.s === 'r';
     d.p = clamp(d.p, 0, Math.max(0, (side ? H : W) - L));
     let tx, ty;
@@ -502,12 +503,19 @@ class Movable {
       tx = d.p;
     }
     const t = this.tab, tw = side ? TAB_T : L, th = side ? L : TAB_T;
-    const key = d.s + '|' + L + '|' + this.tabKey();
+    const key = d.s + '|' + L + '|' + (d.o ? '<' : this.tabKey());
     if (t.key !== key) {
       t.key = key;
       t.shape.setAttribute('d', tabPath(d.s, tw, th));
       t.face.textContent = '';
-      this.tabFace(t.face, tw, th, d.s);
+      if (!d.o) this.tabFace(t.face, tw, th, d.s);
+      else {
+        // seta apontando para a borda: tocar fecha a gaveta
+        const cx = tw / 2, cy = th / 2;
+        const v = { l: [4, 0], r: [-4, 0], t: [0, 4], b: [0, -4] }[d.s];
+        const pts = v[0] ? `M${cx + v[0]} ${cy - 7} L${cx - v[0]} ${cy} L${cx + v[0]} ${cy + 7}` : `M${cx - 7} ${cy + v[1]} L${cx} ${cy - v[1]} L${cx + 7} ${cy + v[1]}`;
+        el('path', { d: pts, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, t.face);
+      }
     }
     t.g.setAttribute('transform', `translate(${Math.round(tx)} ${Math.round(ty)})`);
   }
@@ -549,9 +557,10 @@ function hideEdgeHint() {
 // Paleta de botões: uma tira vertical ou horizontal, com tampa nas duas pontas.
 // Os botões podem entrar e sair (insert/remove), então qualquer botão pode morar em qualquer paleta.
 export class Strip extends Movable {
-  constructor(parent, { id, x, y, horizontal, open, dock, name, onChange, onHold }) {
+  constructor(parent, { id, x, y, horizontal, open, dock, name, cols, onChange, onHold }) {
     super(parent, { x, y, horizontal, open });
     this.id = id;
+    this.cols = clamp(Math.round(cols) || 1, 1, 4); // mínimo de botões lado a lado (a Modify de fábrica tem 2)
     this.name = typeof name === 'string' ? name.slice(0, 40) : ''; // nome da aleta (opcional)
     this.onChange = onChange;
     this.buttons = [];
@@ -572,6 +581,15 @@ export class Strip extends Movable {
     const hold = onHold && ((e) => onHold(this, e));
     ui(this.a.g, this.dragHandler(() => (this.dock ? this.setDrawer(false) : this.toggle()), hold));
     ui(this.b.g, this.dragHandler(() => this.flip(), hold));
+    // etiqueta com o nome, entre as duas tampas, quando a paleta está recolhida (tocar abre)
+    this.tag = el('g', { visibility: 'hidden' }, this.g);
+    el('title', null, this.tag).textContent = 'Palette: tap to open, drag to move';
+    this.tagR = el('rect', { rx: 4, fill: 'var(--panel)', stroke: 'var(--cap-edge)', 'stroke-width': 1 }, this.tag);
+    this.tagT = el('text', {
+      'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 11, 'font-weight': 'bold',
+      'font-family': 'Helvetica, Arial, sans-serif', fill: 'var(--ink)', 'pointer-events': 'none',
+    }, this.tag);
+    ui(this.tag, this.dragHandler(() => this.toggle(), hold));
     this.dock = validDock(dock);
     if (this.dock) { this.k = this.dock.o ? 1 : 0; this.t = 1; this.sync(); }
   }
@@ -583,6 +601,7 @@ export class Strip extends Movable {
   setName(name) {
     this.name = String(name || '').trim().slice(0, 40);
     this.save();
+    this.layout();
     if (this.dock) { this.fitTab(); this.place(); }
   }
   tabFace(face, w, h, s) {
@@ -639,13 +658,15 @@ export class Strip extends Movable {
     const empty = slots.length === 0;
     const n = Math.max(slots.length, 1); // paleta vazia mostra um lugar tracejado: "solte um botão aqui"
     const avail = (this.horizontal ? window.innerWidth : window.innerHeight) - 16;
-    let per = 1; // quantos botões lado a lado; dobra a tira se não couber na tela
+    let per = Math.min(this.cols, n); // quantos botões lado a lado; dobra a tira se não couber na tela
     while (per < 4 && 55 + 55 * Math.ceil(n / per) > avail) per++;
     this.per = per;
     const rows = Math.ceil(n / per);
     const span = (this.span = 55 * per - 5);
     const len = 55 * rows; // comprimento do miolo
-    const end = 25 + this.t * (len + 5); // onde começa a tampa final
+    // recolhida e com nome: o nome aparece entre as tampas
+    const lab = this.name && !this.dock ? (this.horizontal ? Math.round(this.name.length * 6.8 + 18) : 22) : 0;
+    const end = 25 + this.t * (len + 5) + (1 - this.t) * lab; // onde começa a tampa final
     const H = this.horizontal;
     const at = (i) => {
       const along = 30 + 55 * Math.floor(i / per), across = 55 * (i % per);
@@ -656,6 +677,14 @@ export class Strip extends Movable {
     setAttrs(this.slot, { transform: at(Math.max(hole, 0)), visibility: hole >= 0 ? 'visible' : 'hidden' });
     setAttrs(this.clipRect, H ? { x: 25, y: -4, width: Math.max(0, end - 25), height: span + 8 } : { x: -4, y: 25, width: span + 8, height: Math.max(0, end - 25) });
     this.body.setAttribute('visibility', this.t > 0.02 ? 'visible' : 'hidden');
+    if (lab && this.t < 0.5) {
+      const tl = Math.max(0, end - 25);
+      setAttrs(this.tagR, H ? { x: 25, y: 0, width: tl, height: span } : { x: 0, y: 25, width: span, height: tl });
+      this.tagT.textContent = this.name;
+      const room = (H ? tl : span) - 8, wide = this.name.length * 6.8 > room;
+      setAttrs(this.tagT, { x: H ? 25 + tl / 2 : span / 2, y: H ? span / 2 : 25 + tl / 2, textLength: wide ? room : null, lengthAdjust: wide ? 'spacingAndGlyphs' : null });
+      this.tag.setAttribute('visibility', 'visible');
+    } else this.tag.setAttribute('visibility', 'hidden');
     setAttrs(this.back, H ? { x: 0, y: 0, width: end + 25, height: span } : { x: 0, y: 0, width: span, height: end + 25 });
     setAttrs(this.a.r, H ? { x: 0, y: 0, width: 25, height: span } : { x: 0, y: 0, width: span, height: 25 });
     setAttrs(this.b.r, H ? { x: end, y: 0, width: 25, height: span } : { x: 0, y: end, width: span, height: 25 });
