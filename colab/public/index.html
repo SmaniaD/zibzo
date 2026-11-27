@@ -7,7 +7,7 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#ff6600">
+<meta name="theme-color" content="#1c1e22">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="zibzo">
@@ -16,7 +16,7 @@
 <script src="mode.js"></script>
 <script>
   // o tema escolhido entra antes do primeiro desenho, para a página não piscar na cor errada
-  try { document.documentElement.setAttribute('data-theme', (JSON.parse(localStorage.getItem('mexendo.theme')) || 'pro').replace('dusk', 'dark').replace(/^classic$/, 'pro')); } catch (e) {}
+  try { document.documentElement.setAttribute('data-theme', (JSON.parse(localStorage.getItem('mexendo.theme')) || 'dark').replace('dusk', 'dark').replace(/^classic$/, 'dark')); } catch (e) {}
 </script>
 <style>
   /* ---- temas da interface. Cada tema é só um bloco de variáveis. Um tema NUNCA mexe no

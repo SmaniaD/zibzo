@@ -100,7 +100,7 @@ const S = {
   peers: new Map(),
   me: { id: null, name: store.get('name', '') || 'Guest ' + Math.floor(100 + Math.random() * 900), color: '#888' },
   grid: store.get('grid', true),
-  theme: document.documentElement.getAttribute('data-theme') || 'classic', // tema da interface, deste navegador
+  theme: document.documentElement.getAttribute('data-theme') || 'dark', // tema da interface, deste navegador
   rev: 0, // conta as mudanças do desenho
   align: store.get('align', false), // alinhar com os outros objetos (guias inteligentes)
   snap: store.get('snap', 'off'), // grudar na grade: 'off' | 'minor' (8) | 'major' (80)
@@ -380,6 +380,25 @@ function syncFocus() {
     }
   }
   focus.missing = !root;
+  // Aba de um objeto comum que virou parte de uma forma combinada (por exemplo: a estrela daqui
+  // teve um círculo subtraído). A natureza do objeto mudou: a aba passa a ser a das formas da
+  // combinação de fora, com o painel Result e a árvore de construção.
+  if (!focus.shape && root) {
+    if (root.cmp && focus.wasMember === false && !focus.leaving) {
+      focus.leaving = true;
+      setTimeout(() => {
+        let top = S.doc.objects[focus.id];
+        for (let n = 0; top?.cmp && S.doc.objects[top.cmp] && n < 50; n++) top = S.doc.objects[top.cmp];
+        if (!top || top.cmp) { focus.leaving = false; return; }
+        net.flush();
+        // só sai depois que a mudança foi confirmada (sem servidor, quem guarda pode ser esta aba)
+        const t0 = Date.now();
+        const go = () => (net.unacked.length && Date.now() - t0 < 3000 ? setTimeout(go, 50) : location.replace(pageUrl({ room, focus: top.id, shape: '1' })));
+        go();
+      }, 60);
+    }
+    if (!root.cmp) focus.wasMember = false;
+  }
   focus.gid = focus.shape ? null : root?.group || null;
   if (focus.gid) focus.pending = null;
   for (const [id, g] of nodes) {
@@ -2019,6 +2038,10 @@ async function combineSelection(kind) {
   // As formas usadas não somem: ficam guardadas no resultado (escondidas), cada uma com a sua
   // operação, para serem editadas depois na aba das formas. A de trás é a base.
   o.live = true;
+  // Na aba das formas, a combinação nova fica DENTRO da forma aberta (um nível a mais na árvore),
+  // no lugar das formas que ela juntou e com a operação da de trás; senão ela iria parar fora e
+  // a aba ficaria vazia.
+  if (focus?.shape) Object.assign(o, { cmp: curLevel(), bop: back.bop || 'unite', boff: false, group: '' });
   const n = sorted.length;
   const ops = [{ k: 'add', o }, ...sorted.map((s, i) => ({ k: 'set', id: s.id, p: { cmp: o.id, bop: kind, layer: top.layer, z: top.z - (n - i) * 1e-3, group: '', grot: 0, boff: false } }))];
   if (!exec(ops)) return;
@@ -2350,10 +2373,11 @@ function setAlign(on, say) {
 
 // ---- tema da interface (as cores estão em variáveis no index.html; aqui só se troca o nome).
 // O tema muda botões, painéis e etiquetas; papel, grade e desenho são iguais em todos.
-const THEMES = [['classic', 'Classic'], ['pro', 'Professional'], ['dark', 'Dark'], ['pastel', 'Pastel'], ['ocean', 'Ocean']];
+// (o antigo 'classic', laranja, saiu; quem o tinha salvo cai no Dark, o padrão)
+const THEMES = [['dark', 'Dark'], ['pro', 'Professional'], ['pastel', 'Pastel'], ['ocean', 'Ocean']];
 
 function setTheme(id) {
-  S.theme = THEMES.some((t) => t[0] === id) ? id : 'classic';
+  S.theme = THEMES.some((t) => t[0] === id) ? id : 'dark';
   document.documentElement.setAttribute('data-theme', S.theme);
   store.set('theme', S.theme);
 }
