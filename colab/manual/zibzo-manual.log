@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.22 (TeX Live 2022/dev/Debian) (preloaded format=pdflatex 2026.11.16)  27 NOV 2026 20:06
+This is pdfTeX, Version 3.141592653-2.6-1.40.22 (TeX Live 2022/dev/Debian) (preloaded format=pdflatex 2026.11.16)  27 NOV 2026 20:58
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -1293,68 +1293,35 @@ Package: bookmark 2020-11-06 v1.29 PDF bookmarks (HO)
 File: bkm-pdftex.def 2020-11-06 v1.29 bookmark driver for pdfTeX (HO)
 \BKM@id=\count368
 ))
-*geometry* verbose mode - [ newgeometry ] result:
-* driver: pdftex
-* paper: a4paper
-* layout: <same size as paper>
-* layoutoffset:(h,v)=(0.0pt,0.0pt)
-* modes: 
-* h-part:(L,W,R)=(0.0pt, 597.50787pt, 0.0pt)
-* v-part:(T,H,B)=(0.0pt, 845.04684pt, 0.0pt)
-* \paperwidth=597.50787pt
-* \paperheight=845.04684pt
-* \textwidth=597.50787pt
-* \textheight=845.04684pt
-* \oddsidemargin=-72.26999pt
-* \evensidemargin=-72.26999pt
-* \topmargin=-114.87746pt
-* \headheight=17.0pt
-* \headsep=25.60747pt
-* \topskip=11.0pt
-* \footskip=36.98857pt
-* \marginparwidth=59.7508pt
-* \marginparsep=12.8401pt
-* \columnsep=10.0pt
-* \skip\footins=10.0pt plus 4.0pt minus 2.0pt
-* \hoffset=0.0pt
-* \voffset=0.0pt
-* \mag=1000
-* \@twocolumnfalse
-* \@twosidefalse
-* \@mparswitchfalse
-* \@reversemarginfalse
-* (1in=72.27pt=25.4mm, 1cm=28.453pt)
-
-
 
 pdfTeX warning: pdflatex (file ./img/zibzo-logo-white.pdf): PDF inclusion: foun
 d PDF version <1.7>, but at most version <1.5> allowed
 <img/zibzo-logo-white.pdf, id=45, 1311.39937pt x 414.79968pt>
 File: img/zibzo-logo-white.pdf Graphic file (type pdf)
 <use img/zibzo-logo-white.pdf>
-Package pdftex.def Info: img/zibzo-logo-white.pdf  used on input line 156.
+Package pdftex.def Info: img/zibzo-logo-white.pdf  used on input line 155.
 (pdftex.def)             Requested size: 211.38899pt x 66.86414pt.
 LaTeX Font Info:    Trying to load font information for T1+qhv on input line 15
-7.
+6.
 (/usr/share/texmf/tex/latex/tex-gyre/t1qhv.fd
 File: t1qhv.fd 2009/09/25 v1.2 font definition file for T1/qhv
 )
 LaTeX Font Info:    Font shape `T1/qhv/m/n' will be
-(Font)              scaled to size 10.07397pt on input line 157.
+(Font)              scaled to size 10.07397pt on input line 156.
 Package microtype Info: Loading generic protrusion settings for font family
 (microtype)             `qhv' (encoding: T1).
 (microtype)             For optimal results, create family-specific settings.
 (microtype)             See the microtype manual for details.
 LaTeX Font Info:    Font shape `T1/qhv/m/n' will be
-(Font)              scaled to size 15.89755pt on input line 157.
+(Font)              scaled to size 15.89755pt on input line 156.
 LaTeX Font Info:    Font shape `T1/qhv/m/n' will be
-(Font)              scaled to size 11.03998pt on input line 159.
+(Font)              scaled to size 11.03998pt on input line 158.
 
 (/usr/share/texlive/texmf-dist/tex/latex/microtype/mt-cmr.cfg
 File: mt-cmr.cfg 2013/05/19 v2.2 microtype config. file: Computer Modern Roman 
 (RS)
 )
-LaTeX Font Info:    Trying to load font information for U+msa on input line 159
+LaTeX Font Info:    Trying to load font information for U+msa on input line 158
 .
 
 (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd
@@ -1363,7 +1330,7 @@ File: umsa.fd 2013/01/14 v3.01 AMS symbols A
 (/usr/share/texlive/texmf-dist/tex/latex/microtype/mt-msa.cfg
 File: mt-msa.cfg 2006/02/04 v1.1 microtype config. file: AMS symbols (a) (RS)
 )
-LaTeX Font Info:    Trying to load font information for U+msb on input line 159
+LaTeX Font Info:    Trying to load font information for U+msb on input line 158
 .
 
 (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsb.fd
@@ -1373,22 +1340,22 @@ File: umsb.fd 2013/01/14 v3.01 AMS symbols B
 File: mt-msb.cfg 2005/06/01 v1.0 microtype config. file: AMS symbols (b) (RS)
 )
 LaTeX Font Info:    Font shape `T1/qhv/m/n' will be
-(Font)              scaled to size 7.35999pt on input line 159.
+(Font)              scaled to size 7.35999pt on input line 158.
 <img/overview.jpg, id=46, 1806.75pt x 1129.21875pt>
 File: img/overview.jpg Graphic file (type jpg)
 <use img/overview.jpg>
-Package pdftex.def Info: img/overview.jpg  used on input line 162.
+Package pdftex.def Info: img/overview.jpg  used on input line 161.
 (pdftex.def)             Requested size: 469.47046pt x 293.41765pt.
 LaTeX Font Info:    Font shape `T1/qhv/m/n' will be
-(Font)              scaled to size 9.19998pt on input line 164.
+(Font)              scaled to size 9.19998pt on input line 163.
 LaTeX Font Info:    Trying to load font information for TS1+qhv on input line 1
-64.
+63.
 
 (/usr/share/texmf/tex/latex/tex-gyre/ts1qhv.fd
 File: ts1qhv.fd 2009/09/25 v1.2 font definition file for TS1/qhv
 )
 LaTeX Font Info:    Font shape `TS1/qhv/m/n' will be
-(Font)              scaled to size 9.19998pt on input line 164.
+(Font)              scaled to size 9.19998pt on input line 163.
 Package microtype Info: Loading generic protrusion settings for font family
 (microtype)             `qhv' (encoding: TS1).
 (microtype)             For optimal results, create family-specific settings.
@@ -1397,41 +1364,39 @@ Package microtype Info: Loading generic protrusion settings for font family
 
 
 
-
 {/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map} <./img/zibzo-logo-white.pdf
 > <./img/overview.jpg>]
 LaTeX Font Info:    Font shape `T1/qhv/b/n' will be
-(Font)              scaled to size 10.07397pt on input line 171.
+(Font)              scaled to size 10.07397pt on input line 169.
 LaTeX Font Info:    Font shape `T1/qhv/b/n' will be
-(Font)              scaled to size 22.88956pt on input line 171.
-Package tocbasic Info: character protrusion at toc deactivated on input line 17
-1.
+(Font)              scaled to size 22.88956pt on input line 169.
+Package tocbasic Info: character protrusion at toc deactivated on input line 16
+9.
 
 (./zibzo-manual.toc [1
 
 
 
-
-])
+] [2])
 \tf@toc=\write6
 \openout6 = `zibzo-manual.toc'.
 
- [2]
+ [3]
 LaTeX Font Info:    Font shape `T1/qhv/b/n' will be
-(Font)              scaled to size 11.03998pt on input line 187.
-<icons/Select.png, id=240, 136.51pt x 136.51pt>
+(Font)              scaled to size 11.03998pt on input line 185.
+<icons/Select.png, id=248, 136.51pt x 136.51pt>
 File: icons/Select.png Graphic file (type png)
 <use icons/Select.png>
-Package pdftex.def Info: icons/Select.png  used on input line 189.
+Package pdftex.def Info: icons/Select.png  used on input line 187.
 (pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
-<icons/Export.png, id=241, 136.51pt x 140.525pt>
+<icons/Export.png, id=249, 136.51pt x 140.525pt>
 File: icons/Export.png Graphic file (type png)
 <use icons/Export.png>
-Package pdftex.def Info: icons/Export.png  used on input line 190.
+Package pdftex.def Info: icons/Export.png  used on input line 188.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
 LaTeX Font Info:    Font shape `T1/qhv/m/n' will be
-(Font)              scaled to size 8.27998pt on input line 193.
- [3
+(Font)              scaled to size 8.27998pt on input line 191.
+ [4
 
 
  <./icons/Select.png (PNG copy)> <./icons/Export.png (PNG copy)>]
@@ -1452,11 +1417,11 @@ Class scrbook Warning: \float@addtolists detected!
 (scrbook)              deprecated \float@addtolist interface.
 
 LaTeX Font Info:    Font shape `T1/qhv/b/n' will be
-(Font)              scaled to size 19.08076pt on input line 208.
+(Font)              scaled to size 19.08076pt on input line 206.
 LaTeX Font Info:    Font shape `T1/qhv/b/n' will be
-(Font)              scaled to size 13.24796pt on input line 210.
+(Font)              scaled to size 13.24796pt on input line 208.
 LaTeX Font Info:    Trying to load font information for T1+lmtt on input line 2
-16.
+14.
 (/usr/share/texmf/tex/latex/lm/t1lmtt.fd
 File: t1lmtt.fd 2009/10/30 v1.6 Font defs for Latin Modern
 )
@@ -1465,7 +1430,7 @@ Package microtype Info: Loading generic protrusion settings for font family
 (microtype)             For optimal results, create family-specific settings.
 (microtype)             See the microtype manual for details.
 
-Overfull \hbox (1.1449pt too wide) in paragraph at lines 234--238
+Overfull \hbox (1.1449pt too wide) in paragraph at lines 232--236
 []\T1/qpl/m/n/10.95 (-20) Open []$\T1/lmtt/m/n/10.95 https : / / smaniad . gith
 ub . io / zibzo/$[]\T1/qpl/m/n/10.95 (-20) . Noth-ing has to be in-stalled,
  []
@@ -1474,25 +1439,25 @@ pdfTeX warning (ext4): destination with the same identifier (name{page.1}) has
 been already used, duplicate ignored
 <to be read again> 
                    \relax 
-l.244 \section
+l.242 \section
               {What you need} [1
 
 
 
 ]
 LaTeX Font Info:    Font shape `T1/qhv/b/n' will be
-(Font)              scaled to size 9.19998pt on input line 252.
+(Font)              scaled to size 9.19998pt on input line 250.
  [2]
 chapter 2.
-<icons/Help.png, id=270, 136.51pt x 140.525pt>
+<icons/Help.png, id=279, 136.51pt x 140.525pt>
 File: icons/Help.png Graphic file (type png)
 <use icons/Help.png>
-Package pdftex.def Info: icons/Help.png  used on input line 258.
+Package pdftex.def Info: icons/Help.png  used on input line 256.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<img/labels.jpg, id=271, 1806.75pt x 1129.21875pt>
+<img/labels.jpg, id=280, 1806.75pt x 1129.21875pt>
 File: img/labels.jpg Graphic file (type jpg)
 <use img/labels.jpg>
-Package pdftex.def Info: img/labels.jpg  used on input line 261.
+Package pdftex.def Info: img/labels.jpg  used on input line 259.
 (pdftex.def)             Requested size: 443.863pt x 277.41054pt.
 [3
 
@@ -1500,368 +1465,442 @@ Package pdftex.def Info: img/labels.jpg  used on input line 261.
  <./icons/Help.png (PNG copy)> <./img/labels.jpg>]
 File: icons/Library.png Graphic file (type png)
 <use icons/Library.png>
-Package pdftex.def Info: icons/Library.png  used on input line 295.
+Package pdftex.def Info: icons/Library.png  used on input line 293.
 (pdftex.def)             Requested size: 12.14163pt x 12.5pt.
-<icons/Ellipse.png, id=288, 136.51pt x 136.51pt>
+<icons/Ellipse.png, id=296, 136.51pt x 136.51pt>
 File: icons/Ellipse.png Graphic file (type png)
 <use icons/Ellipse.png>
-Package pdftex.def Info: icons/Ellipse.png  used on input line 302.
+Package pdftex.def Info: icons/Ellipse.png  used on input line 300.
 (pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
-<icons/Arrow.png, id=289, 136.51pt x 136.51pt>
+<icons/Arrow.png, id=297, 136.51pt x 136.51pt>
 File: icons/Arrow.png Graphic file (type png)
 <use icons/Arrow.png>
-Package pdftex.def Info: icons/Arrow.png  used on input line 307.
+Package pdftex.def Info: icons/Arrow.png  used on input line 305.
 (pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
-<icons/Formula.png, id=290, 136.51pt x 140.525pt>
+<icons/Formula.png, id=298, 136.51pt x 140.525pt>
 File: icons/Formula.png Graphic file (type png)
 <use icons/Formula.png>
-Package pdftex.def Info: icons/Formula.png  used on input line 309.
+Package pdftex.def Info: icons/Formula.png  used on input line 307.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<icons/Text.png, id=291, 136.51pt x 140.525pt>
+<icons/Text.png, id=299, 136.51pt x 140.525pt>
 File: icons/Text.png Graphic file (type png)
 <use icons/Text.png>
-Package pdftex.def Info: icons/Text.png  used on input line 311.
+Package pdftex.def Info: icons/Text.png  used on input line 309.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
 File: icons/Export.png Graphic file (type png)
 <use icons/Export.png>
-Package pdftex.def Info: icons/Export.png  used on input line 312.
+Package pdftex.def Info: icons/Export.png  used on input line 310.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
  [4 <./icons/Library.png (PNG copy)> <./icons/Ellipse.png (PNG copy)> <./icons/
 Arrow.png (PNG copy)> <./icons/Formula.png (PNG copy)> <./icons/Text.png (PNG c
 opy)>]
 File: icons/Help.png Graphic file (type png)
 <use icons/Help.png>
-Package pdftex.def Info: icons/Help.png  used on input line 318.
+Package pdftex.def Info: icons/Help.png  used on input line 316.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<img/help-header.png, id=303, 1723.43875pt x 326.21875pt>
+<img/help-header.png, id=311, 1723.43875pt x 326.21875pt>
 File: img/help-header.png Graphic file (type png)
 <use img/help-header.png>
-Package pdftex.def Info: img/help-header.png  used on input line 324.
+Package pdftex.def Info: img/help-header.png  used on input line 322.
 (pdftex.def)             Requested size: 377.28625pt x 71.41492pt.
-<icons/Theme.png, id=308, 136.51pt x 140.525pt>
+<icons/Theme.png, id=316, 136.51pt x 140.525pt>
 File: icons/Theme.png Graphic file (type png)
 <use icons/Theme.png>
-Package pdftex.def Info: icons/Theme.png  used on input line 329.
+Package pdftex.def Info: icons/Theme.png  used on input line 327.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<img/help.jpg, id=310, 1806.75pt x 1129.21875pt>
+<img/help.jpg, id=318, 1806.75pt x 1129.21875pt>
 File: img/help.jpg Graphic file (type jpg)
 <use img/help.jpg>
-Package pdftex.def Info: img/help.jpg  used on input line 332.
+Package pdftex.def Info: img/help.jpg  used on input line 330.
 (pdftex.def)             Requested size: 443.863pt x 277.41054pt.
  [5 <./img/help-header.png (PNG copy)> <./icons/Theme.png (PNG copy)> <./img/he
 lp.jpg>]
 chapter 3.
-<icons/Pan.png, id=322, 136.51pt x 136.51pt>
+<icons/Pan.png, id=330, 136.51pt x 136.51pt>
 File: icons/Pan.png Graphic file (type png)
 <use icons/Pan.png>
-Package pdftex.def Info: icons/Pan.png  used on input line 340.
+Package pdftex.def Info: icons/Pan.png  used on input line 338.
 (pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
-<icons/Fit.png, id=323, 136.51pt x 140.525pt>
+<icons/Fit.png, id=331, 136.51pt x 140.525pt>
 File: icons/Fit.png Graphic file (type png)
 <use icons/Fit.png>
-Package pdftex.def Info: icons/Fit.png  used on input line 342.
+Package pdftex.def Info: icons/Fit.png  used on input line 340.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<icons/Grid.png, id=324, 136.51pt x 140.525pt>
+<img/cursor-pen.png, id=332, 128.48pt x 128.48pt>
+File: img/cursor-pen.png Graphic file (type png)
+<use img/cursor-pen.png>
+Package pdftex.def Info: img/cursor-pen.png  used on input line 350.
+(pdftex.def)             Requested size: 16.42459pt x 16.42499pt.
+<icons/Pen.png, id=334, 136.51pt x 136.51pt>
+File: icons/Pen.png Graphic file (type png)
+<use icons/Pen.png>
+Package pdftex.def Info: icons/Pen.png  used on input line 350.
+(pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
+<img/cursor-eraser.png, id=335, 128.48pt x 128.48pt>
+File: img/cursor-eraser.png Graphic file (type png)
+<use img/cursor-eraser.png>
+Package pdftex.def Info: img/cursor-eraser.png  used on input line 351.
+(pdftex.def)             Requested size: 16.42459pt x 16.42499pt.
+<icons/Eraser.png, id=336, 136.51pt x 136.51pt>
+File: icons/Eraser.png Graphic file (type png)
+<use icons/Eraser.png>
+Package pdftex.def Info: icons/Eraser.png  used on input line 351.
+(pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
+<img/cursor-cross.png, id=337, 128.48pt x 128.48pt>
+File: img/cursor-cross.png Graphic file (type png)
+<use img/cursor-cross.png>
+Package pdftex.def Info: img/cursor-cross.png  used on input line 353.
+(pdftex.def)             Requested size: 16.42459pt x 16.42499pt.
+<img/cursor-rotate.png, id=338, 128.48pt x 128.48pt>
+File: img/cursor-rotate.png Graphic file (type png)
+<use img/cursor-rotate.png>
+Package pdftex.def Info: img/cursor-rotate.png  used on input line 354.
+(pdftex.def)             Requested size: 16.42459pt x 16.42499pt.
+<img/cursor-locked.png, id=339, 128.48pt x 128.48pt>
+File: img/cursor-locked.png Graphic file (type png)
+<use img/cursor-locked.png>
+Package pdftex.def Info: img/cursor-locked.png  used on input line 355.
+(pdftex.def)             Requested size: 16.42459pt x 16.42499pt.
+File: icons/Select.png Graphic file (type png)
+<use icons/Select.png>
+Package pdftex.def Info: icons/Select.png  used on input line 355.
+(pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
+<img/cursor-dropper.png, id=341, 128.48pt x 128.48pt>
+File: img/cursor-dropper.png Graphic file (type png)
+<use img/cursor-dropper.png>
+Package pdftex.def Info: img/cursor-dropper.png  used on input line 356.
+(pdftex.def)             Requested size: 16.42459pt x 16.42499pt.
+File: icons/Text.png Graphic file (type png)
+<use icons/Text.png>
+Package pdftex.def Info: icons/Text.png  used on input line 359.
+(pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
+File: icons/Formula.png Graphic file (type png)
+<use icons/Formula.png>
+Package pdftex.def Info: icons/Formula.png  used on input line 360.
+(pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
+File: icons/Pan.png Graphic file (type png)
+<use icons/Pan.png>
+Package pdftex.def Info: icons/Pan.png  used on input line 360.
+(pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
+[6
+
+
+ <./icons/Pan.png (PNG copy)> <./icons/Fit.png (PNG copy)> <./img/cursor-pen.pn
+g> <./icons/Pen.png (PNG copy)> <./img/cursor-eraser.png> <./icons/Eraser.png (
+PNG copy)> <./img/cursor-cross.png> <./img/cursor-rotate.png> <./img/cursor-loc
+ked.png> <./img/cursor-dropper.png>]
+<icons/Grid.png, id=353, 136.51pt x 140.525pt>
 File: icons/Grid.png Graphic file (type png)
 <use icons/Grid.png>
-Package pdftex.def Info: icons/Grid.png  used on input line 346.
+Package pdftex.def Info: icons/Grid.png  used on input line 367.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<icons/Snap.png, id=325, 136.51pt x 140.525pt>
+<icons/Snap.png, id=354, 136.51pt x 140.525pt>
 File: icons/Snap.png Graphic file (type png)
 <use icons/Snap.png>
-Package pdftex.def Info: icons/Snap.png  used on input line 348.
+Package pdftex.def Info: icons/Snap.png  used on input line 369.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
 LaTeX Font Info:    Trying to load font information for TS1+qpl on input line 3
-53.
+74.
+
 (/usr/share/texmf/tex/latex/tex-gyre/ts1qpl.fd
 File: ts1qpl.fd 2009/09/25 v1.2 font definition file for TS1/qpl
 )
-<icons/Guides.png, id=326, 136.51pt x 140.525pt>
+<icons/Guides.png, id=355, 136.51pt x 140.525pt>
 File: icons/Guides.png Graphic file (type png)
 <use icons/Guides.png>
-Package pdftex.def Info: icons/Guides.png  used on input line 356.
+Package pdftex.def Info: icons/Guides.png  used on input line 377.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<img/guides-crop.jpg, id=328, 1154.3125pt x 702.625pt>
+<img/guides-crop.jpg, id=357, 1154.3125pt x 702.625pt>
 File: img/guides-crop.jpg Graphic file (type jpg)
 <use img/guides-crop.jpg>
-Package pdftex.def Info: img/guides-crop.jpg  used on input line 365.
+Package pdftex.def Info: img/guides-crop.jpg  used on input line 386.
 (pdftex.def)             Requested size: 346.2126pt x 210.73552pt.
- [6
-
-
- <./icons/Pan.png (PNG copy)> <./icons/Fit.png (PNG copy)> <./icons/Grid.png (P
-NG copy)> <./icons/Snap.png (PNG copy)> <./icons/Guides.png (PNG copy)>] [7 <./
-img/guides-crop.jpg>]
+ [7 <./icons/Grid.png (PNG copy)> <./icons/Snap.png (PNG copy)> <./icons/Guides
+.png (PNG copy)> <./img/guides-crop.jpg>]
 File: icons/Theme.png Graphic file (type png)
 <use icons/Theme.png>
-Package pdftex.def Info: icons/Theme.png  used on input line 406.
+Package pdftex.def Info: icons/Theme.png  used on input line 431.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<img/menu-palette-crop.png, id=348, 552.0625pt x 427.5975pt>
+<img/menu-palette-crop.png, id=370, 552.0625pt x 427.5975pt>
 File: img/menu-palette-crop.png Graphic file (type png)
 <use img/menu-palette-crop.png>
-Package pdftex.def Info: img/menu-palette-crop.png  used on input line 409.
+Package pdftex.def Info: img/menu-palette-crop.png  used on input line 434.
 (pdftex.def)             Requested size: 204.17996pt x 158.14987pt.
 LaTeX Font Info:    Font shape `T1/qhv/b/n' will be
-(Font)              scaled to size 8.27998pt on input line 409.
-<img/menu-theme-crop.png, id=353, 552.0625pt x 591.20876pt>
+(Font)              scaled to size 8.27998pt on input line 434.
+<img/menu-theme-crop.png, id=376, 552.0625pt x 591.20876pt>
 File: img/menu-theme-crop.png Graphic file (type png)
 <use img/menu-theme-crop.png>
-Package pdftex.def Info: img/menu-theme-crop.png  used on input line 410.
+Package pdftex.def Info: img/menu-theme-crop.png  used on input line 435.
 (pdftex.def)             Requested size: 126.59058pt x 135.56018pt.
 File: icons/Theme.png Graphic file (type png)
 <use icons/Theme.png>
-Package pdftex.def Info: icons/Theme.png  used on input line 410.
+Package pdftex.def Info: icons/Theme.png  used on input line 435.
 (pdftex.def)             Requested size: 10.05241pt x 10.34998pt.
 File: icons/Theme.png Graphic file (type png)
 <use icons/Theme.png>
-Package pdftex.def Info: icons/Theme.png  used on input line 410.
+Package pdftex.def Info: icons/Theme.png  used on input line 435.
 (pdftex.def)             Requested size: 10.05241pt x 10.34998pt.
+ [8]
 File: icons/Theme.png Graphic file (type png)
 <use icons/Theme.png>
-Package pdftex.def Info: icons/Theme.png  used on input line 425.
+Package pdftex.def Info: icons/Theme.png  used on input line 450.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<img/theme-dark.jpg, id=361, 1445.4pt x 903.375pt>
+<img/theme-dark.jpg, id=392, 1445.4pt x 903.375pt>
 File: img/theme-dark.jpg Graphic file (type jpg)
 <use img/theme-dark.jpg>
-Package pdftex.def Info: img/theme-dark.jpg  used on input line 432.
+Package pdftex.def Info: img/theme-dark.jpg  used on input line 457.
 (pdftex.def)             Requested size: 217.4953pt x 135.92772pt.
-<img/theme-pro.jpg, id=366, 1445.4pt x 903.375pt>
+<img/theme-pro.jpg, id=397, 1445.4pt x 903.375pt>
 File: img/theme-pro.jpg Graphic file (type jpg)
 <use img/theme-pro.jpg>
-Package pdftex.def Info: img/theme-pro.jpg  used on input line 433.
+Package pdftex.def Info: img/theme-pro.jpg  used on input line 458.
 (pdftex.def)             Requested size: 217.4953pt x 135.92772pt.
-<img/theme-pastel.jpg, id=372, 1445.4pt x 903.375pt>
+<img/theme-pastel.jpg, id=402, 1445.4pt x 903.375pt>
 File: img/theme-pastel.jpg Graphic file (type jpg)
 <use img/theme-pastel.jpg>
-Package pdftex.def Info: img/theme-pastel.jpg  used on input line 434.
+Package pdftex.def Info: img/theme-pastel.jpg  used on input line 459.
 (pdftex.def)             Requested size: 217.4953pt x 135.92772pt.
-<img/theme-ocean.jpg, id=377, 1445.4pt x 903.375pt>
+<img/theme-ocean.jpg, id=407, 1445.4pt x 903.375pt>
 File: img/theme-ocean.jpg Graphic file (type jpg)
 <use img/theme-ocean.jpg>
-Package pdftex.def Info: img/theme-ocean.jpg  used on input line 435.
+Package pdftex.def Info: img/theme-ocean.jpg  used on input line 460.
 (pdftex.def)             Requested size: 217.4953pt x 135.92772pt.
-<icons/Background.png, id=382, 136.51pt x 140.525pt>
+<icons/Background.png, id=412, 136.51pt x 140.525pt>
 File: icons/Background.png Graphic file (type png)
 <use icons/Background.png>
-Package pdftex.def Info: icons/Background.png  used on input line 440.
+Package pdftex.def Info: icons/Background.png  used on input line 465.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-
-[8 <./img/menu-palette-crop.png (PNG copy)> <./img/menu-theme-crop.png (PNG cop
-y)>]
-<img/menu-bg-crop.png, id=390, 491.8375pt x 331.2375pt>
+<img/menu-bg-crop.png, id=415, 491.8375pt x 331.2375pt>
 File: img/menu-bg-crop.png Graphic file (type png)
 <use img/menu-bg-crop.png>
-Package pdftex.def Info: img/menu-bg-crop.png  used on input line 446.
+Package pdftex.def Info: img/menu-bg-crop.png  used on input line 471.
 (pdftex.def)             Requested size: 168.6701pt x 113.59473pt.
-<icons/Finger.png, id=395, 136.51pt x 140.525pt>
+<icons/Finger.png, id=420, 136.51pt x 140.525pt>
 File: icons/Finger.png Graphic file (type png)
 <use icons/Finger.png>
-Package pdftex.def Info: icons/Finger.png  used on input line 451.
+Package pdftex.def Info: icons/Finger.png  used on input line 476.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
- [9 <./img/theme-dark.jpg> <./img/theme-pro.jpg> <./img/theme-pastel.jpg> <./im
-g/theme-ocean.jpg> <./icons/Background.png (PNG copy)> <./img/menu-bg-crop.png 
-(PNG copy)>] [10 <./icons/Finger.png (PNG copy)>]
+ [9 <./img/menu-palette-crop.png (PNG copy)> <./img/menu-theme-crop.png (PNG co
+py)> <./icons/Background.png (PNG copy)> <./icons/Finger.png (PNG copy)>] [10 <
+./img/theme-dark.jpg> <./img/theme-pro.jpg> <./img/theme-pastel.jpg> <./img/the
+me-ocean.jpg> <./img/menu-bg-crop.png (PNG copy)>]
 chapter 4.
 File: icons/Select.png Graphic file (type png)
 <use icons/Select.png>
-Package pdftex.def Info: icons/Select.png  used on input line 459.
+Package pdftex.def Info: icons/Select.png  used on input line 484.
 (pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
 File: icons/Select.png Graphic file (type png)
 <use icons/Select.png>
-Package pdftex.def Info: icons/Select.png  used on input line 468.
+Package pdftex.def Info: icons/Select.png  used on input line 493.
 (pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
 File: icons/Pan.png Graphic file (type png)
 <use icons/Pan.png>
-Package pdftex.def Info: icons/Pan.png  used on input line 469.
+Package pdftex.def Info: icons/Pan.png  used on input line 494.
 (pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
-<icons/Pen.png, id=407, 136.51pt x 136.51pt>
 File: icons/Pen.png Graphic file (type png)
 <use icons/Pen.png>
-Package pdftex.def Info: icons/Pen.png  used on input line 472.
+Package pdftex.def Info: icons/Pen.png  used on input line 497.
 (pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
-<icons/Eraser.png, id=409, 136.51pt x 136.51pt>
 File: icons/Eraser.png Graphic file (type png)
 <use icons/Eraser.png>
-Package pdftex.def Info: icons/Eraser.png  used on input line 476.
+Package pdftex.def Info: icons/Eraser.png  used on input line 501.
 (pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
-<icons/Line.png, id=410, 136.51pt x 136.51pt>
+<icons/Line.png, id=433, 136.51pt x 136.51pt>
 File: icons/Line.png Graphic file (type png)
 <use icons/Line.png>
-Package pdftex.def Info: icons/Line.png  used on input line 480.
+Package pdftex.def Info: icons/Line.png  used on input line 505.
 (pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
 File: icons/Arrow.png Graphic file (type png)
 <use icons/Arrow.png>
-Package pdftex.def Info: icons/Arrow.png  used on input line 480.
+Package pdftex.def Info: icons/Arrow.png  used on input line 505.
 (pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
 [11
 
 
- <./icons/Pen.png (PNG copy)> <./icons/Eraser.png (PNG copy)> <./icons/Line.png
- (PNG copy)>]
-<img/info-arrow.png, id=417, 463.7325pt x 897.3525pt>
+ <./icons/Line.png (PNG copy)>]
+<img/info-arrow.png, id=440, 463.7325pt x 897.3525pt>
 File: img/info-arrow.png Graphic file (type png)
 <use img/info-arrow.png>
-Package pdftex.def Info: img/info-arrow.png  used on input line 496.
+Package pdftex.def Info: img/info-arrow.png  used on input line 521.
 (pdftex.def)             Requested size: 133.16025pt x 257.67876pt.
-<img/arrow-crop.jpg, id=422, 1204.5pt x 552.0625pt>
+<img/arrow-crop.jpg, id=445, 1204.5pt x 552.0625pt>
 File: img/arrow-crop.jpg Graphic file (type jpg)
 <use img/arrow-crop.jpg>
-Package pdftex.def Info: img/arrow-crop.jpg  used on input line 497.
+Package pdftex.def Info: img/arrow-crop.jpg  used on input line 522.
 (pdftex.def)             Requested size: 292.9512pt x 134.2667pt.
-<icons/Rectangle.png, id=427, 136.51pt x 136.51pt>
+<icons/Rectangle.png, id=450, 136.51pt x 136.51pt>
 File: icons/Rectangle.png Graphic file (type png)
 <use icons/Rectangle.png>
-Package pdftex.def Info: icons/Rectangle.png  used on input line 508.
+Package pdftex.def Info: icons/Rectangle.png  used on input line 533.
 (pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
 File: icons/Ellipse.png Graphic file (type png)
 <use icons/Ellipse.png>
-Package pdftex.def Info: icons/Ellipse.png  used on input line 508.
+Package pdftex.def Info: icons/Ellipse.png  used on input line 533.
 (pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
-<icons/Polygon.png, id=429, 136.51pt x 136.51pt>
+<icons/Polygon.png, id=452, 136.51pt x 136.51pt>
 File: icons/Polygon.png Graphic file (type png)
 <use icons/Polygon.png>
-Package pdftex.def Info: icons/Polygon.png  used on input line 514.
+Package pdftex.def Info: icons/Polygon.png  used on input line 539.
 (pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
-<icons/Star.png, id=430, 136.51pt x 136.51pt>
+<icons/Star.png, id=453, 136.51pt x 136.51pt>
 File: icons/Star.png Graphic file (type png)
 <use icons/Star.png>
-Package pdftex.def Info: icons/Star.png  used on input line 514.
+Package pdftex.def Info: icons/Star.png  used on input line 539.
 (pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
-<img/info-rect.png, id=432, 443.6575pt x 529.98pt>
+<img/info-rect.png, id=455, 443.6575pt x 529.98pt>
 File: img/info-rect.png Graphic file (type png)
 <use img/info-rect.png>
-Package pdftex.def Info: img/info-rect.png  used on input line 521.
+Package pdftex.def Info: img/info-rect.png  used on input line 546.
 (pdftex.def)             Requested size: 133.16025pt x 159.068pt.
-<img/info-star.png, id=437, 435.6275pt x 379.4175pt>
+<img/info-star.png, id=460, 435.6275pt x 379.4175pt>
 File: img/info-star.png Graphic file (type png)
 <use img/info-star.png>
-Package pdftex.def Info: img/info-star.png  used on input line 522.
+Package pdftex.def Info: img/info-star.png  used on input line 547.
 (pdftex.def)             Requested size: 133.16025pt x 115.974pt.
-<img/star-canvas.png, id=442, 562.1pt x 562.1pt>
+<img/star-canvas.png, id=465, 562.1pt x 562.1pt>
 File: img/star-canvas.png Graphic file (type png)
 <use img/star-canvas.png>
-Package pdftex.def Info: img/star-canvas.png  used on input line 523.
+Package pdftex.def Info: img/star-canvas.png  used on input line 548.
 (pdftex.def)             Requested size: 133.16025pt x 133.15706pt.
  [12 <./img/info-arrow.png (PNG copy)> <./img/arrow-crop.jpg> <./icons/Rectangl
 e.png (PNG copy)> <./icons/Polygon.png (PNG copy)> <./icons/Star.png (PNG copy)
 >]
-<icons/Polyline.png, id=452, 136.51pt x 136.51pt>
+<icons/Polyline.png, id=475, 136.51pt x 136.51pt>
 File: icons/Polyline.png Graphic file (type png)
 <use icons/Polyline.png>
-Package pdftex.def Info: icons/Polyline.png  used on input line 528.
+Package pdftex.def Info: icons/Polyline.png  used on input line 553.
 (pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
-<icons/Curve.png, id=453, 136.51pt x 136.51pt>
+<icons/Curve.png, id=476, 136.51pt x 136.51pt>
 File: icons/Curve.png Graphic file (type png)
 <use icons/Curve.png>
-Package pdftex.def Info: icons/Curve.png  used on input line 538.
+Package pdftex.def Info: icons/Curve.png  used on input line 563.
 (pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
 File: icons/Select.png Graphic file (type png)
 <use icons/Select.png>
-Package pdftex.def Info: icons/Select.png  used on input line 544.
+Package pdftex.def Info: icons/Select.png  used on input line 569.
 (pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
  [13 <./img/info-rect.png (PNG copy)> <./img/info-star.png (PNG copy)> <./img/s
 tar-canvas.png (PNG copy)> <./icons/Polyline.png (PNG copy)> <./icons/Curve.png
  (PNG copy)>]
-<img/nodes-canvas.png, id=460, 1043.9pt x 562.1pt>
+<img/nodes-canvas.png, id=483, 1043.9pt x 562.1pt>
 File: img/nodes-canvas.png Graphic file (type png)
 <use img/nodes-canvas.png>
-Package pdftex.def Info: img/nodes-canvas.png  used on input line 556.
+Package pdftex.def Info: img/nodes-canvas.png  used on input line 581.
 (pdftex.def)             Requested size: 257.44135pt x 138.62057pt.
-<img/info-nodes.png, id=465, 435.6275pt x 345.29pt>
+<img/info-nodes.png, id=488, 435.6275pt x 345.29pt>
 File: img/info-nodes.png Graphic file (type png)
 <use img/info-nodes.png>
-Package pdftex.def Info: img/info-nodes.png  used on input line 557.
+Package pdftex.def Info: img/info-nodes.png  used on input line 582.
 (pdftex.def)             Requested size: 159.79094pt x 126.65413pt.
 File: icons/Text.png Graphic file (type png)
 <use icons/Text.png>
-Package pdftex.def Info: icons/Text.png  used on input line 562.
+Package pdftex.def Info: icons/Text.png  used on input line 587.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
 File: icons/Formula.png Graphic file (type png)
 <use icons/Formula.png>
-Package pdftex.def Info: icons/Formula.png  used on input line 562.
+Package pdftex.def Info: icons/Formula.png  used on input line 587.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
- [14 <./img/nodes-canvas.png (PNG copy)> <./img/info-nodes.png (PNG copy)>]
+<icons/Image.png, id=494, 136.51pt x 140.525pt>
+File: icons/Image.png Graphic file (type png)
+<use icons/Image.png>
+Package pdftex.def Info: icons/Image.png  used on input line 595.
+(pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
+ [14 <./img/nodes-canvas.png (PNG copy)> <./img/info-nodes.png (PNG copy)> <./i
+cons/Image.png (PNG copy)>]
+<icons/Copy_style.png, id=502, 136.51pt x 140.525pt>
+File: icons/Copy_style.png Graphic file (type png)
+<use icons/Copy_style.png>
+Package pdftex.def Info: icons/Copy_style.png  used on input line 610.
+(pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
+<img/images.jpg, id=503, 2569.6pt x 1606.0pt>
+File: img/images.jpg Graphic file (type jpg)
+<use img/images.jpg>
+Package pdftex.def Info: img/images.jpg  used on input line 622.
+(pdftex.def)             Requested size: 443.863pt x 277.40288pt.
+
+[15 <./icons/Copy_style.png (PNG copy)> <./img/images.jpg>]
 chapter 5.
 File: icons/Select.png Graphic file (type png)
 <use icons/Select.png>
-Package pdftex.def Info: icons/Select.png  used on input line 568.
+Package pdftex.def Info: icons/Select.png  used on input line 631.
 (pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
-<img/select-sphere.jpg, id=477, 1806.75pt x 1129.21875pt>
+<img/select-sphere.jpg, id=520, 1806.75pt x 1129.21875pt>
 File: img/select-sphere.jpg Graphic file (type jpg)
 <use img/select-sphere.jpg>
-Package pdftex.def Info: img/select-sphere.jpg  used on input line 590.
+Package pdftex.def Info: img/select-sphere.jpg  used on input line 653.
 (pdftex.def)             Requested size: 399.47398pt x 249.66948pt.
-[15
+[16
 
 
 ]
-<img/info-geo-one.png, id=489, 443.6575pt x 367.3725pt>
+<img/info-geo-one.png, id=532, 443.6575pt x 367.3725pt>
 File: img/info-geo-one.png Graphic file (type png)
 <use img/info-geo-one.png>
-Package pdftex.def Info: img/info-geo-one.png  used on input line 618.
+Package pdftex.def Info: img/info-geo-one.png  used on input line 681.
 (pdftex.def)             Requested size: 168.6701pt x 139.66464pt.
-<img/info-geo-align.png, id=494, 443.6575pt x 712.6625pt>
+<img/info-geo-align.png, id=537, 443.6575pt x 712.6625pt>
 File: img/info-geo-align.png Graphic file (type png)
 <use img/info-geo-align.png>
-Package pdftex.def Info: img/info-geo-align.png  used on input line 619.
+Package pdftex.def Info: img/info-geo-align.png  used on input line 682.
 (pdftex.def)             Requested size: 168.6701pt x 270.93417pt.
- [16 <./img/select-sphere.jpg>]
-<icons/Duplicate.png, id=505, 136.51pt x 140.525pt>
+ [17 <./img/select-sphere.jpg>]
+<icons/Duplicate.png, id=548, 136.51pt x 140.525pt>
 File: icons/Duplicate.png Graphic file (type png)
 <use icons/Duplicate.png>
-Package pdftex.def Info: icons/Duplicate.png  used on input line 624.
+Package pdftex.def Info: icons/Duplicate.png  used on input line 687.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<icons/Delete.png, id=506, 136.51pt x 140.525pt>
+<icons/Delete.png, id=549, 136.51pt x 140.525pt>
 File: icons/Delete.png Graphic file (type png)
 <use icons/Delete.png>
-Package pdftex.def Info: icons/Delete.png  used on input line 625.
+Package pdftex.def Info: icons/Delete.png  used on input line 688.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<icons/Undo.png, id=507, 136.51pt x 140.525pt>
+<icons/Undo.png, id=550, 136.51pt x 140.525pt>
 File: icons/Undo.png Graphic file (type png)
 <use icons/Undo.png>
-Package pdftex.def Info: icons/Undo.png  used on input line 626.
+Package pdftex.def Info: icons/Undo.png  used on input line 689.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<icons/Redo.png, id=508, 136.51pt x 140.525pt>
+<icons/Redo.png, id=551, 136.51pt x 140.525pt>
 File: icons/Redo.png Graphic file (type png)
 <use icons/Redo.png>
-Package pdftex.def Info: icons/Redo.png  used on input line 626.
+Package pdftex.def Info: icons/Redo.png  used on input line 689.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<icons/Group.png, id=509, 136.51pt x 140.525pt>
+<icons/Group.png, id=552, 136.51pt x 140.525pt>
 File: icons/Group.png Graphic file (type png)
 <use icons/Group.png>
-Package pdftex.def Info: icons/Group.png  used on input line 630.
+Package pdftex.def Info: icons/Group.png  used on input line 693.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<icons/Ungroup.png, id=510, 136.51pt x 140.525pt>
+<icons/Ungroup.png, id=553, 136.51pt x 140.525pt>
 File: icons/Ungroup.png Graphic file (type png)
 <use icons/Ungroup.png>
-Package pdftex.def Info: icons/Ungroup.png  used on input line 630.
+Package pdftex.def Info: icons/Ungroup.png  used on input line 693.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<icons/To_front.png, id=511, 136.51pt x 140.525pt>
+<icons/To_front.png, id=554, 136.51pt x 140.525pt>
 File: icons/To_front.png Graphic file (type png)
 <use icons/To_front.png>
-Package pdftex.def Info: icons/To_front.png  used on input line 636.
+Package pdftex.def Info: icons/To_front.png  used on input line 699.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<icons/To_back.png, id=512, 136.51pt x 140.525pt>
+<icons/To_back.png, id=555, 136.51pt x 140.525pt>
 File: icons/To_back.png Graphic file (type png)
 <use icons/To_back.png>
-Package pdftex.def Info: icons/To_back.png  used on input line 636.
+Package pdftex.def Info: icons/To_back.png  used on input line 699.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<icons/Flip_H.png, id=513, 136.51pt x 140.525pt>
+<icons/Flip_H.png, id=556, 136.51pt x 140.525pt>
 File: icons/Flip_H.png Graphic file (type png)
 <use icons/Flip_H.png>
-Package pdftex.def Info: icons/Flip_H.png  used on input line 637.
+Package pdftex.def Info: icons/Flip_H.png  used on input line 700.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<icons/Flip_V.png, id=514, 136.51pt x 140.525pt>
+<icons/Flip_V.png, id=557, 136.51pt x 140.525pt>
 File: icons/Flip_V.png Graphic file (type png)
 <use icons/Flip_V.png>
-Package pdftex.def Info: icons/Flip_V.png  used on input line 637.
+Package pdftex.def Info: icons/Flip_V.png  used on input line 700.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<icons/Lock.png, id=515, 136.51pt x 140.525pt>
+<icons/Lock.png, id=558, 136.51pt x 140.525pt>
 File: icons/Lock.png Graphic file (type png)
 <use icons/Lock.png>
-Package pdftex.def Info: icons/Lock.png  used on input line 641.
+Package pdftex.def Info: icons/Lock.png  used on input line 704.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
- [17 <./img/info-geo-one.png (PNG copy)> <./img/info-geo-align.png (PNG copy)> 
+ [18 <./img/info-geo-one.png (PNG copy)> <./img/info-geo-align.png (PNG copy)> 
 <./icons/Duplicate.png (PNG copy)> <./icons/Delete.png (PNG copy)> <./icons/Und
 o.png (PNG copy)> <./icons/Redo.png (PNG copy)> <./icons/Group.png (PNG copy)> 
 <./icons/Ungroup.png (PNG copy)> <./icons/To_front.png (PNG copy)> <./icons/To_
@@ -1869,191 +1908,198 @@ back.png (PNG copy)> <./icons/Flip_H.png (PNG copy)> <./icons/Flip_V.png (PNG c
 opy)>]
 File: icons/Lock.png Graphic file (type png)
 <use icons/Lock.png>
-Package pdftex.def Info: icons/Lock.png  used on input line 646.
+Package pdftex.def Info: icons/Lock.png  used on input line 711.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<icons/Open_alone.png, id=522, 136.51pt x 140.525pt>
+File: icons/Lock.png Graphic file (type png)
+<use icons/Lock.png>
+Package pdftex.def Info: icons/Lock.png  used on input line 712.
+(pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
+File: icons/Lock.png Graphic file (type png)
+<use icons/Lock.png>
+Package pdftex.def Info: icons/Lock.png  used on input line 712.
+(pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
+<icons/Open_alone.png, id=564, 136.51pt x 140.525pt>
 File: icons/Open_alone.png Graphic file (type png)
 <use icons/Open_alone.png>
-Package pdftex.def Info: icons/Open_alone.png  used on input line 651.
+Package pdftex.def Info: icons/Open_alone.png  used on input line 718.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
 File: icons/Export.png Graphic file (type png)
 <use icons/Export.png>
-Package pdftex.def Info: icons/Export.png  used on input line 653.
+Package pdftex.def Info: icons/Export.png  used on input line 720.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
- [18 <./icons/Lock.png (PNG copy)> <./icons/Open_alone.png (PNG copy)>]
+ [19 <./icons/Lock.png (PNG copy)> <./icons/Open_alone.png (PNG copy)>]
 chapter 6.
-<img/styles-gradient.jpg, id=528, 443.6575pt x 1324.95pt>
+<img/styles-gradient.jpg, id=570, 443.6575pt x 1324.95pt>
 File: img/styles-gradient.jpg Graphic file (type jpg)
 <use img/styles-gradient.jpg>
-Package pdftex.def Info: img/styles-gradient.jpg  used on input line 664.
+Package pdftex.def Info: img/styles-gradient.jpg  used on input line 731.
 (pdftex.def)             Requested size: 137.59644pt x 410.91222pt.
-<img/styles-pattern.jpg, id=533, 443.6575pt x 1401.235pt>
+<img/styles-pattern.jpg, id=575, 443.6575pt x 1401.235pt>
 File: img/styles-pattern.jpg Graphic file (type jpg)
 <use img/styles-pattern.jpg>
-Package pdftex.def Info: img/styles-pattern.jpg  used on input line 665.
+Package pdftex.def Info: img/styles-pattern.jpg  used on input line 732.
 (pdftex.def)             Requested size: 137.59644pt x 434.5708pt.
 
-Underfull \hbox (badness 2150) in paragraph at lines 665--665
+Underfull \hbox (badness 2150) in paragraph at lines 732--732
 [][]|\T1/qhv/m/n/9 (+20) Hatch pat-tern on a grey back-
  []
 
-[19
+[20
 
 
 ]
-<icons/Copy_style.png, id=546, 136.51pt x 140.525pt>
 File: icons/Copy_style.png Graphic file (type png)
 <use icons/Copy_style.png>
-Package pdftex.def Info: icons/Copy_style.png  used on input line 702.
+Package pdftex.def Info: icons/Copy_style.png  used on input line 769.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
- [20 <./img/styles-gradient.jpg> <./img/styles-pattern.jpg>]
-<img/copystyle.jpg, id=553, 1003.75pt x 552.0625pt>
+ [21 <./img/styles-gradient.jpg> <./img/styles-pattern.jpg>]
+<img/copystyle.jpg, id=595, 1003.75pt x 552.0625pt>
 File: img/copystyle.jpg Graphic file (type jpg)
 <use img/copystyle.jpg>
-Package pdftex.def Info: img/copystyle.jpg  used on input line 712.
+Package pdftex.def Info: img/copystyle.jpg  used on input line 779.
 (pdftex.def)             Requested size: 221.9315pt x 122.06062pt.
- [21 <./icons/Copy_style.png (PNG copy)> <./img/copystyle.jpg>]
+ [22 <./img/copystyle.jpg>]
 chapter 7.
 File: icons/Text.png Graphic file (type png)
 <use icons/Text.png>
-Package pdftex.def Info: icons/Text.png  used on input line 719.
+Package pdftex.def Info: icons/Text.png  used on input line 786.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
 File: icons/Select.png Graphic file (type png)
 <use icons/Select.png>
-Package pdftex.def Info: icons/Select.png  used on input line 720.
+Package pdftex.def Info: icons/Select.png  used on input line 787.
 (pdftex.def)             Requested size: 13.6872pt x 13.68748pt.
-<img/info-text.png, id=566, 443.6575pt x 921.4425pt>
+<img/info-text.png, id=607, 443.6575pt x 921.4425pt>
 File: img/info-text.png Graphic file (type png)
 <use img/info-text.png>
-Package pdftex.def Info: img/info-text.png  used on input line 749.
+Package pdftex.def Info: img/info-text.png  used on input line 816.
 (pdftex.def)             Requested size: 150.91179pt x 313.42691pt.
-<img/fonts.jpg, id=571, 1806.75pt x 1163.34625pt>
+<img/fonts.jpg, id=612, 1806.75pt x 1163.34625pt>
 File: img/fonts.jpg Graphic file (type jpg)
 <use img/fonts.jpg>
-Package pdftex.def Info: img/fonts.jpg  used on input line 750.
+Package pdftex.def Info: img/fonts.jpg  used on input line 817.
 (pdftex.def)             Requested size: 275.19289pt x 177.1926pt.
-[22
+[23
 
 
 ]
 File: icons/Formula.png Graphic file (type png)
 <use icons/Formula.png>
-Package pdftex.def Info: icons/Formula.png  used on input line 766.
+Package pdftex.def Info: icons/Formula.png  used on input line 833.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<img/formula-edit.png, id=585, 1124.2pt x 401.5pt>
+<img/formula-edit.png, id=626, 1124.2pt x 401.5pt>
 File: img/formula-edit.png Graphic file (type png)
 <use img/formula-edit.png>
-Package pdftex.def Info: img/formula-edit.png  used on input line 770.
+Package pdftex.def Info: img/formula-edit.png  used on input line 837.
 (pdftex.def)             Requested size: 275.19289pt x 98.27953pt.
- [23 <./img/info-text.png (PNG copy)> <./img/fonts.jpg> <./img/formula-edit.png
+ [24 <./img/info-text.png (PNG copy)> <./img/fonts.jpg> <./img/formula-edit.png
  (PNG copy)>]
 LaTeX Font Info:    Font shape `T1/qhv/b/n' will be
-(Font)              scaled to size 6.43999pt on input line 782.
- [24]
+(Font)              scaled to size 6.43999pt on input line 849.
+ [25]
 chapter 8.
-<icons/Unite.png, id=600, 136.51pt x 140.525pt>
+<icons/Unite.png, id=641, 136.51pt x 140.525pt>
 File: icons/Unite.png Graphic file (type png)
 <use icons/Unite.png>
-Package pdftex.def Info: icons/Unite.png  used on input line 795.
+Package pdftex.def Info: icons/Unite.png  used on input line 862.
 (pdftex.def)             Requested size: 12.2312pt x 12.59247pt.
-<icons/Intersect.png, id=601, 136.51pt x 140.525pt>
+<icons/Intersect.png, id=642, 136.51pt x 140.525pt>
 File: icons/Intersect.png Graphic file (type png)
 <use icons/Intersect.png>
-Package pdftex.def Info: icons/Intersect.png  used on input line 796.
+Package pdftex.def Info: icons/Intersect.png  used on input line 863.
 (pdftex.def)             Requested size: 12.2312pt x 12.59247pt.
-<icons/Subtract.png, id=602, 136.51pt x 140.525pt>
+<icons/Subtract.png, id=643, 136.51pt x 140.525pt>
 File: icons/Subtract.png Graphic file (type png)
 <use icons/Subtract.png>
-Package pdftex.def Info: icons/Subtract.png  used on input line 797.
+Package pdftex.def Info: icons/Subtract.png  used on input line 864.
 (pdftex.def)             Requested size: 12.2312pt x 12.59247pt.
-<img/bool-before.jpg, id=604, 1324.95pt x 803.0pt>
+<img/bool-before.jpg, id=645, 1324.95pt x 803.0pt>
 File: img/bool-before.jpg Graphic file (type jpg)
 <use img/bool-before.jpg>
-Package pdftex.def Info: img/bool-before.jpg  used on input line 804.
+Package pdftex.def Info: img/bool-before.jpg  used on input line 871.
 (pdftex.def)             Requested size: 213.05234pt x 129.11977pt.
-<img/bool-result.jpg, id=609, 1324.95pt x 803.0pt>
+<img/bool-result.jpg, id=650, 1324.95pt x 803.0pt>
 File: img/bool-result.jpg Graphic file (type jpg)
 <use img/bool-result.jpg>
-Package pdftex.def Info: img/bool-result.jpg  used on input line 805.
+Package pdftex.def Info: img/bool-result.jpg  used on input line 872.
 (pdftex.def)             Requested size: 213.05234pt x 129.11977pt.
-[25
+[26
 
 
  <./icons/Unite.png (PNG copy)> <./icons/Intersect.png (PNG copy)> <./icons/Sub
 tract.png (PNG copy)> <./img/bool-before.jpg> <./img/bool-result.jpg>]
-<img/bool-tab.jpg, id=620, 1806.75pt x 1129.21875pt>
+<img/bool-tab.jpg, id=662, 1806.75pt x 1129.21875pt>
 File: img/bool-tab.jpg Graphic file (type jpg)
 <use img/bool-tab.jpg>
-Package pdftex.def Info: img/bool-tab.jpg  used on input line 836.
+Package pdftex.def Info: img/bool-tab.jpg  used on input line 903.
 (pdftex.def)             Requested size: 443.863pt x 277.41054pt.
 
-[26 <./img/bool-tab.jpg>]
+[27 <./img/bool-tab.jpg>]
 chapter 9.
 
-Overfull \hbox (6.12482pt too wide) in paragraph at lines 849--851
+Overfull \hbox (6.12482pt too wide) in paragraph at lines 916--918
 []\T1/qpl/m/n/10.95 (-20) the \T1/qpl/b/n/10.95 (-20) up \T1/qpl/m/n/10.95 (-20
 ) and \T1/qpl/b/n/10.95 (-20) down \T1/qpl/m/n/10.95 (-20) ar-rows move the se-
 lec-tion one level for-ward or back ([], []);
  []
 
-<img/levels-panel.png, id=631, 435.6275pt x 604.2575pt>
+<img/levels-panel.png, id=674, 435.6275pt x 604.2575pt>
 File: img/levels-panel.png Graphic file (type png)
 <use img/levels-panel.png>
-Package pdftex.def Info: img/levels-panel.png  used on input line 860.
+Package pdftex.def Info: img/levels-panel.png  used on input line 927.
 (pdftex.def)             Requested size: 133.16025pt x 184.69934pt.
-<img/levels-highlight.jpg, id=636, 1806.75pt x 1129.21875pt>
+<img/levels-highlight.jpg, id=679, 1806.75pt x 1129.21875pt>
 File: img/levels-highlight.jpg Graphic file (type jpg)
 <use img/levels-highlight.jpg>
-Package pdftex.def Info: img/levels-highlight.jpg  used on input line 861.
+Package pdftex.def Info: img/levels-highlight.jpg  used on input line 928.
 (pdftex.def)             Requested size: 292.9512pt x 183.09096pt.
-[27
+[28
 
 
-] [28 <./img/levels-panel.png (PNG copy)> <./img/levels-highlight.jpg>]
+] [29 <./img/levels-panel.png (PNG copy)> <./img/levels-highlight.jpg>]
 chapter 10.
 File: icons/Export.png Graphic file (type png)
 <use icons/Export.png>
-Package pdftex.def Info: icons/Export.png  used on input line 875.
+Package pdftex.def Info: icons/Export.png  used on input line 942.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<icons/Import.png, id=651, 136.51pt x 140.525pt>
+<icons/Import.png, id=693, 136.51pt x 140.525pt>
 File: icons/Import.png Graphic file (type png)
 <use icons/Import.png>
-Package pdftex.def Info: icons/Import.png  used on input line 878.
+Package pdftex.def Info: icons/Import.png  used on input line 945.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
 File: icons/Library.png Graphic file (type png)
 <use icons/Library.png>
-Package pdftex.def Info: icons/Library.png  used on input line 884.
+Package pdftex.def Info: icons/Library.png  used on input line 951.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<img/library-crop.jpg, id=653, 1610.015pt x 961.5925pt>
+<img/library-crop.jpg, id=695, 1610.015pt x 961.5925pt>
 File: img/library-crop.jpg Graphic file (type jpg)
 <use img/library-crop.jpg>
-Package pdftex.def Info: img/library-crop.jpg  used on input line 894.
+Package pdftex.def Info: img/library-crop.jpg  used on input line 961.
 (pdftex.def)             Requested size: 355.09175pt x 212.07922pt.
-[29
+[30
 
 
  <./icons/Import.png (PNG copy)>]
-<icons/Cloud.png, id=664, 136.51pt x 140.525pt>
+<icons/Cloud.png, id=705, 136.51pt x 140.525pt>
 File: icons/Cloud.png Graphic file (type png)
 <use icons/Cloud.png>
-Package pdftex.def Info: icons/Cloud.png  used on input line 904.
+Package pdftex.def Info: icons/Cloud.png  used on input line 971.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
 File: icons/Cloud.png Graphic file (type png)
 <use icons/Cloud.png>
-Package pdftex.def Info: icons/Cloud.png  used on input line 913.
+Package pdftex.def Info: icons/Cloud.png  used on input line 980.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<img/menu-cloud.jpg, id=666, 947.54pt x 1158.3275pt>
+<img/menu-cloud.jpg, id=707, 947.54pt x 1158.3275pt>
 File: img/menu-cloud.jpg Graphic file (type jpg)
 <use img/menu-cloud.jpg>
-Package pdftex.def Info: img/menu-cloud.jpg  used on input line 918.
+Package pdftex.def Info: img/menu-cloud.jpg  used on input line 985.
 (pdftex.def)             Requested size: 275.19289pt x 336.40126pt.
 File: icons/Cloud.png Graphic file (type png)
 <use icons/Cloud.png>
-Package pdftex.def Info: icons/Cloud.png  used on input line 922.
+Package pdftex.def Info: icons/Cloud.png  used on input line 989.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
- [30 <./img/library-crop.jpg> <./icons/Cloud.png (PNG copy)>] [31 <./img/menu-c
+ [31 <./img/library-crop.jpg> <./icons/Cloud.png (PNG copy)>] [32 <./img/menu-c
 loud.jpg>]
-Overfull \hbox (6.07693pt too wide) in paragraph at lines 949--952
+Overfull \hbox (6.07693pt too wide) in paragraph at lines 1016--1019
 []\T1/qpl/m/n/10.95 (-20) At []$\T1/lmtt/m/n/10.95 https : / / www . dropbox . 
 com / developers / apps$[]\T1/qpl/m/n/10.95 (-20) , \T1/qhv/b/n/10.95 (-20) Cre
 -ate app\T1/qpl/m/n/10.95 (-20) : \T1/qhv/b/n/10.95 (-20) Scoped ac-cess\T1/qpl
@@ -2062,45 +2108,45 @@ com / developers / apps$[]\T1/qpl/m/n/10.95 (-20) , \T1/qhv/b/n/10.95 (-20) Cre
 
 File: icons/Cloud.png Graphic file (type png)
 <use icons/Cloud.png>
-Package pdftex.def Info: icons/Cloud.png  used on input line 952.
+Package pdftex.def Info: icons/Cloud.png  used on input line 1019.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-[32]
+[33]
 chapter 11.
 
-Overfull \hbox (24.16756pt too wide) in paragraph at lines 975--977
+Overfull \hbox (24.16756pt too wide) in paragraph at lines 1042--1044
 \T1/qpl/m/n/10.95 (-20) It prints two ad-dresses: [][]\T1/lmtt/m/n/10.95 http:/
 /localhost:3000 []\T1/qpl/m/n/10.95 (-20) for this com-puter and [][]\T1/lmtt/m
 /n/10.95 http://192.168.x.x:3000
  []
 
-<img/collab-crop.jpg, id=701, 1254.6875pt x 1154.3125pt>
+<img/collab-crop.jpg, id=743, 1254.6875pt x 1154.3125pt>
 File: img/collab-crop.jpg Graphic file (type jpg)
 <use img/collab-crop.jpg>
-Package pdftex.def Info: img/collab-crop.jpg  used on input line 979.
+Package pdftex.def Info: img/collab-crop.jpg  used on input line 1046.
 (pdftex.def)             Requested size: 275.19289pt x 253.17455pt.
-<img/collab-chip.png, id=706, 722.7pt x 120.45pt>
+<img/collab-chip.png, id=748, 722.7pt x 120.45pt>
 File: img/collab-chip.png Graphic file (type png)
 <use img/collab-chip.png>
-Package pdftex.def Info: img/collab-chip.png  used on input line 980.
+Package pdftex.def Info: img/collab-chip.png  used on input line 1047.
 (pdftex.def)             Requested size: 177.54248pt x 29.59045pt.
-[33
+[34
 
 
-] [34 <./img/collab-crop.jpg> <./img/collab-chip.png (PNG copy)>]
+] [35 <./img/collab-crop.jpg> <./img/collab-chip.png (PNG copy)>]
 chapter 12.
 File: icons/Export.png Graphic file (type png)
 <use icons/Export.png>
-Package pdftex.def Info: icons/Export.png  used on input line 1002.
+Package pdftex.def Info: icons/Export.png  used on input line 1069.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<img/menu-export-crop.jpg, id=727, 552.0625pt x 1121.18875pt>
+<img/menu-export-crop.jpg, id=768, 552.0625pt x 1121.18875pt>
 File: img/menu-export-crop.jpg Graphic file (type jpg)
 <use img/menu-export-crop.jpg>
-Package pdftex.def Info: img/menu-export-crop.jpg  used on input line 1006.
+Package pdftex.def Info: img/menu-export-crop.jpg  used on input line 1073.
 (pdftex.def)             Requested size: 150.91179pt x 306.48875pt.
 
-LaTeX Warning: \verb may be unreliable inside tabularx on input line 1021.
+LaTeX Warning: \verb may be unreliable inside tabularx on input line 1088.
 
-[35
+[36
 
 
  <./img/menu-export-crop.jpg>]
@@ -2133,7 +2179,7 @@ File: lstlang3.sty 2020/03/24 1.8d listings language file
 )
 (/usr/share/texlive/texmf-dist/tex/latex/listings/lstmisc.sty
 File: lstmisc.sty 2020/03/24 1.8d (Carsten Heinz)
-) [36] [37]
+) [37] [38]
 chapter A.
 (./buttons.tex
 File: icons/Select.png Graphic file (type png)
@@ -2192,142 +2238,146 @@ File: icons/Formula.png Graphic file (type png)
 <use icons/Formula.png>
 Package pdftex.def Info: icons/Formula.png  used on input line 16.
 (pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
-File: icons/Undo.png Graphic file (type png)
-<use icons/Undo.png>
-Package pdftex.def Info: icons/Undo.png  used on input line 21.
+File: icons/Image.png Graphic file (type png)
+<use icons/Image.png>
+Package pdftex.def Info: icons/Image.png  used on input line 17.
 (pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
-File: icons/Redo.png Graphic file (type png)
-<use icons/Redo.png>
-Package pdftex.def Info: icons/Redo.png  used on input line 22.
-(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
-File: icons/Delete.png Graphic file (type png)
-<use icons/Delete.png>
-Package pdftex.def Info: icons/Delete.png  used on input line 23.
-(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
-File: icons/Duplicate.png Graphic file (type png)
-<use icons/Duplicate.png>
-Package pdftex.def Info: icons/Duplicate.png  used on input line 24.
-(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
-File: icons/Group.png Graphic file (type png)
-<use icons/Group.png>
-Package pdftex.def Info: icons/Group.png  used on input line 25.
-(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
-File: icons/Ungroup.png Graphic file (type png)
-<use icons/Ungroup.png>
-Package pdftex.def Info: icons/Ungroup.png  used on input line 26.
-(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
-File: icons/Flip_H.png Graphic file (type png)
-<use icons/Flip_H.png>
-Package pdftex.def Info: icons/Flip_H.png  used on input line 27.
-(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
-File: icons/Flip_V.png Graphic file (type png)
-<use icons/Flip_V.png>
-Package pdftex.def Info: icons/Flip_V.png  used on input line 28.
-(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
-File: icons/Unite.png Graphic file (type png)
-<use icons/Unite.png>
-Package pdftex.def Info: icons/Unite.png  used on input line 29.
-(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
-File: icons/Subtract.png Graphic file (type png)
-<use icons/Subtract.png>
-Package pdftex.def Info: icons/Subtract.png  used on input line 30.
-(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
-File: icons/Intersect.png Graphic file (type png)
-<use icons/Intersect.png>
-Package pdftex.def Info: icons/Intersect.png  used on input line 31.
-(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
-File: icons/To_front.png Graphic file (type png)
-<use icons/To_front.png>
-Package pdftex.def Info: icons/To_front.png  used on input line 32.
-(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
-File: icons/To_back.png Graphic file (type png)
-<use icons/To_back.png>
-Package pdftex.def Info: icons/To_back.png  used on input line 33.
-(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
-File: icons/Open_alone.png Graphic file (type png)
-<use icons/Open_alone.png>
-Package pdftex.def Info: icons/Open_alone.png  used on input line 34.
-(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
-File: icons/Lock.png Graphic file (type png)
-<use icons/Lock.png>
-Package pdftex.def Info: icons/Lock.png  used on input line 35.
-(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
-File: icons/Copy_style.png Graphic file (type png)
-<use icons/Copy_style.png>
-Package pdftex.def Info: icons/Copy_style.png  used on input line 36.
-(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
- [38
+ [39
 
 
 ]
+File: icons/Undo.png Graphic file (type png)
+<use icons/Undo.png>
+Package pdftex.def Info: icons/Undo.png  used on input line 22.
+(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
+File: icons/Redo.png Graphic file (type png)
+<use icons/Redo.png>
+Package pdftex.def Info: icons/Redo.png  used on input line 23.
+(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
+File: icons/Delete.png Graphic file (type png)
+<use icons/Delete.png>
+Package pdftex.def Info: icons/Delete.png  used on input line 24.
+(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
+File: icons/Duplicate.png Graphic file (type png)
+<use icons/Duplicate.png>
+Package pdftex.def Info: icons/Duplicate.png  used on input line 25.
+(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
+File: icons/Group.png Graphic file (type png)
+<use icons/Group.png>
+Package pdftex.def Info: icons/Group.png  used on input line 26.
+(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
+File: icons/Ungroup.png Graphic file (type png)
+<use icons/Ungroup.png>
+Package pdftex.def Info: icons/Ungroup.png  used on input line 27.
+(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
+File: icons/Flip_H.png Graphic file (type png)
+<use icons/Flip_H.png>
+Package pdftex.def Info: icons/Flip_H.png  used on input line 28.
+(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
+File: icons/Flip_V.png Graphic file (type png)
+<use icons/Flip_V.png>
+Package pdftex.def Info: icons/Flip_V.png  used on input line 29.
+(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
+File: icons/Unite.png Graphic file (type png)
+<use icons/Unite.png>
+Package pdftex.def Info: icons/Unite.png  used on input line 30.
+(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
+File: icons/Subtract.png Graphic file (type png)
+<use icons/Subtract.png>
+Package pdftex.def Info: icons/Subtract.png  used on input line 31.
+(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
+File: icons/Intersect.png Graphic file (type png)
+<use icons/Intersect.png>
+Package pdftex.def Info: icons/Intersect.png  used on input line 32.
+(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
+File: icons/To_front.png Graphic file (type png)
+<use icons/To_front.png>
+Package pdftex.def Info: icons/To_front.png  used on input line 33.
+(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
+File: icons/To_back.png Graphic file (type png)
+<use icons/To_back.png>
+Package pdftex.def Info: icons/To_back.png  used on input line 34.
+(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
+File: icons/Open_alone.png Graphic file (type png)
+<use icons/Open_alone.png>
+Package pdftex.def Info: icons/Open_alone.png  used on input line 35.
+(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
+File: icons/Lock.png Graphic file (type png)
+<use icons/Lock.png>
+Package pdftex.def Info: icons/Lock.png  used on input line 36.
+(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
+File: icons/Copy_style.png Graphic file (type png)
+<use icons/Copy_style.png>
+Package pdftex.def Info: icons/Copy_style.png  used on input line 37.
+(pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
 File: icons/Fit.png Graphic file (type png)
 <use icons/Fit.png>
-Package pdftex.def Info: icons/Fit.png  used on input line 41.
+Package pdftex.def Info: icons/Fit.png  used on input line 42.
 (pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
 File: icons/Grid.png Graphic file (type png)
 <use icons/Grid.png>
-Package pdftex.def Info: icons/Grid.png  used on input line 42.
+Package pdftex.def Info: icons/Grid.png  used on input line 43.
 (pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
 File: icons/Snap.png Graphic file (type png)
 <use icons/Snap.png>
-Package pdftex.def Info: icons/Snap.png  used on input line 43.
+Package pdftex.def Info: icons/Snap.png  used on input line 44.
 (pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
 File: icons/Guides.png Graphic file (type png)
 <use icons/Guides.png>
-Package pdftex.def Info: icons/Guides.png  used on input line 44.
+Package pdftex.def Info: icons/Guides.png  used on input line 45.
 (pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
 File: icons/Background.png Graphic file (type png)
 <use icons/Background.png>
-Package pdftex.def Info: icons/Background.png  used on input line 45.
+Package pdftex.def Info: icons/Background.png  used on input line 46.
 (pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
 File: icons/Finger.png Graphic file (type png)
 <use icons/Finger.png>
-Package pdftex.def Info: icons/Finger.png  used on input line 46.
+Package pdftex.def Info: icons/Finger.png  used on input line 47.
 (pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
 File: icons/Library.png Graphic file (type png)
 <use icons/Library.png>
-Package pdftex.def Info: icons/Library.png  used on input line 47.
+Package pdftex.def Info: icons/Library.png  used on input line 48.
 (pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
 File: icons/Cloud.png Graphic file (type png)
 <use icons/Cloud.png>
-Package pdftex.def Info: icons/Cloud.png  used on input line 48.
+Package pdftex.def Info: icons/Cloud.png  used on input line 49.
 (pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
 File: icons/Import.png Graphic file (type png)
 <use icons/Import.png>
-Package pdftex.def Info: icons/Import.png  used on input line 49.
+Package pdftex.def Info: icons/Import.png  used on input line 50.
 (pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
 File: icons/Export.png Graphic file (type png)
 <use icons/Export.png>
-Package pdftex.def Info: icons/Export.png  used on input line 50.
+Package pdftex.def Info: icons/Export.png  used on input line 51.
 (pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
 File: icons/Help.png Graphic file (type png)
 <use icons/Help.png>
-Package pdftex.def Info: icons/Help.png  used on input line 51.
+Package pdftex.def Info: icons/Help.png  used on input line 52.
 (pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
 File: icons/Theme.png Graphic file (type png)
 <use icons/Theme.png>
-Package pdftex.def Info: icons/Theme.png  used on input line 52.
+Package pdftex.def Info: icons/Theme.png  used on input line 53.
 (pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
- [39]) [40]
+ [40]) [41]
 chapter B.
 File: icons/Finger.png Graphic file (type png)
 <use icons/Finger.png>
-Package pdftex.def Info: icons/Finger.png  used on input line 1156.
+Package pdftex.def Info: icons/Finger.png  used on input line 1230.
 (pdftex.def)             Requested size: 12.14163pt x 12.5pt.
-[41
+[42
 
 
-] [42]
+] [43]
 chapter C.
 
-Overfull \hbox (47.44154pt too wide) in paragraph at lines 1162--1166
+Overfull \hbox (47.44154pt too wide) in paragraph at lines 1236--1240
 \T1/qpl/m/n/10.95 (-20) GitHub Pages on ev-ery push that touches it; be-fore pu
 b-lish-ing, it runs [][]\T1/lmtt/m/n/10.95 node colab/tools/build-sw.mjs[]\T1/q
 pl/m/n/10.95 (-20) ,
  []
 
 
-Overfull \hbox (25.0306pt too wide) in paragraph at lines 1168--1169
+Overfull \hbox (25.0306pt too wide) in paragraph at lines 1242--1243
 \T1/qpl/m/n/10.95 (-20) The ad-dress pa-ram-e-ter [][]\T1/lmtt/m/n/10.95 ?mode=
 local []\T1/qpl/m/n/10.95 (-20) forces the app mode on the server's ad-dress, a
 nd [][]\T1/lmtt/m/n/10.95 ?mode=server
@@ -2337,45 +2387,38 @@ nd [][]\T1/lmtt/m/n/10.95 ?mode=server
 
 pdfTeX warning: pdflatex (file ./img/zibzo-logo-black.pdf): PDF inclusion: foun
 d PDF version <1.7>, but at most version <1.5> allowed
-<img/zibzo-logo-black.pdf, id=790, 1311.39937pt x 414.79968pt>
+<img/zibzo-logo-black.pdf, id=831, 1311.39937pt x 414.79968pt>
 File: img/zibzo-logo-black.pdf Graphic file (type pdf)
 <use img/zibzo-logo-black.pdf>
-Package pdftex.def Info: img/zibzo-logo-black.pdf  used on input line 1193.
+Package pdftex.def Info: img/zibzo-logo-black.pdf  used on input line 1268.
 (pdftex.def)             Requested size: 107.93564pt x 34.14322pt.
-[43
+[44
 
 
 ]
 LaTeX Font Info:    Font shape `TS1/qhv/m/n' will be
-(Font)              scaled to size 10.07397pt on input line 1194.
-
-Overfull \hbox (24.61026pt too wide) in paragraph at lines 1200--1203
-\T1/qpl/m/n/10.95 (-20) files are in \T1/lmtt/m/n/10.95 colab/public/vendor \T1
-/qpl/m/n/10.95 (-20) and \T1/lmtt/m/n/10.95 colab/public/fonts\T1/qpl/m/n/10.95
- (-20) ; the list is in \T1/lmtt/m/n/10.95 THIRD-PARTY-NOTICES.md
- []
-
-[44 <./img/zibzo-logo-black.pdf>]
+(Font)              scaled to size 10.07397pt on input line 1269.
+ [45 <./img/zibzo-logo-black.pdf>]
 runsystem(makeindex -s zibzo.ist zibzo-manual.idx)...executed safely (allowed).
 
- (./zibzo-manual.ind [45
+ (./zibzo-manual.ind [46
 
 
 
 
 
 
-] [46]) [47]
+] [47]) [48]
 (./zibzo-manual.aux)
 Package rerunfilecheck Info: File `zibzo-manual.out' has not changed.
 (rerunfilecheck)             Checksum: D41D8CD98F00B204E9800998ECF8427E;0.
  ) 
 Here is how much of TeX's memory you used:
- 41587 strings out of 480247
- 844798 string characters out of 5896150
- 1564399 words of memory out of 5000000
- 58242 multiletter control sequences out of 15000+600000
- 569208 words of font info for 263 fonts, out of 8000000 for 9000
+ 41716 strings out of 480247
+ 847278 string characters out of 5896150
+ 1555676 words of memory out of 5000000
+ 58332 multiletter control sequences out of 15000+600000
+ 570313 words of font info for 273 fonts, out of 8000000 for 9000
  14 hyphenation exceptions out of 8191
  108i,21n,124p,10603b,2473s stack positions out of 5000i,500n,10000p,200000b,80000s
 {/usr/share/texmf/fonts/enc/dvips/lm/lm-ec.enc}{/usr/share/texmf/fonts/enc/dv
@@ -2391,10 +2434,10 @@ public/tex-gyre/qhvb.pfb></usr/share/texmf/fonts/type1/public/tex-gyre/qhvr.pfb
 ></usr/share/texmf/fonts/type1/public/tex-gyre/qplb.pfb></usr/share/texmf/fonts
 /type1/public/tex-gyre/qplr.pfb></usr/share/texmf/fonts/type1/public/tex-gyre/q
 plri.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/zapfding/uzdr.pfb>
-Output written on zibzo-manual.pdf (51 pages, 7016221 bytes).
+Output written on zibzo-manual.pdf (53 pages, 7579881 bytes).
 PDF statistics:
- 1419 PDF objects out of 1440 (max. 8388607)
- 1141 compressed objects within 12 object streams
- 208 named destinations out of 1000 (max. 500000)
- 63125 words of extra memory for PDF output out of 74296 (max. 10000000)
+ 1491 PDF objects out of 1728 (max. 8388607)
+ 1195 compressed objects within 12 object streams
+ 219 named destinations out of 1000 (max. 500000)
+ 63193 words of extra memory for PDF output out of 74296 (max. 10000000)
 

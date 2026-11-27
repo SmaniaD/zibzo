@@ -7,9 +7,11 @@
 
 import {
   DASHES, GEO, MAX_OBJECTS, aabb, applyOp, cleanDoc, bezBox, dashArray, lineCurve, lineFrame, lineHeads, scaleLine, bezierNodes, bezierPath, bezierRings, bezierSegRefs, bezierSegments, boxCenter, corners, cubicAt, hatchTile, layerIndex,
+  imageId, imageOf,
   BOPS, FONTS, FONT_FAMILIES, LINE_HEIGHT, fontFaceCSS, fontsUsed, textFont, textPaint, docBg, drawingBox, fillLayers, flipPatch, gradBox, gradPts, localBox, rectRadius, newDoc, pathPoints, ptsBox, rotatePoint, setTextMeasurer, sortedObjects, spec, toSVG, unionBox,
 } from './shared.js';
-import { fontFiles, formulaPieces, textGlyphs, toEPS, toPDF, toPSfrag, toTikZ, zipStore } from './export.js';
+import { fontFiles, formulaPieces, imageFile, textGlyphs, toEPS, toPDF, toPSfrag, toTikZ, zipStore } from './export.js';
+import { dataURLBlob, isImageFile, readImage } from './images.js';
 import { strokeToNodes } from './fit.js';
 import { canCombine, combineSeq, compoundShape, loadPaper, membersOf } from './boolean.js';
 import { canonical, cleanDir, github, parseRepo, repoFile } from './github.js';
@@ -283,18 +285,28 @@ function drawObject(o, g) {
   // nível fora do destaque: as mesmas formas, com as cores puxadas para o cinza
   if (g._id && dimmed(o.layer)) o = { ...o, stroke: grayer(o.stroke, hl.amount), fill: grayer(o.fill, hl.amount), fill2: grayer(o.fill2, hl.amount), hcol: o.hcol && grayer(o.hcol, hl.amount) };
   if (focus?.shape && o.cmp === curLevel()) o = memberLook(o, g);
-  let s = spec(o);
+  if (o.type === 'image' && g._id && dimmed(o.layer)) o = { ...o, op: Math.max(0.05, o.op * (1 - hl.amount)) }; // imagem fora do destaque: mais apagada
+  let s = spec(o, imgLook);
   const sig = o.type + s.els.map((e) => e.tag).join();
   if (g._sig !== sig) {
     g.textContent = '';
     g._kids = s.els.map((e) => ({
       m: el(e.tag, null, g),
-      hit: e.defs ? null : e.lines || e.tree ? el('rect', { class: 'thit' }, g) : el(e.tag, { class: 'hit' }, g),
+      hit: e.defs ? null : e.lines || e.tree || e.box ? el('rect', { class: 'thit' }, g) : el(e.tag, { class: 'hit' }, g),
     }));
     g._sig = sig;
   }
   s.els.forEach((e, i) => {
     const { m, hit } = g._kids[i];
+    if (e.box) {
+      // imagem: o endereço só é trocado quando muda (trocar faz o navegador ler a imagem de novo)
+      const { href, ...rest } = e.a;
+      setAttrs(m, rest);
+      if ((m.getAttribute('href') || null) !== (href || null)) setAttrs(m, { href });
+      const b = localBox(o);
+      setAttrs(hit, { x: b.x, y: b.y, width: b.w, height: b.h });
+      return;
+    }
     setAttrs(m, e.a);
     if (e.tree) {
       // fórmula: a árvore só é reconstruída quando o desenho da fórmula muda
@@ -437,13 +449,13 @@ function newProps() {
 
 // Cria objetos. Na aba de isolamento, se o objeto aberto ainda estava sozinho, ele e os
 // novos viram um grupo na mesma operação (um só "desfazer").
-function addNew(list) {
+function addNew(list, pre = []) {
   if (focus?.shape) {
     // na aba das formas, só entra o que tem um "dentro"
     if (!list.every(canCombine)) { toast('Only rectangles, ellipses, closed curves and thick arrows can join this shape'); return false; }
     return exec(list.map((o) => ({ k: 'add', o: { ...o, cmp: curLevel(), group: '' } })));
   }
-  const ops = list.map((o) => ({ k: 'add', o }));
+  const ops = [...pre, ...list.map((o) => ({ k: 'add', o }))];
   if (focus && !focus.gid && focus.pending && S.doc.objects[focus.id]) ops.unshift({ k: 'set', id: focus.id, p: { group: focus.pending } });
   return exec(ops);
 }
@@ -554,6 +566,10 @@ function reflect(op) {
     case 'dset':
       applyBg();
       break;
+    case 'img':
+      // a imagem chegou: redesenha quem a usa (normalmente ela vem antes do objeto)
+      for (const id in S.doc.objects) { const o = S.doc.objects[id]; if (o.type === 'image' && o.img === op.id && nodes.get(id)) drawObject(o, nodes.get(id)); }
+      break;
     default:
       syncLayers();
       if (op.k === 'lset' && op.p.visible) {
@@ -577,9 +593,33 @@ function apply(op) {
 }
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
+
+// ---- imagens (images.js lê os arquivos; shared.js guarda em doc.images)
+// Na tela, cada imagem vira um endereço blob: (criado uma vez por imagem). `seenImages` lembra
+// as imagens já vistas nesta aba, para uma cópia colada em outro desenho levar a sua junto.
+const imgURLs = new Map(), seenImages = new Map();
+function imgLook(id) {
+  const im = imageOf(S.doc, id) || seenImages.get(id);
+  if (!im) return null;
+  seenImages.set(id, im);
+  let u = imgURLs.get(id);
+  if (!u) { u = URL.createObjectURL(dataURLBlob(im.d)); imgURLs.set(id, u); }
+  return { href: u, w: im.w, h: im.h };
+}
+// as ops que põem no desenho as imagens que estes objetos usam e que ele ainda não tem
+function imgOps(objs) {
+  const out = [], done = new Set();
+  for (const o of objs) {
+    if (o.type !== 'image' || done.has(o.img) || imageOf(S.doc, o.img)) continue;
+    done.add(o.img);
+    const im = seenImages.get(o.img);
+    if (im) out.push({ k: 'img', id: o.img, im });
+  }
+  return out;
+}
 // valor atual de uma propriedade, com o padrão das opcionais (seta no formato antigo: ponta aberta no fim)
 const current = (o, k) => o[k] ?? (k === 'h2' && o.arrow ? 'open' : UNSET[k]);
-const UNSET = { dl: 1, dg: 1, rot: 0, grot: 0, slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false }; // valor de uma propriedade opcional que o objeto ainda não tem
+const UNSET = { flip: false, fo: 1, dl: 1, dg: 1, rot: 0, grot: 0, slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false }; // valor de uma propriedade opcional que o objeto ainda não tem
 
 // a op que desfaz `op`, calculada ANTES de aplicá-la
 function inverse(op) {
@@ -590,7 +630,7 @@ function inverse(op) {
     }
     case 'del': {
       const o = S.doc.objects[op.id];
-      return o ? [{ k: 'add', o: clone(o) }] : [];
+      return o ? [...imgOps([o]), { k: 'add', o: clone(o) }] : [];
     }
     case 'set': {
       const o = S.doc.objects[op.id];
@@ -605,7 +645,7 @@ function inverse(op) {
       const i = layerIndex(S.doc, op.id);
       if (i < 0) return [];
       const objs = Object.values(S.doc.objects).filter((o) => o.layer === op.id);
-      return [{ k: 'ladd', l: clone(S.doc.layers[i]), at: i }, ...objs.map((o) => ({ k: 'add', o: clone(o) }))];
+      return [{ k: 'ladd', l: clone(S.doc.layers[i]), at: i }, ...imgOps(objs), ...objs.map((o) => ({ k: 'add', o: clone(o) }))];
     }
     case 'lset': {
       const l = layerOf(op.id);
@@ -1229,6 +1269,7 @@ function selectionChanged(adopt = true) {
       S.style.dl = o.dl ?? 1;
       S.style.dg = o.dg ?? 1;
       S.style.op = o.op;
+      if (o.type === 'image') S.style.fo = o.fo ?? 1;
       if (fillable(o)) {
         const fl = fillLayers(o);
         Object.assign(S.style, { fill: fl.base, grad: o.grad || 'none', gang: o.gang || 0, gpts: o.gpts || [], hatch: o.hatch || 'solid', hgap: o.hgap || 10 });
@@ -1820,6 +1861,7 @@ function infoKind() {
   if (sel.length === 1 && hasPoints(sel[0])) return 'points';
   if (S.tool === 'text' || (loose && sel.length && sel.every((o) => o.type === 'text'))) return 'text';
   if (loose && sel.length && sel.every((o) => o.type === 'tex')) return 'tex';
+  if (loose && sel.length && sel.every((o) => o.type === 'image')) return 'image';
   if (S.tool === 'rect' || (loose && sel.some((o) => o.type === 'rect'))) return 'rect';
   if (loose && sel.some(convertible)) return 'shape';
   return null;
@@ -1864,6 +1906,9 @@ const dashGaps = (s) => ({ ...(s.dl && s.dl !== 1 ? { dl: s.dl } : {}), ...(s.dg
 
 
 function stylePatch(o, key, val) {
+  // imagem: só a moldura (cor, espessura, tipo de linha, opacidade dela) e a opacidade
+  if (o.type === 'image') return FILL_KEYS.has(key) ? null : { [key]: val };
+  if (key === 'fo') return null;
   if (key === 'sw') return isTexty(o) ? textOutline(o, val) : { sw: val };
   if (FILL_KEYS.has(key)) {
     if (!fillable(o)) return null;
@@ -1921,7 +1966,7 @@ function setStyle(key, val, phase = 'set') {
     panels.style?.refresh();
     return;
   }
-  if (!styleTx) styleTx = beginTx(targets.map((o) => o.id), (o) => (isTexty(o) ? ['ow', 'fill', 'op', 'hgap', 'gang', 'dl', 'dg'] : fillable(o) ? ['sw', 'op', 'hgap', 'gang', 'dl', 'dg'] : ['sw', 'op', 'dl', 'dg']));
+  if (!styleTx) styleTx = beginTx(targets.map((o) => o.id), (o) => (isTexty(o) ? ['ow', 'fill', 'op', 'hgap', 'gang', 'dl', 'dg'] : fillable(o) ? ['sw', 'op', 'hgap', 'gang', 'dl', 'dg'] : o.type === 'image' ? ['sw', 'op', 'dl', 'dg', 'fo'] : ['sw', 'op', 'dl', 'dg']));
   transient(ops);
   if (phase === 'end') endStyleDrag();
 }
@@ -1950,6 +1995,7 @@ function deleteSelection() {
 
 function addCopies(objs, dx, dy) {
   if (!objs.length || !activeLayerOK()) return;
+  const pre = imgOps(objs); // cópias de outro desenho (colar depois de abrir outro): a imagem vem junto
   const newGroup = new Map(); // a cópia de um grupo é um grupo novo
   const slot = focus && focusSlots(objs.length); // na aba de isolamento as cópias entram no grupo aberto
   const group = slot && newProps().group;
@@ -1989,8 +2035,8 @@ function addCopies(objs, dx, dy) {
   if (extra.length) {
     const fmap = new Map(list.map((o) => [o.id, o]));
     for (const c of extra) { const R = fmap.get(c.cmp); if (R) c.layer = R.layer; }
-    if (!exec([...list, ...extra].map((o) => ({ k: 'add', o })))) return;
-  } else addNew(list);
+    if (!exec([...pre, ...[...list, ...extra].map((o) => ({ k: 'add', o }))])) return;
+  } else addNew(list, pre);
   select(list.map((o) => o.id));
 }
 
@@ -2156,8 +2202,8 @@ const objectAt = (target) => {
 
 function panAction(e) {
   const v0 = S.view, x0 = e.clientX, y0 = e.clientY;
-  svg.style.cursor = 'grabbing';
-  const done = () => { svg.style.cursor = cursorFor(S.tool); };
+  setCursor('grabbing');
+  const done = () => refreshCursor();
   return {
     move(ev) { setView({ k: v0.k, x: v0.x + ev.clientX - x0, y: v0.y + ev.clientY - y0 }); },
     up: done,
@@ -3124,6 +3170,7 @@ function dropAction(tool, e) {
   const look = () => (type === 'tex' && !o.mj ? { ...o, type: 'text', text: DROP_SAMPLE.tex } : o);
   const pb = type === 'bezier' ? bezBox(o.nodes, !!o.closed) : null;
   const g = el('g', { opacity: 0.5 }, G.drafts);
+  setCursor('copy');
   const size = 110 / S.view.k, targets = alignTargets();
   let lastEv = e, me = null;
   const update = (ev) => {
@@ -3691,6 +3738,7 @@ svg.addEventListener('pointermove', (e) => {
   if (bez && !action && e.pointerType !== 'touch') { bez.hover = toWorld(e.clientX, e.clientY); drawBezier(); } // elástico até o ponteiro
   if (action && e.pointerId === actionPointer) action.move(e);
   else if (!uiDrag) updateEraseHover(e);
+  refreshCursor(e);
 });
 
 function pointerEnd(e, cancelled) {
@@ -3715,6 +3763,7 @@ function pointerEnd(e, cancelled) {
   }
   if (pinch && ![...pointers.values()].some((p) => p.type === 'touch')) pinch = null;
   updateEraseHover(cancelled ? null : e); // o que ficou debaixo da borracha depois de apagar
+  refreshCursor(e);
 }
 svg.addEventListener('pointerleave', () => setEraseHover(new Set()));
 svg.addEventListener('pointerup', (e) => pointerEnd(e, false));
@@ -3922,7 +3971,71 @@ const DROPPABLE = new Set(['line', 'arrow', 'rect', 'ellipse', 'polygon', 'star'
 // pontos são sempre cantos, e fechada ela é um polígono)
 const isPointTool = (t) => t === 'bezier' || t === 'polyline';
 
-const cursorFor = (tool) => (tool === 'select' ? 'default' : tool === 'pan' ? 'grab' : tool === 'text' || tool === 'tex' ? 'text' : 'crosshair');
+// ---- cursor do mouse: mostra o que o clique vai fazer. Só mouse, trackpad e caneta
+// pairando (no toque não há cursor). Desenhos no estilo dos ícones dos botões: traço
+// escuro sobre contorno branco, para aparecer nos temas claros e no Dark. O ponto quente
+// (hx, hy) fica na ponta da caneta, da borracha, do conta-gotas e da seta.
+function makeCursor(body, [vx, vy, vs], [hx, hy], fallback, [wo, wi] = [6, 2.5]) {
+  const ink = (w, c) => `<g color="${c}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${body}</g>`;
+  const s = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="${vx} ${vy} ${vs} ${vs}">${ink(wo, '#fff')}${ink(wi, '#1b1b1b')}</svg>`;
+  const k = 32 / vs;
+  return `url("data:image/svg+xml,${encodeURIComponent(s)}") ${Math.round((hx - vx) * k)} ${Math.round((hy - vy) * k)}, ${fallback}`;
+}
+const curFill = (d) => `<path d="${d}" fill="currentColor"/>`; // cheio: escuro (branco no contorno)
+const curPaper = (d) => `<path d="${d}" fill="#fff"/>`; // miolo branco
+const curLine = (d) => `<path d="${d}"/>`;
+const CURSORS = {
+  pen: makeCursor(curPaper('M13 38 L15 29 L31 13 L37 19 L21 35 Z') + curFill('M13 38 L15 29 L21 35 Z') + curLine('M27 17 L33 23'), [9, 9, 32], [13, 38], 'crosshair'),
+  eraser: makeCursor(curPaper('M12 31 L26 13 L38 22 L27 37 H18 Z') + curFill('M12 31 L19 22 L31 31 L27 37 H18 Z'), [9, 9, 32], [15, 34], 'cell'),
+  dropper: makeCursor(curPaper('M29.5 18.5 L15.5 32.5 L13.5 38.5 L19.5 36.5 L33.5 22.5') + curFill('M31 11.5 a4.3 4.3 0 0 1 6.5 6.5 l-4.2 4.2 l-6.5 -6.5 Z'), [8, 8, 34], [13.5, 38.5], 'copy'),
+  cross: makeCursor(curLine('M16 2 V12 M16 20 V30 M2 16 H12 M20 16 H30') + '<circle cx="16" cy="16" r="1" fill="currentColor"/>', [0, 0, 32], [16, 16], 'crosshair', [4.5, 1.5]),
+  rotate: makeCursor(`<g transform="translate(16 16) scale(1.15) translate(-12 -12)">${curLine('M23 4 V10 H17 M20.49 15 a9 9 0 1 1 -2.12 -9.36 L23 10')}</g>`, [0, 0, 32], [16, 16], 'grab', [5.2, 2.2]),
+  // sobre objeto travado: seta com cadeado aberto (o toque seleciona; daí dá para destravar)
+  locked: makeCursor(curFill('M4 3 V21.4 L8.8 17.3 L11.8 24.1 L14.9 22.7 L11.8 16.3 L18.3 15.9 Z') + '<rect x="18" y="21" width="11" height="8" rx="1.5" fill="currentColor"/>' + curLine('M20.5 21 V14.5 A3 3 0 0 1 26.5 14.5 V15.5'), [0, 0, 32], [4, 3], 'pointer', [4, 1.6]),
+};
+const RESIZE_CURSORS = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'];
+const HANDLE_DIR = { e: 0, se: 45, s: 90, sw: 135, w: 180, nw: 225, n: 270, ne: 315 }; // graus, y para baixo
+let cursorNow = '', hoverAt = null;
+function setCursor(c) { if (c !== cursorNow) { cursorNow = c; svg.style.cursor = c; } }
+function selectCursor(t) {
+  const n = t.closest?.('[data-n]')?.getAttribute('data-n');
+  if (n && nodeEdit) return n[0] === 'd' ? 'pointer' : 'move';
+  const hg = t.closest?.('[data-h]'), h = hg?.getAttribute('data-h');
+  if (h === 'rot') return CURSORS.rotate;
+  if (h === 'lock' || h === 'unlock') return 'pointer';
+  if (h && h in HANDLE_DIR) { // seta de redimensionar que acompanha a moldura girada
+    const r = +(/rotate\(([-\d.e]+)/.exec(hg.getAttribute('transform') || '')?.[1] || 0);
+    return RESIZE_CURSORS[Math.round((((HANDLE_DIR[h] + r) % 180) + 180) % 180 / 45) % 4];
+  }
+  if (h) return 'move';
+  const o = S.doc.objects[objectAt(t)];
+  if (!o) return 'default';
+  if (o.lock) return CURSORS.locked;
+  return pickable(o) ? 'move' : 'default';
+}
+function cursorAt(t, penEraser) {
+  if (!t || findUI(t) || G.menu.contains(t) || G.top.contains(t)) return 'default'; // paletas e menus
+  if (spaceDown) return 'grab';
+  if (pickingStyle) return CURSORS.dropper;
+  switch (penEraser ? 'eraser' : S.tool) {
+    case 'select': return selectCursor(t);
+    case 'pan': return 'grab';
+    case 'pen': return CURSORS.pen;
+    case 'eraser': return S.doc.objects[objectAt(t)]?.lock ? 'not-allowed' : CURSORS.eraser; // travado: a borracha não apaga
+    case 'text': case 'tex': return 'text';
+    default: return CURSORS.cross;
+  }
+}
+// sem evento: refaz no último lugar do ponteiro (troca de ferramenta, espaço, fim de gesto)
+function refreshCursor(e) {
+  if (e) {
+    if (e.pointerType === 'touch') return;
+    hoverAt = { x: e.clientX, y: e.clientY, pen: e.pointerType === 'pen' && !!(e.buttons & 32), t: e.target !== svg ? e.target : null };
+  } else if (hoverAt) hoverAt.t = null;
+  if (action || pinch || uiDrag || styleMove) return; // durante o gesto fica o cursor de quando começou
+  const t = hoverAt ? hoverAt.t || document.elementFromPoint(hoverAt.x, hoverAt.y) : svg;
+  setCursor(cursorAt(t, hoverAt?.pen));
+}
 
 function setTool(tool) {
   if (bez && tool !== bez.tool) finishBezier(false);
@@ -3930,7 +4043,7 @@ function setTool(tool) {
   setEraseHover(new Set());
   for (const k in toolButtons) toolButtons[k].setActive(k === tool);
   if (pickingStyle) setPickStyle(false);
-  svg.style.cursor = cursorFor(tool);
+  refreshCursor();
   if (tool !== 'select') select([]);
   showInfo();
 }
@@ -3997,6 +4110,7 @@ function makeButtons() {
   });
   if (LOCAL) act('library', 'Drawings on this device: new, open, rename, duplicate, delete, backup', openLibrary);
   act('import', 'Open a drawing file (.zibzo) and add it to this drawing', () => { filepick.value = ''; filepick.click(); });
+  act('image', 'Add an image (PNG, JPG or the first page of a PDF). You can also paste one (Ctrl+V) or drop image files on the drawing', () => { if (activeLayerOK()) imagepick.click(); });
   act('github', 'Save to the cloud (GitHub or Dropbox): versions, auto-save, open a saved figure', ghMenu);
   act('export', 'Download the drawing: SVG, PDF, EPS, PNG or JPG', exportMenu);
   act('help', 'Help: what each button does, keyboard shortcuts and gestures (?)', openHelp);
@@ -4032,7 +4146,7 @@ function saveLayout() {
 //  - Modify: desfazer e o que age sobre a seleção, terminando no conta-gotas de estilo (os estilos copiados vão numa paleta ao lado);
 //  - Config: o que configura o desenho e a tela (grade, fundo, salvar, abrir, baixar, ajuda, tema).
 // Um botão novo que não esteja nestas listas vai para a Modify (antes do conta-gotas).
-const DEFAULT_OBJECTS = ['select', 'pan', 'eraser', 'pen', 'ellipse', 'line', 'arrow', 'rect', 'polygon', 'star', 'polyline', 'bezier', 'text', 'tex'];
+const DEFAULT_OBJECTS = ['select', 'pan', 'eraser', 'pen', 'ellipse', 'line', 'arrow', 'rect', 'polygon', 'star', 'polyline', 'bezier', 'text', 'tex', 'image'];
 const DEFAULT_TOP = ['undo', 'redo', 'trash', 'duplicate', 'group', 'ungroup', 'flipH', 'flipV', 'unite', 'subtract', 'intersect', 'front', 'back', 'isolate', 'lockobj', 'copystyle'];
 const DEFAULT_BOTTOM = ['fit', 'grid', 'snap', 'align', 'background', 'finger', 'library', 'github', 'import', 'export', 'help', 'theme'];
 
@@ -4221,6 +4335,7 @@ function liftAction(btn, e, stay = null) {
   const from = btn.strip, wasH = from.horizontal, x0 = e.clientX, y0 = e.clientY;
   const home = from.remove(btn);
   const ghost = el('g', { class: 'nohit' }, G.menu);
+  setCursor('grabbing');
   const ring = el('rect', { x: -25, y: -25, width: 50, height: 50, rx: 10, fill: 'none', stroke: 'white', 'stroke-width': 3 }, ghost);
   ghost.appendChild(btn.g);
   btn.g.setAttribute('transform', 'scale(1.15) translate(-25 -25)');
@@ -4355,7 +4470,7 @@ let styleMove = null; // botão de estilo esperando o toque na paleta para onde 
 function setPickStyle(on) {
   pickingStyle = on;
   actionButtons.copystyle?.setActive(on);
-  svg.style.cursor = on ? 'copy' : cursorFor(S.tool);
+  refreshCursor();
   if (on) toast('Tap a figure to copy its style');
 }
 
@@ -4376,6 +4491,7 @@ function captureStyle(o) {
     a.push('heads', 'thick');
   }
   if (o.type === 'rect') { s.rr = o.rr || 0; a.push('rr'); }
+  if (o.type === 'image') s.fo = o.fo ?? 1; // a opacidade da moldura vai junto com a opacidade
   if (o.type === 'text') {
     const f = textFont(o);
     Object.assign(s, { font: f.family, bold: f.bold, italic: f.italic });
@@ -4399,7 +4515,7 @@ function figureAt(ev) {
   return best;
 }
 
-const visible = (o) => isTexty(o) || o.stroke !== 'none' || (fillable(o) && (() => { const fl = fillLayers(o); return fl.base !== 'none' || !!fl.pat; })());
+const visible = (o) => isTexty(o) || o.type === 'image' || o.stroke !== 'none' || (fillable(o) && (() => { const fl = fillLayers(o); return fl.base !== 'none' || !!fl.pat; })());
 
 // o que muda no objeto o para ele ficar com o estilo (só os aspectos escolhidos)
 function styleOnto(o, s, a) {
@@ -4410,6 +4526,7 @@ function styleOnto(o, s, a) {
     // de um texto para outro, o contorno das letras vai junto com a cor do traço
   }
   if (on('op')) p.op = s.op;
+  if (on('op') && o.type === 'image' && 'fo' in s) p.fo = s.fo;
   // tipo de linha e espaçamento do tracejado (nos textos e fórmulas, o do contorno das letras)
   if (on('dash')) Object.assign(p, { dash: s.dash, dl: s.dl ?? 1, dg: s.dg ?? 1 });
   // espessura de traço vai para traços; tamanho de letra, para textos
@@ -4592,6 +4709,7 @@ function pickDropAction(e) {
   const ghost = el('g', { class: 'nohit', color: 'var(--ink)' }, G.top);
   el('rect', { x: 0, y: 0, width: 50, height: 50, rx: 10, fill: 'url(#gradOff)', 'fill-opacity': 0.9 }, ghost);
   ghost.appendChild(icon('copystyle'));
+  setCursor('copy');
   const hi = el('polygon', { fill: 'rgba(6,103,194,0.08)', stroke: BLUE, 'stroke-width': 2, 'stroke-dasharray': '6 4' }, ov.marquee);
   let id = null;
   const track = (ev) => {
@@ -4619,6 +4737,7 @@ function styleDropAction(name, e) {
   if (!d) return null;
   const ghost = el('g', { class: 'nohit' }, G.top);
   stylePreview(ghost, d, d.id + 'd');
+  setCursor('copy');
   const hi = el('polygon', { fill: 'rgba(6,103,194,0.08)', stroke: BLUE, 'stroke-width': 2, 'stroke-dasharray': '6 4' }, ov.marquee);
   let ids = null;
   const track = (ev) => {
@@ -5020,6 +5139,36 @@ function buildRectPanel(body, width) {
   return convertButton(body, width, y + 34) - 6;
 }
 
+// Imagem: o tamanho original em pixels, voltar às proporções dela e baixar o arquivo
+function buildImagePanel(body, width) {
+  const pad = 8, inner = width - 2 * pad, list = selected().filter((o) => o.type === 'image');
+  const one = list.length === 1 ? imageOf(S.doc, list[0].img) : null;
+  let y = 16;
+  const bytes = one ? one.d.length * 0.75 : 0, size = bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
+  label(body, pad, y, one ? `Image ${one.w} × ${one.h} px (${one.d.startsWith('data:image/jpeg') ? 'JPEG' : 'PNG'}, ${size})` : `${list.length} images`);
+  y += 10;
+  textButton(body, pad, y, inner, 'Original proportions', () => {
+    // mantém a largura e o centro; a altura volta à proporção da imagem
+    const ops = [];
+    for (const o of list) {
+      const im = imageOf(S.doc, o.img);
+      if (!im) continue;
+      const h = r2((o.w * im.h) / im.w);
+      if (Math.abs(h - o.h) > 0.01) ops.push({ k: 'set', id: o.id, p: { h, y: r2(o.y + (o.h - h) / 2) } });
+    }
+    if (ops.length) exec(ops); else toast('Already in the original proportions');
+  }, 'Make the height match the width as in the original image (the center stays)');
+  y += 40;
+  if (one) {
+    textButton(body, pad, y, inner, 'Save image file', () => {
+      const f = imageFile(one);
+      saveFile([dataURLBlob(one.d)], f.kind === 'jpeg' ? 'image/jpeg' : 'image/png', f.kind === 'jpeg' ? 'jpg' : 'png');
+    }, 'Download the image as it is stored in the drawing');
+    y += 40;
+  }
+  return y - 6;
+}
+
 // botão de converter em forma editável, embaixo das opções (só com algo convertível selecionado)
 function convertButton(body, width, y) {
   const list = selected().filter(convertible);
@@ -5416,6 +5565,7 @@ function buildInfoKind(body, width) {
   if (kindNow === 'rect') return buildRectPanel(body, width);
   if (kindNow === 'text') return buildTextPanel(body, width);
   if (kindNow === 'tex') return buildTexPanel(body, width);
+  if (kindNow === 'image') return buildImagePanel(body, width);
   if (kindNow && kindNow !== 'arrow') return buildPointsPanel(body, width, kindNow);
   const pad = 8, inner = width - 2 * pad, A = S.arrow, SZ = 36;
   let y = 16;
@@ -5602,7 +5752,9 @@ function buildStylePanel(body, width) {
     return [base, pat].filter(Boolean).join(' · ');
   };
   const fillColors = [st.fill, ...(st.grad !== 'none' ? [st.fill2] : []), ...(st.hatch !== 'solid' ? [st.hcol] : [])];
-  sec = styleSection(body, y, width, 'fill', 'Fill', { colors: fillColors, text: fillSum() });
+  // só imagens selecionadas: elas não têm preenchimento, a seção não aparece
+  const noFill = (() => { const t = styleTargets(); return t.length > 0 && t.every((o) => o.type === 'image'); })();
+  sec = noFill ? { open: false, y: y - 10 } : styleSection(body, y, width, 'fill', 'Fill', { colors: fillColors, text: fillSum() });
   if (sec.open) {
     const fillText = sec.text;
     y = gradRow(body, sec.y, pad) + 14;
@@ -5686,6 +5838,23 @@ function buildStylePanel(body, width) {
     s2.g.setAttribute('transform', `translate(${pad} ${sec.y})`);
     s2.render(st.op);
     body.appendChild(s2.g);
+    // imagem com moldura: a opacidade da moldura, à parte (a de cima vale para a imagem e a moldura)
+    if (styleTargets().some((o) => o.type === 'image')) {
+      const fy = sec.y + 50, foText = () => `Frame opacity ${Math.round((S.style.fo ?? 1) * 100)}%`;
+      const t3 = label(body, pad, fy, foText());
+      const s3 = slider({
+        w: inner,
+        set: (t, phase) => {
+          if (t === null) return endStyleDrag();
+          setStyle('fo', Math.round(t * 20) / 20, phase);
+          t3.textContent = foText();
+        },
+      });
+      s3.g.setAttribute('transform', `translate(${pad} ${fy + 4})`);
+      s3.render(S.style.fo ?? 1);
+      body.appendChild(s3.g);
+      return fy + 42;
+    }
     return sec.y + 38;
   }
   return sec.y + 4;
@@ -6370,7 +6539,14 @@ async function exportSVG() { await fontsReady(); const doc = exportDoc(); saveFi
 async function exportPDF() { await fontsReady(); const doc = exportDoc(); saveFile([toPDF(doc, { title: room, fonts: await loadFonts(fontFiles(doc, '.otf')) })], 'application/pdf', 'pdf'); }
 async function exportEPS() { await fontsReady(); const doc = exportDoc(); saveFile([toEPS(doc, { title: room, fonts: await loadFonts(fontFiles(doc, '.pfa')) })], 'application/postscript', 'eps'); }
 // TikZ: só a figura, para dar \input num documento; LaTeX: um .tex completo, que compila sozinho
-async function exportTikZ(standalone) { await fontsReady(); saveFile([toTikZ(exportDoc(), { title: room, standalone })], 'text/plain', standalone ? 'tex' : 'tikz'); }
+// Com imagens: um .zip com o arquivo e as imagens (o includegraphics procura ao lado dele)
+async function exportTikZ(standalone) {
+  await fontsReady();
+  const ext = standalone ? 'tex' : 'tikz', name = (room + (focus ? '-object' : '')).replace(/[^A-Za-z0-9_-]/g, '_') || 'drawing', files = [];
+  const text = toTikZ(exportDoc(), { title: room, standalone, files, imgBase: name });
+  if (!files.length) return saveFile([text], 'text/plain', ext);
+  saveFile([zipStore([{ name: `${name}.${ext}`, data: text }, ...files])], 'application/zip', 'zip', ` (${name}.${ext} + ${files.length} image${files.length === 1 ? '' : 's'})`);
+}
 // LaTeX + PSfrag: um .zip com o EPS (textos e fórmulas trocados por etiquetas) e o .tex que
 // as substitui com \psfrag; os dois com o mesmo nome, simples, para o \includegraphics achar
 async function exportPSfrag() {
@@ -6397,7 +6573,8 @@ async function exportImage(kind, scale, transparent = false) {
   const url = URL.createObjectURL(new Blob([toSVG(doc, { fontCSS: await embeddedFontCSS(doc) })], { type: 'image/svg+xml' }));
   const img = new Image();
   const fail = () => { URL.revokeObjectURL(url); toast('Could not create the image'); };
-  img.onload = () => {
+  // com imagens dentro do SVG, um respiro antes de pintar (o Safari pode ainda estar abrindo as imagens)
+  img.onload = () => setTimeout(() => {
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(box.w * k));
     c.height = Math.max(1, Math.round(box.h * k));
@@ -6406,7 +6583,7 @@ async function exportImage(kind, scale, transparent = false) {
     g.drawImage(img, 0, 0, c.width, c.height);
     URL.revokeObjectURL(url);
     c.toBlob((b) => (b ? saveFile([b], b.type, kind, ` (${c.width} × ${c.height}${k < scale ? ', reduced to fit' : ''})`) : fail()), kind === 'jpg' ? 'image/jpeg' : 'image/png', 0.95);
-  };
+  }, Object.keys(doc.images || {}).length ? 250 : 0);
   img.onerror = fail;
   img.src = url;
 }
@@ -6420,7 +6597,8 @@ const OLD_EXT = 'mexendo';
 const isDrawingFile = (raw) => !!raw && (raw.format === FILE_FORMAT || raw.format === 'mexendo-drawing');
 
 function exportNative() {
-  saveFile([JSON.stringify({ format: FILE_FORMAT, version: 1, room, saved: new Date().toISOString(), doc: exportDoc() })], 'application/json', FILE_EXT);
+  // (cleanDoc: só as imagens que os objetos usam)
+  saveFile([JSON.stringify({ format: FILE_FORMAT, version: 1, room, saved: new Date().toISOString(), doc: cleanDoc(exportDoc()) })], 'application/json', FILE_EXT);
 }
 
 // Abrir um arquivo ACRESCENTA o desenho dele a este (numa sala vazia, dá o desenho do arquivo).
@@ -6456,6 +6634,10 @@ function importDrawing(text) {
       ops.push({ k: 'add', o: c });
     }
   });
+  // as imagens do arquivo (antes dos objetos que as usam), as que este desenho ainda não tem
+  const imgs = Object.entries(doc.images || {}).filter(([id]) => !imageOf(S.doc, id));
+  for (const [id, im] of imgs) seenImages.set(id, im);
+  ops.unshift(...imgs.map(([id, im]) => ({ k: 'img', id, im })));
   // num desenho vazio, o fundo escolhido no arquivo vem junto
   if (wasEmpty && docBg(doc) && docBg(doc) !== docBg(S.doc)) ops.unshift({ k: 'dset', p: { bg: docBg(doc) } });
   // em pedaços, para nenhuma mensagem ao servidor passar do limite (cada pedaço é um passo do desfazer)
@@ -6482,10 +6664,83 @@ filepick.onchange = () => {
 // também dá para arrastar o arquivo para cima do desenho
 window.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
 window.addEventListener('drop', (e) => {
-  const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-  if (!file) return;
+  const files = [...((e.dataTransfer && e.dataTransfer.files) || [])];
+  if (!files.length) return;
   e.preventDefault();
-  file.text().then(importDrawing, () => toast('Could not read the file'));
+  // imagens (PNG, JPG, PDF...) entram onde foram soltas; um desenho (.zibzo) é acrescentado
+  const imgs = files.filter(isImageFile);
+  if (imgs.length) return insertImages(imgs, toWorld(e.clientX, e.clientY));
+  files[0].text().then(importDrawing, () => toast('Could not read the file'));
+});
+
+// ---- imagens: colar (Ctrl+V), arrastar arquivos para o desenho ou o botão Image
+const imagepick = Object.assign(document.createElement('input'), { id: 'imagepick', type: 'file', multiple: true, accept: 'image/png,image/jpeg,image/gif,image/webp,application/pdf,.png,.jpg,.jpeg,.pdf' });
+imagepick.style.display = 'none';
+document.body.appendChild(imagepick);
+imagepick.onchange = () => {
+  const files = [...(imagepick.files || [])];
+  imagepick.value = '';
+  if (files.length) insertImages(files, null);
+};
+
+// Cada arquivo vira uma imagem do desenho e um objeto. `at`: o centro (em coordenadas do desenho);
+// null = o meio da tela. Do tamanho natural, mas cabendo em ~60% da tela; com o cadeado das
+// proporções fechado (esticar não deforma; dá para abrir no cadeado da moldura).
+let imageBusy = 0;
+async function insertImages(files, at) {
+  if (!activeLayerOK()) return;
+  if (focus?.shape) return toast('Images cannot join a combined shape');
+  const made = [];
+  let step = 0;
+  imageBusy++;
+  try {
+    for (const f of files) {
+      toast(`Reading ${f.name || 'the image'}…`);
+      let r;
+      try { r = await readImage(f); } catch (e) { toast(`Could not read ${f.name || 'the image'}: ${e && e.message ? e.message : e}`); continue; }
+      const id = imageId(r.d), im = { d: r.d, w: r.w, h: r.h };
+      seenImages.set(id, im);
+      const k = Math.min(1, (0.6 * window.innerWidth) / S.view.k / r.dw, (0.6 * window.innerHeight) / S.view.k / r.dh);
+      const w = r2(r.dw * k), h = r2(r.dh * k), c = at || toWorld(window.innerWidth / 2, window.innerHeight / 2);
+      const o = {
+        id: uid(), type: 'image', ...newProps(), img: id, x: r2(c.x - w / 2 + step), y: r2(c.y - h / 2 + step), w, h, slock: true,
+        stroke: 'none', fill: 'none', sw: S.style.sw, dash: 'solid', op: 1,
+      };
+      step += 20 / S.view.k;
+      if (!addNew([o], imageOf(S.doc, id) ? [] : [{ k: 'img', id, im }])) { toast('Could not add the image (too large for this drawing?)'); continue; }
+      made.push(o.id);
+      if (r.pages > 1) toast(`PDF with ${r.pages} pages: only the first page was added`);
+    }
+  } finally { imageBusy--; }
+  if (made.length) {
+    setTool('select');
+    select(made.filter((id) => S.doc.objects[id]));
+    toast(made.length === 1 ? 'Image added: drag the corners to resize (the padlock on the frame keeps the proportions)' : `${made.length} images added`);
+  }
+}
+
+// Colar: uma imagem da área de transferência (print de tela, imagem copiada de outro programa,
+// arquivo copiado) entra no meio da tela. Senão, Ctrl+V cola o que foi copiado aqui (Ctrl+C).
+let internalPaste = 0;
+document.addEventListener('paste', (e) => {
+  if (editing || document.querySelector('dialog[open]')) return;
+  const cd = e.clipboardData;
+  const files = [...((cd && cd.files) || [])].filter(isImageFile);
+  if (!files.length && cd && cd.items) for (const it of cd.items) if (it.kind === 'file') { const f = it.getAsFile(); if (f && isImageFile(f)) files.push(f); }
+  if (!files.length) return;
+  e.preventDefault();
+  clearTimeout(internalPaste); // a imagem ganha da cópia interna
+  internalPaste = 0;
+  insertImages(files, null);
+});
+// Ctrl+C aqui: a área de transferência do sistema deixa de ter a imagem de antes (senão um Ctrl+V
+// depois colaria aquela imagem, e não o que acabou de ser copiado)
+document.addEventListener('copy', (e) => {
+  if (editing || document.querySelector('dialog[open]') || !S.sel.size || !e.clipboardData) return;
+  const t = document.activeElement;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  e.clipboardData.setData('text/plain', `zibzo: ${S.sel.size} object${S.sel.size === 1 ? '' : 's'}`);
+  e.preventDefault();
 });
 
 // ---- GitHub: as figuras num repositório da pessoa, um commit por gravação (ver github.js)
@@ -6701,18 +6956,46 @@ function ghOpen(name, sha, tag = sha ? sha.slice(0, 7) : '', ext = FILE_EXT) {
   cloudApi().read(ghPath(ext, name), sha).then((f) => {
     if (!f) throw new Error(`That file is no longer on ${cloudName()}`);
     // a sala nova pega o arquivo daqui ao abrir; se for a própria figura (não uma versão), continua a história dela
-    store.set('pending.' + target, { text: f.text, path: sha || ext !== FILE_EXT ? null : ghPath(FILE_EXT, name), sha: f.sha });
-    if (!store.get('pending.' + target, null)) throw new Error('The figure is too large to hand over to a new tab');
-    const url = pageUrl({ room: target });
+    const pend = { text: f.text, path: sha || ext !== FILE_EXT ? null : ghPath(FILE_EXT, name), sha: f.sha };
+    store.set('pending.' + target, pend);
+    // grande demais para o localStorage (com imagens): a aba nova pede o arquivo a esta por mensagem
+    let big = false;
+    if (!store.get('pending.' + target, null)) { if (!handOver(target, pend)) throw new Error('The figure is too large to hand over to a new tab'); big = true; }
+    const url = pageUrl(big ? { room: target, handoff: 1 } : { room: target });
     if (tab) tab.location = url; else location.href = url;
   }).catch((e) => { if (tab) tab.close(); toast(e.message); });
 }
 
 // ao abrir uma sala: há um arquivo do GitHub esperando por ela?
+// a figura grande que outra aba guardou para esta sala (ver ghOpen)
+const handoffs = new Map();
+let handoffCh = null;
+function handOver(target, pend) {
+  if (!('BroadcastChannel' in window)) return false;
+  if (!handoffCh) {
+    handoffCh = new BroadcastChannel('zibzo-handoff');
+    handoffCh.onmessage = (e) => {
+      const m = e.data;
+      if (m && m.ask && handoffs.has(m.ask)) { handoffCh.postMessage({ give: m.ask, p: handoffs.get(m.ask) }); handoffs.delete(m.ask); }
+    };
+  }
+  handoffs.set(target, pend);
+  return true;
+}
 function ghPending() {
   const p = store.get('pending.' + room, null);
-  if (!p) return;
+  if (!p) {
+    if (!new URLSearchParams(location.search).has('handoff') || !('BroadcastChannel' in window)) return;
+    const ch = new BroadcastChannel('zibzo-handoff');
+    const t = setTimeout(() => ch.close(), 10000);
+    ch.onmessage = (e) => { if (e.data && e.data.give === room) { clearTimeout(t); ch.close(); usePending(e.data.p); } };
+    ch.postMessage({ ask: room });
+    return;
+  }
   store.set('pending.' + room, null);
+  usePending(p);
+}
+function usePending(p) {
   if (Object.keys(S.doc.objects).length) return toast('This room already has a drawing: the saved figure was not loaded');
   importDrawing(p.text);
   if (p.path) { ghRemember(p.path, p.sha); gh.lastText = canonical(S.doc); ghSaved(S.rev); }
@@ -7198,6 +7481,7 @@ function lockDropAction(e) {
   const ghost = el('g', { class: 'nohit', color: 'var(--ink)' }, G.top);
   el('rect', { x: 0, y: 0, width: 50, height: 50, rx: 10, fill: 'url(#gradOff)', 'fill-opacity': 0.9 }, ghost);
   ghost.appendChild(icon('lockobj'));
+  setCursor('copy');
   const hi = el('polygon', { fill: 'rgba(6,103,194,0.08)', stroke: BLUE, 'stroke-width': 2, 'stroke-dasharray': '6 4' }, ov.marquee);
   let id = null, unlock = false;
   const track = (ev) => {
@@ -7235,7 +7519,7 @@ function lockDropAction(e) {
 // Nome curto de cada botão, para mostrar embaixo do ícone (opção no menu do tema e na ajuda).
 const SHORT = {
   select: 'Select', pan: 'Pan', pen: 'Pen', eraser: 'Eraser', line: 'Line', arrow: 'Arrow', rect: 'Rectangle', ellipse: 'Ellipse',
-  polygon: 'Polygon', star: 'Star', polyline: 'Polyline', bezier: 'Curve', text: 'Text', tex: 'Formula',
+  polygon: 'Polygon', star: 'Star', polyline: 'Polyline', bezier: 'Curve', text: 'Text', tex: 'Formula', image: 'Image',
   undo: 'Undo', redo: 'Redo', duplicate: 'Duplicate', copystyle: 'Copy style', group: 'Group', ungroup: 'Ungroup',
   flipH: 'Flip H', flipV: 'Flip V', unite: 'Unite', intersect: 'Intersect', subtract: 'Subtract', trash: 'Delete',
   front: 'To front', back: 'To back', lockobj: 'Lock', isolate: 'Open alone', fit: 'Fit', grid: 'Grid', background: 'Background',
@@ -7258,6 +7542,7 @@ const HELP_KEYS = [
   ['T M', 'Text, LaTeX formula'],
   ['Ctrl+Z / Ctrl+Shift+Z', 'Undo / redo (also Ctrl+Y)'],
   ['Ctrl+C / Ctrl+V / Ctrl+D', 'Copy / paste / duplicate'],
+  ['Ctrl+V with an image copied', 'Paste the image (a screenshot, or an image or PNG/JPG/PDF file copied in another program)'],
   ['Ctrl+A', 'Select everything on the levels you can edit'],
   ['Ctrl+G / Ctrl+Shift+G', 'Group / ungroup'],
   ['Ctrl+Shift+L', 'Lock the selection (with nothing selected: unlock all)'],
@@ -7276,14 +7561,17 @@ const HELP_KEYS = [
   ['?', 'This help'],
 ];
 const HELP_GESTURES = [
+  ['Mouse pointer', 'Its shape shows what a click will do: pen, eraser, a cross for shapes and lines, an I-beam for text, a hand to pan (also while holding Space), arrows on the handles, an open padlock over a locked object, the eyedropper while copying a style. Only with a mouse, trackpad or a hovering pen'],
   ['Two fingers', 'Pinch to zoom and drag to pan (tablet)'],
   ['Pen and finger', 'With a pen, the finger only pans; the Finger button changes that'],
   ['Double tap', 'On a text or formula: edit it. On a curve, polyline or pen stroke: edit its points'],
   ['Drag a shape button', 'Drop that shape (or a sample) right where you let go'],
+  ['Drop image files', 'PNG, JPG or PDF files dropped on the drawing become images there (a PDF gives its first page)'],
   ['Drag the padlock button', 'Onto an object: lock it. Onto a locked object: unlock it'],
   ['Locked object', 'Tap it to select it (it shows a closed padlock); tap the padlock, here or in the Info panel, to unlock it'],
   ['Hold a button', 'Lift it and drag it to another palette, or to an empty spot for a new palette'],
   ['Hold a palette end', 'Create or delete palettes, name its tab, restore the default ones'],
+  ['Hold the last end and drag', 'Make a palette longer or shorter: its buttons rearrange in more or fewer columns'],
   ['Push a palette to an edge', 'Drag a palette or panel against a screen edge and wait: it becomes a tab'],
   ['Tap a tab', 'Open or close its palette, like a drawer'],
   ['Hold a tab', 'Turn it back into a floating palette and drag it where you want'],
@@ -7351,14 +7639,19 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') return cancelBezier();
     if (e.key === 'Backspace' || e.key === 'Delete' || (mod && k === 'z' && !e.shiftKey)) { e.preventDefault(); return popBezier(); }
   }
-  if (e.key === ' ') { spaceDown = true; e.preventDefault(); return; }
+  if (e.key === ' ') { if (!spaceDown) { spaceDown = true; refreshCursor(); } e.preventDefault(); return; }
   if (mod && k === 'z') { e.preventDefault(); return e.shiftKey ? redo() : undo(); }
   if (mod && k === 'y') { e.preventDefault(); return redo(); }
   if (mod && k === 'd') { e.preventDefault(); return duplicate(); }
   if (mod && k === 'g') { e.preventDefault(); return e.shiftKey ? ungroupSelection() : groupSelection(); }
   if (mod && e.shiftKey && k === 'l') { e.preventDefault(); return lockSelection(); }
   if (mod && k === 'c') { clipboard = selected().map(clone); return; }
-  if (mod && k === 'v') { return addCopies(clipboard, 20 / S.view.k, 20 / S.view.k); }
+  if (mod && k === 'v') {
+    // espera o evento de colar: se ele trouxer uma imagem, cola a imagem (ver 'paste')
+    clearTimeout(internalPaste);
+    internalPaste = setTimeout(() => { internalPaste = 0; if (clipboard.length) addCopies(clipboard, 20 / S.view.k, 20 / S.view.k); }, 120);
+    return;
+  }
   if (mod && k === 'a') {
     e.preventDefault();
     setTool('select');
@@ -7389,8 +7682,8 @@ window.addEventListener('keydown', (e) => {
   if (e.shiftKey && k === 's') return combineSelection('subtract');
   if (KEY_TOOLS[k]) setTool(KEY_TOOLS[k]);
 });
-window.addEventListener('keyup', (e) => { if (e.key === ' ') spaceDown = false; });
-window.addEventListener('blur', () => { spaceDown = false; });
+window.addEventListener('keyup', (e) => { if (e.key === ' ') { spaceDown = false; refreshCursor(); } });
+window.addEventListener('blur', () => { spaceDown = false; refreshCursor(); });
 
 window.addEventListener('resize', () => {
   layoutPalettes();

@@ -341,6 +341,29 @@ A tela de desenho não tem bordas: um desenho pode crescer em qualquer direção
   \item \textbf{Enquadrar:} \btn{Fit}{Fit} ou \keys{0} ajusta o zoom para o desenho inteiro caber na janela.
 \end{itemize}
 
+\section{O cursor do mouse}\label{sec:cursor}\index{cursor do mouse|textbf}
+Com mouse, trackpad ou uma caneta pairando sobre a tela, o cursor muda de forma para mostrar o que o
+clique vai fazer. O ponto que vale é a ponta da caneta, o canto da borracha, a ponta do conta-gotas e a
+ponta da seta. O dedo não tem cursor, então num tablet nada disso aparece.
+
+\providecommand{\curs}[1]{\raisebox{-0.35em}{\includegraphics[height=1.5em]{img/cursor-#1}}}
+\begin{center}\begin{tabular}{cp{0.78\linewidth}}
+\curs{pen} & \btn{Pen}{Pen}: o traço começa na ponta.\\[3pt]
+\curs{eraser} & \btn{Eraser}{Eraser} (ou a ponta-borracha da caneta): apaga o que o canto tocar. Sobre um
+  objeto travado o cursor vira um sinal de ``proibido'', porque a borracha não o apaga.\\[3pt]
+\curs{cross} & Linhas, setas, retângulos, elipses, polígonos, estrelas, polilinhas e curvas de Bézier.\\[3pt]
+\curs{rotate} & Sobre a alça redonda que gira a seleção.\\[3pt]
+\curs{locked} & Com \btn{Select}{Select}, sobre um objeto travado (seção~\ref{sec:lock}): o toque o seleciona, e aí dá para destravá-lo.\\[3pt]
+\curs{dropper} & Enquanto copia um estilo (seção~\ref{sec:copystyle}): toque na figura cujo estilo você quer.\\
+\end{tabular}\end{center}
+
+As outras formas são as do próprio sistema: o I de texto para \btn{Text}{Text} e \btn{Formula}{Formula};
+a mão aberta para \btn{Pan}{Pan} e enquanto \keys{Espaço} está apertado, fechada ao arrastar; quatro
+setas sobre um objeto que pode ser pego e movido; setas duplas sobre as alças da moldura (elas
+acompanham a moldura girada); a mãozinha sobre os cadeados pequenos; e o sinal de ``copiar'' enquanto
+você arrasta um botão para o desenho (uma forma, o conta-gotas, um botão de estilo ou o cadeado). Sobre
+as paletas o cursor é a seta comum.
+
 \section{Grade, encaixe e guias inteligentes}\label{sec:grid}
 \btn{Grid}{Grid} mostra ou esconde a \term{grade}. A grade só ajuda o olho e nunca vai para uma exportação.
 
@@ -378,6 +401,10 @@ linhas. Cada paleta tem um nome, que aparece quando ela vira aba (veja abaixo).
   \item \textbf{Recolher}: toque na tampa com a setinha; toque de novo (ou no nome dela, que aparece entre as tampas
         enquanto está recolhida) para abrir.
   \item \textbf{Virar} entre vertical e horizontal: toque na tampa com as duas setas.
+  \item \textbf{Mudar o tamanho}: segure a tampa com as duas setas (a última: embaixo numa paleta vertical, à direita
+        numa horizontal) até ela acender e então arraste. A paleta fica mais comprida ou mais curta e os botões se
+        rearrumam em mais ou menos colunas (fileiras, numa paleta horizontal). Segurar e soltar sem arrastar abre o
+        menu da paleta.
   \item \textbf{Mover um botão:} segure-o por meio segundo e arraste para outra paleta ou para outro lugar da mesma.
         Solto num espaço vazio da tela, ele começa uma paleta nova. Uma paleta que fica sem botões some.
   \item \textbf{Segure uma tampa} para o menu da paleta (Figura~\ref{fig:palmenu}): \ui{New palette} (nova paleta),
@@ -557,6 +584,46 @@ Uma polilinha é simplesmente uma curva em que todos os pontos são cantos, ent�
 
 \section{Texto e fórmulas}
 \btn{Text}{Text} (\keys{T}) e \btn{Formula}{Formula} (\keys{M}) são descritos no Capítulo~\ref{ch:text}.
+
+\section{Imagens}\label{sec:images}\index{imagem|textbf}\index{PNG!como imagem}\index{JPG!como imagem}\index{PDF!como imagem}\index{colar uma imagem}
+Um PNG, JPG ou PDF vira um objeto \term{imagem} do desenho de três jeitos:
+\begin{itemize}
+  \item \textbf{cole} com \keys{Ctrl+V}: uma captura de tela, uma imagem copiada num navegador ou em outro programa, ou um arquivo
+        de imagem ou PDF copiado no gerenciador de arquivos. Ela vai para o meio da tela;
+  \item \textbf{solte} arquivos de imagem, vindos da área de trabalho ou do gerenciador de arquivos, em cima do desenho: cada um
+        fica onde foi solto;
+  \item \btn{Image}{Image} abre a escolha de arquivos (pode ser mais de um). No tablet é o jeito mais fácil.
+\end{itemize}
+Tudo acontece no navegador, também sem servidor. Um PDF dá a sua \textbf{primeira página}, pintada a cerca de 300\,dpi, com o
+fundo transparente e do tamanho da página (uma figura feita no \LaTeX, no Matplotlib ou no Inkscape mantém o tamanho). Ela vira
+pixels: os textos e linhas do PDF não ficam editáveis no zibzo. GIF e WebP também funcionam e viram PNG.
+
+Uma imagem é um objeto como os outros (Figura~\ref{fig:images}): mova, redimensione, gire, espelhe, duplique, copie, agrupe,
+trave e mude de nível como sempre; os campos numéricos do painel \ui{Info} também valem. A imagem nova vem com o \textbf{cadeado das
+proporções} fechado, então as alças mantêm o formato dela; abra o cadeado para esticar. Copiar e colar com
+\keys{Ctrl+C}/\keys{Ctrl+V} leva a imagem junto, até para outro desenho.
+
+\paragraph{Moldura.}\index{imagem!moldura}\index{moldura de uma imagem} O painel \ui{Styles} dá à imagem uma \textbf{moldura}: a
+cor do \ui{Stroke} (a amostra riscada tira a moldura), \ui{Thickness}, \ui{Line type} e o espaçamento do tracejado.
+\ui{Opacity} vale para a imagem e a moldura; logo abaixo, \ui{Frame opacity} deixa só a moldura transparente. A moldura fica
+centrada na borda da imagem, como o contorno de um retângulo. Imagens não têm preenchimento, então a seção \ui{Fill} some
+enquanto só há imagens selecionadas. \btn{Copy_style}{Copy style} copia a moldura e as duas opacidades.
+
+\paragraph{Painel Info.} Com imagens selecionadas, o painel \ui{Info} mostra o tamanho da imagem guardada, em pixels, e oferece
+\ui{Original proportions} (a altura volta a seguir a largura, o centro fica) e \ui{Save image file}, que baixa a imagem como ela
+está guardada no desenho.
+
+\paragraph{Tamanho do arquivo do desenho.}\index{imagem!tamanho} As imagens ficam dentro do desenho (arquivo \file{.zibzo},
+biblioteca, GitHub ou Dropbox) e o deixam maior. Para ele continuar leve, o zibzo guarda cada imagem uma vez só, por mais cópias
+que existam, reduz cada uma a no máximo 2400 pixels no lado maior e a cerca de 4,5\,MB, mantém as fotos em JPEG e passa para JPEG
+um PNG pesado sem transparência. As imagens que não são mais usadas somem quando o desenho é aberto de novo.
+
+\begin{figure}[!htbp]\centering
+\framed{width=\linewidth}{images}
+\caption{Imagens num desenho: um PNG com moldura vermelha, um selecionado, girado, espelhado e com moldura tracejada a 50\,\% de
+opacidade, um JPG e a primeira página de um PDF. O painel \ui{Info} mostra o tamanho guardado da imagem; o \ui{Styles}, a moldura
+e a opacidade dela.}\label{fig:images}
+\end{figure}
 
 % ================================================================ 5
 \chapter{Selecionar e organizar}\label{ch:select}
@@ -1038,12 +1105,16 @@ tela. O texto é texto de verdade, selecionável e pesquisável, com as fontes i
 \section{EPS}\index{EPS}
 PostScript encapsulado com as mesmas formas e a mesma caixa delimitadora. Os degradês usam PostScript nível 3. O PostScript não tem
 transparência: um objeto com opacidade é desenhado na sua cor misturada à cor de fundo (branco, se nenhuma foi escolhida).
+As imagens também vão dentro do arquivo; as partes transparentes de um PNG são recortadas (onde ele é menos da metade opaco) e o
+resto é pintado opaco.
 
 \section{TikZ e \LaTeX\ independente}\label{sec:tikz}\index{TikZ|textbf}\index{LaTeX@\LaTeX!independente}
 \textbf{TikZ} (\file{.tikz}) é o desenho como um \verb|tikzpicture|. \textbf{\LaTeX} (\file{.tex}) é a mesma figura dentro de um
 documento \verb|standalone| completo, testado com pdf\LaTeX\ e Xe\LaTeX, que compila num PDF com exatamente o tamanho do
 desenho. Nos dois, \textbf{as fórmulas vão como código \LaTeX\ e o texto como texto}, então eles são compostos pelo \LaTeX\ com as fontes do
 seu documento. As coordenadas são os px do desenho (\verb|x=0.75bp, y=-0.75bp|).
+Um desenho com \textbf{imagens}\index{imagem!no TikZ} é baixado como \file{.zip}: o arquivo \file{.tikz} ou \file{.tex} e as imagens
+(\file{<nome>-1.png}, \file{<nome>-2.jpg}, \ldots), postas com \verb|\includegraphics|; deixe tudo na mesma pasta.
 
 \begin{lstlisting}[language={[LaTeX]TeX},morekeywords={input,usepackage,includegraphics}]
 \documentclass{article}
@@ -1114,6 +1185,7 @@ A mesma lista está na página de ajuda do programa (\keys{?}).
 \keys{T} \keys{M} & Texto, fórmula \LaTeX \\
 \keys{Ctrl+Z} / \keys{Ctrl+Shift+Z} & Desfazer / refazer (também \keys{Ctrl+Y}) \\
 \keys{Ctrl+C} / \keys{Ctrl+V} / \keys{Ctrl+D} & Copiar / colar / duplicar \\
+\keys{Ctrl+V} com uma imagem copiada & Cola a imagem (captura de tela, imagem, ou arquivo PNG/JPG/PDF copiado em outro lugar) \\
 \keys{Ctrl+A} & Selecionar tudo nos níveis que você pode editar \\
 \keys{Ctrl+G} / \keys{Ctrl+Shift+G} & Agrupar / desagrupar \\
 \keys{Ctrl+Shift+L} & Travar a seleção (sem nada selecionado: destravar tudo) \\
@@ -1146,8 +1218,10 @@ Dois dedos & Pinçar para dar zoom e arrastar para deslocar \\
 Caneta e dedo & Com caneta, o dedo só desloca; \btn{Finger}{Finger} muda isso \\
 Toque duplo & Num texto ou fórmula: editar. Numa curva, polilinha ou traço livre: editar os pontos \\
 Arrastar um botão de forma & Soltar aquela forma (ou um exemplo) onde você largar \\
+Soltar arquivos de imagem & Arquivos PNG, JPG ou PDF soltos no desenho viram imagens ali (um PDF dá a primeira página) \\
 Segurar um botão & Levantá-lo e arrastá-lo para outra paleta, ou para um lugar vazio para criar uma paleta nova \\
 Segurar o topo de uma paleta & Criar ou apagar paletas, dar nome à aba, restaurar as paletas padrão \\
+Segurar a última tampa e arrastar & Deixar a paleta mais comprida ou mais curta; os botões se rearrumam em mais ou menos colunas \\
 Empurrar uma paleta até a borda & Arrastar uma paleta ou painel contra a borda da tela e esperar: ela vira uma aba \\
 Tocar numa aba & Abrir ou fechar a paleta, como uma gaveta \\
 Segurar uma aba & Transformá-la de novo numa paleta flutuante e arrastá-la para onde quiser \\
@@ -1186,8 +1260,9 @@ public/localhub.js & sincronização entre abas sem servidor \\
 public/library.js & os desenhos neste dispositivo (IndexedDB) \\
 public/github.js, dropbox.js & salvar na nuvem \\
 public/tex.js, boolean.js, fit.js & fórmulas (MathJax), combinação de formas (Paper.js), ajuste de curvas \\
+public/images.js & imagens coladas e soltas (PNG, JPG, primeira página de um PDF) \\
 public/sw.js & a cópia offline (service worker) \\
-public/fonts/, vendor/ & fontes incluídas, MathJax 3, Paper.js, opentype.js \\
+public/fonts/, vendor/ & fontes incluídas, MathJax 3, Paper.js, opentype.js, pdf.js, fflate \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -1200,7 +1275,7 @@ comercialmente, desde que o aviso de copyright e o texto da licença (arquivo \f
 do repositório) o acompanhem. Ele vem sem nenhuma garantia. Os desenhos que você faz com o zibzo são seus.
 
 \section{Licenças dos componentes incluídos}
-MathJax 3 (Apache 2.0), Paper.js (MIT), opentype.js (MIT), as fontes TeX Gyre e Latin Modern (GUST Font License)
+MathJax 3 (Apache 2.0), Paper.js (MIT), opentype.js (MIT), pdf.js (Apache 2.0), fflate (MIT), as fontes TeX Gyre e Latin Modern (GUST Font License)
 e as fontes base da URW (AGPL com exceção para fontes). Os arquivos de licença estão em \file{colab/public/vendor} e \file{colab/public/fonts}; a lista está em
 \file{THIRD-PARTY-NOTICES.md} na raiz do repositório.
 

@@ -6,3 +6,7 @@ colab/manual/zibzo-manual.ilg
 colab/manual/zibzo-manual.ind
 colab/manual/zibzo-manual.log
 colab/manual/zibzo-manual.toc
+*.toc
+colab/manual/zibzo-manual.aux
+colab/manual/zibzo-manual.aux
+colab/manual/zibzo-manual.idx

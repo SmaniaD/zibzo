@@ -128,5 +128,8 @@ export function canonical(v) {
 export function repoFile(room, doc, saved) {
   const ids = Object.keys(doc.objects).sort();
   const head = `{"format":"zibzo-drawing","version":1,"room":${JSON.stringify(room)},"saved":${JSON.stringify(saved)},"doc":{"v":${JSON.stringify(doc.v ?? 1)},${doc.bg ? `"bg":${JSON.stringify(doc.bg)},` : ''}"layers":[\n`;
-  return head + doc.layers.map((l) => canonical(l)).join(',\n') + '\n],"objects":{\n' + ids.map((id) => `${JSON.stringify(id)}:${canonical(doc.objects[id])}`).join(',\n') + '\n}}}\n';
+  // as imagens (as que algum objeto usa), uma por linha, depois dos objetos
+  const imgs = [...new Set(ids.map((id) => doc.objects[id]).filter((o) => o.type === 'image').map((o) => o.img))].filter((id) => doc.images && doc.images[id]).sort();
+  const tail = imgs.length ? ',"images":{\n' + imgs.map((id) => `${JSON.stringify(id)}:${canonical(doc.images[id])}`).join(',\n') + '\n}' : '';
+  return head + doc.layers.map((l) => canonical(l)).join(',\n') + '\n],"objects":{\n' + ids.map((id) => `${JSON.stringify(id)}:${canonical(doc.objects[id])}`).join(',\n') + '\n}' + tail + '}}\n';
 }

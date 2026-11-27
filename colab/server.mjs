@@ -26,8 +26,8 @@ const PUBLIC = path.join(DIR, 'public');
 const DATA = process.env.DATA_DIR || path.join(DIR, 'data');
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
-const MAX_MSG = 2 * 1024 * 1024; // maior mensagem aceita de um cliente
-const MAX_BUFFERED = 16 * 1024 * 1024; // cliente lento demais é desconectado
+const MAX_MSG = 16 * 1024 * 1024; // maior mensagem aceita de um cliente
+const MAX_BUFFERED = 160 * 1024 * 1024; // cliente lento demais é desconectado
 const SAVE_DELAY = 700;
 const ROOM_RE = /^[a-z0-9_-]{1,64}$/;
 

@@ -70,6 +70,8 @@ const ICONS = {
   bezier: ['M12 37 C 14 14, 30 40, 38 14', { d: 'M12 37 L20 22 M38 14 L30 29', 'stroke-width': 1.6 }, { tag: 'rect', x: 9, y: 34, width: 6, height: 6, fill: true }, { tag: 'rect', x: 35, y: 11, width: 6, height: 6, fill: true }],
   text: ['M14 15 V12 H36 V15', 'M25 12 V38 M20 38 H30'],
   tex: ['M35 17 V12 H15 L26 25 L15 38 H35 V33'],
+  // imagem: a moldura, um morro e o sol
+  image: [{ tag: 'rect', x: 10, y: 13, width: 30, height: 24, rx: 2.5 }, 'M13 34 L21 25 L27 31 L30 28 L37 34', { tag: 'circle', cx: 31, cy: 20, r: 2.6, fill: true }],
   undo: ['M17 21 H30 a8 8 0 0 1 0 16 H21', 'M23 14 L16 21 L23 28'],
   redo: ['M33 21 H20 a8 8 0 0 0 0 16 H29', 'M27 14 L34 21 L27 28'],
   duplicate: [{ tag: 'rect', x: 12, y: 12, width: 18, height: 18, rx: 2 }, 'M34 20 H38 V38 H20 V34'],
@@ -560,7 +562,7 @@ export class Strip extends Movable {
   constructor(parent, { id, x, y, horizontal, open, dock, name, cols, onChange, onHold }) {
     super(parent, { x, y, horizontal, open });
     this.id = id;
-    this.cols = clamp(Math.round(cols) || 1, 1, 4); // mínimo de botões lado a lado (a Modify de fábrica tem 2)
+    this.cols = clamp(Math.round(cols) || 1, 1, 8); // botões lado a lado (muda segurando e arrastando a tampa final)
     this.name = typeof name === 'string' ? name.slice(0, 40) : ''; // nome da aleta (opcional)
     this.onChange = onChange;
     this.buttons = [];
@@ -575,12 +577,12 @@ export class Strip extends Movable {
     }, this.body);
     const more = '; hold to create or delete palettes; push against a screen edge and wait to make it a tab';
     this.a = cap(this.g, 'Palette: drag to move, tap to collapse' + more);
-    this.b = cap(this.g, 'Palette: drag to move, tap to flip' + more);
+    this.b = cap(this.g, 'Palette: drag to move, tap to flip; hold and drag to make it longer or shorter' + more);
     this.a.g.setAttribute('data-cap', 'a');
     this.b.g.setAttribute('data-cap', 'b');
     const hold = onHold && ((e) => onHold(this, e));
     ui(this.a.g, this.dragHandler(() => (this.dock ? this.setDrawer(false) : this.toggle()), hold));
-    ui(this.b.g, this.dragHandler(() => this.flip(), hold));
+    ui(this.b.g, this.resizeHandler(this.dragHandler(() => this.flip(), hold), hold));
     // etiqueta com o nome, entre as duas tampas, quando a paleta está recolhida (tocar abre)
     this.tag = el('g', { visibility: 'hidden' }, this.g);
     el('title', null, this.tag).textContent = 'Palette: tap to open, drag to move';
@@ -594,6 +596,38 @@ export class Strip extends Movable {
     if (this.dock) { this.k = this.dock.o ? 1 : 0; this.t = 1; this.sync(); }
   }
   persist() { this.onChange?.(); }
+  // Tampa final: segurar e arrastar muda o comprimento da paleta, e os botões se arrumam em mais
+  // ou menos colunas (fileiras, na horizontal). Segurar e soltar sem arrastar abre o menu.
+  resizeHandler(h, hold) {
+    let rs = null;
+    const { move, up, cancel } = h;
+    const stop = () => { rs = null; this.b.r.setAttribute('fill', 'url(#gradOff)'); };
+    h.hold = (e) => {
+      if (this.dock || this.buttons.length < 2) return hold?.(e);
+      rs = { x: e.clientX, y: e.clientY, changed: false };
+      this.t = 1;
+      this.open = true;
+      this.b.r.setAttribute('fill', 'var(--accent)'); // a tampa acende: agora arrastar muda o tamanho
+      return 'drag';
+    };
+    h.move = (e, dx, dy, moved) => {
+      if (!rs) return move(e, dx, dy, moved);
+      if (Math.hypot(e.clientX - rs.x, e.clientY - rs.y) > 6) rs.changed = true;
+      const n = this.buttons.length;
+      const along = this.horizontal ? e.clientX - this.x : e.clientY - this.y;
+      const rows = clamp(Math.round((along - 42) / 55), 1, n); // a tampa final segue o ponteiro
+      const per = clamp(Math.ceil(n / rows), 1, 8);
+      if (per !== this.cols) { this.cols = per; this.layout(); }
+    };
+    h.up = (e, moved) => {
+      if (!rs) return up(e, moved);
+      const changed = rs.changed;
+      stop();
+      if (changed) { this.save(); this.onMoved?.(); } else hold?.(e); // não arrastou: o menu de sempre
+    };
+    h.cancel = () => { if (rs) { stop(); this.save(); } else cancel?.(); };
+    return h;
+  }
   fullSize() { return [+this.back.getAttribute('width') || this.span || 50, +this.back.getAttribute('height') || 50]; }
   label() { return this.name; }
   tabKey() { return this.name || '#' + (this.buttons[0]?.name || ''); }

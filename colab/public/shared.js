@@ -255,6 +255,11 @@ const PROPS = {
     mj: isFormula, // o desenho da fórmula
     ow: num(0, 0.5), // contorno, como no texto
   },
+  // Imagem (PNG, JPG ou a 1ª página de um PDF, já em pixels): `img` = id da imagem em doc.images
+  // (o conteúdo fica lá uma vez só, mesmo com várias cópias no desenho). A caixa é a de um
+  // retângulo; `flip` = espelhada na horizontal (no próprio referencial). Moldura: o traço
+  // (stroke/sw/dash, 'none' = sem moldura), com opacidade própria `fo` (0 a 1, ausente = 1).
+  image: { ...COMMON, ...BOX, img: isId, flip: bool, fo: num(0, 1) },
 };
 const REQUIRED = {
   rect: ['x', 'y', 'w', 'h'],
@@ -264,6 +269,7 @@ const REQUIRED = {
   line: ['x1', 'y1', 'x2', 'y2'],
   text: ['x', 'y', 'size', 'text'],
   tex: ['x', 'y', 'size', 'tex', 'mj'],
+  image: ['x', 'y', 'w', 'h', 'img'],
 };
 const DEFAULTS = { stroke: '#1e1e1e', fill: 'none', sw: 4, dash: 'solid', op: 1, z: 0 };
 
@@ -276,6 +282,7 @@ export const GEO = {
   line: ['x1', 'y1', 'x2', 'y2'],
   text: ['x', 'y', 'size', 'rot'],
   tex: ['x', 'y', 'size', 'rot'],
+  image: ['x', 'y', 'w', 'h', 'rot'],
 };
 
 export function cleanObject(o) {
@@ -378,8 +385,54 @@ export function cleanDoc(raw) {
       if (o && o.id === id && seen.has(o.layer) && n < MAX_OBJECTS) { doc.objects[id] = o; n++; }
     }
   }
+  // só as imagens que algum objeto usa (as outras eram de objetos já apagados)
+  if (raw.images && typeof raw.images === 'object') {
+    const used = new Set(Object.values(doc.objects).filter((o) => o.type === 'image').map((o) => o.img));
+    let total = 0;
+    for (const id of used) {
+      const im = Object.hasOwn(raw.images, id) && isId(id) ? cleanImage(raw.images[id]) : null;
+      if (!im || total + im.d.length > MAX_IMAGES_CHARS) continue;
+      (doc.images ||= {})[id] = im;
+      total += im.d.length;
+    }
+  }
   return doc;
 }
+
+// ---- imagens do desenho: doc.images = { id: { d, w, h } }
+// d = data URL PNG ou JPEG (base64); w, h = pixels. O id sai do conteúdo (imageId), então a
+// mesma imagem colada duas vezes é guardada uma vez só, e o mesmo id quer dizer a mesma imagem
+// em qualquer desenho. Uma imagem entra com a op { k: 'img', id, im }, antes do objeto que a usa;
+// ao abrir/gravar (cleanDoc), as que nenhum objeto usa mais ficam de fora.
+export const MAX_IMAGE_CHARS = 6e6; // ~4,5 MB por imagem (cabe numa mensagem ao servidor)
+export const MAX_IMAGES_CHARS = 60e6; // todas as imagens de um desenho
+const IMG_RE = /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
+export function cleanImage(im) {
+  if (!im || typeof im !== 'object') return null;
+  const { d, w, h } = im;
+  if (typeof d !== 'string' || d.length > MAX_IMAGE_CHARS || !IMG_RE.test(d)) return null;
+  if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1 || w > 20000 || h > 20000) return null;
+  return { d, w, h };
+}
+// id a partir do conteúdo: dois resumos de 53 bits (cyrb53) do texto, em base 36
+export function imageId(d) {
+  const hash = (seed) => {
+    let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+    for (let i = 0; i < d.length; i++) {
+      const c = d.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 2654435761);
+      h2 = Math.imul(h2 ^ c, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  };
+  return 'im' + hash(1) + hash(7);
+}
+const imagesChars = (doc) => Object.values(doc.images || {}).reduce((a, im) => a + im.d.length, 0);
+// a imagem de um objeto (ou null) e quem a consulta para desenhar: id -> { href, w, h }
+export const imageOf = (doc, id) => (doc && doc.images && Object.hasOwn(doc.images, id) ? doc.images[id] : null);
+export const imageLookup = (doc) => (id) => { const im = imageOf(doc, id); return im ? { href: im.d, w: im.w, h: im.h } : null; };
 
 export const layerIndex = (doc, id) => doc.layers.findIndex((l) => l.id === id);
 
@@ -436,6 +489,15 @@ export function applyOp(doc, op) {
       if (doc.layers.length <= 1) return 'bad';
       doc.layers.splice(i, 1);
       for (const id in doc.objects) if (doc.objects[id].layer === op.id) delete doc.objects[id];
+      return 'ok';
+    }
+    case 'img': {
+      // imagem nova (o objeto que a usa vem depois); a que já existe fica como está
+      if (!isId(op.id)) return 'bad';
+      if (doc.images && Object.hasOwn(doc.images, op.id)) return 'gone';
+      const im = cleanImage(op.im);
+      if (!im || imagesChars(doc) + im.d.length > MAX_IMAGES_CHARS) return 'bad';
+      (doc.images ||= {})[op.id] = im;
       return 'ok';
     }
     case 'dset': {
@@ -894,6 +956,11 @@ export function flipPatch(o, axis, c, g = 0) {
   } else if (o.type === 'bezier') {
     const b = bezBox(o.nodes, o.closed, o.parts), s = k ? 2 * b.y + b.h : 2 * b.x + b.w;
     p.nodes = o.nodes.map((v, i) => (i % 2 === k ? s - v : v));
+  } else if (o.type === 'image') {
+    // a imagem se espelha de verdade: vira ao contrário na horizontal; o espelho vertical é o
+    // horizontal mais meia volta
+    p.flip = !o.flip;
+    if (axis === 'y') p.rot = rd(((((p.rot + 180) + 180) % 360) + 360) % 360 - 180);
   }
   // hachura inclinada vira para o outro lado
   if (o.hatch === 'diag1') p.hatch = 'diag2';
@@ -1048,7 +1115,7 @@ export function textPaint(o, fl = fillLayers(o)) {
 // Descreve um objeto como elementos SVG:
 //   { opacity, transform, els: [ {tag, a:{atributos}, geo:[atributos de geometria], lines?} ] }
 // O navegador transforma isso em DOM; o servidor, em texto (exportação).
-export function spec(o) {
+export function spec(o, img = null) {
   const paintA = {
     stroke: o.stroke,
     'stroke-width': o.sw,
@@ -1134,6 +1201,24 @@ export function spec(o) {
       if (tp.legacy) under = null;
       break;
     }
+    case 'image': {
+      // a imagem esticada na caixa; a moldura é um retângulo só com traço, por cima. A opacidade
+      // vai em cada parte (e não num grupo): a moldura translúcida pinta por cima da imagem do
+      // mesmo jeito no SVG, no PDF e no EPS
+      const im = img && img(o.img), x = r2(o.x), y = r2(o.y), w = r2(o.w), h = r2(o.h), op = o.op < 1 ? o.op : 1;
+      els.push({
+        tag: 'image', box: true, geo: [],
+        a: {
+          x, y, width: w, height: h, href: im ? im.href : null, preserveAspectRatio: 'none',
+          transform: o.flip ? `matrix(-1 0 0 1 ${r2(2 * o.x + o.w)} 0)` : null, opacity: op < 1 ? op : null,
+        },
+      });
+      if (o.stroke !== 'none' && o.sw > 0) {
+        const fo = (o.fo ?? 1) * op;
+        els.push({ tag: 'rect', a: { x, y, width: w, height: h, ...paintA, fill: 'none', 'stroke-opacity': fo < 1 ? +fo.toFixed(4) : null }, geo: ['x', 'y', 'width', 'height'] });
+      }
+      return { opacity: undefined, transform: o.rot ? `rotate(${r2(o.rot)} ${r2(o.x + o.w / 2)} ${r2(o.y + o.h / 2)})` : undefined, els };
+    }
     case 'tex': {
       // como o texto (ver textPaint): sem preenchimento nem contorno, a fórmula inteira na cor do
       // traço (o desenho do MathJax como veio); com eles, a fórmula vira um caminho só, no espaço
@@ -1208,7 +1293,7 @@ export function drawingBox(doc, margin = 20) {
   for (const l of doc.layers) {
     if (!l.visible) continue;
     for (const o of by.get(l.id)) {
-      const b = aabb(o), m = o.type === 'text' || o.type === 'tex' ? (o.ow > 0 && o.stroke !== 'none' ? (o.ow * o.size) / 2 : 0) : o.type === 'line' ? lineMargin(o) : o.sw / 2;
+      const b = aabb(o), m = o.type === 'text' || o.type === 'tex' ? (o.ow > 0 && o.stroke !== 'none' ? (o.ow * o.size) / 2 : 0) : o.type === 'line' ? lineMargin(o) : o.type === 'image' && o.stroke === 'none' ? 0 : o.sw / 2;
       box = unionBox(box, { x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m });
     }
   }
@@ -1219,7 +1304,7 @@ export function drawingBox(doc, margin = 20) {
 // fontCSS: regras @font-face (com os arquivos dentro, em data:) das fontes que vêm com o editor,
 // para o SVG mostrar a mesma letra em qualquer lugar (e no PNG, que é pintado a partir dele)
 export function toSVG(doc, { margin = 20, fontCSS = '' } = {}) {
-  const by = sortedObjects(doc);
+  const by = sortedObjects(doc), img = imageLookup(doc);
   const { x, y, w, h } = drawingBox(doc, margin);
   const out = [
     '<?xml version="1.0" encoding="UTF-8"?>',
@@ -1240,7 +1325,7 @@ export function toSVG(doc, { margin = 20, fontCSS = '' } = {}) {
         if (g) out.push(`    <g data-group="${esc(g)}">`);
         open = g;
       }
-      const s = spec(o);
+      const s = spec(o, img);
       const ga = (s.opacity !== undefined ? ` opacity="${s.opacity}"` : '') + (s.transform ? ` transform="${s.transform}"` : '');
       const parts = s.els.map((e) => {
         const attrs = attrText(e.a);

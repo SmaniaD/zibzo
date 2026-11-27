@@ -20,7 +20,8 @@
 //
 // Usado pelo servidor (/api/room/<nome>.pdf, .eps, .tikz e .tex) e pelo navegador (botão de baixar).
 
-import { FONTS, UNI2SYM, charWidth, docBg, drawingBox, faceId, fillLayers, setFormulaFlattener, sortedObjects, spec, textFont, textPaint } from './shared.js';
+import { FONTS, UNI2SYM, charWidth, docBg, drawingBox, faceId, fillLayers, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textPaint } from './shared.js';
+import { unzlibSync, zlibSync } from './vendor/fflate/fflate.js';
 
 const PT = 0.75;
 
@@ -458,7 +459,107 @@ function treeNode([tag, a, kids], inh, paints) {
   return p ? wrap([p]) : [];
 }
 
-function objectNode(o) {
+// ---------------------------------------------------------------- imagens
+// No PDF e no EPS a imagem vai dentro do arquivo: o JPEG como está (DCTDecode, os dois leem
+// JPEG), o PNG aberto em pixels (cor + transparência separadas, comprimidas com Flate).
+
+const b64bytes = (s) => {
+  if (typeof Buffer !== 'undefined') return new Uint8Array(Buffer.from(s, 'base64'));
+  const bin = atob(s), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+};
+// os bytes do arquivo da imagem e o tipo ('png' | 'jpeg')
+export function imageFile(im) {
+  const c = im.d.indexOf(',');
+  return { kind: im.d.startsWith('data:image/jpeg') ? 'jpeg' : 'png', bytes: b64bytes(im.d.slice(c + 1)) };
+}
+function jpegInfo(b) {
+  let i = 2;
+  while (i + 9 < b.length) {
+    if (b[i] !== 0xff) { i++; continue; }
+    const m = b[i + 1];
+    if (m === 0xff) { i++; continue; }
+    if (m === 0xd8 || m === 0x01 || (m >= 0xd0 && m <= 0xd7)) { i += 2; continue; }
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { h: (b[i + 5] << 8) | b[i + 6], w: (b[i + 7] << 8) | b[i + 8], comps: b[i + 9] };
+    i += 2 + ((b[i + 2] << 8) | b[i + 3]);
+  }
+  return null;
+}
+// PNG -> { w, h, rgb (3 bytes por pixel), alpha (1 byte por pixel, ou null se é toda opaca) }
+function decodePNG(b) {
+  const u32 = (i) => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
+  if (b.length < 33 || b[1] !== 0x50 || b[2] !== 0x4e || b[3] !== 0x47) return null;
+  let i = 8, w = 0, h = 0, depth = 8, ct = 6, il = 0, plte = null, trns = null, size = 0;
+  const idat = [];
+  while (i + 8 <= b.length) {
+    const len = u32(i), type = String.fromCharCode(b[i + 4], b[i + 5], b[i + 6], b[i + 7]), data = b.subarray(i + 8, i + 8 + len);
+    if (type === 'IHDR') { w = u32(i + 8); h = u32(i + 12); depth = data[8]; ct = data[9]; il = data[12]; }
+    else if (type === 'PLTE') plte = data;
+    else if (type === 'tRNS') trns = data;
+    else if (type === 'IDAT') { idat.push(data); size += len; }
+    else if (type === 'IEND') break;
+    i += 12 + len;
+  }
+  const ch = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[ct];
+  if (!w || !h || !ch || il || ![1, 2, 4, 8, 16].includes(depth) || (ct === 3 && !plte)) return null;
+  const all = new Uint8Array(size);
+  let p = 0;
+  for (const d of idat) { all.set(d, p); p += d.length; }
+  let raw;
+  try { raw = unzlibSync(all); } catch { return null; }
+  const stride = Math.ceil((w * ch * depth) / 8), bpp = Math.max(1, (ch * depth) >> 3);
+  if (raw.length < (stride + 1) * h) return null;
+  const px = new Uint8Array(stride * h);
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (stride + 1)], src = y * (stride + 1) + 1, o = y * stride, up = o - stride;
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? px[o + x - bpp] : 0, u = y ? px[up + x] : 0, c = x >= bpp && y ? px[up + x - bpp] : 0;
+      let v = raw[src + x];
+      if (f === 1) v += a;
+      else if (f === 2) v += u;
+      else if (f === 3) v += (a + u) >> 1;
+      else if (f === 4) { const q = a + u - c, pa = Math.abs(q - a), pb = Math.abs(q - u), pc = Math.abs(q - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? u : c; }
+      px[o + x] = v & 255;
+    }
+  }
+  const max = (1 << depth) - 1;
+  // amostra c do pixel x da linha y, em 0..255 (no índice da paleta, o número cru)
+  const at = (y, x, c, idx = false) => {
+    if (depth === 8) return px[y * stride + x * ch + c];
+    if (depth === 16) return px[y * stride + (x * ch + c) * 2];
+    const bit = (x * ch + c) * depth, v = (px[y * stride + (bit >> 3)] >> (8 - depth - (bit & 7))) & max;
+    return idx ? v : Math.round((v * 255) / max);
+  };
+  const rgb = new Uint8Array(w * h * 3), alpha = new Uint8Array(w * h);
+  let clear = false;
+  const key = trns && (ct === 0 || ct === 2) ? (ct === 0 ? [trns[1]] : [trns[1], trns[3], trns[5]]) : null;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = y * w + x;
+    let r, g, bl, al = 255;
+    if (ct === 3) { const n = at(y, x, 0, true); r = plte[3 * n]; g = plte[3 * n + 1]; bl = plte[3 * n + 2]; if (trns && n < trns.length) al = trns[n]; }
+    else if (ct === 0 || ct === 4) { r = g = bl = at(y, x, 0); if (ct === 4) al = at(y, x, 1); else if (key && depth === 8 && r === key[0]) al = 0; }
+    else { r = at(y, x, 0); g = at(y, x, 1); bl = at(y, x, 2); if (ct === 6) al = at(y, x, 3); else if (key && depth === 8 && r === key[0] && g === key[1] && bl === key[2]) al = 0; }
+    rgb[3 * k] = r; rgb[3 * k + 1] = g; rgb[3 * k + 2] = bl; alpha[k] = al;
+    if (al < 255) clear = true;
+  }
+  return { w, h, rgb, alpha: clear ? alpha : null };
+}
+// a imagem pronta para o PDF/EPS (guardada: abrir um PNG grande custa); null = não deu para ler
+const pixCache = new Map();
+function imagePixels(id, im) {
+  if (pixCache.has(id)) return pixCache.get(id);
+  const f = imageFile(im);
+  let px = null;
+  if (f.kind === 'jpeg') { const j = jpegInfo(f.bytes); if (j && (j.comps === 1 || j.comps === 3)) px = { jpeg: f.bytes, w: j.w, h: j.h, comps: j.comps }; }
+  else { const d = decodePNG(f.bytes); if (d) px = { ...d, comps: 3, z: zlibSync(d.rgb), za: d.alpha && zlibSync(d.alpha) }; }
+  if (pixCache.size > 8) pixCache.delete(pixCache.keys().next().value);
+  pixCache.set(id, px);
+  return px;
+}
+
+function objectNode(o, img) {
+  if (o.type === 'image') return imageNodes(o, img);
   const s = spec(o);
   const kids = [];
   const paints = {};
@@ -505,9 +606,22 @@ function objectNode(o) {
   return s.opacity !== undefined ? { t: 'alpha', op: s.opacity, kids: [node] } : node;
 }
 
+// A imagem e a moldura são dois nós, cada um com a sua opacidade (como em spec: a moldura
+// translúcida pinta por cima da imagem)
+function imageNodes(o, img) {
+  const s = spec(o, img), m = parseTransform(s.transform), out = [];
+  const wrap = (kid, op) => { const q = { t: 'q', m, kids: [kid] }; return op < 1 ? { t: 'alpha', op, kids: [q] } : q; };
+  const op = o.op < 1 ? o.op : 1;
+  if (imageOf(img.doc, o.img)) out.push(wrap({ t: 'img', id: o.img, x: o.x, y: o.y, w: o.w, h: o.h, flip: !!o.flip }, op));
+  const fr = s.els.find((e) => e.tag === 'rect');
+  const p = fr && pathNode('rect', fr.a, styleOf(fr.a, SVG_DEFAULT, {}));
+  if (p) out.push(wrap(p, (o.fo ?? 1) * op));
+  return out;
+}
+
 // o desenho inteiro: a caixa (a mesma do SVG) e os objetos na ordem em que são pintados
 function scene(doc, margin) {
-  const box = drawingBox(doc, margin), by = sortedObjects(doc), nodes = [];
+  const box = drawingBox(doc, margin), by = sortedObjects(doc), nodes = [], img = Object.assign(imageLookup(doc), { doc });
   // fundo escolhido (doc.bg): um retângulo do tamanho da página, pintado antes de tudo.
   // Transparente ou sem escolha: nada atrás, como sempre foi.
   const bg = parseColor(docBg(doc)) || null;
@@ -517,9 +631,9 @@ function scene(doc, margin) {
   }
   for (const l of doc.layers) {
     if (!l.visible) continue;
-    for (const o of by.get(l.id)) { const n = objectNode(o); if (n) nodes.push(n); }
+    for (const o of by.get(l.id)) { const n = objectNode(o, img); if (Array.isArray(n)) nodes.push(...n); else if (n) nodes.push(n); }
   }
-  return { box, nodes, bg };
+  return { box, nodes, bg, doc };
 }
 
 // Degradê no PDF/EPS: o dicionário do sombreamento (axial ou radial, cores nas pontas, sem
@@ -612,6 +726,25 @@ function ascii85(b) {
   return out + '~>';
 }
 
+// ASCII85 rápido, para imagens (megabytes): os bytes de saída num Uint8Array, linhas de 76
+function a85(b) {
+  const out = new Uint8Array(Math.ceil(b.length / 4) * 5 + Math.ceil(b.length / 60) + 4);
+  let o = 0, col = 0;
+  const put = (c) => { out[o++] = c; if (++col === 76) { out[o++] = 10; col = 0; } };
+  for (let i = 0; i < b.length; i += 4) {
+    const n = Math.min(4, b.length - i);
+    let v = ((b[i] << 24) | ((n > 1 ? b[i + 1] : 0) << 16) | ((n > 2 ? b[i + 2] : 0) << 8) | (n > 3 ? b[i + 3] : 0)) >>> 0;
+    if (v === 0 && n === 4) { put(122); continue; }
+    const d = [0, 0, 0, 0, 0];
+    for (let j = 4; j >= 0; j--) { d[j] = 33 + (v % 85); v = Math.floor(v / 85); }
+    for (let j = 0; j <= n; j++) put(d[j]);
+  }
+  out[o++] = 126; out[o++] = 62;
+  let s = '';
+  for (let i = 0; i < o; i += 32768) s += String.fromCharCode.apply(null, out.subarray(i, Math.min(o, i + 32768)));
+  return s;
+}
+
 export function toPDF(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) {
   const { box, nodes } = scene(doc, margin);
   const W = box.w * PT, H = box.h * PT;
@@ -629,6 +762,22 @@ export function toPDF(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) 
   fontRefs.push(...Object.entries(SYM_FONTS).map(([k, name]) => `/${k} ${add(`<< /Type /Font /Subtype /Type1 /BaseFont /${name} >>`)} 0 R`));
   const usedFaces = new Set();
   const gs = new Map(), pats = [], forms = [];
+  // cada imagem do desenho entra uma vez (um XObject), mesmo usada em vários lugares
+  const imgRefs = new Map();
+  const imageRef = (id) => {
+    if (imgRefs.has(id)) return imgRefs.get(id);
+    const im = imageOf(doc, id), px = im && imagePixels(id, im);
+    let ref = null;
+    if (px && px.jpeg) {
+      ref = add(stream(`/Type /XObject /Subtype /Image /Width ${px.w} /Height ${px.h} /ColorSpace /${px.comps === 1 ? 'DeviceGray' : 'DeviceRGB'} /BitsPerComponent 8 /Filter [/ASCII85Decode /DCTDecode]`, a85(px.jpeg)));
+    } else if (px) {
+      const sm = px.za ? ` /SMask ${add(stream(`/Type /XObject /Subtype /Image /Width ${px.w} /Height ${px.h} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter [/ASCII85Decode /FlateDecode]`, a85(px.za)))} 0 R` : '';
+      ref = add(stream(`/Type /XObject /Subtype /Image /Width ${px.w} /Height ${px.h} /ColorSpace /DeviceRGB /BitsPerComponent 8${sm} /Filter [/ASCII85Decode /FlateDecode]`, a85(px.z)));
+    }
+    if (ref) forms.push(ref);
+    imgRefs.set(id, ref);
+    return ref;
+  };
 
   // `ctm`: matriz acumulada desde o espaço do SVG; a hachura precisa dela inteira, porque a
   // matriz de um padrão no PDF é contada a partir da página, não do ponto onde ele é usado
@@ -660,6 +809,10 @@ export function toPDF(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) 
       } else if (n.t === 'path') {
         s += paint(n, ctm);
         s += pdfPath(n.segs) + (n.fill && n.stroke ? 'B\n' : n.fill ? 'f\n' : 'S\n');
+      } else if (n.t === 'img') {
+        // a imagem ocupa o quadrado 0..1 (a 1ª linha em cima): esticado na caixa (y para baixo)
+        const ref = imageRef(n.id);
+        if (ref) s += `q ${mat(n.flip ? [-n.w, 0, 0, -n.h, n.x + n.w, n.y + n.h] : [n.w, 0, 0, -n.h, n.x, n.y + n.h])} cm /X${ref} Do Q\n`;
       } else if (n.t === 'text') {
         // o eixo y está invertido; a matriz do texto desvira as letras. Modo de pintura das
         // letras (Tr): 0 = preenche, 1 = só contorno, 2 = os dois (o contorno por cima, como no SVG)
@@ -714,8 +867,32 @@ export function toEPS(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) 
   return epsOf(scene(doc, margin), title, fonts);
 }
 
-function epsOf({ box, nodes, bg }, title, fonts = {}) {
+function epsOf({ box, nodes, bg, doc }, title, fonts = {}) {
   const usedFaces = new Set();
+  // imagens: os dados de cada uma vão uma vez no prólogo, guardados num "arquivo" reutilizável
+  // (ReusableStreamDecode, nível 3); cada uso volta ao começo dele e pinta. Transparência: o
+  // EPS não tem; a parte quase transparente do PNG (alfa < 50%) fica de fora (máscara), o resto
+  // é pintado opaco, e a opacidade do objeto mistura as cores com o fundo, como nas formas.
+  const imgDefs = [], imgNames = new Map();
+  const imageName = (id) => {
+    if (imgNames.has(id)) return imgNames.get(id);
+    const im = imageOf(doc, id), px = im && imagePixels(id, im);
+    let r = null;
+    if (px) {
+      const k = imgNames.size + 1, def = (name, bytes) => imgDefs.push(`/${name} currentfile /ASCII85Decode filter /ReusableStreamDecode filter\n${a85(bytes)}\ndef`);
+      r = { name: `zI${k}`, px };
+      def(r.name, px.jpeg || px.z);
+      if (px.za) {
+        // máscara de 1 bit por pixel (cada linha completa um byte): 1 = pinta
+        const row = Math.ceil(px.w / 8), m = new Uint8Array(row * px.h);
+        for (let y = 0; y < px.h; y++) for (let x = 0; x < px.w; x++) if (px.alpha[y * px.w + x] >= 128) m[y * row + (x >> 3)] |= 0x80 >> (x & 7);
+        r.mask = `zM${k}`;
+        def(r.mask, zlibSync(m));
+      }
+    }
+    imgNames.set(id, r);
+    return r;
+  };
   const W = box.w * PT, H = box.h * PT;
   const base = [PT, 0, 0, -PT, -box.x * PT, (box.y + box.h) * PT];
   // PostScript não tem transparência: a cor é misturada com o fundo (branco, se não houver
@@ -744,6 +921,18 @@ function epsOf({ box, nodes, bg }, title, fonts = {}) {
         s += draw(n.kids, op) + 'grestore\n';
       } else if (n.t === 'path') {
         s += path(n.segs) + paint(n, op);
+      } else if (n.t === 'img') {
+        const r = imageName(n.id);
+        if (!r) continue;
+        const { px } = r, gray = px.comps === 1;
+        // Decode: cada canal de 0..1 vai para fundo·(1 − op) .. fundo·(1 − op) + op (a mistura com o fundo)
+        const dec = (gray ? [paper.reduce((a, v) => a + v, 0) / 3] : paper).flatMap((p) => [f(p * (1 - op)), f(p * (1 - op) + op)]).join(' ');
+        const data = (nm) => `${nm} 0 setfileposition ${nm} /${nm === r.name && px.jpeg ? 'DCTDecode' : 'FlateDecode'} filter`;
+        const dict = `/ImageType 1 /Width ${px.w} /Height ${px.h} /BitsPerComponent 8 /Decode [${dec}] /ImageMatrix [${px.w} 0 0 ${px.h} 0 0] /DataSource ${data(r.name)}`;
+        s += `gsave [${mat(n.flip ? [-n.w, 0, 0, n.h, n.x + n.w, n.y] : [n.w, 0, 0, n.h, n.x, n.y])}] concat /Device${gray ? 'Gray' : 'RGB'} setcolorspace\n`;
+        if (r.mask) s += `<< /ImageType 3 /InterleaveType 3 /DataDict << ${dict} >> /MaskDict << /ImageType 1 /Width ${px.w} /Height ${px.h} /BitsPerComponent 1 /Decode [1 0] /ImageMatrix [${px.w} 0 0 ${px.h} 0 0] /DataSource ${data(r.mask)} >> >> image\n`;
+        else s += `<< ${dict} >> image\n`;
+        s += 'grestore\n';
       } else if (n.t === 'text' && (n.stroke || !Array.isArray(n.fill))) {
         // letra com degradê, padrão ou contorno: o contorno das letras vira caminho (charpath),
         // pintado como o de uma forma. A fonte já vai desvirada (y para baixo, como no SVG).
@@ -810,6 +999,7 @@ function epsOf({ box, nodes, bg }, title, fonts = {}) {
     ...Object.entries(PS_FONTS).map(([k, name]) => latin(name, k)),
     ...Object.entries(SYM_FONTS).map(([k, name]) => `/${name} findfont /${k} exch definefont pop`),
     ...defs,
+    ...imgDefs,
     '%%EndProlog',
     'gsave',
     `0 0 ${f(W)} ${f(H)} rectclip`,
@@ -902,8 +1092,19 @@ function plainTextColor(n) {
 // texto que o LaTeX reproduz igual: cor lisa, sem contorno, sem padrão por cima
 const plainText = (n) => Array.isArray(n.fill) && !n.stroke && !n.pair;
 
-export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false } = {}) {
+// Imagens: \includegraphics de um arquivo ao lado (`files`: a lista onde entram { name, data },
+// para irem juntos num .zip; `imgBase` = começo do nome de cada arquivo).
+export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false, files = null, imgBase = 'image' } = {}) {
   const { box, nodes } = scene(doc, margin);
+  const imgFiles = new Map();
+  const imageFileName = (id) => {
+    if (imgFiles.has(id)) return imgFiles.get(id);
+    const im = imageOf(doc, id), fl = im && imageFile(im);
+    const name = fl ? `${imgBase}-${imgFiles.size + 1}.${fl.kind === 'jpeg' ? 'jpg' : 'png'}` : null;
+    if (name && files) files.push({ name, data: fl.bytes });
+    imgFiles.set(id, name);
+    return name;
+  };
   const n2 = (v) => String(+(+v).toFixed(2));
   const at = (m, x, y) => `(${n2(m[0] * x + m[2] * y + m[4])},${n2(m[1] * x + m[3] * y + m[5])})`;
   const scaleOf = (m) => Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
@@ -1007,6 +1208,14 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
           if (n.stroke) o.push(...strokeOpts(n, k));
           s += `${pad}\\path[${o.join(', ')}] ${d};\n`;
         }
+      } else if (n.t === 'img') {
+        // a imagem num nó pelo centro, girada como a moldura do objeto
+        const name = imageFileName(n.id);
+        if (!name) continue;
+        const k = scaleOf(ctm), rot = (-Math.atan2(ctm[1], ctm[0]) * 180) / Math.PI, opts = ['inner sep=0pt', 'outer sep=0pt'];
+        if (Math.abs(rot) > 0.005) opts.push(`rotate=${n2(rot)}`);
+        const g = `\\includegraphics[width=${bp(n.w * k)}, height=${bp(n.h * k)}]{${name}}`;
+        s += `${pad}\\node[${opts.join(', ')}] at ${at(ctm, n.x + n.w / 2, n.y + n.h / 2)} {${n.flip ? `\\reflectbox{${g}}` : g}};\n`;
       } else if (n.t === 'text') {
         // O LaTeX compõe o texto numa cor só: degradê, padrão e contorno ficam aproximados
         const c = plainTextColor(n);
@@ -1026,9 +1235,12 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
     // estoura o limite de tamanho do TeX (~16000 pt)
     draw(nodes, [1, 0, 0, 1, -box.x, -box.y], '  ') + '\\end{tikzpicture}',
   ].join('\n');
+  // as imagens são arquivos ao lado (o \includegraphics as procura na pasta do documento)
+  const imgNote = imgFiles.size ? [`% Images: ${[...imgFiles.values()].filter(Boolean).join(', ')} must be in the same folder (the editor downloads a .zip with them).`] : [];
   if (!standalone) {
     return [
       `% ${safe} - drawn with zibzo. A TikZ picture: \\input{this file} in a document with \\usepackage{tikz}`,
+      ...imgNote,
       '% (and amsmath/amssymb if it has formulas). Text and formulas are typeset by your document, in its fonts;',
       '% the fonts must be scalable to any size: load lmodern (or fix-cm) if LaTeX warns about font sizes. With lmodern,',
     '% also add \\DeclareFontFamily{OMX}{lmex}{}\\DeclareFontShape{OMX}{lmex}{m}{n}{<->lmex10}{} or sums, integrals and big brackets stay small.',
@@ -1041,6 +1253,7 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
   }
   return [
     `% ${safe} - drawn with zibzo. Compile with pdflatex (or xelatex): the PDF has exactly the size of the drawing.`,
+    ...imgNote,
     '\\documentclass[tikz, border=0pt]{standalone}',
     '\\usepackage[T1]{fontenc}',
     '\\usepackage[utf8]{inputenc}',

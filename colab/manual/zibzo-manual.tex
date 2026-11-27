@@ -340,6 +340,29 @@ The canvas has no edges: a drawing can grow in any direction.
   \item \textbf{Fit:} \btn{Fit}{Fit} or \keys{0} zooms so that the whole drawing fills the window.
 \end{itemize}
 
+\section{The mouse pointer}\label{sec:cursor}\index{mouse pointer|textbf}\index{cursor|see{mouse pointer}}
+With a mouse, a trackpad or a pen hovering over the screen, the pointer changes shape to show what a
+click will do. The point that counts is the tip of the pen, the corner of the eraser, the tip of the
+eyedropper and the tip of the arrow. A finger has no pointer, so on a tablet none of this shows.
+
+\providecommand{\curs}[1]{\raisebox{-0.35em}{\includegraphics[height=1.5em]{img/cursor-#1}}}
+\begin{center}\begin{tabular}{cp{0.78\linewidth}}
+\curs{pen} & \btn{Pen}{Pen}: the stroke starts at the tip.\\[3pt]
+\curs{eraser} & \btn{Eraser}{Eraser} (or the eraser end of a pen): it removes what the corner touches. Over a
+  locked object the pointer turns into a ``no'' sign, because the eraser does not remove it.\\[3pt]
+\curs{cross} & Lines, arrows, rectangles, ellipses, polygons, stars, polylines and Bézier curves.\\[3pt]
+\curs{rotate} & Over the round handle that rotates the selection.\\[3pt]
+\curs{locked} & With \btn{Select}{Select}, over a locked object (section~\ref{sec:lock}): a tap selects it, and then it can be unlocked.\\[3pt]
+\curs{dropper} & While copying a style (section~\ref{sec:copystyle}): tap the figure whose style you want.\\
+\end{tabular}\end{center}
+
+The other shapes are the ones your system already uses: an I-beam for \btn{Text}{Text} and
+\btn{Formula}{Formula}; an open hand for \btn{Pan}{Pan} and while \keys{Space} is held, closed while
+dragging; four arrows over an object that can be picked up and moved; double arrows over the handles of
+the frame (they follow the frame when it is rotated); a pointing hand over the small padlocks; and the
+``copy'' sign while you drag a button onto the drawing (a shape, the eyedropper, a style button or the
+padlock). Over the palettes the pointer is the plain arrow.
+
 \section{Grid, snap and smart guides}\label{sec:grid}
 \btn{Grid}{Grid} shows or hides the \term{grid}. The grid is a help for the eye only and never goes into an export.
 
@@ -376,6 +399,10 @@ open on the right. On a short screen \ui{Objects} is split in two columns, and o
   \item \textbf{Collapse} it with a tap on the cap with the chevron; tap again (or on its name, which shows
         between the caps while it is collapsed) to open it.
   \item \textbf{Flip} it between vertical and horizontal with a tap on the cap with the two arrows.
+  \item \textbf{Resize} it: hold the cap with the two arrows (the last one: at the bottom of a vertical palette, at
+        the right of a horizontal one) until it lights up, then drag it. The palette gets longer or shorter and the
+        buttons rearrange in more or fewer columns (rows, on a horizontal palette). Hold and let go without dragging
+        to get the palette menu.
   \item \textbf{Move a button:} hold it for half a second, then drag it to another palette or to another
         place in the same one. Dropped on an empty part of the screen, it starts a new palette. A palette
         left with no buttons disappears.
@@ -558,6 +585,44 @@ A polyline is simply a curve whose points are all corners, so any corner can be 
 
 \section{Text and formulas}
 \btn{Text}{Text} (\keys{T}) and \btn{Formula}{Formula} (\keys{M}) are described in Chapter~\ref{ch:text}.
+
+\section{Images}\label{sec:images}\index{image|textbf}\index{PNG!as image}\index{JPG!as image}\index{PDF!as image}\index{paste an image}
+A PNG, JPG or PDF becomes an \term{image} object of the drawing in three ways:
+\begin{itemize}
+  \item \textbf{paste} it with \keys{Ctrl+V}: a screenshot, an image copied in a browser or another program, or an image or PDF
+        file copied in the file manager. It goes to the middle of the screen;
+  \item \textbf{drop} image files from the desktop or the file manager onto the drawing: each one lands where you let go;
+  \item \btn{Image}{Image} opens a file chooser (several files at once are fine). On a tablet this is the easiest way.
+\end{itemize}
+Everything happens in the browser, also without a server. A PDF gives its \textbf{first page}, drawn at about 300\,dpi with a
+transparent background and placed at the size of the page (a figure made in \LaTeX, Matplotlib or Inkscape keeps its size).
+It becomes pixels: the text and lines of the PDF are no longer editable in zibzo. GIF and WebP work too and become PNG.
+
+An image is an object like the others (Figure~\ref{fig:images}): move, resize, rotate, flip, duplicate, copy, group, lock and
+change its level as usual; the number fields of the \ui{Info} panel work too. A new image comes with the \textbf{proportions padlock}
+closed, so the handles keep its shape; open the padlock to stretch it. Copy and paste with \keys{Ctrl+C}/\keys{Ctrl+V} copies
+the image too, even into another drawing.
+
+\paragraph{Frame.}\index{image!frame}\index{frame of an image} The \ui{Styles} panel gives an image a \textbf{frame}: its
+\ui{Stroke} color (the crossed-out swatch removes it), \ui{Thickness}, \ui{Line type} and dash spacing. \ui{Opacity} applies to
+the image and its frame; below it, \ui{Frame opacity} makes only the frame transparent. The frame is centred on the edge of the
+image, like the outline of a rectangle. Images have no fill, so the \ui{Fill} section is hidden while only images are selected.
+\btn{Copy_style}{Copy style} copies the frame and both opacities.
+
+\paragraph{Info panel.} With images selected, the \ui{Info} panel shows the size of the stored image in pixels and offers
+\ui{Original proportions} (the height follows the width again, the centre stays) and \ui{Save image file}, which downloads the
+image as it is stored in the drawing.
+
+\paragraph{Size of the drawing file.}\index{image!size} Images live inside the drawing (\file{.zibzo} file, library, GitHub or
+Dropbox), so they make it bigger. To keep it light, zibzo stores each image once, however many copies there are, reduces it to
+at most 2400 pixels on the longer side and to about 4.5\,MB, keeps photos as JPEG and turns a heavy PNG without transparency into
+JPEG. Images no longer used are dropped when the drawing is opened again.
+
+\begin{figure}[!htbp]\centering
+\framed{width=\linewidth}{images}
+\caption{Images in a drawing: a PNG with a red frame, a selected one rotated, flipped, with a dashed frame at 50\,\% opacity, a
+JPG and the first page of a PDF. The \ui{Info} panel shows the stored size of the image; \ui{Styles} the frame and its opacity.}\label{fig:images}
+\end{figure}
 
 % ================================================================ 5
 \chapter{Selecting and arranging}\label{ch:select}
@@ -1037,12 +1102,16 @@ screen. Text is real text, selectable and searchable, with the bundled fonts emb
 \section{EPS}\index{EPS}
 Encapsulated PostScript with the same shapes and bounding box. Gradients use PostScript level 3. PostScript has no
 transparency: an object with opacity is drawn in its color mixed with the background color (white if none was chosen).
+Images go inside the file too; the transparent parts of a PNG are cut out (where it is less than half opaque) and the rest is
+drawn opaque.
 
 \section{TikZ and standalone \LaTeX}\label{sec:tikz}\index{TikZ|textbf}\index{LaTeX@\LaTeX!standalone}
 \textbf{TikZ} (\file{.tikz}) is the drawing as a \verb|tikzpicture|. \textbf{\LaTeX} (\file{.tex}) is the same picture inside a
 complete \verb|standalone| document, tested with pdf\LaTeX\ and Xe\LaTeX, that compiles into a PDF of exactly the size of the
 drawing. In both, \textbf{formulas go as their \LaTeX\ code and text as text}, so they are typeset by \LaTeX\ in the fonts of
 your document. Coordinates are the px of the drawing (\verb|x=0.75bp, y=-0.75bp|).
+A drawing with \textbf{images}\index{image!in TikZ} downloads as a \file{.zip}: the \file{.tikz} or \file{.tex} file and the images
+(\file{<name>-1.png}, \file{<name>-2.jpg}, \ldots), placed with \verb|\includegraphics|; keep them in the same folder.
 
 \begin{lstlisting}[language={[LaTeX]TeX},morekeywords={input,usepackage,includegraphics}]
 \documentclass{article}
@@ -1113,6 +1182,7 @@ The same list is in the help page of the program (\keys{?}).
 \keys{T} \keys{M} & Text, \LaTeX\ formula \\
 \keys{Ctrl+Z} / \keys{Ctrl+Shift+Z} & Undo / redo (also \keys{Ctrl+Y}) \\
 \keys{Ctrl+C} / \keys{Ctrl+V} / \keys{Ctrl+D} & Copy / paste / duplicate \\
+\keys{Ctrl+V} with an image copied & Paste the image (a screenshot, an image, or a PNG/JPG/PDF file copied elsewhere) \\
 \keys{Ctrl+A} & Select everything on the levels you can edit \\
 \keys{Ctrl+G} / \keys{Ctrl+Shift+G} & Group / ungroup \\
 \keys{Ctrl+Shift+L} & Lock the selection (with nothing selected: unlock all) \\
@@ -1145,8 +1215,10 @@ Two fingers & Pinch to zoom and drag to pan \\
 Pen and finger & With a pen, the finger only pans; \btn{Finger}{Finger} changes that \\
 Double tap & On a text or formula: edit it. On a curve, polyline or pen stroke: edit its points \\
 Drag a shape button & Drop that shape (or a sample) where you let go \\
+Drop image files & PNG, JPG or PDF files dropped on the drawing become images there (a PDF gives its first page) \\
 Hold a button & Lift it and drag it to another palette, or to an empty spot for a new palette \\
 Hold a palette cap & Create or delete palettes, name its tab, restore the default ones \\
+Hold the last cap and drag & Make a palette longer or shorter; its buttons rearrange in more or fewer columns \\
 Push a palette to an edge & Drag a palette or panel against a screen edge and wait: it becomes a tab \\
 Tap a tab & Open or close its palette, like a drawer \\
 Hold a tab & Turn it back into a floating palette and drag it where you want \\
@@ -1185,8 +1257,9 @@ public/localhub.js & sync between tabs without a server \\
 public/library.js & the drawings on this device (IndexedDB) \\
 public/github.js, dropbox.js & cloud saving \\
 public/tex.js, boolean.js, fit.js & formulas (MathJax), shape combining (Paper.js), curve fitting \\
+public/images.js & pasted and dropped images (PNG, JPG, first page of a PDF) \\
 public/sw.js & the offline copy (service worker) \\
-public/fonts/, vendor/ & bundled fonts, MathJax 3, Paper.js, opentype.js \\
+public/fonts/, vendor/ & bundled fonts, MathJax 3, Paper.js, opentype.js, pdf.js, fflate \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -1199,7 +1272,7 @@ commercially, as long as the copyright notice and the license text (file \file{L
 of the repository) go with it. It comes without any warranty. The drawings you make with zibzo are yours.
 
 \section{Licenses of bundled components}
-MathJax 3 (Apache 2.0), Paper.js (MIT), opentype.js (MIT), the TeX Gyre and Latin Modern fonts (GUST Font License)
+MathJax 3 (Apache 2.0), Paper.js (MIT), opentype.js (MIT), pdf.js (Apache 2.0), fflate (MIT), the TeX Gyre and Latin Modern fonts (GUST Font License)
 and the URW base fonts (AGPL with font exception). The license files are in \file{colab/public/vendor} and \file{colab/public/fonts}; the list is in
 \file{THIRD-PARTY-NOTICES.md} at the root of the repository.
 
