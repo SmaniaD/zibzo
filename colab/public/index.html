@@ -141,6 +141,16 @@
   #helpDialog .hlogo img { display: block; height: 42px; width: auto; }
   #helpDialog .hlogo .copy { margin: 0 0 3px; font-size: 12.5px; color: #52606d; }
   #helpDialog .hlogo .copy a { color: inherit; }
+  /* tela de abertura: só na primeira aba do zibzo aberta no navegador (ver o script logo após <body>) */
+  #splash { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.35); opacity: 0; transition: opacity 0.3s; touch-action: none; }
+  #splash.on { opacity: 1; }
+  #splash .card { background: #fff; color: #111; border-radius: 16px; padding: 30px 40px 22px; text-align: center;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.35); font: 13px Helvetica, Arial, sans-serif; max-width: calc(100vw - 48px); box-sizing: border-box; }
+  #splash img { display: block; width: 240px; max-width: 100%; height: auto; margin: 0 auto 14px; }
+  #splash p { margin: 4px 0 0; color: #52606d; }
+  #splash .tip { margin-top: 12px; font-size: 12px; color: #7b8794; }
+  @media (prefers-reduced-motion: reduce) { #splash { transition: none; } }
   .hbtns { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 6px 16px; }
   .hbtn { display: flex; gap: 9px; align-items: flex-start; font-size: 12.5px; line-height: 1.35; color: #3e4c59; }
   .hbtn b { color: #1f2933; }
@@ -161,6 +171,44 @@
 </style>
 </head>
 <body>
+
+<!-- tela de abertura: logo e copyright. Aparece só quando não há outra aba do zibzo aberta neste
+     navegador (cada aba segura a trava compartilhada 'zibzo-open'); some em 1,6 s ou ao tocar. -->
+<div id="splash" hidden>
+  <div class="card">
+    <img src="icons/zibzo-logo.svg" alt="zibzo" width="240" height="76">
+    <p>© 2026 Daniel Smania · MIT License</p>
+    <p class="tip">Press ? or the help button for help and the user manual</p>
+  </div>
+</div>
+<script>
+  (function () {
+    const el = document.getElementById('splash');
+    let gone = false;
+    const hide = () => {
+      if (gone) return; gone = true;
+      el.classList.remove('on');
+      setTimeout(() => el.remove(), 350);
+    };
+    const show = () => {
+      if (gone) return;
+      el.hidden = false;
+      requestAnimationFrame(() => el.classList.add('on'));
+      setTimeout(hide, 1600);
+      // o toque que fecha a tela não chega ao desenho
+      for (const t of ['pointerdown', 'mousedown', 'touchstart']) el.addEventListener(t, (e) => { e.preventDefault(); e.stopPropagation(); hide(); }, { passive: false });
+      addEventListener('keydown', hide, { once: true, capture: true });
+    };
+    const L = navigator.locks;
+    if (!L || !L.query) return show();
+    L.query().then((q) => {
+      const other = (q.held || []).some((l) => l.name === 'zibzo-open');
+      // esta aba também segura a trava até fechar, para as próximas saberem que não são a primeira
+      L.request('zibzo-open', { mode: 'shared' }, () => new Promise(() => {}));
+      if (!other) show(); else el.remove();
+    }).catch(show);
+  })();
+</script>
 
 <svg id="everything" xmlns="http://www.w3.org/2000/svg">
   <defs>

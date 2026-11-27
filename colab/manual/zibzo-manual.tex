@@ -148,7 +148,6 @@
 
 % ================================================================ cover
 \begin{titlepage}
-\newgeometry{margin=0pt}
 \thispagestyle{empty}
 \begin{tikzpicture}[remember picture,overlay]
   \fill[zdark] (current page.north west) rectangle ([yshift=-13.2cm]current page.north east);
@@ -163,7 +162,6 @@
   \node[anchor=south west,text=zgrey,font=\sffamily\small] at ([xshift=2.6cm,yshift=1.8cm]current page.south west)
     {smaniad.github.io/zibzo \quad$\cdot$\quad November 2026 \quad$\cdot$\quad \copyright\ 2026 Daniel Smania \quad$\cdot$\quad MIT License};
 \end{tikzpicture}
-\restoregeometry
 \end{titlepage}
 
 \frontmatter
@@ -259,16 +257,16 @@ Open \url{https://smaniad.github.io/zibzo/} in the browser. The window fills wit
 
 \begin{figure}[!htbp]\centering
 \framed{width=\linewidth}{labels}
-\caption{The zibzo window with the button names turned on. From the left: the \ui{Objects}, \ui{Modify} and
-\ui{Config} palettes. Right: the \ui{Levels} and \ui{Styles} panels. Bottom left: the room and who
+\caption{The zibzo window with the button names turned on. Left: the \ui{Objects} palette. Top: \ui{Modify}.
+Bottom: \ui{Config}. Right: the \ui{Levels} and \ui{Styles} panels. Bottom left: the room and who
 is online; bottom right: the zoom.}\label{fig:screen}
 \end{figure}
 
 The parts of the window are:
 \begin{description}
   \item[Objects palette] (left) --- what a tap or a drag on the canvas does: select, pan, erase, draw a shape, write text, and so on (Chapter~\ref{ch:tools}).
-  \item[Modify palette] (next to it, two columns) --- undo and redo, delete, duplicate, group, flip, combine, order, open alone, lock, copy style (Chapter~\ref{ch:select}).
-  \item[Config palette] (third) --- fit, grid, snap, guides, background, finger mode, library, cloud, open, export, help and theme.
+  \item[Modify palette] (top) --- undo and redo, delete, duplicate, group, flip, combine, order, open alone, lock, copy style (Chapter~\ref{ch:select}).
+  \item[Config palette] (bottom) --- fit, grid, snap, guides, background, finger mode, library, cloud, open, export, help and theme.
   \item[Levels panel] --- the levels (layers) of the drawing (Chapter~\ref{ch:levels}).
   \item[Styles panel] --- stroke, fill, line type and opacity of what you draw or select (Chapter~\ref{ch:styles}).
   \item[Info panel] --- appears when it has something to show: the position and size of the selection, and the options of the current tool or object.
@@ -369,9 +367,9 @@ box. The guides are drawn on your screen only.
 
 \section{Palettes}\label{sec:palettes}\index{palette|textbf}
 The buttons live in \emph{palettes}: strips with a \term{cap} at each end. By default there are three:
-\ui{Objects} (select, pan, eraser and the shapes), \ui{Modify} (in two columns: undo, redo and the actions on the
-selection) and \ui{Config} (view, files and settings), side by side on the left. On a short screen
-\ui{Objects} is split in two columns too. Each one has a name, shown when it becomes a tab (see below).
+\ui{Objects} on the left (select, pan, eraser and the shapes), \ui{Modify} at the top (undo, redo and the
+actions on the selection) and \ui{Config} at the bottom (view, files and settings); the \ui{Styles} panel starts
+open on the right. On a short screen \ui{Objects} is split in two columns, and on a narrow one \ui{Modify} has more rows. Each one has a name, shown when it becomes a tab (see below).
 
 \begin{itemize}
   \item \textbf{Move} a palette by dragging either cap.

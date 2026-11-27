@@ -885,14 +885,19 @@ function hatchShapes(kind, g, x0, y0, x1, y1) {
 }
 
 // A cor única com que o LaTeX escreve um texto (TikZ): a cor lisa; num degradê, a do meio; num
-// padrão, a dele; sem preenchimento, a do contorno. null = não escrever (num par fundo + padrão,
-// só o fundo vai, para o texto não sair duas vezes).
+// padrão, a dele; sem preenchimento, ou com preenchimento claro e contorno escuro, a do contorno. null = não escrever (num par fundo + padrão,
+// só a metade do padrão vai, na cor do padrão, para o texto não sair duas vezes; o fundo, muitas
+// vezes branco ou claro, fazia o texto sumir).
 function plainTextColor(n) {
   const fl = n.fill;
-  if (Array.isArray(fl)) return fl;
-  if (fl && fl.grad) return fl.grad.c1.map((v, i) => (v + fl.grad.c2[i]) / 2);
-  if (fl && fl.pat) return n.pair ? null : fl.pat.color;
-  return n.stroke || null;
+  if (n.pair && !(fl && fl.pat)) return null;
+  const c = Array.isArray(fl) ? fl : fl && fl.grad ? fl.grad.c1.map((v, i) => (v + fl.grad.c2[i]) / 2) : fl && fl.pat ? fl.pat.color : null;
+  if (!c) return n.stroke || null;
+  // preenchimento claro com contorno escuro (amarelo contornado de azul): a letra se lê pelo
+  // contorno, então vai a cor dele; na cor clara o texto ficava pálido
+  const lum = (k) => 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2];
+  if (n.stroke && lum(c) > 0.6 && lum(n.stroke) < lum(c) - 0.25) return n.stroke;
+  return c;
 }
 // texto que o LaTeX reproduz igual: cor lisa, sem contorno, sem padrão por cima
 const plainText = (n) => Array.isArray(n.fill) && !n.stroke && !n.pair;

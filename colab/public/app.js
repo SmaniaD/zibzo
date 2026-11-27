@@ -3994,10 +3994,11 @@ function saveLayout() {
   });
 }
 
-// O arranjo de fábrica (desenhado pelo Daniel em 2026-11-27) tem três paletas verticais, lado a
-// lado à esquerda, cada uma com nome (que aparece quando ela vira aleta):
+// O arranjo de fábrica (desenhado pelo Daniel em 2026-11-27) tem três paletas, cada uma com nome
+// (que aparece quando ela vira aleta ou está recolhida): Objects na vertical à esquerda, Modify na
+// horizontal em cima e Config na horizontal embaixo; o painel Styles começa aberto à direita.
 //  - Objects: selecionar, mover a vista, borracha e o que cria figuras;
-//  - Modify, em duas colunas: desfazer e o que age sobre a seleção, terminando no conta-gotas de estilo (os estilos copiados vão numa paleta ao lado);
+//  - Modify: desfazer e o que age sobre a seleção, terminando no conta-gotas de estilo (os estilos copiados vão numa paleta ao lado);
 //  - Config: o que configura o desenho e a tela (grade, fundo, salvar, abrir, baixar, ajuda, tema).
 // Um botão novo que não esteja nestas listas vai para a Modify (antes do conta-gotas).
 const DEFAULT_OBJECTS = ['select', 'pan', 'eraser', 'pen', 'ellipse', 'line', 'arrow', 'rect', 'polygon', 'star', 'polyline', 'bezier', 'text', 'tex'];
@@ -4026,14 +4027,33 @@ function defaultLayout() {
     if (acts.includes(n)) modify.splice(modify.includes('copystyle') ? modify.indexOf('copystyle') : modify.length, 0, n);
     else objects.push(n);
   }
+  const W = window.innerWidth, H = window.innerHeight;
+  // Config embaixo, na horizontal: numa tela larga, na mesma linha da etiqueta da sala e do zoom;
+  // senão, logo acima da etiqueta da sala (e aí a Objects termina antes dela)
+  const [bLen, bSpan] = stripSize(config.length, true);
+  let bx = Math.max(360, Math.round((W - bLen) / 2)), by = H - 10 - bSpan;
+  const inline = !focus && bx + bLen <= W - 152 && bSpan <= 50;
+  if (!inline) { bx = 10; by = H - 44 - 12 - bSpan; }
+  // Objects à esquerda, na vertical; duas colunas se não couber numa só
+  const floor = inline ? H - 45 : by - 15;
+  const two = 65 + 55 * objects.length > floor;
+  const x0 = two ? 140 : 75;
+  // Modify em cima, na horizontal; numa tela estreita, em mais de uma fila
+  const per = Math.max(4, Math.floor((W - x0 - 65) / 55));
+  const rows = [];
+  for (let i = 0; i < modify.length; i += per) rows.push(modify.slice(i, i + per));
   const out = [
-    // Objects em duas colunas quando não cabe acima da etiqueta da sala (canto de baixo)
-    { id: 'tools', x: 10, y: 10, h: false, o: true, b: objects, n: 'Objects', c: 65 + 55 * objects.length > window.innerHeight - 50 ? 2 : 1 },
-    { id: 'actions', x: null, y: 10, h: false, o: true, b: modify, n: 'Modify', c: 2 },
-    { id: 'view', x: null, y: 10, h: false, o: true, b: config, n: 'Config' },
+    { id: 'tools', x: 10, y: 10, h: false, o: true, b: objects, n: 'Objects', c: two ? 2 : 1 },
+    ...rows.map((b, i) => ({ id: i ? 'actions' + (i + 1) : 'actions', x: x0, y: 10 + 65 * i, h: true, o: true, b, n: i ? 'Modify ' + (i + 1) : 'Modify' })),
   ];
-  // os estilos copiados: numa paleta vertical logo à direita da Config
-  if (styleDefs.size) out.push({ id: 'styles', x: null, y: 10, h: false, o: true, b: [...styleDefs.keys()] });
+  // os estilos copiados: ao lado do conta-gotas, se couber antes dos painéis; senão, embaixo
+  if (styleDefs.size) {
+    const st = [...styleDefs.keys()], [sLen] = stripSize(st.length, true);
+    const last = rows.length - 1, end = x0 + stripSize(rows[last].length, true)[0] + 15;
+    const room = end + sLen <= W - 232;
+    out.push({ id: 'styles', x: room ? end : x0, y: 10 + 65 * (room ? last : rows.length), h: true, o: true, b: st });
+  }
+  out.push({ id: 'view', x: bx, y: by, h: true, o: true, b: config, n: 'Config' });
   return out;
 }
 
@@ -4145,7 +4165,7 @@ function panelHomes() {
   // recolhido e o Info fica logo abaixo das duas tampas
   const narrow = B.left + PW + 10 > W - PW - 10;
   const h = {
-    style: { x: W - PW - 10, y: top, open: stack || wide },
+    style: { x: W - PW - 10, y: top, open: W >= 600 }, // aberto, menos no celular
     layers: { x: side ? W - 2 * PW - 20 : W - PW - 10, y: stack ? top + STYLE_H : side ? top : top + 35, open: !narrow },
     info: { x: B.left, y: narrow ? top + 80 : Math.max(B.top + 15, B.bottom - 410), open: true },
   };
@@ -4821,27 +4841,35 @@ function fillTargets(body, y, pad, inner) {
   if (st.hatch !== 'solid') list.push(['hcol', 'Pattern']);
   if (!list.some(([k]) => k === fillTarget)) fillTarget = 'fill';
   if (list.length < 2) return y;
-  const INV = st.grad !== 'none' ? 30 : 0; // botão de inverter as cores do degradê, no fim da linha
-  const GAP = 4, w = (inner - INV - GAP * (list.length - 1)) / list.length;
-  if (INV) {
-    const g = el('g', { transform: `translate(${r2(pad + inner - INV + 4)} ${y})` }, body);
-    el('title', null, g).textContent = 'Swap the gradient colors (start <-> end)';
-    el('rect', { width: INV - 4, height: 26, rx: 6, fill: 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, g);
-    // duas setas em sentidos opostos
-    el('path', { d: 'M6 10H20M16 6L20 10L16 14M20 17H6M10 13L6 17L10 21', fill: 'none', stroke: '#1b1b1b', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }, g);
-    ui(g, { tap: invertGrad });
-  }
-  list.forEach(([key, text], i) => {
+  // Com degradê, o botão de inverter fica entre as abas de começo e fim (perto das duas cores), e a
+  // aba do padrão, se houver, vai para uma linha só dela: três abas e o botão numa linha só não cabiam.
+  const GAP = 4, INV = 26, grad = st.grad !== 'none';
+  const rows = grad ? [list.slice(0, 2), ...(list.length > 2 ? [list.slice(2)] : [])] : [list];
+  const w = grad ? (inner - INV - 2 * GAP) / 2 : (inner - GAP * (list.length - 1)) / list.length;
+  const tab = ([key, text], x, ty) => {
     const on = key === fillTarget, c = st[key];
-    const g = el('g', { transform: `translate(${r2(pad + i * (w + GAP))} ${y})` }, body);
-    el('title', null, g).textContent = key === 'fill' ? (st.grad !== 'none' ? 'Gradient start color' : 'Fill color') : key === 'fill2' ? 'Gradient end color' : 'Pattern color';
+    const g = el('g', { transform: `translate(${r2(x)} ${ty})` }, body);
+    el('title', null, g).textContent = key === 'fill' ? (grad ? 'Gradient start color' : 'Fill color') : key === 'fill2' ? 'Gradient end color' : 'Pattern color';
     el('rect', { width: r2(w), height: 26, rx: 6, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 3 : 1 }, g);
     el('rect', { x: 6, y: 7, width: 12, height: 12, rx: 3, fill: c === 'none' ? 'white' : c, stroke: '#868e96', 'stroke-width': 1 }, g);
     if (c === 'none') el('path', { d: 'M7 18L17 8', stroke: '#e03131', 'stroke-width': 1.5 }, g);
     el('text', { x: 23, y: 17.5, 'font-size': 11, 'font-weight': on ? 'bold' : 'normal', fill: '#1b1b1b', 'pointer-events': 'none' }, g).textContent = text;
     ui(g, { tap: () => { fillTarget = key; panels.style?.refresh(); } });
+  };
+  rows.forEach((row, r) => {
+    const ty = y + r * (26 + GAP);
+    if (grad && r === 0) {
+      tab(row[0], pad, ty);
+      const g = el('g', { transform: `translate(${r2(pad + w + GAP)} ${ty})` }, body);
+      el('title', null, g).textContent = 'Swap the gradient colors (start <-> end)';
+      el('rect', { width: INV, height: 26, rx: 6, fill: 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, g);
+      // duas setas em sentidos opostos
+      el('path', { d: 'M5 10H19M15 6L19 10L15 14M19 17H5M9 13L5 17L9 21', fill: 'none', stroke: '#1b1b1b', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }, g);
+      ui(g, { tap: invertGrad });
+      tab(row[1], pad + w + INV + 2 * GAP, ty);
+    } else row.forEach((it, i) => tab(it, pad + i * (w + GAP), ty));
   });
-  return y + 26 + 8;
+  return y + rows.length * (26 + GAP) + 4;
 }
 
 function hatchRow(body, y, pad) {

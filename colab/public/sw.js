@@ -6,7 +6,7 @@
 // A lista abaixo é refeita por tools/build-sw.mjs (o workflow do GitHub Pages roda ele antes de
 // publicar); com a versão nova, o navegador instala este arquivo de novo e guarda tudo outra vez.
 
-const VERSION = 'bbbded8c0c1f';
+const VERSION = '1c6b0a0bddee';
 const FILES = [
   './',
   'app.js',
