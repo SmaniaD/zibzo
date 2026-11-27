@@ -1,0 +1,1205 @@
+% zibzo: Manual do usuário (português do Brasil). Tradução de zibzo-manual.tex; as imagens são as mesmas.
+% Compilar: make (ou pdflatex zibzo-manual-pt três vezes)
+\documentclass[a4paper,11pt,oneside,numbers=noendperiod,headings=standardclasses,parskip=half-,toc=index,bibliography=totoc]{scrbook}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{tgpagella}
+\usepackage[scale=0.92]{tgheros}
+\renewcommand\ttdefault{lmtt}
+\usepackage[final]{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage[brazil]{babel}
+\usepackage[table]{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{calc,shadows.blur,positioning}
+\usepackage{booktabs,tabularx,longtable,array}
+\usepackage{enumitem}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{wrapfig}
+\usepackage{pifont}
+\usepackage{multicol}
+\usepackage[headsepline,footsepline]{scrlayer-scrpage}
+\usepackage{imakeidx}
+\usepackage{geometry}
+\geometry{a4paper,left=27mm,right=27mm,top=28mm,bottom=30mm,headsep=9mm,footskip=13mm}
+
+% ---------------------------------------------------------------- colors
+\definecolor{zorange}{HTML}{FF6600}
+\definecolor{zyellow}{HTML}{FFCC33}
+\definecolor{zblue}{HTML}{0667C2}
+\definecolor{zlightblue}{HTML}{99C4EC}
+\definecolor{zdark}{HTML}{1F2933}
+\definecolor{zgrey}{HTML}{52606D}
+\definecolor{zpaper}{HTML}{F5F7FA}
+\definecolor{keybg}{HTML}{F1F3F5}
+\definecolor{keyedge}{HTML}{ADB5BD}
+\definecolor{tipbg}{HTML}{EAF3FC}
+\definecolor{notebg}{HTML}{FFF4E6}
+\definecolor{codebg}{HTML}{F8F9FA}
+
+\makeindex[columns=2,title=Índice remissivo,intoc,options={-s zibzo.ist}]
+
+\usepackage[hidelinks,bookmarksnumbered,pdfusetitle]{hyperref}
+\hypersetup{
+  pdftitle={zibzo: Manual do usuário},
+  pdfauthor={zibzo},
+  pdfsubject={Editor de desenho vetorial para figuras científicas com LaTeX},
+  pdfkeywords={zibzo, desenho vetorial, LaTeX, TikZ, PSfrag, SVG, PDF, EPS}
+}
+
+% ---------------------------------------------------------------- headings
+\addtokomafont{disposition}{\sffamily\color{zdark}}
+\addtokomafont{chapter}{\Huge\bfseries}
+\addtokomafont{section}{\Large\bfseries}
+\addtokomafont{subsection}{\large\bfseries\color{zblue}}
+\addtokomafont{subsubsection}{\normalsize\bfseries}
+\addtokomafont{chapterentry}{\sffamily}
+\renewcommand*{\chapterformat}{%
+  \begin{tikzpicture}[baseline=(n.base)]
+    \node[fill=zorange,text=white,rounded corners=5pt,inner sep=7pt,font=\sffamily\bfseries\Huge] (n) {\thechapter};
+  \end{tikzpicture}\enskip}
+\renewcommand*{\chapterlinesformat}[3]{%
+  \ifstr{#1}{chapter}{%
+    #2#3\par\nobreak\vspace{-4pt}%
+    {\color{zorange}\rule{\linewidth}{1.4pt}}\par}%
+  {#2#3}}
+\RedeclareSectionCommand[beforeskip=-1.2\baselineskip,afterskip=0.5\baselineskip]{section}
+\RedeclareSectionCommand[beforeskip=-1\baselineskip,afterskip=0.3\baselineskip]{subsection}
+\RedeclareSectionCommand[beforeskip=-0.8\baselineskip,afterskip=0.2\baselineskip]{subsubsection}
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{1}
+
+% ---------------------------------------------------------------- header and footer
+\pagestyle{scrheadings}
+\clearpairofpagestyles
+\automark[section]{chapter}
+\ihead{\sffamily\small\color{zgrey}\textbf{zibzo} Manual do usuário}
+\ohead{\sffamily\small\color{zgrey}\leftmark}
+\ofoot*{\sffamily\small\pagemark}
+\ifoot*{\sffamily\small\color{zgrey}smaniad.github.io/zibzo}
+\setkomafont{pageheadfoot}{\normalfont}
+\renewcommand*{\chaptermarkformat}{\thechapter\enskip}
+\renewcommand*{\sectionmarkformat}{}
+\addtokomafont{headsepline}{\color{zlightblue}}
+\addtokomafont{footsepline}{\color{zlightblue}}
+
+% ---------------------------------------------------------------- captions, lists
+\captionsetup{font={small,sf},labelfont={bf,color=zblue},labelsep=period,margin=6mm}
+\setlist{itemsep=2pt,topsep=3pt}
+\setlist[itemize]{label=\textcolor{zorange}{\raisebox{0.15ex}{\tiny$\blacksquare$}}}
+\setlist[description]{font=\sffamily\bfseries\color{zdark}}
+
+% ---------------------------------------------------------------- small helpers
+% a key on the keyboard
+\DeclareRobustCommand{\keys}[1]{\tikz[baseline=(k.base)]\node[draw=keyedge,fill=keybg,rounded corners=1.6pt,inner xsep=2.2pt,inner ysep=1.4pt,font=\sffamily\footnotesize](k){\vphantom{Ag}#1};}
+% a button of zibzo: icon + name; \btn{icon-file}{Name}
+\DeclareRobustCommand{\btn}[2]{\raisebox{-0.28em}{\includegraphics[height=1.25em]{icons/#1}}\,\textsf{\textbf{#2}}\index{#2 (botao)@\textsf{#2} (botão)}}
+% a label, menu item or option in the interface
+\newcommand{\ui}[1]{\textsf{\bfseries #1}}
+% an index term in the text
+\newcommand{\term}[1]{\emph{#1}\index{#1}}
+\newcommand{\file}[1]{\texttt{#1}}
+\newcommand{\zibzo}{\textsf{\textbf{zibzo}}}
+
+% tip and note boxes
+\newtcolorbox{tip}[1][Dica]{enhanced,breakable,colback=tipbg,colframe=zblue,boxrule=0pt,leftrule=3pt,arc=2pt,
+  left=8pt,right=8pt,top=5pt,bottom=5pt,fonttitle=\sffamily\bfseries\small,coltitle=zblue,
+  title={#1},attach title to upper={\enskip},before skip=8pt,after skip=8pt}
+\newtcolorbox{note}[1][Nota]{enhanced,breakable,colback=notebg,colframe=zorange,boxrule=0pt,leftrule=3pt,arc=2pt,
+  left=8pt,right=8pt,top=5pt,bottom=5pt,fonttitle=\sffamily\bfseries\small,coltitle=zorange!80!black,
+  title={#1},attach title to upper={\enskip},before skip=8pt,after skip=8pt}
+
+% screenshots with a thin frame and a soft shadow
+\newcommand{\framed}[2]{\tikz\node[inner sep=0pt,draw=black!25,line width=0.4pt,blur shadow={shadow blur steps=6,shadow xshift=0.8pt,shadow yshift=-0.8pt,shadow opacity=25}]{\includegraphics[#1]{img/#2}};}
+% \shot[width]{file}{caption}{label}
+\newcommand{\shot}[4][\linewidth]{%
+  \begin{figure}[!htbp]\centering\framed{width=#1}{#2}\caption{#3}\label{#4}\end{figure}}
+
+% the reference list of buttons
+\newenvironment{btnlist}{\par\small\begin{longtable}{@{}m{9mm}@{\hspace{3mm}}>{\sffamily\bfseries}m{24mm}@{\hspace{3mm}}m{\dimexpr\linewidth-39mm\relax}@{}}}{\end{longtable}}
+\newcommand{\btnrow}[3]{\includegraphics[height=8.5mm]{icons/#1} & #2\index{#2 (botao)@\textsf{#2} (botão)} & #3\\[2pt]}
+
+% code listings
+\lstset{basicstyle=\ttfamily\small,backgroundcolor=\color{codebg},frame=single,rulecolor=\color{black!15},
+  framesep=4pt,xleftmargin=6pt,xrightmargin=6pt,columns=fullflexible,keepspaces=true,
+  keywordstyle=\color{zblue}\bfseries,commentstyle=\color{zgrey}\itshape,showstringspaces=false,
+  aboveskip=8pt,belowskip=8pt,breaklines=true}
+\lstdefinelanguage{shell}{morecomment=[l]{\#}}
+
+% tables
+\renewcommand{\arraystretch}{1.25}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{5}
+\widowpenalty=10000
+\clubpenalty=10000
+
+
+\setlength{\emergencystretch}{3em}
+\begin{document}
+
+% ================================================================ capa
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[zdark] (current page.north west) rectangle ([yshift=-13.2cm]current page.north east);
+  \shade[left color=zorange,right color=zyellow] ([yshift=-13.2cm]current page.north west) rectangle ([yshift=-13.75cm]current page.north east);
+  \node[anchor=north west,inner sep=0pt] at ([xshift=2.7cm,yshift=-3.5cm]current page.north west) {\includegraphics[height=2.35cm]{img/zibzo-logo-white}};
+  \node[anchor=north west,text=zyellow,font=\sffamily\LARGE] at ([xshift=2.7cm,yshift=-6.4cm]current page.north west) {Manual do usuário};
+  \node[anchor=north west,text=white!85!zdark,font=\sffamily\large,text width=14cm] at ([xshift=2.7cm,yshift=-7.8cm]current page.north west)
+    {Desenhos vetoriais para a ciência, com \LaTeX\ dentro.\\[3pt]
+     No navegador, no tablet, sem internet e a várias mãos.};
+  \node[anchor=north,inner sep=0pt,blur shadow={shadow blur steps=10,shadow xshift=2pt,shadow yshift=-3pt,shadow opacity=40}]
+     at ([yshift=-15.3cm]current page.north) {\includegraphics[width=16.5cm]{img/overview}};
+  \node[anchor=south west,text=zgrey,font=\sffamily\small] at ([xshift=2.6cm,yshift=1.8cm]current page.south west)
+    {smaniad.github.io/zibzo \quad$\cdot$\quad novembro de 2026 \quad$\cdot$\quad \copyright\ 2026 Daniel Smania \quad$\cdot$\quad Licença MIT};
+\end{tikzpicture}
+\end{titlepage}
+
+\frontmatter
+\pagestyle{plain.scrheadings}
+\tableofcontents
+
+% ================================================================ prefácio
+\chapter*{Sobre este manual}
+\addcontentsline{toc}{chapter}{Sobre este manual}
+O \zibzo\ é um editor de desenho vetorial feito para as figuras de artigos científicos, teses, notas de aula
+e apresentações. Ele roda no navegador, no computador ou num tablet com caneta, funciona sem internet depois
+de aberto uma vez e grava os desenhos nos formatos de que quem usa \LaTeX\ precisa: PDF, EPS, SVG,
+TikZ, um arquivo \LaTeX\ autônomo e um pacote PSfrag, além de PNG e JPG.
+
+Este manual descreve todas as partes do programa. O Capítulo~\ref{ch:start} é um passeio rápido que leva
+de uma página vazia a uma figura exportada; os capítulos seguintes podem ser lidos em qualquer ordem e servem
+para consulta. O Apêndice~\ref{app:buttons} lista todos os botões com seus ícones, e o
+Apêndice~\ref{app:keys} todos os atalhos de teclado e gestos. O índice remissivo, no fim, aponta para cada
+termo, botão e opção.
+
+\subsection*{Convenções}
+\begin{itemize}
+  \item A interface do zibzo é em inglês. Os botões aparecem com o ícone e o nome curto em inglês, exatamente como
+        na tela, por exemplo \btn{Select}{Select} ou \btn{Export}{Export}. Os mesmos nomes aparecem embaixo dos ícones
+        quando \ui{Show button names} está ligado (Seção~\ref{sec:help}).
+  \item Nomes de painéis, itens de menu e opções aparecem como na tela, em \ui{negrito sem serifa}; na primeira vez,
+        o texto diz o que significam.
+  \item As teclas aparecem como \keys{Ctrl+Z}. No Mac, tanto \keys{Ctrl} quanto \keys{Cmd} funcionam.
+  \item \emph{Tocar} quer dizer clicar com o mouse, tocar com o dedo ou tocar com a caneta;
+        \emph{arrastar} é apertar, mover e soltar; \emph{segurar} é apertar por cerca de meio segundo sem mover.
+  \item Tamanhos e posições são em \emph{px}, a unidade do desenho. Um px vale 0{,}75\,pt no PDF, no EPS e no
+        TikZ exportados, de modo que o desenho tem o mesmo tamanho físico em toda parte.
+\end{itemize}
+
+Todas as imagens deste manual foram capturadas do próprio programa, no tema padrão \ui{Dark}, numa janela de
+$1440\times900$.
+
+\mainmatter
+\pagestyle{scrheadings}
+
+% ================================================================ 1
+\chapter{Introdução}\label{ch:intro}
+
+\section{O que é o zibzo}
+O \zibzo\ faz \term{desenho vetorial}: cada objeto é uma forma com geometria exata, que pode ser movida,
+redimensionada e mudar de estilo a qualquer momento, e que fica nítida em qualquer tamanho. O que o diferencia de um
+programa de desenho genérico é a atenção à maneira como as figuras científicas são feitas e usadas:
+
+\begin{itemize}
+  \item \textbf{Fórmulas \LaTeX\ são objetos do desenho.} Digite \verb|\frac{q}{4\pi\varepsilon_0 r^2}| e
+        a fórmula aparece, já composta, onde você tocou (Capítulo~\ref{ch:text}).
+  \item \textbf{Exportações para \LaTeX.} Além de PDF e EPS, um desenho pode ser exportado como figura TikZ ou como
+        pacote PSfrag, em que textos e fórmulas são compostos pelo \LaTeX\ nas fontes do seu documento
+        (Capítulo~\ref{ch:export}).
+  \item \textbf{Feito tanto para o tablet quanto para o mouse.} Toda a interface é feita de botões grandes,
+        fáceis de tocar; a caneta desenha enquanto os dedos dão zoom e deslocam a tela; e as paletas de botões podem
+        ser rearranjadas para caber na tela (Capítulo~\ref{ch:workspace}).
+  \item \textbf{Funciona sem internet e guarda uma biblioteca de desenhos} no aparelho, e pode salvar cada
+        figura num repositório do GitHub ou no Dropbox, com o histórico (Capítulo~\ref{ch:files}).
+  \item \textbf{Várias pessoas podem desenhar juntas} na mesma figura, cada uma vendo na hora o que as outras fazem
+        (Capítulo~\ref{ch:collab}).
+\end{itemize}
+
+\section{Duas maneiras de usar}\label{sec:modes}
+O mesmo programa funciona em dois \emph{modos}\index{modo!local}\index{modo!servidor}:
+
+\begin{description}
+  \item[O app (sem servidor).] Abra \url{https://smaniad.github.io/zibzo/}. Não é preciso instalar nada,
+        mas o zibzo pode ser instalado como app (Seção~\ref{sec:install}). Os desenhos ficam no
+        aparelho, no armazenamento do navegador, e várias abas ou janelas do mesmo desenho ficam sincronizadas.
+        É o modo que a maioria das pessoas usa.
+  \item[O servidor colaborativo.] Num computador com Node.js, o comando \verb|node server.mjs| na pasta
+        \file{colab} liga um pequeno servidor. Todos na mesma rede que abrirem o endereço dele editam
+        o mesmo desenho ao mesmo tempo (Capítulo~\ref{ch:collab}).
+\end{description}
+Tudo neste manual funciona nos dois modos, exceto onde uma seção diz o contrário.
+
+\section{O que é preciso}
+\begin{itemize}
+  \item Uma versão atual do Chrome, Edge, Firefox ou Safari, no macOS, Windows, Linux, iPadOS, iOS ou Android.
+  \item Mouse e teclado, tela sensível ao toque ou tablet com caneta. Não é preciso caneta com sensibilidade à pressão.
+  \item Internet só na primeira visita, para salvar na nuvem e para colaborar.
+\end{itemize}
+
+% ================================================================ 2
+\chapter{Primeiros passos}\label{ch:start}
+
+\section{Abrindo o zibzo}\label{sec:open}
+Abra \url{https://smaniad.github.io/zibzo/} no navegador. A janela mostra a
+\term{tela de desenho}, uma folha com uma grade clara, e as \emph{paletas}\index{paleta} de botões em volta dela
+(Figura~\ref{fig:screen}). Na primeira vez, uma mensagem embaixo aponta para o botão de ajuda
+\btn{Help}{Help}.
+
+\begin{figure}[!htbp]\centering
+\framed{width=\linewidth}{labels}
+\caption{A janela do zibzo com os nomes dos botões ligados. À esquerda: a paleta \ui{Objects}. Em cima: \ui{Modify}.
+Embaixo: \ui{Config}. À direita: os painéis \ui{Levels} e \ui{Styles}. Embaixo à esquerda: a sala e quem
+está conectado; embaixo à direita: o zoom.}\label{fig:screen}
+\end{figure}
+
+As partes da janela são:
+\begin{description}
+  \item[Paleta Objects] (objetos, à esquerda) --- o que um toque ou um arrasto na tela faz: selecionar, deslocar, apagar, desenhar uma forma, escrever texto e assim por diante (Capítulo~\ref{ch:tools}).
+  \item[Paleta Modify] (modificar, em cima) --- desfazer e refazer, apagar, duplicar, agrupar, espelhar, combinar, ordenar, abrir sozinho, travar, copiar estilo (Capítulo~\ref{ch:select}).
+  \item[Paleta Config] (embaixo) --- enquadrar, grade, encaixe, guias, fundo, modo do dedo, biblioteca, nuvem, abrir, exportar, ajuda e tema.
+  \item[Painel Levels] (níveis) --- os níveis (camadas) do desenho (Capítulo~\ref{ch:levels}).
+  \item[Painel Styles] (estilos) --- traço, preenchimento, tipo de linha e opacidade do que você desenha ou seleciona (Capítulo~\ref{ch:styles}).
+  \item[Painel Info] --- aparece quando tem algo a mostrar: a posição e o tamanho da seleção e as opções da ferramenta ou do objeto atual.
+  \item[Etiqueta da sala] (embaixo à esquerda) --- o nome do desenho e uma bolinha para cada pessoa ou aba conectada.
+  \item[Zoom] (embaixo à direita) --- diminuir, o zoom atual, aumentar.
+\end{description}
+
+\section{Instalando como app}\label{sec:install}\index{instalar|textbf}\index{PWA}
+O zibzo é um \term{aplicativo web progressivo} (PWA): depois da primeira visita, o navegador guarda tudo dele, código,
+fontes e o motor de \LaTeX, e ele abre e funciona sem internet. Instalar põe um ícone no Dock, no menu Iniciar ou
+na tela inicial, abre o zibzo numa janela própria e protege o armazenamento (Seção~\ref{sec:storage}).
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Navegador} & \textbf{Como instalar} \\
+\midrule
+Chrome, Edge (Mac, Windows, Linux, Android) & O ícone de instalar na barra de endereço, ou \btn{Library}{Library} $\to$ \ui{Install zibzo as an app}. \\
+Safari no Mac & \ui{Arquivo} $\to$ \ui{Adicionar ao Dock}. \\
+Safari no iPad e iPhone & \ui{Compartilhar} $\to$ \ui{Adicionar à Tela de Início}. \\
+Firefox (computador) & Não instala apps; o zibzo funciona numa aba comum, também sem internet. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Quando sai uma versão nova do zibzo, a próxima visita com internet a pega sozinha.
+
+\section{Sua primeira figura em cinco minutos}\label{sec:tour}
+\begin{enumerate}[leftmargin=*,label=\textbf{\arabic*.}]
+  \item \textbf{Desenhe um círculo.} Toque em \btn{Ellipse}{Ellipse} (ou aperte \keys{O}) e arraste na tela.
+        Segure \keys{Shift} para obter um círculo em vez de uma elipse.
+  \item \textbf{Dê a ele um degradê.} Com o círculo ainda selecionado, abra \ui{Fill} (preenchimento) no painel
+        \ui{Styles} e toque no quadrinho do degradê radial. Escolha as duas cores com as abas \ui{Start} e \ui{End}.
+        Arraste os dois pontos que aparecem no círculo para mudar o lugar da luz.
+  \item \textbf{Ponha uma seta.} Toque em \btn{Arrow}{Arrow} (\keys{A}) e arraste de onde ela começa até onde ela aponta.
+        No painel \ui{Info}, escolha um caminho curvo e arraste a alça redonda do meio da seta para curvá-la.
+  \item \textbf{Escreva uma fórmula.} Toque em \btn{Formula}{Formula} (\keys{M}), toque na tela e digite
+        \verb|E = mc^2|. Aperte \keys{Ctrl+Enter}, ou toque fora, para terminar.
+  \item \textbf{Ponha um rótulo.} Toque em \btn{Text}{Text} (\keys{T}), toque na tela e digite. Escolha uma fonte no painel \ui{Info}.
+  \item \textbf{Exporte.} Toque em \btn{Export}{Export} e escolha \ui{PDF}, ou \ui{TikZ} para dar \verb|\input| no seu artigo.
+\end{enumerate}
+Tudo o que você faz é guardado na hora: não existe botão \emph{Salvar} para o desenho em si. Desfazer
+(\keys{Ctrl+Z}) e refazer (\keys{Ctrl+Shift+Z}) valem para tudo.
+
+\section{Ajuda e nomes dos botões}\label{sec:help}\index{ajuda}\index{nomes dos botões}
+O botão \btn{Help}{Help}, ou a tecla \keys{?}, abre uma página com todos os botões (ícone, nome e o que
+fazem), todos os atalhos de teclado e todos os gestos de toque e caneta (Figura~\ref{fig:help}). No topo, o link
+\ui{User manual (PDF)} abre a versão em inglês deste manual, e \ui{Manual do usuário (PDF, português)} abre esta.
+O topo da ajuda mostra também o logo do zibzo, o aviso de copyright e um link para a Licença MIT
+(Figura~\ref{fig:helphead}).
+
+\begin{figure}[!htbp]\centering\framed{width=0.85\linewidth}{help-header}
+\caption{O topo da página de ajuda: logo, copyright, licença e o link para o manual.}\label{fig:helphead}\end{figure}
+
+No tablet não há ponteiro do mouse, então as dicas que o computador mostra ao passar o mouse sobre um botão
+nunca aparecem. Marque \ui{Show the name under each button} no topo da ajuda, ou \ui{Show button names} no menu
+\btn{Theme}{Theme}, e um nome curto aparece embaixo de cada ícone, como na Figura~\ref{fig:screen}. A
+escolha fica guardada no navegador.
+
+\shot{help}{A página de ajuda, aberta com a tecla \keys{?}.}{fig:help}
+
+% ================================================================ 3
+\chapter{A área de trabalho}\label{ch:workspace}
+
+\section{Andando pela tela}\label{sec:nav}\index{zoom}\index{deslocar a tela}
+A tela de desenho não tem bordas: um desenho pode crescer em qualquer direção.
+\begin{itemize}
+  \item \textbf{Deslocar:} arraste com \btn{Pan}{Pan} (\keys{H}); ou segure \keys{Espaço} e arraste com qualquer ferramenta; ou arraste com dois dedos.
+  \item \textbf{Zoom:} \keys{Ctrl} + roda do mouse, pinça com dois dedos, os botões $-$ e $+$ embaixo à direita, ou as teclas \keys{+} e \keys{-}.
+  \item \textbf{Enquadrar:} \btn{Fit}{Fit} ou \keys{0} ajusta o zoom para o desenho inteiro caber na janela.
+\end{itemize}
+
+\section{Grade, encaixe e guias inteligentes}\label{sec:grid}
+\btn{Grid}{Grid} mostra ou esconde a \term{grade}. A grade só ajuda o olho e nunca vai para uma exportação.
+
+\btn{Snap}{Snap} liga o \emph{encaixe na grade}\index{encaixe na grade}\index{snap|see{encaixe na grade}}. Cada toque passa de
+\emph{desligado} $\to$ \emph{quadrados pequenos} (8\,px) $\to$ \emph{quadrados grandes} (80\,px) $\to$ \emph{desligado}; o
+botão fica azul enquanto está ligado. Com o encaixe ligado, os vértices só param nos cruzamentos da grade: os cantos de um
+retângulo ou elipse novos, as duas pontas de uma linha ou seta, os pontos de âncora de uma curva, o lado que você puxa ao
+redimensionar e a ponta que você arrasta. Ao mover uma seleção, encaixa o primeiro vértice dela, e as setas do teclado a movem
+um quadrado de cada vez. \keys{Shift} numa linha mantém o ângulo de 15° em vez da grade. Um objeto girado, a moldura da
+seta e a caneta não encaixam. Esconder a grade não desliga o encaixe.
+
+\btn{Guides}{Guides} liga as \term{guias inteligentes}\index{guias|see{guias inteligentes}}\index{alinhar!com outros objetos}.
+Enquanto você move um objeto, cria uma forma ou solta uma vinda da paleta, o zibzo olha os objetos em volta
+e puxa o que está sendo movido para alinhar com as bordas e os centros deles. Linhas cor-de-rosa mostram o que está
+alinhado; linhas tracejadas verde-azuladas e um número mostram a distância até os vizinhos e encaixam num \emph{espaçamento
+igual} --- o objeto centrado entre dois outros, ou com o mesmo vão que dois objetos que já existem
+(Figura~\ref{fig:guides}). Um grupo conta como uma caixa só, e um objeto girado usa a caixa reta que o envolve. As
+guias só aparecem na sua tela.
+
+\begin{figure}[!htbp]\centering
+\framed{width=0.78\linewidth}{guides-crop}
+\caption{Guias inteligentes ao arrastar a caixa verde: a borda de baixo dela se alinha com o centro da esfera
+(rosa), e a guia verde-azulada mostra um vão de 30\,px igual a um que já existe.}\label{fig:guides}
+\end{figure}
+
+\section{Paletas}\label{sec:palettes}\index{paleta|textbf}
+Os botões moram em \emph{paletas}: faixas com uma \term{tampa} em cada ponta. Por padrão são três:
+\ui{Objects} à esquerda (selecionar, deslocar, borracha e as formas), \ui{Modify} em cima (desfazer, refazer e as
+ações sobre a seleção) e \ui{Config} embaixo (visualização, arquivos e ajustes); o painel \ui{Styles} começa
+aberto à direita. Numa tela baixa, \ui{Objects} se divide em duas colunas, e numa tela estreita \ui{Modify} ganha mais
+linhas. Cada paleta tem um nome, que aparece quando ela vira aba (veja abaixo).
+
+\begin{itemize}
+  \item \textbf{Mover} uma paleta: arraste por qualquer uma das tampas.
+  \item \textbf{Recolher}: toque na tampa com a setinha; toque de novo (ou no nome dela, que aparece entre as tampas
+        enquanto está recolhida) para abrir.
+  \item \textbf{Virar} entre vertical e horizontal: toque na tampa com as duas setas.
+  \item \textbf{Mover um botão:} segure-o por meio segundo e arraste para outra paleta ou para outro lugar da mesma.
+        Solto num espaço vazio da tela, ele começa uma paleta nova. Uma paleta que fica sem botões some.
+  \item \textbf{Segure uma tampa} para o menu da paleta (Figura~\ref{fig:palmenu}): \ui{New palette} (nova paleta),
+        \ui{Delete this palette} (apagar esta paleta; os botões vão para outra), \ui{Name the tab} (dar nome à aba,
+        veja abaixo) e \ui{Restore the default palettes} (voltar às paletas originais).
+\end{itemize}
+
+\paragraph{Abas.}\index{aba}\index{paleta!aba}
+Uma paleta que você não está usando pode ficar guardada na borda da tela como \emph{aba}. Arraste-a por uma tampa
+contra uma borda da tela (esquerda, direita, cima ou baixo) e deixe o mouse ou o dedo parado ali: uma barra colorida
+cresce ao longo da borda e, depois de um instante, a paleta desliza para fora e só uma pequena aba fica na borda. A aba
+mostra o ícone do primeiro botão da paleta, ou um nome que você dá com \ui{Name the tab} (\ui{Rename the tab}
+quando já tem nome) no menu da paleta.
+\begin{itemize}
+  \item \textbf{Toque na aba} para abrir a paleta como uma gaveta, junto à borda; toque na aba de novo (ou na tampa
+        com a setinha) para fechar.
+  \item \textbf{Segure a aba} por meio segundo: a paleta volta a ser uma paleta solta e segue o mouse ou o dedo;
+        solte onde quiser. Arrastar uma gaveta aberta por uma das tampas também tira a paleta da borda.
+\end{itemize}
+Os painéis (Seção~\ref{sec:panels}) viram abas do mesmo jeito, pela barra de título; a aba deles mostra o título.
+Abas na mesma borda deslizam para não se cobrirem.
+
+O arranjo, abas incluídas, fica guardado no navegador e volta igual da próxima vez. \ui{Restore the default palettes}
+também está no menu \btn{Theme}{Theme}.
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[b]{0.46\linewidth}\centering\framed{width=\linewidth}{menu-palette-crop}\caption{O menu da tampa de uma paleta.}\label{fig:palmenu}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.46\linewidth}\centering\framed{width=0.62\linewidth}{menu-theme-crop}\caption{O menu \btn{Theme}{Theme}.}\label{fig:thememenu}\end{subfigure}
+\caption{Dois menus da área de trabalho.}
+\end{figure}
+
+\section{Painéis}\label{sec:panels}\index{painel}
+\ui{Levels}, \ui{Styles} e \ui{Info} são \emph{painéis}. Como as paletas, eles se movem pela barra de título e
+recolhem com um toque na setinha. \ui{Info} só aparece quando tem algo a mostrar:
+\begin{itemize}
+  \item com algo selecionado, os campos de \emph{posição e tamanho} (Seção~\ref{sec:geo}) e, para dois ou
+        mais objetos, os botões de alinhar e distribuir (Seção~\ref{sec:align});
+  \item as opções da ferramenta atual ou do objeto selecionado: pontas de seta, raio dos cantos, número de
+        lados, fonte, pontos de uma curva e assim por diante.
+\end{itemize}
+
+\section{Temas}\label{sec:themes}\index{tema|textbf}
+\btn{Theme}{Theme} abre a lista de temas da interface: \ui{Dark} (escuro, o padrão), \ui{Professional} (botões brancos e
+cinza, azul-marinho quando ativos), \ui{Pastel} e \ui{Ocean} (Figura~\ref{fig:themes}). \textbf{O tema
+nunca muda o desenho}: o papel, a grade e as cores dos objetos são os mesmos em todos; só mudam os botões, os painéis
+e a moldura da seleção. A escolha é só sua e fica guardada no navegador.
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}{0.49\linewidth}\framed{width=\linewidth}{theme-dark}\caption{Dark}\end{subfigure}\hfill
+\begin{subfigure}{0.49\linewidth}\framed{width=\linewidth}{theme-pro}\caption{Professional}\end{subfigure}\\[6pt]
+\begin{subfigure}{0.49\linewidth}\framed{width=\linewidth}{theme-pastel}\caption{Pastel}\end{subfigure}\hfill
+\begin{subfigure}{0.49\linewidth}\framed{width=\linewidth}{theme-ocean}\caption{Ocean}\end{subfigure}
+\caption{Os quatro temas da interface. O desenho é o mesmo em todos.}\label{fig:themes}
+\end{figure}
+
+\section{Fundo do desenho}\label{sec:background}\index{cor de fundo}
+\btn{Background}{Background} abre as cores de fundo do desenho: \emph{transparente} (mostrado como
+xadrez), oito cores e o quadrinho de arco-íris para qualquer outra cor (Figura~\ref{fig:bg}). Ao contrário do tema,
+o fundo \emph{pertence ao desenho}: todos na sala o veem, ele é um passo de desfazer e vai
+para todas as exportações como um retângulo atrás de tudo (veja a Seção~\ref{sec:exportbg}). Num fundo escuro,
+a grade passa a ter linhas mais claras para continuar visível.
+
+\begin{figure}[!htbp]\centering\framed{width=0.38\linewidth}{menu-bg-crop}
+\caption{O menu do fundo: transparente, oito cores e qualquer outra cor.}\label{fig:bg}\end{figure}
+
+\section{Caneta, dedo e toque}\label{sec:touch}\index{tablet}\index{caneta!e dedo}\index{dedo}
+No tablet, dois dedos sempre dão zoom e deslocam a tela. Depois que a caneta toca a tela, o zibzo entende que você desenha com
+a caneta, e um dedo só desloca; \btn{Finger}{Finger} liga e desliga isso (azul = o dedo desenha). A
+ponta de borracha da caneta apaga. Onde faz diferença, o que o \keys{Shift} faz está disponível sem teclado: o painel
+\ui{Info} tem botões para terminar curvas e para cada operação com pontos.
+
+% ================================================================ 4
+\chapter{Ferramentas de desenho}\label{ch:tools}
+
+As ferramentas ficam na paleta \ui{Objects}, à esquerda. Uma ferramenta continua ativa até você escolher outra; \keys{Esc} cancela o que você está
+desenhando e \btn{Select}{Select} (\keys{V}) volta à seleção.
+
+\begin{tip}[Arraste um botão de forma]\index{arrastar um botão para o desenho}
+Todo botão de forma também pode ser \emph{arrastado para fora da paleta} e solto no desenho: a forma
+aparece onde você soltar, com um tamanho padrão, já selecionada. Para uma polilinha, uma curva ou uma fórmula,
+o que aparece é um exemplo para editar.
+\end{tip}
+
+\section{Selecionar e deslocar}
+\btn{Select}{Select} (\keys{V}) seleciona e move objetos; ela é descrita no Capítulo~\ref{ch:select}.
+\btn{Pan}{Pan} (\keys{H}) desloca a tela sem mexer no desenho.
+
+\section{Traço livre e borracha}\label{sec:pen}\index{traço livre}\index{borracha}
+\btn{Pen}{Pen} (\keys{P}) desenha traços à mão livre com a cor, a espessura e o tipo de linha atuais.
+Depois, um traço pode ser editado ponto a ponto (Seção~\ref{sec:points}): na primeira vez, ele vira uma
+curva suave com poucos pontos, que segue o traço com erro de cerca de 1,5\,px na tela.
+
+\btn{Eraser}{Eraser} (\keys{E}) apaga objetos inteiros: arraste por cima deles. Ela leva um grupo inteiro de uma vez e não
+mexe em objetos ou níveis travados.
+
+\section{Linhas e setas}\label{sec:arrows}\index{seta|textbf}\index{linha}
+\btn{Line}{Line} (\keys{L}) e \btn{Arrow}{Arrow} (\keys{A}) desenham um segmento reto de onde você pressiona até onde
+solta; \keys{Shift} mantém o ângulo em múltiplos de 15°. Linha e seta são o mesmo tipo de objeto:
+uma linha é uma seta sem pontas, e pode ganhar pontas depois.
+
+Com a ferramenta de seta ativa, ou com uma linha ou seta selecionada, o painel \ui{Info} mostra as opções de seta
+(Figura~\ref{fig:arrow}):
+\begin{description}
+  \item[Pontas] no fim, no início, nas duas extremidades ou nenhuma.
+  \item[Formato da ponta]\index{ponta de seta} aberta, triângulo cheio, losango, ponto ou barra.
+  \item[Corpo] fino (um traço) ou \emph{grosso}\index{seta!grossa}: um contorno fechado cujo traço, preenchimento, degradê e
+        padrão vêm do painel \ui{Styles}, com um controle \ui{Body width}.
+  \item[Tamanho da ponta] de 40\% a 300\% do tamanho normal para o traço (ou para o corpo de uma seta grossa), sem mudar a linha.
+  \item[Caminho] reto, curvo ou circular (um arco que passa pelas duas extremidades).
+\end{description}
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[b]{0.30\linewidth}\centering\framed{width=\linewidth}{info-arrow}\caption{Opções de seta.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.66\linewidth}\centering\framed{width=\linewidth}{arrow-crop}\caption{Uma seta grossa curva com degradê, selecionada.}\end{subfigure}
+\caption{Setas: as opções no painel \ui{Info} e as alças na tela.}\label{fig:arrow}
+\end{figure}
+
+Com uma linha ou seta selecionada, arraste a \textbf{alça redonda do meio} para curvá-la à mão\index{seta!curva}; perto da linha
+reta, ela volta a ficar reta. Os dois pontos azuis são as extremidades, que se arrastam livremente. Uma linha ou seta selecionada também
+ganha a moldura de sempre, deitada ao longo dela: a alça redonda na haste gira (\keys{Shift} = passos de 15°), as alças
+laterais ao longo dela esticam o comprimento, as alças laterais atravessadas alargam um corpo grosso ou aprofundam uma curva, e um canto
+faz as duas coisas.
+
+\section{Retângulos e elipses}\label{sec:rect}\index{retângulo}\index{elipse}\index{círculo}\index{quadrado}
+\btn{Rectangle}{Rectangle} (\keys{R}) e \btn{Ellipse}{Ellipse} (\keys{O}) desenham uma caixa de canto a canto;
+\keys{Shift} faz um quadrado ou um círculo. O retângulo tem um controle \ui{Corner radius}\index{cantos arredondados} no
+painel \ui{Info}, com as opções prontas \ui{Square}, 8, 16 e 32\,px (Figura~\ref{fig:rectpanel}). O raio fica
+limitado à metade da largura ou da altura, então um valor grande dá o formato de uma pílula.
+
+\section{Polígonos regulares e estrelas}\label{sec:polygon}\index{polígono!regular}\index{estrela}
+\btn{Polygon}{Polygon} (\keys{G}) desenha um polígono regular, e \btn{Star}{Star} (\keys{S}) uma estrela, dentro da caixa que você
+arrasta. No painel \ui{Info} (Figura~\ref{fig:star}), \ui{Sides} vai de 3 a 100 para o polígono, com opções prontas de
+3 a 8; a estrela tem \ui{Points} (opções 4, 5, 6, 8 e 12) e \ui{Inner radius}, de 10\% a 90\% do
+raio externo: quanto menor, mais pontuda. Os valores valem para o polígono ou estrela selecionado e para o próximo que você desenhar.
+\ui{Convert to shape} transforma a figura numa curva comum, cujos pontos podem ser editados um a um.
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[b]{0.3\linewidth}\centering\framed{width=\linewidth}{info-rect}\caption{Retângulo.}\label{fig:rectpanel}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.3\linewidth}\centering\framed{width=\linewidth}{info-star}\caption{Estrela.}\label{fig:star}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.3\linewidth}\centering\framed{width=\linewidth}{star-canvas}\caption{Uma estrela de cinco pontas.}\end{subfigure}
+\caption{Opções das ferramentas de forma no painel \ui{Info}.}
+\end{figure}
+
+\section{Polilinhas e polígonos}\label{sec:polyline}\index{polilinha}\index{polígono!livre}
+\btn{Polyline}{Polyline} (\keys{Y}) coloca os vértices um toque de cada vez; arrastar enquanto coloca um vértice só ajusta onde ele fica.
+\begin{itemize}
+  \item Toque de novo no último ponto, ou pressione \keys{Enter}, para terminar uma polilinha \emph{aberta}.
+  \item Toque no primeiro ponto para \emph{fechá-la} num polígono, que pode ser preenchido.
+  \item \keys{Shift} mantém cada segmento num múltiplo de 15°; \keys{Backspace} remove o último ponto; \keys{Esc} cancela.
+\end{itemize}
+Enquanto você coloca os pontos, o painel \ui{Info} mostra \ui{Finish}, \ui{Close shape}, \ui{Undo point} e
+\ui{Cancel}, então nada disso precisa de teclado.
+
+\section{Curvas de Bézier}\label{sec:bezier}\index{curva de Bézier}\index{Bézier|see{curva de Bézier}}
+\btn{Curve}{Curve} (\keys{B}) funciona como a polilinha, mas cada ponto pode ser um \emph{canto} (um toque) ou
+\emph{suave} (tocar e arrastar, o que puxa as alças para fora). Terminar, fechar e cancelar funcionam como na
+polilinha, e uma curva fechada pode ser preenchida.
+
+\section{Editar pontos}\label{sec:points}\index{editar pontos|textbf}\index{pontos!edição}
+Polilinhas, polígonos, curvas e traços livres podem ser remodelados ponto a ponto. Selecione a forma e toque em
+\ui{Edit points} no painel \ui{Info}, ou dê um toque duplo nela com \btn{Select}{Select}
+(Figura~\ref{fig:nodes}). Então:
+\begin{itemize}
+  \item arraste um ponto para movê-lo; arraste uma alça redonda para curvar a linha (a alça oposta acompanha; \keys{Alt} a solta);
+  \item \ui{Add point} acrescenta um ponto no meio do segmento depois do ponto destacado (ou dê um toque duplo na linha exatamente onde quiser);
+  \item \ui{Remove point} remove o ponto destacado (também com \keys{Delete}, ou com o pequeno círculo vermelho ao lado dele);
+  \item \ui{Corner $\leftrightarrow$ smooth} troca o tipo do ponto (ou dê um toque duplo no ponto);
+  \item \ui{Close shape} / \ui{Open shape}, e \ui{Done} (ou \keys{Esc}, ou um toque fora) para terminar.
+\end{itemize}
+Uma polilinha é simplesmente uma curva em que todos os pontos são cantos, então qualquer canto pode virar suave depois.
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[b]{0.58\linewidth}\centering\framed{width=\linewidth}{nodes-canvas}\caption{Uma curva em edição de pontos.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.36\linewidth}\centering\framed{width=\linewidth}{info-nodes}\caption{Os comandos de pontos.}\end{subfigure}
+\caption{Editando os pontos de uma curva de Bézier.}\label{fig:nodes}
+\end{figure}
+
+\section{Texto e fórmulas}
+\btn{Text}{Text} (\keys{T}) e \btn{Formula}{Formula} (\keys{M}) são descritos no Capítulo~\ref{ch:text}.
+
+% ================================================================ 5
+\chapter{Selecionar e organizar}\label{ch:select}
+
+\section{Selecionar}\label{sec:selecting}\index{seleção|textbf}
+Com \btn{Select}{Select} (\keys{V}):
+\begin{itemize}
+  \item toque num objeto para selecioná-lo; \keys{Shift}+toque acrescenta ou retira objetos;
+  \item arraste numa parte vazia da tela para selecionar tudo o que estiver dentro de um retângulo;
+  \item \keys{Ctrl+A} seleciona tudo nos níveis que você pode editar;
+  \item \keys{Esc} desfaz a seleção.
+\end{itemize}
+Selecionar um objeto também torna o nível dele o nível ativo (Capítulo~\ref{ch:levels}).
+
+\section{Mover, redimensionar e girar}\label{sec:frame}\index{redimensionar}\index{girar}\index{mover}
+Uma seleção ganha uma \term{moldura} (Figura~\ref{fig:select}):
+\begin{itemize}
+  \item arraste dentro dela para mover; as setas do teclado movem 1\,px (com \keys{Shift}, 10\,px; com o encaixe ligado, um quadrado da grade);
+  \item as \textbf{alças} quadradas redimensionam; \keys{Shift} mantém as proporções;
+  \item a \textbf{alça redonda} na haste gira; \keys{Shift} gira em passos de 15°;
+  \item o \textbf{cadeado} no canto superior direito da moldura trava as proporções\index{trava de proporções}:
+        enquanto ele está fechado, as alças mudam largura e altura juntas. Num grupo, o cadeado é compartilhado por
+        todos os membros.
+\end{itemize}
+Grupos e vários objetos giram juntos em torno do centro da moldura, e a moldura continua inclinada depois.
+
+\begin{figure}[!htbp]\centering
+\framed{width=0.9\linewidth}{select-sphere}
+\caption{Uma esfera selecionada: a moldura com as alças, a alça de rotação, o cadeado de proporções, os dois pontos
+do degradê e o painel \ui{Info} com a posição e o tamanho.}\label{fig:select}
+\end{figure}
+
+\section{Posição, tamanho e ângulo exatos}\label{sec:geo}\index{posição e tamanho|textbf}\index{campos numéricos}
+Com algo selecionado, o painel \ui{Info} começa com campos numéricos (Figura~\ref{fig:geo}):
+\begin{description}
+  \item[X, Y] o canto superior esquerdo da caixa reta em volta da seleção, em px. O Y cresce para baixo.
+  \item[$\angle$] o ângulo em graus.
+  \item[W, H] largura e altura da caixa do próprio objeto, antes da rotação. Para vários objetos ou um grupo, a moldura em volta deles.
+  \item[L] para uma linha ou seta, o comprimento, no lugar de W e H.
+  \item[Lv] o nível da seleção (1 é o da frente; um traço quando ela está espalhada por vários níveis). Digite
+  outro número para levar a seleção para esse nível, por cima do que já estiver lá.
+\end{description}
+Toque num campo e digite um número ou uma conta pequena, como \verb|120+15| ou \verb|1,5*40|. \keys{Enter} aplica,
+\keys{Tab} vai para o próximo campo, \keys{Esc} cancela. Cada mudança é um passo de desfazer e é vista por todos na
+sala. Largura e altura seguem as mesmas regras das alças: texto, o cadeado fechado e uma seleção com
+algo girado mudam as duas juntas, e o canto superior esquerdo fica onde estava. Numa seleção solta de vários
+objetos, o ângulo digitado gira todos eles nessa quantidade.
+
+\section{Alinhar e distribuir}\label{sec:align}\index{alinhar|textbf}\index{distribuir}
+Com dois ou mais objetos selecionados (um grupo conta como um), o painel \ui{Info} mostra seis botões: alinhar as bordas
+esquerdas, os centros, as bordas direitas, as bordas de cima, os meios ou as bordas de baixo, sempre em relação à caixa em volta da
+seleção. Com três ou mais, mais dois botões os \emph{distribuem} por igual, na horizontal ou na vertical: o primeiro
+e o último ficam onde estão, e os do meio ficam com o mesmo espaçamento.
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[b]{0.38\linewidth}\centering\framed{width=\linewidth}{info-geo-one}\caption{Um objeto.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.38\linewidth}\centering\framed{width=\linewidth}{info-geo-align}\caption{Três objetos.}\end{subfigure}
+\caption{Campos de posição e tamanho, com alinhar e distribuir para vários objetos.}\label{fig:geo}
+\end{figure}
+
+\section{Copiar, duplicar e apagar}\index{duplicar}\index{copiar e colar}\index{apagar}
+\btn{Duplicate}{Duplicate} (\keys{Ctrl+D}) faz uma cópia ao lado do original. \keys{Ctrl+C} e \keys{Ctrl+V} copiam e
+colam, inclusive entre abas do zibzo. \btn{Delete}{Delete} (\keys{Delete} ou \keys{Backspace}) apaga a seleção.
+\btn{Undo}{Undo} e \btn{Redo}{Redo} (\keys{Ctrl+Z}, \keys{Ctrl+Shift+Z} ou \keys{Ctrl+Y}) desfazem e refazem as suas próprias ações;
+num desenho compartilhado, eles nunca desfazem o que outras pessoas fizeram.\index{desfazer}
+
+\section{Grupos}\label{sec:groups}\index{grupo|textbf}
+\btn{Group}{Group} (\keys{Ctrl+G}) junta dois ou mais objetos num grupo; \btn{Ungroup}{Ungroup}
+(\keys{Ctrl+Shift+G}) os separa. Tocar em qualquer membro seleciona o grupo inteiro, e o grupo se move, muda de tamanho,
+gira, é duplicado e apagado como um só; a borracha leva tudo. Agrupar um grupo com outros objetos dá um
+único grupo. Num SVG exportado, cada grupo é um elemento \verb|<g>|.
+
+\section{Ordem e espelhamento}\index{ordem de empilhamento}\index{espelhar}
+\btn{To_front}{To front} (\keys{]}) e \btn{To_back}{To back} (\keys{[}) mudam a ordem de empilhamento dentro do nível.
+\btn{Flip_H}{Flip H} (\keys{Shift+H}) e \btn{Flip_V}{Flip V} (\keys{Shift+V}) espelham a seleção na horizontal ou na
+vertical, incluindo textos e fórmulas.
+
+\section{Travar objetos}\label{sec:lock}\index{travar!um objeto|textbf}
+\btn{Lock}{Lock} (\keys{Ctrl+Shift+L}) trava a seleção. Um objeto travado continua no desenho e nas exportações,
+mas não pode mais ser selecionado, movido, redimensionado ou apagado, e toques e arrastos \emph{passam através dele} para o que está
+embaixo. Isso é útil para uma imagem de fundo ou um rascunho sobre o qual você desenha. \keys{Ctrl+A} e a seleção por área
+ignoram objetos travados.
+
+Para destravar, toque em \btn{Lock}{Lock} \emph{sem nada selecionado}: tudo o que estiver travado nos níveis que você pode editar é
+destravado e selecionado. A trava é salva com o desenho, então todos na sala a veem. Para travar um nível inteiro,
+use o cadeado do nível (Capítulo~\ref{ch:levels}).
+
+\section{Abrir um objeto sozinho}\label{sec:isolate}\index{abrir sozinho}
+\btn{Open_alone}{Open alone} abre o objeto ou grupo selecionado \emph{sozinho} em outra aba do navegador, no
+mesmo desenho. O que você muda lá aparece na hora no desenho inteiro, e para todos os outros. Tudo o que for desenhado
+nessa aba entra no grupo do objeto; \ui{To front} e \ui{To back} agem dentro do grupo; e \btn{Export}{Export}
+exporta só o que está aberto ali. O aviso azul embaixo volta para o desenho inteiro.
+
+% ================================================================ 6
+\chapter{Estilos}\label{ch:styles}
+
+O painel \ui{Styles} define a aparência do que você desenhar a seguir e, quando há algo selecionado, da seleção.
+Ele tem cinco seções; um toque no título de uma seção a recolhe ou expande, e uma seção recolhida ainda mostra um
+resumo do seu valor (Figura~\ref{fig:styles}). O navegador lembra quais seções estão recolhidas.
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[b]{0.31\linewidth}\centering\framed{width=\linewidth}{styles-gradient}\caption{Degradê radial da esfera.}\end{subfigure}\hspace{8mm}
+\begin{subfigure}[b]{0.31\linewidth}\centering\framed{width=\linewidth}{styles-pattern}\caption{Hachura sobre fundo cinza.}\end{subfigure}
+\caption{O painel \ui{Styles}.}\label{fig:styles}
+\end{figure}
+
+\section{Traço e espessura}\index{traço}\index{espessura}\index{cor}
+\ui{Stroke} é a cor das linhas e contornos: \emph{nenhuma} (o quadrinho com uma barra vermelha), preto, branco, sete
+cores, e o quadrinho de arco-íris com um \textbf{+} para qualquer outra cor. \ui{Thickness} é a largura do traço,
+com uma linha de amostra ao lado. Para textos e fórmulas, a espessura é a largura do \emph{contorno} das letras
+(Seção~\ref{sec:textstyle}).
+
+\section{Preenchimento: cor e degradês}\label{sec:fill}\index{preenchimento|textbf}\index{degradê|textbf}
+Formas fechadas (retângulos, elipses, polígonos, estrelas, curvas fechadas, setas grossas) e também textos e fórmulas
+têm um preenchimento em duas camadas: um \emph{fundo} e, por cima dele, um \emph{padrão}.
+
+O fundo é um de três quadrinhos: uma cor sólida, um \term{degradê linear} ou um \term{degradê radial}.
+Num degradê, as abas \ui{Start} e \ui{End} escolhem qual das duas cores a grade de cores muda, e
+o botão com duas setas as troca. No objeto selecionado, \textbf{dois pontos} definem o degradê: no linear,
+onde ele começa e onde termina; no radial, o centro e um ponto na borda. Arraste-os para pôr a
+luz onde quiser (Figura~\ref{fig:select}).
+
+\section{Padrões}\label{sec:patterns}\index{padrão|textbf}\index{hachura|see{padrão}}
+\ui{Pattern on top} acrescenta linhas ou pontos sobre o fundo: hachuras inclinadas para um lado ou para o outro, horizontais, verticais,
+hachura cruzada, grade, xadrez, pontos ou zigue-zague. O padrão tem cor própria (a aba \ui{Pattern} da grade
+de cores) e um controle \ui{Pattern spacing} de 3 a 60\,px. Ele se move e gira com o objeto, e é exportado como
+um padrão de verdade em SVG e PDF.
+
+\section{Tipos de linha e opacidade}\index{tipo de linha}\index{tracejado}\index{opacidade}
+\ui{Line type} oferece contínua; tracejada normal, longa, curta e espaçada; pontilhada normal e espaçada; traço-ponto;
+traço-ponto-ponto; e traços longos e curtos. Quando a linha não é contínua, dois controles definem o espaçamento\index{tracejado!espaçamento}:
+\ui{Dash length} estica ou encurta cada traço (não aparece nas linhas pontilhadas, cujos pontos continuam redondos) e
+\ui{Gap} o espaço vazio entre eles. Os dois vão de $\times0{,}2$ a $\times5$ do padrão do próprio tipo de linha,
+com $\times1$ no meio do controle; o título da seção mostra os valores diferentes de $\times1$. O
+padrão é medido em múltiplos da espessura, então mantém as proporções quando a linha fica mais grossa, e
+todas as exportações (SVG, PNG, PDF, EPS, TikZ, PSfrag) usam os mesmos traços. \ui{Opacity} vai de 2\% a 100\%; um objeto com opacidade é desenhado
+como um todo, então o preenchimento não aparece através do próprio traço.
+
+\section{Botões de estilo (copiar estilo)}\label{sec:copystyle}\index{copiar estilo|textbf}\index{botões de estilo}
+\btn{Copy_style}{Copy style} transforma a aparência de um objeto num botão. Toque nele e depois numa figura (ou arraste o
+conta-gotas até a figura): um novo botão aparece ao lado, pintado com aquele estilo (Figura~\ref{fig:copystyle}).
+\begin{itemize}
+  \item \textbf{toque} num botão de estilo para aplicar o estilo à seleção;
+  \item \textbf{arraste-o} até uma figura para aplicar o estilo a ela (ao grupo inteiro);
+  \item \textbf{segure-o} para escolher quais aspectos ele leva (cor do traço, espessura, tipo de linha com o espaçamento do tracejado, opacidade, preenchimento, degradê,
+        padrão, pontas de seta, largura do corpo da seta grossa, cantos arredondados, fonte), para movê-lo para outra paleta ou para removê-lo.
+\end{itemize}
+Os botões de estilo ficam guardados no navegador, como as paletas, e não no desenho, então estão disponíveis em todos os desenhos.
+
+\begin{figure}[!htbp]\centering\framed{width=0.5\linewidth}{copystyle}
+\caption{Dois botões de estilo tirados da esfera e da caixa verde, ao lado de uma paleta.}\label{fig:copystyle}\end{figure}
+
+
+% ================================================================ 7
+\chapter{Texto e fórmulas}\label{ch:text}
+
+\section{Texto}\label{sec:text}\index{texto|textbf}
+\btn{Text}{Text} (\keys{T}): toque na tela e digite. \keys{Enter} começa uma nova linha; \keys{Ctrl+Enter}, ou um toque
+fora, termina; \keys{Esc} cancela. Dê um toque duplo num texto com \btn{Select}{Select} para editá-lo. O tamanho do texto é definido
+pelas alças da moldura ou por \ui{W} e \ui{H} no painel \ui{Info}; textos novos ficam com o tamanho do último
+texto selecionado.
+
+\subsection{Fontes}\label{sec:fonts}\index{fonte|textbf}
+O painel \ui{Info} de um texto tem onze famílias de fontes, cada uma escrita com as próprias letras, e \ui{Bold} e
+\ui{Italic} (também \keys{Ctrl+B} e \keys{Ctrl+I} durante a digitação); veja a Figura~\ref{fig:textpanel}.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}l l Y@{}}
+\toprule
+\textbf{Fonte} & \textbf{Tipo} & \textbf{Observações} \\
+\midrule
+Helvetica\index{Helvetica}, Times\index{Times}, Courier\index{Courier} & sem serifa, serifada, mono & As fontes padrão do PDF; nada é embutido. \\
+Palatino\index{Palatino}, Bookman\index{Bookman} & serifada & TeX Gyre Pagella e Bonum, incluídas. \\
+New Century Schoolbook\index{New Century Schoolbook} & serifada & TeX Gyre Schola, incluída. \\
+Avant Garde\index{Avant Garde} & sem serifa & TeX Gyre Adventor, incluída. \\
+Zapf Chancery\index{Zapf Chancery} & cursiva & Um estilo só (sem negrito nem itálico). \\
+Latin Modern\index{Latin Modern} & serifada & A fonte padrão do \LaTeX. \\
+Symbol\index{Symbol (fonte)} & símbolos & Cada letra é um símbolo: \texttt{a} é $\alpha$, \texttt{b} é $\beta$\ldots \\
+Zapf Dingbats\index{Zapf Dingbats} & símbolos & Cada letra é um ornamento: \texttt{4} é \ding{52}\ldots \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+As fontes incluídas vêm com o zibzo, então a tela, o PNG, o SVG, o PDF e o EPS mostram exatamente as mesmas
+letras, e as fontes são embutidas no PDF e no EPS (só os caracteres usados). A Figura~\ref{fig:fonts} mostra todas elas.
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[b]{0.34\linewidth}\centering\framed{width=\linewidth}{info-text}\caption{Fonte e estilo.}\label{fig:textpanel}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.62\linewidth}\centering\framed{width=\linewidth}{fonts}\caption{As onze famílias e dois textos estilizados.}\label{fig:fonts}\end{subfigure}
+\caption{Texto no zibzo.}
+\end{figure}
+
+\subsection{Texto estilizado}\label{sec:textstyle}\index{texto!estilizado}\index{contorno das letras}
+Um texto aceita o painel \ui{Styles} como uma forma. Um texto simples é pintado na cor do traço. Dê a ele um preenchimento, um
+degradê ou um padrão, e as letras são pintadas com isso; o controle \ui{Thickness} passa então a desenhar um \emph{contorno}
+em volta das letras, na cor e no tipo de linha do traço. O contorno cresce junto com o texto quando ele é redimensionado. As duas
+palavras grandes embaixo na Figura~\ref{fig:fonts} são um degradê linear com contorno e um padrão de hachura.
+
+\subsection{Converter texto em formas}\index{converter em formas}
+\ui{Convert to shapes} no painel \ui{Info} transforma um texto em curvas, com o mesmo preenchimento, degradê, padrão e
+contorno: \ui{One shape} dá uma única forma, \ui{Each letter} uma forma por letra, agrupadas. O resultado pode ser
+editado ponto a ponto, mas não mais como texto.
+
+\section{Fórmulas em \LaTeX}\label{sec:formulas}\index{formula@fórmula|textbf}\index{LaTeX@\LaTeX!fórmulas}\index{MathJax}
+\btn{Formula}{Formula} (\keys{M}): toque na tela e digite matemática em \LaTeX, sem cifrões. A fórmula aparece
+abaixo da caixa enquanto você digita, e os erros aparecem em vermelho (Figura~\ref{fig:formula}). \keys{Ctrl+Enter}, ou um toque fora,
+confirma; \keys{Esc} cancela. Dê um toque duplo numa fórmula para editar o código.
+
+\begin{figure}[!htbp]\centering\framed{width=0.62\linewidth}{formula-edit}
+\caption{Digitando uma fórmula: o código em cima, o resultado composto embaixo.}\label{fig:formula}\end{figure}
+
+As fórmulas são compostas pelo MathJax~3, que vem com o zibzo e funciona offline. Tudo do \verb|amsmath| e do
+\verb|amssymb| está disponível, e pacotes extras (\verb|\cancel|, \verb|\color|, \verb|mhchem| (\verb|\ce{H2O}|),
+\verb|physics|, \verb|braket| e outros) carregam sozinhos na primeira vez em que são usados.
+
+Uma fórmula é guardada duas vezes: como código \LaTeX, para ser editada e exportada para TikZ e PSfrag, e como o desenho
+composto, para que quem só olha o desenho não precise do MathJax. A cor dela é a cor do traço e o tamanho é
+definido pelas alças. Como o texto, uma fórmula aceita preenchimento, degradê, padrão e contorno, e pode ser convertida em formas
+(\ui{One shape} ou \ui{Each symbol}).
+
+\begin{note}[Quando a fórmula vai para o \LaTeX]
+Nas exportações TikZ, \LaTeX\ e PSfrag, a fórmula é composta de novo pelo seu \LaTeX, com as fontes do seu
+documento. A largura pode ficar um pouco diferente da tela, e uma macro de uma extensão do MathJax precisa do pacote
+correspondente no seu preâmbulo (por exemplo \verb|\usepackage{mhchem}|).
+\end{note}
+
+% ================================================================ 8
+\chapter{Combinar formas}\label{ch:boolean}\index{operações booleanas|textbf}
+
+\section{Unir, intersectar, subtrair}
+Selecione duas ou mais formas fechadas (retângulos, inclusive arredondados, elipses, polígonos, estrelas, curvas fechadas e setas
+grossas, giradas ou não) e toque num dos três botões:
+\begin{description}
+  \item[\btn{Unite}{Unite}] (\keys{Shift+U}) junta todas numa forma só\index{unir};
+  \item[\btn{Intersect}{Intersect}] (\keys{Shift+I}) mantém só a parte em que todas se sobrepõem\index{intersectar};
+  \item[\btn{Subtract}{Subtract}] (\keys{Shift+S}) recorta as formas da frente da forma de trás\index{subtrair}.
+\end{description}
+O resultado é uma curva fechada, que pode ter furos e pedaços separados, com o traço e o preenchimento da forma de
+trás, no lugar de empilhamento da forma da frente (Figura~\ref{fig:bool}). Cada operação é um passo de desfazer. Textos,
+fórmulas, traços livres e curvas abertas não são combinados (converta primeiro o texto em formas).
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[b]{0.48\linewidth}\centering\framed{width=\linewidth}{bool-before}\caption{Um retângulo arredondado e dois círculos.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.48\linewidth}\centering\framed{width=\linewidth}{bool-result}\caption{O círculo grande unido, o pequeno subtraído.}\end{subfigure}
+\caption{Combinando formas. O resultado mantém o padrão pontilhado da forma de trás.}\label{fig:bool}
+\end{figure}
+
+\section{Um resultado vivo}\index{forma combinada}
+\textbf{As formas usadas ficam guardadas dentro do resultado}, escondidas. Mover, girar, redimensionar, espelhar, copiar ou apagar o
+resultado as leva junto, e elas podem ser alteradas a qualquer momento: o resultado é refeito na hora, para todos.
+Com uma forma combinada selecionada, o painel \ui{Info} mostra:
+\begin{description}
+  \item[Edit shapes] abre as formas que a compõem (ou dê um toque duplo no resultado);
+  \item[Separate] devolve as formas como objetos comuns;
+  \item[Make plain curve] mantém só o resultado, como uma curva comum.
+\end{description}
+
+\section{Editar as formas: a árvore de construção}\label{sec:shapestab}\index{Shapes (painel)}\index{arvore de construcao@árvore de construção}
+\ui{Edit shapes} abre a forma combinada em outra aba (Figura~\ref{fig:booltab}). As formas aparecem como contornos
+azuis sobre o resultado esmaecido, e podem ser movidas, redimensionadas, giradas ou editadas ponto a ponto como qualquer objeto; formas
+novas desenhadas ali vão para o topo do nível aberto.
+
+O painel \ui{Shapes} lista as formas da frente para trás. Cada linha tem um olho (deixa aquela forma fora do resultado por
+enquanto) e uma alça pontilhada; as setas para cima e para baixo mudam a ordem, a lixeira remove uma, e \ui{Highlight selected shape} esmaece
+as outras. Entre cada forma e as que estão abaixo dela, um símbolo azul mostra a operação: $\cup$ unir, $-$ subtrair,
+$\cap$ intersectar, $\oplus$ excluir. Cada forma age sobre o resultado de tudo o que está abaixo dela, então com as formas $A$, $B$, $C$ o
+resultado é $A \mathbin{op} (B \mathbin{op} C)$, e o painel desenha isso como uma árvore binária. Toque num símbolo para escolher outra operação.
+
+Formas combinadas podem ser combinadas de novo. O triângulo numa linha a abre para mostrar as formas de dentro, e tocar numa linha em
+qualquer profundidade abre aquele nível para edição (a linha ganha uma borda laranja; \ui{Result} volta para o topo).
+\textbf{Arraste uma forma pela alça pontilhada até outra} para juntá-las num novo ramo. O painel \ui{Result} mostra o
+resultado inteiro em miniatura; os dois painéis mudam de tamanho pelas bordas e pelo canto.
+
+\shot{bool-tab}{Editando uma forma combinada na própria aba: o painel \ui{Shapes} com a árvore (um círculo subtraído de uma
+forma combinada) e o painel \ui{Result}.}{fig:booltab}
+
+% ================================================================ 9
+\chapter{Níveis}\label{ch:levels}\index{nivel@nível|textbf}\index{camada|see{nível}}
+
+Todo objeto está num \emph{nível}. \textbf{O nível 1 é o da frente; quanto maior o número, mais para trás}, e o desenho é
+pintado de trás para a frente. Dentro de um nível, a ordem é a definida por \ui{To front} e \ui{To back}.
+
+O painel \ui{Levels} (Figura~\ref{fig:levels}) lista os níveis. O nível ativo, em azul, é onde os objetos novos entram; ele
+acompanha o que você seleciona.
+\begin{itemize}
+  \item o \textbf{olho} esconde um nível (um nível escondido também fica fora das exportações); o \textbf{cadeado} o trava\index{travar!um nível};
+  \item \textbf{+} cria um novo nível atrás de todos;
+  \item as setas para \textbf{cima} e para \textbf{baixo} levam a seleção um nível para a frente ou para trás (\keys{Page Up}, \keys{Page Down});
+        depois do último nível, um novo é criado. Sem nada selecionado, elas movem o nível ativo inteiro;
+  \item a seta com uma barra leva a seleção para o nível ativo; a lixeira apaga o nível.
+\end{itemize}
+
+\section{Destacar um nível}\index{nivel@nível!destacar}
+\ui{Highlight this level} mantém o nível ativo normal e esmaece os outros, que deixam de responder a toques, à borracha
+e à seleção. O controle define quanto eles esmaecem, de 0\% (totalmente visíveis, só travados) a 100\% (invisíveis). Tocar em outro
+nível muda o destaque. Isso só muda a sua própria tela.
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[b]{0.3\linewidth}\centering\framed{width=\linewidth}{levels-panel}\caption{O painel \ui{Levels}.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.66\linewidth}\centering\framed{width=\linewidth}{levels-highlight}\caption{Nível 2 destacado; níveis 1 e 3 esmaecidos.}\end{subfigure}
+\caption{Níveis: as linhas de campo estão no nível 2, os rótulos no nível 1 e a placa no nível 3.}\label{fig:levels}
+\end{figure}
+
+% ================================================================ 10
+\chapter{Arquivos, biblioteca e nuvem}\label{ch:files}
+
+\section{O salvamento é automático}\index{salvar}
+Não existe um comando \emph{Salvar} para o desenho: cada mudança é guardada no momento em que você a faz. No aplicativo, o desenho
+fica no armazenamento do navegador neste dispositivo; com o servidor, na pasta \file{data} do servidor. O que este
+capítulo acrescenta são formas de guardar \emph{cópias} em outros lugares e de levar desenhos de um lado para o outro.
+
+\section{O arquivo zibzo}\label{sec:zibzofile}\index{zibzo file@arquivo \file{.zibzo}|textbf}
+Um arquivo \file{.zibzo} é o próprio desenho, completo e editável: todos os objetos, níveis, grupos e fórmulas. É o
+formato para guardar uma cópia ou mandar um desenho para outra pessoa que usa o zibzo. Gere um com \btn{Export}{Export} $\to$
+\ui{zibzo file}.
+
+Para abrir um, use \btn{Import}{Import} ou arraste o arquivo para a tela. Abrir \emph{acrescenta} o desenho do arquivo ao
+desenho atual, então num desenho vazio você obtém exatamente o desenho do arquivo. Tudo recebe identificadores novos (abrir
+duas vezes dá duas cópias), grupos continuam grupos, e o nível $N$ do arquivo vai para o nível $N$ aqui. Arquivos \file{.mexendo}
+antigos abrem do mesmo jeito.
+
+\section{A biblioteca de desenhos}\label{sec:library}\index{biblioteca|textbf}\index{desenhos neste dispositivo}
+No aplicativo, \btn{Library}{Library} abre os desenhos guardados neste dispositivo, cada um com uma prévia (Figura~\ref{fig:library}):
+\begin{itemize}
+  \item digite um nome e toque em \ui{New drawing};
+  \item \ui{Open} (nesta aba) ou \ui{New tab}; \ui{Rename}; \ui{Duplicate}; \ui{Download} (um arquivo \file{.zibzo});
+  \item \ui{Delete} move o desenho para uma lixeira que é mantida por 30 dias;
+  \item \ui{Open files as new drawings} importa arquivos \file{.zibzo}, cada um como um desenho próprio;
+  \item \ui{Back up all} baixa um \file{.zip} com todos os desenhos como arquivos \file{.zibzo}.
+\end{itemize}
+Cada desenho tem um endereço, \verb|?room=<nome>|, que pode ser salvo nos favoritos.
+
+\shot[0.8\linewidth]{library-crop}{A biblioteca: os desenhos neste dispositivo.}{fig:library}
+
+\section{Guarde cópias em outro lugar}\label{sec:storage}\index{armazenamento}\index{cópia de segurança}
+\begin{note}[Navegadores podem apagar dados de sites]
+Um navegador pode apagar os dados de um site quando falta espaço, e o Safari apaga os dados de sites que não foram
+instalados depois de sete dias sem visita. O zibzo pede ao navegador que guarde os desenhos e diz na biblioteca
+se ele concordou. \textbf{Instalar o aplicativo, salvar na nuvem ou usar \ui{Back up all} deixa você seguro.}
+\end{note}
+
+\section{Salvar no GitHub}\label{sec:github}\index{GitHub|textbf}\index{nuvem}
+\btn{Cloud}{Cloud} guarda as suas figuras num repositório seu no GitHub, direto do navegador. Cada salvamento é um commit,
+então cada figura tem o seu histórico.
+
+\paragraph{Configure uma vez.}
+\begin{enumerate}
+  \item Crie um repositório para as figuras (ele pode ser privado e vazio).
+  \item No GitHub: \ui{Settings} $\to$ \ui{Developer settings} $\to$ \ui{Personal access tokens} $\to$
+        \ui{Fine-grained tokens}. Crie um token \emph{só para aquele repositório}, com a permissão
+        \ui{Contents: Read and write}, e uma data de validade.
+  \item Toque em \btn{Cloud}{Cloud}, escolha \ui{GitHub} e preencha o repositório (\verb|usuario/nome|), a pasta
+        (padrão \verb|figures|), o branch (vazio = o padrão) e o token (Figura~\ref{fig:cloud}).
+        \ui{Test} confere os dados; \ui{Save settings} os guarda.
+\end{enumerate}
+
+\begin{figure}[!htbp]\centering\framed{width=0.62\linewidth}{menu-cloud}
+\caption{As configurações da nuvem, para o GitHub. A opção \ui{Dropbox} no alto muda para o Dropbox.}\label{fig:cloud}\end{figure}
+
+\paragraph{O menu da nuvem.}
+Depois de configurado, \btn{Cloud}{Cloud} abre um menu:
+\begin{description}
+  \item[Save to GitHub now] grava \verb|<pasta>/<desenho>.zibzo| (um objeto por linha, para que os diffs do git sejam legíveis)
+        e, se a opção estiver ligada, uma cópia em SVG ao lado. Nada é enviado se o desenho não mudou.
+  \item[Auto-save every 5 min]\index{salvamento automático} faz o mesmo sozinho, só quando o desenho mudou. O botão fica azul enquanto isso está ligado.
+        Com várias abas abertas, só uma delas salva.
+  \item[Versions of this figure]\index{versões} lista os dez últimos commits; tocar num deles abre aquela versão em outra aba,
+        sem mexer no desenho atual.
+  \item[Open a figure from GitHub] lista as figuras da pasta e abre uma.
+\end{description}
+
+\paragraph{O ponto de estado.} Um pontinho no botão da nuvem mostra a situação da figura: \textcolor{green!55!black}{\textbf{verde}},
+salva; \textcolor{red!75!black}{\textbf{vermelho}}, mudanças ainda não salvas; \textcolor{orange}{\textbf{laranja}}, salvando agora; cinza, ainda não verificada.
+
+\begin{note}[Sobre o token]
+O token fica guardado só neste navegador e é enviado só ao GitHub, nunca a um servidor do zibzo, nunca para dentro de um arquivo exportado.
+Qualquer pessoa que possa usar este perfil do navegador pode usá-lo: por isso, um token limitado a um repositório e com data de validade.
+\ui{Disconnect} o remove. Se a figura no GitHub foi alterada em outro lugar depois que este navegador a salvou, \ui{Save now} pergunta antes de
+substituí-la, e o salvamento automático não a substitui.
+\end{note}
+
+\section{Salvar no Dropbox}\label{sec:dropbox}\index{Dropbox|textbf}
+O mesmo botão pode salvar no Dropbox: escolha \ui{Dropbox} no alto das configurações. O menu, o salvamento automático e
+o ponto de estado funcionam do mesmo jeito.
+
+\paragraph{Configure uma vez.}
+\begin{enumerate}
+  \item Em \url{https://www.dropbox.com/developers/apps}, \ui{Create app}: \ui{Scoped access}, \ui{App folder}, qualquer nome.
+        Em \ui{Permissions}, marque \verb|files.content.write| e \verb|files.content.read|. Em \ui{Settings}, acrescente o endereço
+        do zibzo como \emph{redirect URI} (para o aplicativo: \url{https://smaniad.github.io/zibzo/}) e copie a \ui{App key}.
+  \item No zibzo: \btn{Cloud}{Cloud} $\to$ \ui{Dropbox}, cole a App key e escolha uma pasta, se quiser.
+  \item \ui{Connect to Dropbox} leva você ao Dropbox e de volta. Onde isso não é possível (um endereço \verb|http| simples), use
+        \ui{Connect with a code}.
+\end{enumerate}
+As figuras vão para \file{Apps/<nome do app>/<pasta>} no Dropbox de quem se conectar. Não há token para colar nem
+token que expire; \ui{Disconnect} cancela a conexão. \ui{Versions of this figure} lista as revisões do arquivo, que o
+Dropbox guarda por 30 dias ou mais, dependendo do plano.
+
+% ================================================================ 11
+\chapter{Trabalhar em conjunto}\label{ch:collab}\index{colaboração|textbf}
+
+\section{Várias abas do mesmo desenho}\index{abas do navegador}
+No aplicativo, duas abas ou janelas que mostram o mesmo desenho o editam juntas: o que você faz numa aparece na hora na
+outra. Uma aba é a \emph{líder} e guarda o desenho; se ela fechar, outra assume. Isso precisa de um endereço
+\verb|https| ou \verb|localhost|; nos outros casos cada aba trabalha sozinha, e o zibzo avisa.
+
+\section{Desenhar com outras pessoas}\label{sec:server}\index{servidor}\index{sala}
+Para desenhar com outras pessoas, rode o servidor colaborativo num computador (ele só precisa do Node.js 18 ou mais novo, sem
+instalar pacotes):
+\begin{lstlisting}[language=shell]
+cd colab
+node --watch server.mjs          # ou: PORT=8080 node --watch server.mjs
+\end{lstlisting}
+Ele mostra dois endereços: para este computador, \verb|http://localhost:3000|, e para tablets e outros computadores na mesma rede,
+\verb|http://192.168.x.x:3000|. Cada desenho é uma \emph{sala}: todos que abrem \verb|?room=turma-1| editam o mesmo desenho.
+
+\begin{figure}[!htbp]\centering
+\framed{width=0.62\linewidth}{collab-crop}\\[6pt]
+\framed{width=0.4\linewidth}{collab-chip}
+\caption{Em cima: o cursor de outra pessoa, Bruno, e o retângulo que ele está desenhando, visto enquanto é desenhado. Embaixo: a etiqueta da sala com duas
+pessoas online. Toque no nome da sala para copiar o link; toque no seu próprio ponto para mudar o seu nome.}\label{fig:collab}
+\end{figure}
+
+\section{Como funciona}
+Cada mudança é uma pequena operação (criar, mudar uma propriedade, apagar), aplicada na sua tela na hora e enviada ao
+servidor, que a repassa aos outros (Figura~\ref{fig:collab}).
+\begin{itemize}
+  \item \textbf{A última gravação vence, por propriedade}: uma pessoa pode mover um objeto enquanto outra muda a cor dele, e as duas mudanças ficam.
+  \item Se a conexão cair, você continua desenhando; quando ela voltar, o que estava pendente é enviado.
+  \item Os cursores e os rascunhos do que cada pessoa está desenhando aparecem, mas não são salvos.
+  \item \textbf{Desfazer é por pessoa}: desfaz as suas ações, não as dos outros.
+\end{itemize}
+
+\begin{note}[Um servidor para redes de confiança]
+O servidor aceita qualquer pessoa da rede local, sem senha. Use-o em casa, num laboratório ou numa sala de aula, não na internet aberta.
+\end{note}
+
+% ================================================================ 12
+\chapter{Exportar}\label{ch:export}\index{exportar|textbf}
+
+\btn{Export}{Export} abre a lista de formatos (Figura~\ref{fig:exportmenu}). Todos os formatos têm a mesma caixa, o desenho
+mais uma margem de 20\,px, então todos se sobrepõem exatamente. Níveis escondidos ficam de fora.
+
+\begin{figure}[!htbp]\centering
+\begin{minipage}[c]{0.34\linewidth}\centering\framed{width=\linewidth}{menu-export-crop}\end{minipage}\hfill
+\begin{minipage}[c]{0.62\linewidth}\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Formato} & \textbf{Para que serve} \\
+\midrule
+zibzo file & Guardar ou enviar o desenho editável. \\
+SVG & A web, Inkscape, Illustrator. \\
+PDF & pdf\LaTeX, Word, apresentações, impressão. \\
+EPS & \LaTeX\ com \verb|dvips|, revistas que pedem EPS. \\
+TikZ & \verb|\input| num documento \LaTeX. \\
+\LaTeX & Um documento independente que compila sozinho. \\
+\LaTeX\ + PSfrag & EPS com rótulos compostos pelo \LaTeX. \\
+PNG, JPG & Imagens; 3$\times$ para alta resolução. \\
+\bottomrule
+\end{tabularx}
+\end{minipage}
+\caption{O menu de exportação e para que serve cada formato.}\label{fig:exportmenu}
+\end{figure}
+
+\section{SVG}\index{SVG}
+O desenho como SVG simples. Cada nível vira um \verb|<g>|, que o Inkscape lê como camada, e cada grupo outro
+\verb|<g>|. Degradês e padrões são SVG nativo, as fontes incluídas são embutidas e as fórmulas são desenhadas como contornos.
+
+\section{PDF}\index{PDF}
+Um PDF vetorial escrito diretamente pelo zibzo. A página tem exatamente o tamanho do desenho (1\,px $=$ 0,75\,pt). Formas,
+setas, tracejados, degradês (sombreamentos do PDF), padrões (padrões de ladrilho de verdade), rotação, opacidade e fórmulas ficam como na
+tela. O texto é texto de verdade, selecionável e pesquisável, com as fontes incluídas embutidas.
+
+\section{EPS}\index{EPS}
+PostScript encapsulado com as mesmas formas e a mesma caixa delimitadora. Os degradês usam PostScript nível 3. O PostScript não tem
+transparência: um objeto com opacidade é desenhado na sua cor misturada à cor de fundo (branco, se nenhuma foi escolhida).
+
+\section{TikZ e \LaTeX\ independente}\label{sec:tikz}\index{TikZ|textbf}\index{LaTeX@\LaTeX!independente}
+\textbf{TikZ} (\file{.tikz}) é o desenho como um \verb|tikzpicture|. \textbf{\LaTeX} (\file{.tex}) é a mesma figura dentro de um
+documento \verb|standalone| completo, testado com pdf\LaTeX\ e Xe\LaTeX, que compila num PDF com exatamente o tamanho do
+desenho. Nos dois, \textbf{as fórmulas vão como código \LaTeX\ e o texto como texto}, então eles são compostos pelo \LaTeX\ com as fontes do
+seu documento. As coordenadas são os px do desenho (\verb|x=0.75bp, y=-0.75bp|).
+
+\begin{lstlisting}[language={[LaTeX]TeX},morekeywords={input,usepackage,includegraphics}]
+\documentclass{article}
+\usepackage{tikz}
+\usepackage{amsmath,amssymb}   % se a figura tiver formulas
+\begin{document}
+\begin{figure}
+  \centering
+  \resizebox{0.8\linewidth}{!}{\input{esfera.tikz}}
+  \caption{Campo de uma esfera carregada.}
+\end{figure}
+\end{document}
+\end{lstlisting}
+
+Formas, setas, tracejados, rotação e opacidade são exatos. Os padrões são desenhados linha a linha dentro da forma, então nada
+além do TikZ comum é necessário. Os degradês viram sombreamentos do TikZ ajustados à caixa da forma, e o texto estilizado é aproximado por
+uma cor. As fontes do desenho são mapeadas para os equivalentes no \LaTeX\ (Palatino para \verb|qpl|, Latin Modern para \verb|lmr|, \ldots).
+
+\section{\LaTeX\ + PSfrag}\label{sec:psfrag}\index{PSfrag|textbf}
+Um \file{.zip} com um \file{.eps} e um \file{.tex}. No EPS, cada linha de texto e cada fórmula é uma etiqueta curta
+(\verb|tx1|, \verb|eq2|, \ldots); o \file{.tex} é um documento \verb|standalone| com uma linha \verb|\psfrag| por etiqueta (cor,
+tamanho e o código \LaTeX) e o \verb|\includegraphics| do EPS. Edite as linhas \verb|\psfrag| para ajustar fonte, tamanho ou
+posição. O PSfrag precisa da cadeia clássica \verb|latex| $\to$ \verb|dvips| $\to$ \verb|ps2pdf|, não do pdf\LaTeX:
+\begin{lstlisting}[language=shell]
+latex figura.tex && dvips figura.dvi && ps2pdf figura.ps    # evite dvips -E
+\end{lstlisting}
+Textos com preenchimento, degradê, padrão ou contorno continuam desenhados no EPS, exatamente como na tela; só os simples viram etiquetas.
+
+\section{PNG e JPG}\index{PNG}\index{JPG}
+O desenho pintado pelo navegador com 1 ou 3 pixels por px, sobre o fundo do desenho. O último item,
+\ui{PNG 3$\times$, transparent background}, sempre dá um PNG transparente, para pôr a figura sobre outra coisa.
+Desenhos muito grandes são reduzidos automaticamente ao que o navegador consegue pintar.
+
+\section{Fundo nas exportações}\label{sec:exportbg}\index{cor de fundo!nas exportações}\index{fundo transparente}
+Quando uma cor de fundo foi escolhida (Seção~\ref{sec:background}), todos os formatos a recebem como um retângulo do tamanho da página atrás de tudo.
+Com \emph{transparente}, nada é pintado atrás do desenho: SVG, PDF, EPS, TikZ e PNG saem transparentes, e JPG
+branco. Um desenho em que nunca se escolheu fundo é exportado como antes: SVG, PDF, EPS e TikZ sem fundo, PNG e
+JPG sobre branco.
+
+\section{Limites a conhecer}
+\begin{itemize}
+  \item O texto em PDF e EPS aceita caracteres latinos (inclusive acentos) e grego pela fonte Symbol; o resto sai como
+        ``?''. As fórmulas não têm esse limite.
+  \item No TikZ, degradês e texto estilizado são aproximações (veja acima); em PDF, EPS, SVG e PNG eles são exatos.
+  \item Com o servidor, o desenho também fica em \verb|/api/room/<sala>.svg|, \verb|.pdf|, \verb|.eps|, \verb|.tikz|, \verb|.tex|
+        e \verb|.json|, prático para scripts e Makefiles.
+\end{itemize}
+
+% ================================================================ appendices
+\appendix
+
+\chapter{Referência dos botões}\label{app:buttons}
+Todos os botões do zibzo com o ícone, o nome curto (em inglês, como aparece na tela) e o que fazem, na ordem das paletas padrão.
+A mesma lista está na página de ajuda do programa (\keys{?}).
+\input{buttons-pt}
+
+\chapter{Atalhos de teclado e gestos}\label{app:keys}\index{atalhos de teclado|textbf}\index{gestos|textbf}
+
+\section*{Teclado}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{52mm} Y@{}}
+\toprule
+\textbf{Teclas} & \textbf{Ação} \\
+\midrule
+\keys{V} \keys{H} \keys{P} \keys{E} & Selecionar, deslocar, traço livre, borracha \\
+\keys{L} \keys{A} \keys{R} \keys{O} & Linha, seta, retângulo, elipse \\
+\keys{G} \keys{S} \keys{Y} \keys{B} & Polígono, estrela, polilinha, curva de Bézier \\
+\keys{T} \keys{M} & Texto, fórmula \LaTeX \\
+\keys{Ctrl+Z} / \keys{Ctrl+Shift+Z} & Desfazer / refazer (também \keys{Ctrl+Y}) \\
+\keys{Ctrl+C} / \keys{Ctrl+V} / \keys{Ctrl+D} & Copiar / colar / duplicar \\
+\keys{Ctrl+A} & Selecionar tudo nos níveis que você pode editar \\
+\keys{Ctrl+G} / \keys{Ctrl+Shift+G} & Agrupar / desagrupar \\
+\keys{Ctrl+Shift+L} & Travar a seleção (sem nada selecionado: destravar tudo) \\
+\keys{Delete}, \keys{Backspace} & Apagar a seleção \\
+Setas do teclado & Mover a seleção 1\,px (\keys{Shift}: 10\,px; com encaixe: um quadrado da grade) \\
+\keys{[} / \keys{]} & Mandar para trás / trazer para a frente \\
+\keys{Page Up} / \keys{Page Down} & Levar a seleção um nível para a frente / para trás \\
+\keys{Shift+H} / \keys{Shift+V} & Espelhar na horizontal / na vertical \\
+\keys{Shift+U} / \keys{Shift+I} / \keys{Shift+S} & Unir / intersectar / subtrair formas \\
+\keys{+} / \keys{-} / \keys{0} & Aproximar / afastar / ajustar o desenho à tela \\
+\keys{Ctrl} + roda do mouse & Zoom \\
+\keys{Space} + arrastar & Deslocar a tela \\
+\keys{Esc} & Desfazer a seleção, cancelar \\
+\keys{Enter} & Terminar uma curva ou polilinha \\
+\keys{Ctrl+Enter} & Terminar um texto ou uma fórmula \\
+\keys{Ctrl+B} / \keys{Ctrl+I} & Negrito / itálico ao digitar um texto \\
+\keys{Tab} & Próximo campo numérico no painel \ui{Info} \\
+\keys{?} & Ajuda \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section*{Mouse, caneta e toque}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{52mm} Y@{}}
+\toprule
+\textbf{Gesto} & \textbf{Ação} \\
+\midrule
+Dois dedos & Pinçar para dar zoom e arrastar para deslocar \\
+Caneta e dedo & Com caneta, o dedo só desloca; \btn{Finger}{Finger} muda isso \\
+Toque duplo & Num texto ou fórmula: editar. Numa curva, polilinha ou traço livre: editar os pontos \\
+Arrastar um botão de forma & Soltar aquela forma (ou um exemplo) onde você largar \\
+Segurar um botão & Levantá-lo e arrastá-lo para outra paleta, ou para um lugar vazio para criar uma paleta nova \\
+Segurar o topo de uma paleta & Criar ou apagar paletas, dar nome à aba, restaurar as paletas padrão \\
+Empurrar uma paleta até a borda & Arrastar uma paleta ou painel contra a borda da tela e esperar: ela vira uma aba \\
+Tocar numa aba & Abrir ou fechar a paleta, como uma gaveta \\
+Segurar uma aba & Transformá-la de novo numa paleta flutuante e arrastá-la para onde quiser \\
+\keys{Shift} ao arrastar & Manter proporções, mover num eixo só, girar em passos de 15° \\
+Cadeado na moldura & Travar as proporções da seleção \\
+Alça redonda de uma linha & Curvá-la \\
+Pontos do degradê & Mover o início, o fim ou o centro de um degradê \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\chapter{Para administradores}\label{app:admin}
+
+\section{Rodar a sua própria cópia}\index{publicar}\index{GitHub Pages}
+O aplicativo é um conjunto de arquivos estáticos, a pasta \file{colab/public}. Qualquer servidor web estático em \verb|https| ou \verb|localhost|
+pode servi-lo; para um teste local rápido, \verb|python3 -m http.server| dentro dessa pasta basta. O repositório tem um
+workflow do GitHub Actions que publica \file{colab/public} no GitHub Pages a cada push que mexe nela; antes de
+publicar, ele roda \verb|node colab/tools/build-sw.mjs|, que escreve a lista de arquivos e a versão da cópia offline.
+
+\section{Escolher o modo}\index{modo!forçar}
+O parâmetro de endereço \verb|?mode=local| força o modo aplicativo no endereço do servidor, e \verb|?mode=server| o outro.
+
+\section{Arquivos do programa}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily}l Y@{}}
+\toprule
+\textrm{\textbf{Arquivo}} & \textbf{Função} \\
+\midrule
+server.mjs & o servidor colaborativo: arquivos, WebSocket, salas, salvamento, exportações \verb|/api/room| \\
+public/index.html & a página \\
+public/app.js & o editor: ferramentas, seleção, desfazer, rede, caneta e toque, biblioteca \\
+public/shared.js & modelo do desenho, validação, operações, objeto para SVG \\
+public/export.js & PDF, EPS, TikZ, \LaTeX\ e PSfrag \\
+public/ui.js & paletas, painéis, botões e ícones \\
+public/localhub.js & sincronização entre abas sem servidor \\
+public/library.js & os desenhos neste dispositivo (IndexedDB) \\
+public/github.js, dropbox.js & salvar na nuvem \\
+public/tex.js, boolean.js, fit.js & fórmulas (MathJax), combinação de formas (Paper.js), ajuste de curvas \\
+public/sw.js & a cópia offline (service worker) \\
+public/fonts/, vendor/ & fontes incluídas, MathJax 3, Paper.js, opentype.js \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Licença}\index{licença}
+\begin{center}\includegraphics[height=1.2cm]{img/zibzo-logo-black}\\[4pt]
+\textsf{\copyright\ 2026 Daniel Smania \quad$\cdot$\quad Licença MIT}\end{center}
+O zibzo é software livre sob a Licença MIT: você pode usá-lo, copiá-lo, modificá-lo e redistribuí-lo, inclusive
+comercialmente, desde que o aviso de copyright e o texto da licença (arquivo \file{LICENSE} na raiz
+do repositório) o acompanhem. Ele vem sem nenhuma garantia. Os desenhos que você faz com o zibzo são seus.
+
+\section{Licenças dos componentes incluídos}
+MathJax 3 (Apache 2.0), Paper.js (MIT), opentype.js (MIT), as fontes TeX Gyre e Latin Modern (GUST Font License)
+e as fontes base da URW (AGPL com exceção para fontes). Os arquivos de licença estão em \file{colab/public/vendor} e \file{colab/public/fonts}; a lista está em
+\file{THIRD-PARTY-NOTICES.md} na raiz do repositório.
+
+\backmatter
+\printindex
+
+\end{document}

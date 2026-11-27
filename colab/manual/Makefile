@@ -1,17 +1,22 @@
 # zibzo user manual
-#   make          compile zibzo-manual.pdf and copy it to ../public (served by the app, also offline)
+#   make          compile zibzo-manual.pdf (English) and zibzo-manual-pt.pdf (Portuguese)
+#                 and copy them to ../public (served by the app, also offline)
 #   make clean    remove the auxiliary files
-NAME = zibzo-manual
+NAMES = zibzo-manual zibzo-manual-pt
+DEPS = zibzo.ist $(wildcard img/*) $(wildcard icons/*)
 
-all: $(NAME).pdf
-	cp $(NAME).pdf ../public/$(NAME).pdf
+all: $(NAMES:%=%.pdf)
+	for n in $(NAMES); do cp $$n.pdf ../public/$$n.pdf; done
 
-$(NAME).pdf: $(NAME).tex buttons.tex zibzo.ist $(wildcard img/*) $(wildcard icons/*)
-	pdflatex -interaction=nonstopmode $(NAME)
-	pdflatex -interaction=nonstopmode $(NAME)
-	pdflatex -interaction=nonstopmode $(NAME)
+zibzo-manual.pdf: zibzo-manual.tex buttons.tex $(DEPS)
+zibzo-manual-pt.pdf: zibzo-manual-pt.tex buttons-pt.tex $(DEPS)
+
+%.pdf: %.tex
+	pdflatex -interaction=nonstopmode $*
+	pdflatex -interaction=nonstopmode $*
+	pdflatex -interaction=nonstopmode $*
 
 clean:
-	rm -f $(NAME).aux $(NAME).log $(NAME).out $(NAME).toc $(NAME).idx $(NAME).ind $(NAME).ilg $(NAME).lof
+	for n in $(NAMES); do rm -f $$n.aux $$n.log $$n.out $$n.toc $$n.idx $$n.ind $$n.ilg $$n.lof; done
 
 .PHONY: all clean

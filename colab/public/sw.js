@@ -126,6 +126,7 @@ const FILES = [
   'vendor/mathjax/tex-svg.js',
   'vendor/opentype/opentype.min.js',
   'vendor/paper/paper-core.min.js',
+  'zibzo-manual-pt.pdf',
   'zibzo-manual.pdf',
 ];
 const CACHE = 'zibzo-' + VERSION;
