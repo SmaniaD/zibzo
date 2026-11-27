@@ -42,6 +42,7 @@ const run = (name) => !only || only.split(',').includes(name);
     await p.keyboard.press('Escape');
     await p.keyboard.type('?');
     await p.waitForTimeout(600);
+    await p.evaluate(() => document.activeElement && document.activeElement.blur());
     await shot(p, 'help');
     await p.keyboard.press('Escape');
     await ctx.close();

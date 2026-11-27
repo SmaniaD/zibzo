@@ -5072,7 +5072,17 @@ function buildInfoPanel(body, width) {
 // sempre reta, então o ângulo digitado gira tudo esse tanto. Linha/seta: comprimento e ângulo.
 let geoFields = new Map(); // chave -> <text> com o valor (atualizado ao mover, ver renderOverlay)
 
+// nível da seleção (1 = o da frente); NaN se estiver em níveis diferentes
+function selLevel(objs) {
+  const s = new Set(objs.map((o) => levelOf(o.layer)));
+  return s.size === 1 ? [...s][0] : NaN;
+}
 function geoOf(objs) {
+  const g = geoBox(objs);
+  if (g) g.lvl = selLevel(objs);
+  return g;
+}
+function geoBox(objs) {
   if (!objs.length) return null;
   let bb = null;
   for (const o of objs) bb = unionBox(bb, aabb(o));
@@ -5086,7 +5096,7 @@ function geoOf(objs) {
 }
 
 const fmtNum = (v) => String(Math.round(v * 100) / 100 + 0); // + 0: sem "-0"
-const fmtGeo = (k, v) => (k === 'rot' ? fmtNum(v) + '°' : fmtNum(v));
+const fmtGeo = (k, v) => (k === 'lvl' ? (Number.isFinite(v) ? String(v) : '–') : k === 'rot' ? fmtNum(v) + '°' : fmtNum(v));
 
 // conta simples digitada no campo ("120+15", "1,5*40"); null se não for número
 function evalNum(text) {
@@ -5101,6 +5111,7 @@ function evalNum(text) {
 function setGeo(key, v) {
   const objs = selected(), G0 = geoOf(objs);
   if (!G0) return;
+  if (key === 'lvl') return setSelLevel(objs, v);
   const set = (ops) => { if (ops.length) exec(ops); };
   if (key === 'x' || key === 'y') {
     const dx = key === 'x' ? v - G0.x : 0, dy = key === 'y' ? v - G0.y : 0;
@@ -5154,6 +5165,20 @@ function setGeo(key, v) {
   const c = rotatePoint({ x: b0.x + w / 2, y: b0.y + h / 2 }, boxCenter(b0), rot);
   const b1 = { x: c.x - w / 2, y: c.y - h / 2, w, h };
   set(objs.map((o) => ({ k: 'set', id: o.id, p: mapPatch(o, b0, b1) })));
+}
+
+// leva a seleção para o nível n (1 = o da frente), por cima do que já está lá
+function setSelLevel(objs, n) {
+  const L = S.doc.layers;
+  if (!Number.isInteger(n) || n < 1 || n > L.length) return toast(L.length === 1 ? 'There is only level 1 (create levels in the Levels panel)' : `Type a level from 1 to ${L.length}`);
+  const target = L[L.length - n];
+  if (target.locked || !target.visible) return toast(`Level ${n} is hidden or locked`);
+  const ops = objs.filter((o) => o.layer !== target.id).sort((a, b) => a.z - b.z).map((o) => ({ k: 'set', id: o.id, p: { layer: target.id, z: nextZ() } }));
+  if (!ops.length) return;
+  exec(ops);
+  S.layer = target.id;
+  panels.layers?.refresh();
+  toast(`${objs.length === 1 ? 'Object' : objs.length + ' objects'} moved to level ${n}`);
 }
 
 function editGeo(key) {
@@ -5247,7 +5272,7 @@ function buildGeoSection(body, width, objs) {
   const field = (key, i, name, tip) => {
     const g = el('g', { transform: `translate(${pad + i * (col + 6)} ${y})` }, body);
     el('title', null, g).textContent = tip + ' — tap to type a number (or a sum like 120+15); Tab goes to the next field';
-    el('text', { x: 0, y: 17, 'font-size': 12, 'font-weight': 'bold', fill: 'var(--panel-text)', 'pointer-events': 'none' }, g).textContent = name;
+    el('text', { x: 0, y: 17, 'font-size': name.length > 1 ? 9 : 12, 'font-weight': 'bold', fill: 'var(--panel-text)', 'pointer-events': 'none' }, g).textContent = name;
     el('rect', { x: 13, y: 0, width: col - 13, height: 25, rx: 5, fill: 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, g);
     const t = el('text', { x: 18, y: 17, 'font-size': 12, fill: '#1b1b1b', 'pointer-events': 'none' }, g);
     t.textContent = fmtGeo(key, G0[key]);
@@ -5260,6 +5285,7 @@ function buildGeoSection(body, width, objs) {
   y += 31;
   if (G0.line) field('w', 0, 'L', 'Length of the line (px)');
   else { field('w', 0, 'W', 'Width (px)'); field('h', 1, 'H', 'Height (px)'); }
+  field('lvl', 2, 'Lv', `Level (1 = the front one, ${S.doc.layers.length} = the back one); type a number to move the selection there`);
   y += 25 + 8;
   if (units < 2) return y;
   // alinhar e distribuir (várias peças; um grupo conta como uma)

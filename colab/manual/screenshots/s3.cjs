@@ -28,6 +28,8 @@ const hideChip = (p) => p.evaluate(() => { const t = [...document.querySelectorA
   if (run('copystyle')) {
     const { ctx, p } = await open({ browser });
     const ids = await demo(p, { noTex: true });
+    await p.keyboard.press('Escape');
+    await shot(p, 'copystyle-base');
     await btn(p, 'Copy style: tap this');
     const [x, y] = await scr(p, 0, -90);
     await p.mouse.click(x, y);
@@ -37,7 +39,7 @@ const hideChip = (p) => p.evaluate(() => { const t = [...document.querySelectorA
     await p.mouse.click(x2, y2);
     await p.waitForTimeout(400);
     await p.keyboard.press('Escape');
-    await shot(p, 'copystyle', { x: 0, y: 0, width: 1440, height: 130 });
+    await shot(p, 'copystyle');
     await ctx.close();
   }
   if (run('collab')) {

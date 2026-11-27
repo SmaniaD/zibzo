@@ -318,6 +318,11 @@ Everything you do is saved as you go: there is no \emph{Save} button for the dra
 The \btn{Help}{Help} button, or the \keys{?} key, opens a page with every button (icon, name and what
 it does), every keyboard shortcut and every touch and pen gesture (Figure~\ref{fig:help}). The link
 \ui{User manual (PDF)} at its top opens this document.
+The top of the help also shows the zibzo logo, the copyright notice and a link to the MIT License
+(Figure~\ref{fig:helphead}).
+
+\begin{figure}[!htbp]\centering\framed{width=0.85\linewidth}{help-header}
+\caption{The top of the help page: logo, copyright, license and the link to this manual.}\label{fig:helphead}\end{figure}
 
 On a tablet there is no mouse pointer, so the tooltips that a computer shows when hovering over a button
 never appear. Tick \ui{Show the name under each button} at the top of the help, or \ui{Show button names} in the
@@ -386,7 +391,7 @@ A palette you are not using can be kept at the border of the screen as a \emph{t
 an edge of the screen (left, right, top or bottom) and keep the mouse button or the finger still there: a
 coloured bar grows along the edge, and after a moment the palette slides away and only a small tab stays on
 the edge. The tab shows the icon of the first button of the palette, or a name you give it with
-\ui{Name the tab} in the palette menu.
+\ui{Name the tab} (\ui{Rename the tab} once it has a name) in the palette menu.
 \begin{itemize}
   \item \textbf{Tap the tab} to open the palette like a drawer, next to the edge; tap the tab again (or the
         chevron cap of the palette) to close it.
@@ -594,6 +599,8 @@ With something selected, the \ui{Info} panel starts with number fields (Figure~\
   \item[$\angle$] the angle in degrees.
   \item[W, H] width and height of the object's own box, before rotation. For several objects or a group, the frame around them.
   \item[L] for a line or arrow, its length, instead of W and H.
+  \item[Lv] the level of the selection (1 is the front one; a dash when it is spread over several levels). Type
+  another number to move the selection to that level, on top of what is already there.
 \end{description}
 Tap a field and type a number or a small sum, like \verb|120+15| or \verb|1,5*40|. \keys{Enter} applies,
 \keys{Tab} goes to the next field, \keys{Esc} cancels. Each change is one undo step and is seen by everyone in
