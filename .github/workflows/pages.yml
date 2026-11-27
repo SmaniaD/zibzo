@@ -31,7 +31,7 @@ jobs:
       # lista de arquivos e versão do modo offline (o navegador percebe que há versão nova)
       - run: node colab/tools/build-sw.mjs
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: colab/public
       - id: deployment
