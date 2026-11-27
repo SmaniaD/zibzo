@@ -36,8 +36,8 @@ const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(
 // Com servidor (server.mjs): as salas e a colaboração passam pelo servidor, por WebSocket.
 // Sem servidor (GitHub Pages, app instalado, offline): os desenhos ficam neste navegador e as
 // abas se sincronizam entre si (localhub.js). Quem decide é public/mode.js, que o servidor
-// substitui; ?mode=local ou ?mode=server forçam um dos dois.
-const LOCAL = new URLSearchParams(location.search).get('mode') === 'local' || (new URLSearchParams(location.search).get('mode') !== 'server' && !window.ZIBZO_SERVER);
+// substitui; ?mode=local ou ?mode=server forçam um dos dois (e os endereços que o editor monta
+// para outras abas levam o ?mode junto: ver pageUrl). MODE e LOCAL são definidos logo abaixo.
 
 // ------------------------------------------------------------------- sala
 
@@ -51,9 +51,14 @@ if (params.has('state') && (params.has('code') || params.has('error'))) {
     dbxBack = { ...saved, code: params.get('code'), error: params.get('error_description') || params.get('error') || '' };
     for (const k of ['code', 'state', 'error', 'error_description']) params.delete(k);
     if (!params.has('room') && saved.room) params.set('room', saved.room);
+    if (!params.has('mode') && saved.mode) params.set('mode', saved.mode);
     history.replaceState(null, '', '?' + params);
   }
 }
+const MODE = ['local', 'server'].includes(params.get('mode')) ? params.get('mode') : '';
+const LOCAL = MODE === 'local' || (MODE !== 'server' && !window.ZIBZO_SERVER);
+// endereço de outra sala/aba deste editor, mantendo o modo forçado (?mode=…)
+const pageUrl = (q) => `${location.pathname}?${new URLSearchParams({ ...q, ...(MODE ? { mode: MODE } : {}) })}`;
 // ?room=name (links antigos usavam ?sala= e a sala padrão se chamava "principal")
 const legacyRoom = params.get('room') === null ? params.get('sala') : null;
 // nome de sala: minúsculas, sem acentos, só letras, números, - e _
@@ -868,7 +873,7 @@ function refreshOp(rid) {
 
 // abre a aba das formas de uma forma combinada
 function openShapeTab(id) {
-  const url = `${location.pathname}?${new URLSearchParams({ room, focus: id, shape: '1' })}`;
+  const url = pageUrl({ room, focus: id, shape: '1' });
   net.flush();
   if (!window.open(url, '_blank')) location.href = url;
 }
@@ -5806,7 +5811,7 @@ function buildChips() {
     chips.focusBg.setAttribute('fill', 'url(#gradOn)');
     chips.focusText = el('text', { x: 16, y: 21.5, 'font-size': 13, fill: 'var(--ink-on)', 'pointer-events': 'none' }, chips.focus);
     el('title', null, chips.focus).textContent = 'Tap to open the whole drawing in this tab';
-    ui(chips.focusBg, { tap() { net.flush(); location.href = `${location.pathname}?${new URLSearchParams({ room })}`; } });
+    ui(chips.focusBg, { tap() { net.flush(); location.href = pageUrl({ room }); } });
   }
   chips.toast = el('g', { class: 'nohit', opacity: 0 }, G.top);
   chips.toastBg = el('rect', { height: 34, rx: 17, fill: 'var(--popup)', stroke: 'var(--panel-edge)', 'stroke-width': 1 }, chips.toast);
@@ -5894,7 +5899,7 @@ function openIsolated() {
   if (objs.length > 1 && !(objs[0].group && objs.every((o) => o.group === objs[0].group))) {
     return toast('Select a single object or a single group (for several, group them first: Ctrl+G)');
   }
-  const url = `${location.pathname}?${new URLSearchParams({ room, focus: objs[0].id })}`;
+  const url = pageUrl({ room, focus: objs[0].id });
   net.flush();
   if (!window.open(url, '_blank')) location.href = url; // o navegador barrou a aba nova: abre nesta
 }
@@ -6253,7 +6258,7 @@ function ghOpen(name, sha, tag = sha ? sha.slice(0, 7) : '', ext = FILE_EXT) {
     // a sala nova pega o arquivo daqui ao abrir; se for a própria figura (não uma versão), continua a história dela
     store.set('pending.' + target, { text: f.text, path: sha || ext !== FILE_EXT ? null : ghPath(FILE_EXT, name), sha: f.sha });
     if (!store.get('pending.' + target, null)) throw new Error('The figure is too large to hand over to a new tab');
-    const url = `${location.pathname}?${new URLSearchParams({ room: target })}`;
+    const url = pageUrl({ room: target });
     if (tab) tab.location = url; else location.href = url;
   }).catch((e) => { if (tab) tab.close(); toast(e.message); });
 }
@@ -6436,7 +6441,7 @@ async function dbxDialogDo(what) {
     const tab = back ? null : window.open('', '_blank'); // aberta já no toque, senão o navegador barra
     let l;
     try { l = await dropboxLoginUrl({ ...dbx.cfg, appKey }, back); } catch (err) { if (tab) tab.close(); return ghSay(err.message, true); }
-    const login = { ...want, verifier: l.verifier, state: l.state, redirect: l.redirect, room };
+    const login = { ...want, verifier: l.verifier, state: l.state, redirect: l.redirect, room, mode: MODE };
     if (back) {
       store.set('dbxlogin', login);
       net.flush();
@@ -6502,7 +6507,7 @@ function exportMenu() {
 const libDialog = $('libDialog'), libForm = $('libForm'), libPick = $('libPick');
 const libSay = (text, bad = false) => { $('libStatus').textContent = text; $('libStatus').className = bad ? 'bad' : ''; };
 const libWhen = (t) => new Date(t).toLocaleString('en', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
-const libGo = (id) => { net.flush(); location.href = `${location.pathname}?${new URLSearchParams({ room: id })}`; };
+const libGo = (id) => { net.flush(); location.href = pageUrl({ room: id }); };
 const libThumbs = new Map(); // id -> { updated, url }
 
 function libThumb(r) {
@@ -6561,7 +6566,7 @@ function libCard(r, trash) {
     });
   } else {
     libButton(acts, 'Open', () => (r.id === room ? libDialog.close() : libGo(r.id)));
-    libButton(acts, 'New tab', () => window.open(`${location.pathname}?${new URLSearchParams({ room: r.id })}`, '_blank'), 'Open in another tab (the tabs stay in sync)');
+    libButton(acts, 'New tab', () => window.open(pageUrl({ room: r.id }), '_blank'), 'Open in another tab (the tabs stay in sync)');
     libButton(acts, 'Rename', () => {
       const t = prompt('New name of the drawing', r.title || r.id);
       if (t && t.trim()) updateDrawing(r.id, { title: t.trim().slice(0, 80) }).then(libRender);
@@ -6761,4 +6766,4 @@ updateChips();
 net.connect();
 
 // para depurar no console do navegador
-window.zibzo = { S, net, exec, undo, redo, select, toSVG: () => toSVG(S.doc), local: LOCAL, library: () => (LOCAL ? openLibrary() : null) };
+window.zibzo = { S, net, exec, undo, redo, select, toSVG: () => toSVG(S.doc), local: LOCAL, library: () => (LOCAL ? openLibrary() : null), openShapeTab };
