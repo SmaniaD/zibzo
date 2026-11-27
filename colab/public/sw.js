@@ -6,7 +6,7 @@
 // A lista abaixo é refeita por tools/build-sw.mjs (o workflow do GitHub Pages roda ele antes de
 // publicar); com a versão nova, o navegador instala este arquivo de novo e guarda tudo outra vez.
 
-const VERSION = '5e8d426c4876';
+const VERSION = 'bbbded8c0c1f';
 const FILES = [
   './',
   'app.js',
@@ -78,6 +78,8 @@ const FILES = [
   'icons/icon.svg',
   'icons/maskable-512.png',
   'icons/maskable.svg',
+  'icons/zibzo-logo-white.svg',
+  'icons/zibzo-logo.svg',
   'index.html',
   'library.js',
   'localhub.js',
@@ -124,6 +126,7 @@ const FILES = [
   'vendor/mathjax/tex-svg.js',
   'vendor/opentype/opentype.min.js',
   'vendor/paper/paper-core.min.js',
+  'zibzo-manual.pdf',
 ];
 const CACHE = 'zibzo-' + VERSION;
 const TIMEOUT = 4000;

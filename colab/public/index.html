@@ -137,6 +137,10 @@
   #helpDialog h3 { margin: 16px 0 6px; font-size: 14.5px; }
   #helpDialog .manual { margin: 4px 0 10px; font-size: 13px; color: #3e4c59; }
   #helpDialog .manual a { color: #0667C2; font-weight: bold; }
+  #helpDialog .hlogo { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin: 0 0 12px; padding-bottom: 10px; border-bottom: 1px solid #e4e7eb; color: #111; }
+  #helpDialog .hlogo img { display: block; height: 42px; width: auto; }
+  #helpDialog .hlogo .copy { margin: 0 0 3px; font-size: 12.5px; color: #52606d; }
+  #helpDialog .hlogo .copy a { color: inherit; }
   .hbtns { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 6px 16px; }
   .hbtn { display: flex; gap: 9px; align-items: flex-start; font-size: 12.5px; line-height: 1.35; color: #3e4c59; }
   .hbtn b { color: #1f2933; }
@@ -284,7 +288,11 @@
 
 <dialog id="helpDialog">
   <form method="dialog" autocomplete="off">
-    <h2>zibzo help</h2>
+    <div class="hlogo">
+      <img src="icons/zibzo-logo.svg" alt="zibzo" width="132" height="42">
+      <p class="copy">© 2026 Daniel Smania · <a href="https://opensource.org/license/mit" target="_blank" rel="noopener">MIT License</a></p>
+    </div>
+    <h2>Help</h2>
     <p class="manual"><a href="zibzo-manual.pdf" target="_blank" rel="noopener">User manual (PDF)</a> — every feature in detail, with pictures, a table of contents and an index. It works offline too.</p>
     <label class="check"><input type="checkbox" id="helpLabels"> Show the name under each button (useful on a tablet, where hovering shows nothing)</label>
     <h3>Buttons</h3>

@@ -1,4 +1,13 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/icons/zibzo-logo-white.svg">
+    <img src="public/icons/zibzo-logo.svg" alt="zibzo" width="240">
+  </picture>
+</p>
+
 # zibzo — vector drawing editor
+
+© 2026 Daniel Smania · [MIT License](../LICENSE) · bundled components: [third-party notices](../THIRD-PARTY-NOTICES.md)
 
 An SVG drawing editor. It runs in two ways, from the same files:
 
@@ -316,11 +325,19 @@ public/dropbox.js   saving figures to Dropbox (HTTP API and OAuth with PKCE, fro
 public/tex.js       LaTeX -> SVG tree, with MathJax
 public/boolean.js   unite / intersect / subtract shapes, with Paper.js
 public/zibzo-manual.pdf  the user manual (made from manual/zibzo-manual.tex with `make` in manual/)
-public/vendor/      MathJax 3.2.2 (Apache 2.0 license, LICENSE file included)
-                    and Paper.js 0.12.18 core (MIT license, vendor/paper/LICENSE.txt)
+public/vendor/      MathJax 3.2.2 (Apache 2.0 license, LICENSE file included),
+                    Paper.js 0.12.18 core (MIT license, vendor/paper/LICENSE.txt)
+                    and opentype.js (MIT license, vendor/opentype/LICENSE.txt)
+public/icons/       app icons and the zibzo logo (zibzo-logo.svg, -white.svg)
 ```
 
 The interface is in English; the comments in the code are still in Portuguese.
+
+## License
+
+zibzo is © 2026 Daniel Smania and released under the [MIT License](../LICENSE). The bundled
+MathJax, Paper.js, opentype.js and fonts keep their own licenses (Apache 2.0, MIT, GUST Font
+License, AGPL with font exception); see [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md).
 
 ## Not there yet (in the prototype, or the natural next step)
 

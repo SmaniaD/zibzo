@@ -153,7 +153,7 @@
 \begin{tikzpicture}[remember picture,overlay]
   \fill[zdark] (current page.north west) rectangle ([yshift=-13.2cm]current page.north east);
   \shade[left color=zorange,right color=zyellow] ([yshift=-13.2cm]current page.north west) rectangle ([yshift=-13.75cm]current page.north east);
-  \node[anchor=north west,text=white,font=\sffamily\bfseries\fontsize{78}{80}\selectfont] at ([xshift=2.6cm,yshift=-3.2cm]current page.north west) {zibzo};
+  \node[anchor=north west,inner sep=0pt] at ([xshift=2.7cm,yshift=-3.5cm]current page.north west) {\includegraphics[height=2.35cm]{img/zibzo-logo-white}};
   \node[anchor=north west,text=zyellow,font=\sffamily\LARGE] at ([xshift=2.7cm,yshift=-6.4cm]current page.north west) {User Manual};
   \node[anchor=north west,text=white!85!zdark,font=\sffamily\large,text width=14cm] at ([xshift=2.7cm,yshift=-7.8cm]current page.north west)
     {Vector drawings for science, with \LaTeX\ inside.\\[3pt]
@@ -161,7 +161,7 @@
   \node[anchor=north,inner sep=0pt,blur shadow={shadow blur steps=10,shadow xshift=2pt,shadow yshift=-3pt,shadow opacity=40}]
      at ([yshift=-15.3cm]current page.north) {\includegraphics[width=16.5cm]{img/overview}};
   \node[anchor=south west,text=zgrey,font=\sffamily\small] at ([xshift=2.6cm,yshift=1.8cm]current page.south west)
-    {smaniad.github.io/zibzo \quad$\cdot$\quad November 2026};
+    {smaniad.github.io/zibzo \quad$\cdot$\quad November 2026 \quad$\cdot$\quad \copyright\ 2026 Daniel Smania \quad$\cdot$\quad MIT License};
 \end{tikzpicture}
 \restoregeometry
 \end{titlepage}
@@ -1177,9 +1177,17 @@ public/fonts/, vendor/ & bundled fonts, MathJax 3, Paper.js, opentype.js \\
 \end{tabularx}
 \end{center}
 
+\section{License}
+\begin{center}\includegraphics[height=1.2cm]{img/zibzo-logo-black}\\[4pt]
+\textsf{\copyright\ 2026 Daniel Smania \quad$\cdot$\quad MIT License}\end{center}
+zibzo is free software under the MIT License: you may use, copy, modify and redistribute it, also
+commercially, as long as the copyright notice and the license text (file \file{LICENSE} at the root
+of the repository) go with it. It comes without any warranty. The drawings you make with zibzo are yours.
+
 \section{Licenses of bundled components}
 MathJax 3 (Apache 2.0), Paper.js (MIT), opentype.js (MIT), the TeX Gyre and Latin Modern fonts (GUST Font License)
-and the URW base fonts (AGPL with font exception). The license files are in \file{colab/public/vendor} and \file{colab/public/fonts}.
+and the URW base fonts (AGPL with font exception). The license files are in \file{colab/public/vendor} and \file{colab/public/fonts}; the list is in
+\file{THIRD-PARTY-NOTICES.md} at the root of the repository.
 
 \backmatter
 \printindex

@@ -86,6 +86,7 @@
 \contentsline {section}{\numberline {C.1}Running your own copy}{43}{section.C.1}%
 \contentsline {section}{\numberline {C.2}Choosing the mode}{43}{section.C.2}%
 \contentsline {section}{\numberline {C.3}Files of the program}{43}{section.C.3}%
-\contentsline {section}{\numberline {C.4}Licenses of bundled components}{44}{section.C.4}%
+\contentsline {section}{\numberline {C.4}License}{44}{section.C.4}%
+\contentsline {section}{\numberline {C.5}Licenses of bundled components}{44}{section.C.5}%
 \contentsline {chapter}{Index}{45}{section*.41}%
 \providecommand \tocbasic@end@toc@file {}\tocbasic@end@toc@file 
