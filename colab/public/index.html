@@ -234,6 +234,7 @@
     <div id="dbxPart">
       <p>Each save is a new version of the file in the app's own folder of your Dropbox (<b>Apps</b>, then the name of the app). Dropbox keeps the versions for 30 days or more, depending on the plan.</p>
       <label>App key <input type="text" name="appKey" placeholder="the App key of your Dropbox app" spellcheck="false" autocapitalize="off"></label>
+      <p><a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener noreferrer"><b>Open your Dropbox apps</b></a> (opens in a new tab): create the app there, or open it to copy its App key and add the Redirect URI shown below.</p>
       <label>Folder inside the app's folder <input type="text" name="dbxDir" placeholder="(none: straight in the app's folder)" spellcheck="false" autocapitalize="off"></label>
       <p id="dbxWho"></p>
       <div class="row">
@@ -245,7 +246,7 @@
         <p><a id="dbxLink" target="_blank" rel="noopener noreferrer">Open the Dropbox page again</a></p>
         <label>Code shown by Dropbox <input type="text" name="code" spellcheck="false" autocapitalize="off"></label>
       </div>
-      <p>The app is created once at dropbox.com/developers/apps: <b>Scoped access</b>, <b>App folder</b>, with the permissions <b>files.content.write</b> and <b>files.content.read</b>. The connection is kept only in this browser and is used only with Dropbox.</p>
+      <p>The app is created once at <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener noreferrer">dropbox.com/developers/apps</a>: <b>Scoped access</b>, <b>App folder</b>, with the permissions <b>files.content.write</b> and <b>files.content.read</b>. The connection is kept only in this browser and is used only with Dropbox.</p>
     </div>
     <label class="check"><input type="checkbox" name="svg"> <span>Also save an SVG copy next to each figure</span></label>
     <label class="check"><input type="checkbox" name="auto"> <span>Save automatically every 5 minutes, when the drawing has changed</span></label>
