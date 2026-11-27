@@ -213,7 +213,8 @@ const PROPS = {
   // rr: raio dos cantos arredondados (0 = cantos vivos). Fica limitado a meia largura/altura.
   rect: { ...COMMON, ...BOX, rr: num(0, 1e5) },
   ellipse: { ...COMMON, ...BOX },
-  path: { ...COMMON, ...BOX, pts: (v) => isPts(v) },
+  // nib: ponta da caneta (ver NIBS); nang: ângulo da pena do tinteiro (graus); pw: pressão em cada ponto (0 a 100)
+  path: { ...COMMON, ...BOX, pts: (v) => isPts(v), nib: (v) => NIBS.includes(v), nang: num(-360, 360), pw: (v) => Array.isArray(v) && v.length <= 20000 && v.every((n) => Number.isInteger(n) && n >= 0 && n <= 100) },
   // Curva de Bézier: `nodes` tem 6 números por nó — âncora (x, y), alça de entrada, alça de
   // saída — todos como pontos. Como no traço da caneta, mover/esticar muda só a caixa.
   bezier: {
@@ -1099,6 +1100,120 @@ function formulaPath(mj) {
   return flatCache.get(mj.n);
 }
 
+// ---- pontas da caneta
+// O traço da caneta pode ter uma ponta (`nib`): 'round' (o de sempre, um traço com espessura fixa),
+// 'fountain' (caneta tinteiro: a pena chata no ângulo `nang`, a largura muda com a direção),
+// 'brush' (pincel: afina no começo e no fim; com a pressão da caneta, mais grosso quanto mais forte),
+// 'marker' (marcador: largura igual, pontas retas), 'pencil' (lápis: fino, varia um pouco com a
+// pressão; na tela tem uma textura leve) e 'hl' (marca-texto: largo, pontas retas; nasce
+// semitransparente e atrás dos outros objetos). Fora o 'round', o traço é desenhado como uma forma
+// preenchida (o contorno do traço), na cor do traço: sai igual em todas as exportações.
+// `pw`: a pressão em cada ponto (0 a 100), quando o traço foi feito com caneta.
+export const NIBS = ['round', 'fountain', 'brush', 'marker', 'pencil', 'hl'];
+export const nibOf = (o) => (o.type === 'path' && NIBS.includes(o.nib) ? o.nib : 'round');
+
+// a linha do meio do traço: a mesma curva que smoothPath desenha (quadráticas pelos pontos médios),
+// amostrada a cada `step` px; com a pressão (0 a 1) em cada amostra
+function nibCenter(p, pw, step) {
+  const n = p.length / 2, xs = [], ys = [], ps = [];
+  const pr = (i) => (pw ? pw[Math.min(i, pw.length - 1)] / 100 : 1);
+  const push = (x, y, q) => {
+    const k = xs.length;
+    if (k && Math.abs(x - xs[k - 1]) < 1e-6 && Math.abs(y - ys[k - 1]) < 1e-6) return;
+    xs.push(x); ys.push(y); ps.push(q);
+  };
+  push(p[0], p[1], pr(0));
+  if (n === 1) return { xs, ys, ps };
+  let sx = p[0], sy = p[1], sq = pr(0);
+  const seg = (cx, cy, cq, ex, ey, eq) => {
+    const len = Math.hypot(cx - sx, cy - sy) + Math.hypot(ex - cx, ey - cy);
+    const m = Math.max(1, Math.min(64, Math.ceil(len / step)));
+    for (let j = 1; j <= m; j++) {
+      const t = j / m, u = 1 - t;
+      push(u * u * sx + 2 * u * t * cx + t * t * ex, u * u * sy + 2 * u * t * cy + t * t * ey, u * u * sq + 2 * u * t * cq + t * t * eq);
+    }
+    sx = ex; sy = ey; sq = eq;
+  };
+  for (let i = 1; i < n - 1; i++) {
+    const x = p[2 * i], y = p[2 * i + 1];
+    seg(x, y, pr(i), (x + p[2 * i + 2]) / 2, (y + p[2 * i + 3]) / 2, (pr(i) + pr(i + 1)) / 2);
+  }
+  const ex = p[2 * n - 2], ey = p[2 * n - 1];
+  seg((sx + ex) / 2, (sy + ey) / 2, (sq + pr(n - 1)) / 2, ex, ey, pr(n - 1));
+  return { xs, ys, ps };
+}
+
+// o contorno do traço com ponta, como um caminho fechado (d do SVG)
+export function nibOutline(o, p = pathPoints(o)) {
+  const nib = nibOf(o), sw = o.sw, R = (v) => r2(v);
+  const pw = Array.isArray(o.pw) && o.pw.length * 2 === p.length ? o.pw : null;
+  let step = Math.min(2, Math.max(0.35, sw / 5));
+  let len = 0;
+  for (let i = 2; i < p.length; i += 2) len += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
+  if (len / step > 6000) step = len / 6000;
+  const { xs, ys, ps } = nibCenter(p, pw, step);
+  const m = xs.length;
+  const circle = (cx, cy, r) => `M${R(cx - r)} ${R(cy)}a${R(r)} ${R(r)} 0 1 0 ${R(2 * r)} 0a${R(r)} ${R(r)} 0 1 0 ${R(-2 * r)} 0Z`;
+  if (nib === 'fountain') {
+    // pena chata: os dois lados do traço são a linha do meio deslocada meia pena para cada lado
+    const a = ((o.nang ?? 45) * Math.PI) / 180, hx = (sw / 2) * Math.cos(a), hy = -(sw / 2) * Math.sin(a);
+    if (m === 1) return `M${R(xs[0] + hx)} ${R(ys[0] + hy)}L${R(xs[0] - hx)} ${R(ys[0] - hy)}Z`;
+    let d = `M${R(xs[0] + hx)} ${R(ys[0] + hy)}`;
+    for (let i = 1; i < m; i++) d += `L${R(xs[i] + hx)} ${R(ys[i] + hy)}`;
+    for (let i = m - 1; i >= 0; i--) d += `L${R(xs[i] - hx)} ${R(ys[i] - hy)}`;
+    return d + 'Z';
+  }
+  // comprimento até cada amostra (para afinar as pontas do pincel)
+  const s = new Float64Array(m);
+  for (let i = 1; i < m; i++) s[i] = s[i - 1] + Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]);
+  const L = s[m - 1];
+  const taperLen = Math.min(L * 0.35, sw * 4);
+  const ease = (t) => { t = Math.min(1, Math.max(0, t)); return Math.sin((t * Math.PI) / 2); };
+  const width = (i) => {
+    if (nib === 'brush') {
+      const tp = taperLen > 0 ? Math.min(ease(s[i] / taperLen), ease((L - s[i]) / taperLen)) : 1;
+      return sw * (pw ? 0.2 + 0.8 * ps[i] : 1) * (0.12 + 0.88 * tp);
+    }
+    if (nib === 'pencil') return sw * (pw ? 0.55 + 0.45 * ps[i] : 1);
+    return sw; // marcador e marca-texto
+  };
+  if (m === 1 || L < 1e-3) {
+    const w = width(0);
+    if (nib === 'marker' || nib === 'hl') return `M${R(xs[0] - w / 2)} ${R(ys[0] - w / 2)}h${R(w)}v${R(w)}h${R(-w)}Z`;
+    return circle(xs[0], ys[0], Math.max(w, sw * 0.3) / 2);
+  }
+  const lx = [], ly = [], rx = [], ry = [];
+  let tx0 = 0, ty0 = 0;
+  for (let i = 0; i < m; i++) {
+    const a = Math.max(0, i - 1), b = Math.min(m - 1, i + 1);
+    let tx = xs[b] - xs[a], ty = ys[b] - ys[a];
+    const tl = Math.hypot(tx, ty);
+    if (tl < 1e-9) { tx = tx0; ty = ty0; } else { tx /= tl; ty /= tl; }
+    tx0 = tx; ty0 = ty;
+    const h = width(i) / 2;
+    lx.push(xs[i] - ty * h); ly.push(ys[i] + tx * h);
+    rx.push(xs[i] + ty * h); ry.push(ys[i] - tx * h);
+  }
+  const round = nib === 'brush' || nib === 'pencil';
+  // meia volta em torno da ponta (c), de um lado ao outro, passando pela frente (sentido do traço)
+  const cap = (cx, cy, fx, fy, r) => {
+    let out = '';
+    const a0 = Math.atan2(fy - cy, fx - cx);
+    for (let k = 1; k < 8; k++) {
+      const a = a0 - (k * Math.PI) / 8;
+      out += `L${R(cx + r * Math.cos(a))} ${R(cy + r * Math.sin(a))}`;
+    }
+    return out;
+  };
+  let d = `M${R(lx[0])} ${R(ly[0])}`, px = R(lx[0]), py = R(ly[0]);
+  const to = (x, y) => { x = R(x); y = R(y); if (Math.abs(x - px) + Math.abs(y - py) < 0.12) return; d += `L${x} ${y}`; px = x; py = y; };
+  for (let i = 1; i < m; i++) to(lx[i], ly[i]);
+  if (round) d += cap(xs[m - 1], ys[m - 1], lx[m - 1], ly[m - 1], width(m - 1) / 2), px = NaN;
+  for (let i = m - 1; i >= 0; i--) to(rx[i], ry[i]);
+  if (round) d += cap(xs[0], ys[0], rx[0], ry[0], width(0) / 2);
+  return d + 'Z';
+}
+
 // Como um texto é pintado:
 //   - sem preenchimento (fill 'none', sem padrão) e sem contorno: o formato de sempre, a letra
 //     inteira na cor do traço (`stroke`)
@@ -1171,9 +1286,19 @@ export function spec(o, img = null) {
         geo: ['cx', 'cy', 'rx', 'ry'],
       });
       break;
-    case 'path':
-      els.push({ tag: 'path', a: { d: smoothPath(pathPoints(o)), ...paintA, fill: 'none' }, geo: ['d'] });
+    case 'path': {
+      const nib = nibOf(o);
+      if (nib === 'round') { els.push({ tag: 'path', a: { d: smoothPath(pathPoints(o)), ...paintA, fill: 'none' }, geo: ['d'] }); break; }
+      // traço com ponta: o contorno dele, preenchido na cor do traço (o tinteiro leva um traço
+      // fininho em volta, para a pena de lado não sumir)
+      const hair = nib === 'fountain' ? r2(Math.max(0.3, o.sw * 0.1)) : null;
+      els.push({
+        tag: 'path', solid: true,
+        a: { d: nibOutline(o), fill: o.stroke, stroke: hair ? o.stroke : 'none', 'stroke-width': hair, 'stroke-dasharray': 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
+        geo: ['d'],
+      });
       break;
+    }
     case 'bezier':
       els.push({ tag: 'path', a: { d: bezierPath(bezierNodes(o), o.closed, o.parts), ...paintA, fill: o.closed ? paintA.fill : 'none' }, geo: ['d'] });
       break;

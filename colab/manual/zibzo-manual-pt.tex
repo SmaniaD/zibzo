@@ -493,9 +493,47 @@ o que aparece é um exemplo para editar.
 \btn{Pan}{Pan} (\keys{H}) desloca a tela sem mexer no desenho.
 
 \section{Traço livre e borracha}\label{sec:pen}\index{traço livre}\index{borracha}
-\btn{Pen}{Pen} (\keys{P}) desenha traços à mão livre com a cor, a espessura e o tipo de linha atuais.
+\btn{Pen}{Pen} (\keys{P}) desenha traços à mão livre com a cor, a espessura e o tipo de linha atuais, e com a ponta escolhida.
 Depois, um traço pode ser editado ponto a ponto (Seção~\ref{sec:points}): na primeira vez, ele vira uma
 curva suave com poucos pontos, que segue o traço com erro de cerca de 1,5\,px na tela.
+
+\paragraph{Pontas da caneta.}\index{caneta!pontas|textbf}\index{caneta tinteiro}\index{pincel}\index{marcador}\index{lápis}\index{marca-texto|textbf}
+Com \btn{Pen}{Pen} escolhida, ou com traços de caneta selecionados, o painel \ui{Styles} mostra uma seção \ui{Pen} com seis
+pontas (Figura~\ref{fig:pentips}):
+\begin{description}
+  \item[Caneta redonda] (\ui{Round pen}) o traço de sempre, com a mesma largura do começo ao fim. É a única ponta que
+        aceita tipo de linha (tracejado).
+  \item[Caneta tinteiro] (\ui{Fountain pen}) uma pena chata, inclinada: o traço é largo atravessando a pena e fino ao
+        longo dela. \ui{Nib angle} (0° a 180°) gira a pena.
+  \item[Pincel] (\ui{Brush}) afina no começo e no fim; com uma caneta que sente a pressão, fica mais grosso onde você aperta mais.
+  \item[Marcador] (\ui{Marker}) largo e uniforme, com pontas retas.
+  \item[Lápis] (\ui{Pencil}) fino; com caneta de pressão, varia um pouco. Na tela tem uma textura leve; nas exportações
+        sai como uma linha lisa.
+  \item[Marca-texto] (\ui{Highlighter}) largo, semitransparente (opacidade 40\%) e com pontas retas. Um traço novo de
+        marca-texto vai para \emph{trás} de todos os outros objetos: ele destaca textos e figuras sem cobri-los.
+\end{description}
+Sem nada selecionado, a ponta vale para os próximos traços, e cada ponta lembra a sua espessura (o marca-texto também
+a cor, amarelo no começo). Com traços de caneta selecionados, a ponta muda neles (um passo do desfazer). Um botão de
+estilo copiado de um traço de caneta pode levar a ponta (Seção~\ref{sec:copystyle}). Fora a caneta redonda, o traço é
+exportado como uma forma preenchida --- o contorno dele ---, então sai igual em SVG, PNG, PDF, EPS, TikZ e PSfrag.
+Editar os pontos de um traço o transforma numa curva com traço comum.
+
+\paragraph{Suavização.}\index{suavização}
+\ui{Smoothing} vai de \emph{fiel à mão} (0\%, barra à esquerda) a \emph{mais liso} (100\%): para a direita, o tremor da
+mão é alisado e o traço guarda menos pontos. Vale para os próximos traços.
+
+\paragraph{Formas perfeitas.}\index{reconhecimento de formas}\index{formas perfeitas}
+Desenhe à mão uma linha, um círculo, uma elipse, um retângulo ou um triângulo e, no fim, \textbf{segure parado} por meio
+segundo sem levantar: o rabisco vira a forma perfeita (uma elipse quase redonda vira círculo; elipse e retângulo podem
+ficar inclinados). Se você continuar mexendo, volta a ser o traço; ao levantar, a forma é criada, um objeto comum que
+se edita como qualquer outro, com o traço e o preenchimento atuais. A caixa \ui{Hold at the end: perfect shape} na
+seção \ui{Pen} desliga isso.
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[b]{0.62\linewidth}\centering\framed{width=\linewidth}{pen-tips}\caption{Caneta redonda, tinteiro e pincel (com pressão); marcador e lápis; um círculo feito à mão e segurado no fim (à esquerda) e o mesmo rabisco sem segurar (à direita); um traço de marca-texto atrás de um texto.}\end{subfigure}\hspace{6mm}
+\begin{subfigure}[b]{0.25\linewidth}\centering\framed{width=\linewidth}{pen-panel}\caption{A seção \ui{Pen} do painel \ui{Styles}.}\end{subfigure}
+\caption{Pontas da caneta, suavização e formas perfeitas.}\label{fig:pentips}
+\end{figure}
 
 \btn{Eraser}{Eraser} (\keys{E}) apaga objetos inteiros: arraste por cima deles. Ela leva um grupo inteiro de uma vez e não
 mexe em objetos ou níveis travados.
@@ -774,7 +812,7 @@ conta-gotas até a figura): um novo botão aparece ao lado, pintado com aquele e
   \item \textbf{toque} num botão de estilo para aplicar o estilo à seleção;
   \item \textbf{arraste-o} até uma figura para aplicar o estilo a ela (ao grupo inteiro);
   \item \textbf{segure-o} para escolher quais aspectos ele leva (cor do traço, espessura, tipo de linha com o espaçamento do tracejado, opacidade, preenchimento, degradê,
-        padrão, pontas de seta, largura do corpo da seta grossa, cantos arredondados, fonte), para movê-lo para outra paleta ou para removê-lo.
+        padrão, pontas de seta, largura do corpo da seta grossa, cantos arredondados, fonte, ponta da caneta), para movê-lo para outra paleta ou para removê-lo.
 \end{itemize}
 Os botões de estilo ficam guardados no navegador, como as paletas, e não no desenho, então estão disponíveis em todos os desenhos.
 

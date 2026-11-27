@@ -8,6 +8,7 @@
 import {
   DASHES, GEO, MAX_OBJECTS, aabb, applyOp, cleanDoc, bezBox, dashArray, lineCurve, lineFrame, lineHeads, scaleLine, bezierNodes, bezierPath, bezierRings, bezierSegRefs, bezierSegments, boxCenter, corners, cubicAt, hatchTile, layerIndex,
   imageId, imageOf,
+  NIBS, nibOf, nibOutline, smoothPath,
   BOPS, FONTS, FONT_FAMILIES, LINE_HEIGHT, fontFaceCSS, fontsUsed, textFont, textPaint, docBg, drawingBox, fillLayers, flipPatch, gradBox, gradPts, localBox, rectRadius, newDoc, pathPoints, ptsBox, rotatePoint, setTextMeasurer, sortedObjects, spec, toSVG, unionBox,
 } from './shared.js';
 import { fontFiles, formulaPieces, imageFile, textGlyphs, toEPS, toPDF, toPSfrag, toTikZ, zipStore } from './export.js';
@@ -318,6 +319,11 @@ function drawObject(o, g) {
     }
     if (!e.lines) {
       for (const k of e.geo) hit.setAttribute(k, e.a[k]);
+      // traço com ponta: a textura do lápis (só na tela) e o toque em qualquer ponto do traço largo
+      if (o.type === 'path') {
+        setAttrs(m, { filter: e.solid && nibOf(o) === 'pencil' ? 'url(#pencilTex)' : null });
+        hit.style.pointerEvents = e.solid ? 'all' : '';
+      }
       return;
     }
     while (m.childNodes.length > e.lines.length) m.lastChild.remove();
@@ -619,7 +625,7 @@ function imgOps(objs) {
 }
 // valor atual de uma propriedade, com o padrão das opcionais (seta no formato antigo: ponta aberta no fim)
 const current = (o, k) => o[k] ?? (k === 'h2' && o.arrow ? 'open' : UNSET[k]);
-const UNSET = { flip: false, fo: 1, dl: 1, dg: 1, rot: 0, grot: 0, slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false }; // valor de uma propriedade opcional que o objeto ainda não tem
+const UNSET = { flip: false, fo: 1, dl: 1, dg: 1, rot: 0, grot: 0, slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false, nib: 'round', nang: 45 }; // valor de uma propriedade opcional que o objeto ainda não tem
 
 // a op que desfaz `op`, calculada ANTES de aplicá-la
 function inverse(op) {
@@ -1298,6 +1304,9 @@ function selectionChanged(adopt = true) {
     if (tsz) S.text.size = tsz.size;
     const txt = selected().find((x) => x.type === 'text');
     if (txt) { const f = textFont(txt); Object.assign(S.text, { font: f.family, bold: f.bold, italic: f.italic, size: txt.size }); }
+    // e a ponta do traço de caneta selecionado (para os próximos)
+    const pen = selected().find((x) => x.type === 'path');
+    if (pen) { S.pen.nib = nibOf(pen); if (pen.nang !== undefined) S.pen.nang = pen.nang; }
     // e o raio dos cantos do retângulo selecionado
     const box = selected().find((x) => x.type === 'rect');
     if (box) S.rect.rr = box.rr || 0;
@@ -2629,66 +2638,291 @@ function shapeAction(tool, e, start) {
   };
 }
 
-// simplificação de Ramer–Douglas–Peucker (menos pontos, mesma forma)
-function simplify(pts, eps) {
+// simplificação de Ramer–Douglas–Peucker (menos pontos, mesma forma): quais pontos ficam
+function rdpKeep(pts, eps) {
   const n = pts.length / 2;
-  if (n < 3) return pts;
   const keep = new Uint8Array(n);
   keep[0] = keep[n - 1] = 1;
+  if (n < 3) return keep.fill(1);
   const stack = [[0, n - 1]];
   while (stack.length) {
     const [a, b] = stack.pop();
     const ax = pts[2 * a], ay = pts[2 * a + 1], dx = pts[2 * b] - ax, dy = pts[2 * b + 1] - ay;
-    const len = Math.hypot(dx, dy) || 1;
+    const len = Math.hypot(dx, dy);
     let worst = 0, at = -1;
     for (let i = a + 1; i < b; i++) {
-      const d = Math.abs((pts[2 * i] - ax) * dy - (pts[2 * i + 1] - ay) * dx) / len;
+      // pontas juntas (traço que volta ao começo): a distância até a ponta
+      const d = len < 1e-9 ? Math.hypot(pts[2 * i] - ax, pts[2 * i + 1] - ay) : Math.abs((pts[2 * i] - ax) * dy - (pts[2 * i + 1] - ay) * dx) / len;
       if (d > worst) { worst = d; at = i; }
     }
     if (worst > eps) { keep[at] = 1; stack.push([a, at], [at, b]); }
   }
-  const out = [];
-  for (let i = 0; i < n; i++) if (keep[i]) out.push(pts[2 * i], pts[2 * i + 1]);
+  return keep;
+}
+function simplify(pts, eps) {
+  const keep = rdpKeep(pts, eps), out = [];
+  for (let i = 0; i < keep.length; i++) if (keep[i]) out.push(pts[2 * i], pts[2 * i + 1]);
   return out;
+}
+
+// ---- caneta: a ponta, a suavização e as formas reconhecidas (painel Styles, seção Pen)
+// nib: a ponta dos traços novos; nang: ângulo da pena (tinteiro); smooth: 0 (fiel à mão) a 1 (bem
+// liso); shapes: segurar parado no fim do traço troca o rabisco pela forma perfeita;
+// mem: a espessura (e a cor) de cada ponta, para voltar a ela ao trocar de ponta
+S.pen = { nib: 'round', nang: 45, smooth: 0.35, shapes: true, mem: {}, ...store.get('pen', null) };
+const savePen = () => store.set('pen', S.pen);
+const NIB_NAMES = [['round', 'Round pen'], ['fountain', 'Fountain pen'], ['brush', 'Brush'], ['marker', 'Marker'], ['pencil', 'Pencil'], ['hl', 'Highlighter']];
+const NIB_PRESET = { round: 4, fountain: 8, brush: 8, marker: 10, pencil: 1.5, hl: 18 };
+const HL_OP = 0.4, HL_COLOR = '#ffd43b';
+const penPressure = (ev) => Math.round(Math.min(1, Math.max(0, ev.pressure || 0.5)) * 100);
+
+// Traço pronto: reamostrado a cada 2 px da tela, alisado (média com os vizinhos, tantas vezes
+// quanto pede a suavização; as pontas ficam) e simplificado (menos pontos, com a folga maior
+// quanto mais liso). A pressão acompanha os pontos.
+function cleanStroke(pts, pw, level, k) {
+  const pick = (p, w, keep) => {
+    const o = [], ow = w ? [] : null;
+    for (let i = 0; i < keep.length; i++) if (keep[i]) { o.push(r2(p[2 * i]), r2(p[2 * i + 1])); if (ow) ow.push(Math.round(w[i])); }
+    return { pts: o, pw: ow };
+  };
+  const n = pts.length / 2;
+  if (n < 3 || level < 0.01) return pick(pts, pw, rdpKeep(pts, 0.3 / k));
+  const sp = 2 / k, xs = [pts[0]], ys = [pts[1]], ws = pw ? [pw[0]] : null;
+  let carry = 0;
+  for (let i = 1; i < n; i++) {
+    const ax = pts[2 * i - 2], ay = pts[2 * i - 1], bx = pts[2 * i], by = pts[2 * i + 1];
+    const L = Math.hypot(bx - ax, by - ay);
+    let t = sp - carry;
+    while (t <= L) {
+      const f = t / L;
+      xs.push(ax + (bx - ax) * f); ys.push(ay + (by - ay) * f);
+      if (ws) ws.push(pw[i - 1] + (pw[i] - pw[i - 1]) * f);
+      t += sp;
+    }
+    carry = L - (t - sp);
+  }
+  xs.push(pts[2 * n - 2]); ys.push(pts[2 * n - 1]);
+  if (ws) ws.push(pw[n - 1]);
+  const m = xs.length, it = Math.max(1, Math.round(60 * level * level));
+  for (const arr of ws ? [xs, ys, ws] : [xs, ys]) {
+    const tmp = new Float64Array(m);
+    for (let r = 0; r < it; r++) {
+      for (let i = 1; i < m - 1; i++) tmp[i] = (arr[i - 1] + 2 * arr[i] + arr[i + 1]) / 4;
+      for (let i = 1; i < m - 1; i++) arr[i] = tmp[i];
+    }
+  }
+  const flat = new Array(2 * m);
+  for (let i = 0; i < m; i++) { flat[2 * i] = xs[i]; flat[2 * i + 1] = ys[i]; }
+  return pick(flat, ws, rdpKeep(flat, (0.3 + 2.2 * level) / k));
+}
+
+// Reconhecimento de formas: o rabisco vira linha, círculo/elipse, retângulo ou triângulo.
+// Devolve as propriedades do objeto novo (sem id/nível) ou null.
+function recognizeShape(pts, k) {
+  const n = pts.length / 2;
+  if (n < 3) return null;
+  let L = 0, minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const x = pts[2 * i], y = pts[2 * i + 1];
+    if (i) L += Math.hypot(x - pts[2 * i - 2], y - pts[2 * i - 1]);
+    minx = Math.min(minx, x); miny = Math.min(miny, y); maxx = Math.max(maxx, x); maxy = Math.max(maxy, y);
+  }
+  const diag = Math.hypot(maxx - minx, maxy - miny);
+  if (diag * k < 16) return null;
+  const x0 = pts[0], y0 = pts[1], x1 = pts[2 * n - 2], y1 = pts[2 * n - 1], chord = Math.hypot(x1 - x0, y1 - y0);
+  const rd = (v) => Math.round(v * 100) / 100;
+  // linha: todos os pontos perto da reta entre as pontas
+  if (chord > 0.8 * diag) {
+    let dev = 0;
+    for (let i = 0; i < n; i++) dev = Math.max(dev, Math.abs((pts[2 * i] - x0) * (y1 - y0) - (pts[2 * i + 1] - y0) * (x1 - x0)) / chord);
+    if (dev < Math.max(0.05 * chord, 3 / k) && L < 1.15 * chord) {
+      let ex = x1, ey = y1;
+      // quase horizontal/vertical: fica reta de vez
+      const ang = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI;
+      const near = Math.round(ang / 45) * 45;
+      if (Math.abs(ang - near) < 4) { const a = (near * Math.PI) / 180; ex = x0 + chord * Math.cos(a); ey = y0 + chord * Math.sin(a); }
+      return { type: 'line', ...lineStyle('line', 'line'), x1: rd(x0), y1: rd(y0), x2: rd(ex), y2: rd(ey), h1: 'none', h2: 'none', bend: 0, thick: 0 };
+    }
+    return null;
+  }
+  // as outras formas são fechadas: o fim volta perto do começo
+  if (chord > 0.25 * diag) return null;
+  const st = styleFor('rect');
+  // cantos: simplificação forte do contorno, partido no ponto mais longe do começo
+  let far = 0, fd = -1;
+  for (let i = 0; i < n; i++) { const d = Math.hypot(pts[2 * i] - x0, pts[2 * i + 1] - y0); if (d > fd) { fd = d; far = i; } }
+  const eps = 0.07 * diag;
+  const a = simplify(pts.slice(0, 2 * far + 2), eps), b = simplify(pts.slice(2 * far), eps);
+  const ring = a.concat(b.slice(2));
+  const V = [];
+  for (let i = 0; i < ring.length / 2; i++) V.push({ x: ring[2 * i], y: ring[2 * i + 1] });
+  // o fim e o começo (juntos) são um ponto só
+  if (V.length > 1 && Math.hypot(V[0].x - V[V.length - 1].x, V[0].y - V[V.length - 1].y) < 0.2 * diag) {
+    const p = V.pop();
+    V[0] = { x: (V[0].x + p.x) / 2, y: (V[0].y + p.y) / 2 };
+  }
+  // tira os cantos quase retos (três pontos quase alinhados)
+  for (let changed = true; changed && V.length > 3;) {
+    changed = false;
+    for (let i = 0; i < V.length; i++) {
+      const p = V[(i + V.length - 1) % V.length], q = V[i], r = V[(i + 1) % V.length];
+      const u = Math.atan2(q.y - p.y, q.x - p.x), v = Math.atan2(r.y - q.y, r.x - q.x);
+      let t = Math.abs(v - u); if (t > Math.PI) t = 2 * Math.PI - t;
+      if (t < 0.35) { V.splice(i, 1); changed = true; break; }
+    }
+  }
+  // elipse que melhor se ajusta (pelos momentos), e o erro médio relativo
+  let cx = 0, cy = 0;
+  for (let i = 0; i < n; i++) { cx += pts[2 * i]; cy += pts[2 * i + 1]; }
+  cx /= n; cy /= n;
+  let sxx = 0, syy = 0, sxy = 0;
+  for (let i = 0; i < n; i++) { const dx = pts[2 * i] - cx, dy = pts[2 * i + 1] - cy; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+  sxx /= n; syy /= n; sxy /= n;
+  const th = 0.5 * Math.atan2(2 * sxy, sxx - syy), tr = (sxx + syy) / 2, det = Math.sqrt(((sxx - syy) / 2) ** 2 + sxy * sxy);
+  let ea = Math.sqrt(2 * (tr + det)), eb = Math.sqrt(2 * Math.max(1e-9, tr - det));
+  let err = 0;
+  const c = Math.cos(th), s = Math.sin(th);
+  for (let i = 0; i < n; i++) {
+    const dx = pts[2 * i] - cx, dy = pts[2 * i + 1] - cy, u = dx * c + dy * s, v = -dx * s + dy * c;
+    err += Math.abs(Math.hypot(u / ea, v / eb) - 1);
+  }
+  err /= n;
+  const deg = (r) => rd(((((r * 180) / Math.PI) + 540) % 360) - 180);
+  const snapRot = (r) => { let d = deg(r); for (const q of [-180, -90, 0, 90, 180]) if (Math.abs(d - q) < 6) d = q; return d === 180 || d === -180 ? 0 : d; };
+  if (V.length === 4) {
+    // retângulo: cantos perto de 90°
+    let ok = true;
+    for (let i = 0; i < 4 && ok; i++) {
+      const p = V[(i + 3) % 4], q = V[i], r = V[(i + 1) % 4];
+      const d1 = Math.atan2(p.y - q.y, p.x - q.x), d2 = Math.atan2(r.y - q.y, r.x - q.x);
+      let t = Math.abs(d1 - d2); if (t > Math.PI) t = 2 * Math.PI - t;
+      if (Math.abs(t - Math.PI / 2) > 0.38) ok = false;
+    }
+    if (ok) {
+      // direção: a do lado mais comprido; largura e altura: a média dos lados opostos
+      const side = (i) => ({ dx: V[(i + 1) % 4].x - V[i].x, dy: V[(i + 1) % 4].y - V[i].y });
+      const l = [0, 1, 2, 3].map((i) => Math.hypot(side(i).dx, side(i).dy));
+      const i0 = l[0] + l[2] >= l[1] + l[3] ? 0 : 1, sd = side(i0);
+      let rot = snapRot(Math.atan2(sd.dy, sd.dx));
+      let w = (l[i0] + l[i0 + 2]) / 2, h = (l[1 - i0] + l[3 - i0]) / 2;
+      if (rot === 90 || rot === -90) { [w, h] = [h, w]; rot = 0; }
+      const mx = V.reduce((t, p) => t + p.x, 0) / 4, my = V.reduce((t, p) => t + p.y, 0) / 4;
+      return { type: 'rect', ...st, x: rd(mx - w / 2), y: rd(my - h / 2), w: rd(w), h: rd(h), rot };
+    }
+  }
+  if (V.length === 3 && err > 0.06) {
+    // triângulo: uma curva fechada de lados retos (as alças em cima dos cantos)
+    const nodes = [];
+    for (const p of V) nodes.push(rd(p.x), rd(p.y), rd(p.x), rd(p.y), rd(p.x), rd(p.y));
+    return { type: 'bezier', ...st, nodes, closed: true, ...bezBox(nodes, true) };
+  }
+  if (err < 0.11 && V.length !== 3) {
+    // círculo quando os eixos quase iguais
+    let rot = snapRot(th);
+    if (ea / eb < 1.12) { ea = eb = (ea + eb) / 2; rot = 0; }
+    if (rot === 90 || rot === -90) { [ea, eb] = [eb, ea]; rot = 0; }
+    return { type: 'ellipse', ...st, x: rd(cx - ea), y: rd(cy - eb), w: rd(2 * ea), h: rd(2 * eb), rot };
+  }
+  return null;
+}
+
+// o fundo de tudo (o marca-texto nasce atrás dos outros objetos)
+function bottomZ() {
+  let zmin = Infinity;
+  for (const id in S.doc.objects) zmin = Math.min(zmin, S.doc.objects[id].z);
+  return zmin === Infinity ? nextZ() : zmin - 1;
 }
 
 function penAction(e, start) {
   if (!activeLayerOK()) return null;
-  const st = styleFor('path');
-  const pts = [r2(start.x), r2(start.y)];
+  const st = styleFor('path'), nib = S.pen.nib, usePw = e.pointerType === 'pen';
+  const pts = [r2(start.x), r2(start.y)], pw = usePw ? [penPressure(e)] : null;
   const base = { type: 'path', ...st };
-  const g = el('g', { opacity: st.op < 1 ? st.op : null }, G.drafts);
-  const d0 = spec({ ...base, id: 'x', pts, x: pts[0], y: pts[1], w: 0, h: 0, op: 1 }).els[0].a;
-  const path = el('path', { ...d0 }, g);
-  // o "d" cresce um segmento por ponto (não é refeito a cada movimento)
-  let head = `M${pts[0]} ${pts[1]}`;
+  if (nib !== 'round') base.nib = nib;
+  if (nib === 'fountain') base.nang = S.pen.nang;
+  if (nib === 'hl') base.op = Math.min(st.op, HL_OP);
+  const g = el('g', { opacity: base.op < 1 ? base.op : null }, G.drafts);
+  let path = null, head = '', frame = 0, dg = null;
+  const draftObj = () => ({ ...base, id: 'pen-draft', op: 1, pts, ...(pw ? { pw } : {}), ...ptsBox(pts) });
+  if (nib === 'round') {
+    const d0 = spec({ ...base, id: 'x', pts, x: pts[0], y: pts[1], w: 0, h: 0, op: 1 }).els[0].a;
+    path = el('path', { ...d0 }, g);
+    // o "d" cresce um segmento por ponto (não é refeito a cada movimento)
+    head = `M${pts[0]} ${pts[1]}`;
+  } else {
+    // com ponta, o contorno do traço todo é refeito (uma vez por quadro)
+    dg = el('g', null, g);
+    drawObject(draftObj(), dg);
+  }
   net.draft({ ...base, pts: pts.slice(), x: pts[0], y: pts[1], w: 0, h: 0 });
+  // forma reconhecida (segurando parado no fim): mostrada no lugar do rabisco
+  let snap = null, snapG = null, holdT = 0, holdAt = null, lastEv = e;
+  const unsnap = () => {
+    snap = null; snapG?.remove(); snapG = null; g.style.display = '';
+    net.draft({ ...base, pts: pts.slice(), ...ptsBox(pts) });
+  };
+  const tryShape = () => {
+    holdT = 0;
+    const sh = recognizeShape(pts, S.view.k);
+    if (!sh) return;
+    snap = sh;
+    holdAt = { x: lastEv.clientX, y: lastEv.clientY };
+    g.style.display = 'none';
+    snapG = el('g', { opacity: sh.op < 1 ? sh.op : null }, G.drafts);
+    drawObject({ ...sh, id: 'pen-shape', op: 1 }, snapG);
+    navigator.vibrate?.(12);
+    net.draft(sh);
+  };
+  const arm = () => {
+    clearTimeout(holdT);
+    holdT = S.pen.shapes ? setTimeout(tryShape, 550) : 0;
+  };
+  arm();
   const add = (ev) => {
+    lastEv = ev;
+    if (snap) {
+      // saiu do lugar: volta a ser rabisco
+      if (Math.hypot(ev.clientX - holdAt.x, ev.clientY - holdAt.y) < 10) return;
+      unsnap();
+    }
     const fresh = [];
     for (const c of samples(ev)) {
       const p = toWorld(c.clientX, c.clientY);
       const n = pts.length, lx = pts[n - 2], ly = pts[n - 1];
       if (Math.hypot(p.x - lx, p.y - ly) * S.view.k < 1.5) continue;
       const x = r2(p.x), y = r2(p.y);
-      if (n >= 4) head += `Q${lx} ${ly} ${r2((lx + x) / 2)} ${r2((ly + y) / 2)}`;
+      if (path && n >= 4) head += `Q${lx} ${ly} ${r2((lx + x) / 2)} ${r2((ly + y) / 2)}`;
       pts.push(x, y);
+      if (pw) pw.push(penPressure(c));
       fresh.push(x, y);
     }
     if (!fresh.length) return;
+    arm();
     const n = pts.length;
-    path.setAttribute('d', `${head}L${pts[n - 2]} ${pts[n - 1]}`);
+    if (path) path.setAttribute('d', `${head}L${pts[n - 2]} ${pts[n - 1]}`);
+    else if (!frame) frame = requestAnimationFrame(() => { frame = 0; drawObject(draftObj(), dg); });
     net.draftPoints(fresh);
   };
+  const done = () => { clearTimeout(holdT); cancelAnimationFrame(frame); g.remove(); snapG?.remove(); };
   return {
     move: add,
     up(ev) {
-      add(ev);
-      g.remove();
-      const final = simplify(pts, 0.4 / S.view.k).slice(0, 40000);
-      addNew([{ id: uid(), ...newProps(), ...base, pts: final, ...ptsBox(final) }]);
+      if (!snap) add(ev);
+      done();
+      if (snap) {
+        addNew([{ id: uid(), ...newProps(), ...snap }]);
+      } else {
+        const res = cleanStroke(pts, pw, S.pen.smooth, S.view.k);
+        const final = res.pts.slice(0, 40000);
+        const o = { id: uid(), ...newProps(), ...base, pts: final, ...ptsBox(final) };
+        // pressão: só quando ela variou (o mouse e alguns toques dão sempre a mesma)
+        if (res.pw && Math.max(...res.pw) - Math.min(...res.pw) > 3) o.pw = res.pw.slice(0, final.length / 2);
+        if (nib === 'hl' && !focus) o.z = bottomZ();
+        addNew([o]);
+      }
       net.draft(null);
     },
-    cancel() { g.remove(); clearGuides(); net.draft(null); },
+    cancel() { done(); clearGuides(); net.draft(null); },
   };
 }
 
@@ -4039,7 +4273,9 @@ function refreshCursor(e) {
 
 function setTool(tool) {
   if (bez && tool !== bez.tool) finishBezier(false);
+  const wasPen = S.tool === 'pen';
   S.tool = tool;
+  if (wasPen !== (tool === 'pen')) panels.style?.refresh(); // a seção Pen do painel Styles
   setEraseHover(new Set());
   for (const k in toolButtons) toolButtons[k].setActive(k === tool);
   if (pickingStyle) setPickStyle(false);
@@ -4457,12 +4693,12 @@ function restoreLayout() {
 const STYLE_ASPECTS = [
   ['stroke', 'Stroke color'], ['sw', 'Thickness (text: letter outline)'], ['dash', 'Line type and dash spacing'], ['op', 'Opacity'],
   ['fill', 'Fill color'], ['grad', 'Gradient'], ['hatch', 'Pattern and its color'], ['heads', 'Arrowheads'],
-  ['thick', 'Thick arrow body width'], ['rr', 'Rounded corners'], ['font', 'Font, bold and italic'],
+  ['thick', 'Thick arrow body width'], ['rr', 'Rounded corners'], ['font', 'Font, bold and italic'], ['nib', 'Pen tip'],
 ];
 const styleDefs = new Map(); // nome do botão ('style:<id>') -> def
 const saveStyles = () => store.set('styles', [...styleDefs.values()]);
 // os aspectos que um estilo tem como mudar (um traço não tem preenchimento; só a seta tem pontas)
-const styleHas = (s, k) => (k === 'fill' || k === 'grad' || k === 'hatch' ? 'fill' in s : k === 'heads' ? 'h1' in s : k === 'thick' ? 'thick' in s : k === 'rr' ? 'rr' in s : k === 'font' ? 'font' in s : k === 'sw' ? 'sw' in s || 'size' in s : true);
+const styleHas = (s, k) => (k === 'fill' || k === 'grad' || k === 'hatch' ? 'fill' in s : k === 'heads' ? 'h1' in s : k === 'thick' ? 'thick' in s : k === 'rr' ? 'rr' in s : k === 'font' ? 'font' in s : k === 'nib' ? 'nib' in s : k === 'sw' ? 'sw' in s || 'size' in s : true);
 
 let pickingStyle = false; // conta-gotas ligado: o próximo toque numa figura copia o estilo dela
 let styleMove = null; // botão de estilo esperando o toque na paleta para onde vai
@@ -4491,6 +4727,7 @@ function captureStyle(o) {
     a.push('heads', 'thick');
   }
   if (o.type === 'rect') { s.rr = o.rr || 0; a.push('rr'); }
+  if (o.type === 'path') { s.nib = nibOf(o); s.nang = o.nang ?? 45; a.push('nib'); }
   if (o.type === 'image') s.fo = o.fo ?? 1; // a opacidade da moldura vai junto com a opacidade
   if (o.type === 'text') {
     const f = textFont(o);
@@ -4538,6 +4775,7 @@ function styleOnto(o, s, a) {
   // seta grossa: a largura do corpo (0 = seta fina); retângulo: o raio dos cantos
   if (o.type === 'line' && on('thick')) p.thick = s.thick;
   if (o.type === 'rect' && on('rr')) p.rr = s.rr;
+  if (o.type === 'path' && on('nib')) { p.nib = s.nib; if (s.nib === 'fountain') p.nang = s.nang ?? 45; }
   // (a seta que fica grossa passa a ter preenchimento)
   if (fillable({ ...o, ...p }) && (on('fill') || on('grad') || on('hatch'))) {
     // formato antigo (hachura na cor do preenchimento, sem fundo): passa para o de duas camadas
@@ -4608,6 +4846,10 @@ function stylePreview(parent, d, key) {
     el('rect', { ...box, ...line }, art);
   } else if (s.size) {
     el('text', { x: 25, y: 32, 'text-anchor': 'middle', 'font-size': 19, 'font-weight': on('font') ? (s.bold ? 'bold' : 'normal') : 'bold', 'font-style': on('font') && s.italic ? 'italic' : 'normal', 'font-family': FONT_FAMILIES[on('font') ? s.font : 'sans'] || FONT_FAMILIES.sans, fill: stroke === 'none' ? '#1e1e1e' : stroke }, art).textContent = 'Aa';
+  } else if (on('nib') && s.nib && s.nib !== 'round') {
+    // traço com ponta: a miniatura da ponta, na cor do traço
+    const box = el('g', { transform: 'translate(5 8)' }, art);
+    nibSample(box, s.nib, 40, 34, stroke, s.nang ?? 45);
   } else {
     el('path', { d: 'M13 37 L37 13', ...line }, art);
     const solid = { ...line, 'stroke-dasharray': null, 'stroke-width': Math.min(w, 3) };
@@ -5704,6 +5946,129 @@ function styleSection(body, y, width, key, title, sum) {
 
 const colorName = (c) => (c === 'none' ? 'None' : c);
 
+// ---- seção Pen do painel Styles: a ponta, o ângulo da pena, a suavização e as formas
+// Com traços de caneta selecionados, a ponta e o ângulo mudam neles; sem seleção, valem para os
+// próximos traços (e cada ponta lembra a sua espessura; o marca-texto, a sua cor).
+function setNib(nib, targets) {
+  if (targets.length) {
+    const ops = [];
+    for (const o of targets) {
+      if (nibOf(o) === nib) continue;
+      const p = { nib };
+      if (nib === 'fountain' && o.nang === undefined) p.nang = S.pen.nang;
+      // virar marca-texto: fica semitransparente e vai para trás
+      if (nib === 'hl') { if ((o.op ?? 1) > HL_OP) p.op = HL_OP; p.z = bottomZ(); }
+      ops.push({ k: 'set', id: o.id, p });
+    }
+    S.pen.nib = nib;
+    savePen();
+    if (ops.length) exec(ops);
+    panels.style?.refresh();
+    return;
+  }
+  const old = S.pen.nib;
+  if (nib === old) return;
+  S.pen.mem[old] = { sw: S.style.sw };
+  if (old === 'hl') S.pen.hlc = S.style.stroke;
+  else S.pen.ink = S.style.stroke;
+  S.style.sw = S.pen.mem[nib]?.sw ?? NIB_PRESET[nib];
+  if (nib === 'hl') S.style.stroke = S.pen.hlc || HL_COLOR;
+  else if (old === 'hl') S.style.stroke = S.pen.ink || '#1e1e1e';
+  store.set('style', S.style);
+  S.pen.nib = nib;
+  savePen();
+  panels.style?.refresh();
+}
+
+let nangTx = null;
+function setNang(v, phase, targets) {
+  S.pen.nang = v;
+  savePen();
+  const list = targets.filter((o) => nibOf(o) === 'fountain');
+  const ops = list.map((o) => ({ k: 'set', id: o.id, p: { nang: v } }));
+  if (phase === 'set') { if (ops.length) exec(ops); return; }
+  if (!nangTx) nangTx = beginTx(list.map((o) => o.id), () => ['nang']);
+  transient(ops);
+  if (phase === 'end') { nangTx.commit(); nangTx = null; }
+}
+
+// a miniatura de uma ponta (um S), na caixa w×h
+function nibSample(parent, nib, w, h, color, nang = 45) {
+  const pts = [];
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    pts.push(r2(6 + t * (w - 12)), r2(h / 2 - Math.sin(t * Math.PI * 2) * (h / 2 - 8)));
+  }
+  const o = { type: 'path', nib, nang, pts, ...ptsBox(pts), sw: nib === 'hl' ? 9 : nib === 'pencil' ? 1.6 : nib === 'marker' ? 5 : nib === 'round' ? 2.5 : 5.5 };
+  const ink = nib === 'hl' ? HL_COLOR : color;
+  if (nib === 'round') return el('path', { d: smoothPath(pts), fill: 'none', stroke: ink, 'stroke-width': o.sw, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }, parent);
+  return el('path', {
+    d: nibOutline(o), fill: ink, 'fill-opacity': nib === 'hl' ? 0.6 : null, 'pointer-events': 'none',
+    stroke: nib === 'fountain' ? ink : 'none', 'stroke-width': nib === 'fountain' ? 0.5 : null,
+    filter: nib === 'pencil' ? 'url(#pencilTex)' : null,
+  }, parent);
+}
+
+function penSection(body, y, width, targets) {
+  const pad = 8, inner = width - 2 * pad;
+  const cur = targets.length ? nibOf(targets[0]) : S.pen.nib;
+  const nang = targets.find((o) => nibOf(o) === 'fountain')?.nang ?? S.pen.nang;
+  const sec = styleSection(body, y, width, 'pen', 'Pen', { text: nameOf(NIB_NAMES, cur) });
+  if (!sec.open) return sec.y + 10;
+  y = sec.y;
+  const TW = (inner - 8) / 3, TH = 34;
+  NIB_NAMES.forEach(([nib, title], i) => {
+    const on = cur === nib;
+    const g = el('g', { transform: `translate(${pad + (i % 3) * (TW + 4)} ${y + Math.floor(i / 3) * (TH + 4)})` }, body);
+    el('title', null, g).textContent = title;
+    el('rect', { width: TW, height: TH, rx: 7, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
+    nibSample(g, nib, TW, TH, '#1b1b1b', nib === 'fountain' ? nang : 45);
+    ui(g, { tap: () => setNib(nib, targets) });
+  });
+  y += 2 * (TH + 4) + 14;
+  if (cur === 'fountain') {
+    const t = label(body, pad, y, `Nib angle ${Math.round(nang)}°`);
+    const sl = slider({
+      w: inner,
+      set: (v, phase) => {
+        if (v === null) { if (nangTx) { nangTx.commit(); nangTx = null; } return; }
+        setNang(Math.round(v * 180), phase, targets);
+        t.textContent = `Nib angle ${Math.round(S.pen.nang)}°`;
+      },
+    });
+    sl.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
+    sl.render(nang / 180);
+    body.appendChild(sl.g);
+    y += 54;
+  }
+  // suavização dos traços novos: à esquerda fiel à mão, à direita bem liso (e com menos pontos)
+  const smText = () => `Smoothing ${Math.round(S.pen.smooth * 100)}%`;
+  const t2 = label(body, pad, y, smText());
+  el('title', null, t2).textContent = 'For new strokes: left = faithful to the hand, right = smoother, with fewer points';
+  const s2 = slider({
+    w: inner,
+    set: (v, phase) => {
+      if (v === null) return;
+      S.pen.smooth = Math.round(v * 20) / 20;
+      savePen();
+      t2.textContent = smText();
+    },
+  });
+  s2.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
+  s2.render(S.pen.smooth);
+  body.appendChild(s2.g);
+  y += 50;
+  // reconhecimento de formas: liga/desliga
+  const g = el('g', { transform: `translate(${pad} ${y - 12})`, class: 'fold' }, body);
+  el('title', null, g).textContent = 'Draw a line, circle, ellipse, rectangle or triangle and hold still at the end: it becomes the perfect shape';
+  el('rect', { width: inner, height: 22, fill: 'transparent' }, g);
+  el('rect', { x: 0, y: 3, width: 16, height: 16, rx: 4, fill: S.pen.shapes ? 'var(--pick)' : 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, g);
+  if (S.pen.shapes) el('path', { d: 'M4 11 L7 14.5 L12.5 7', fill: 'none', stroke: 'white', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }, g);
+  label(g, 22, 15, 'Hold at the end: perfect shape');
+  ui(g, { tap() { S.pen.shapes = !S.pen.shapes; savePen(); panels.style?.refresh(); } });
+  return y + 20;
+}
+
 function buildStylePanel(body, width) {
   const pad = 8, inner = width - 2 * pad, st = S.style;
   let y = 18, sec;
@@ -5742,6 +6107,10 @@ function buildStylePanel(body, width) {
     body.appendChild(s1.g);
     y += 52;
   } else y = sec.y + 10;
+
+  // caneta: com a ferramenta Pen ou com traços de caneta selecionados
+  const penTargets = styleTargets().filter((o) => o.type === 'path');
+  if (S.tool === 'pen' || penTargets.length) y = penSection(body, y, width, penTargets);
 
   // preenchimento: o fundo (cor lisa ou degradê) e o padrão por cima, com uma grade de cores só;
   // as abas escolhem qual cor ela muda (fundo ou começo do degradê, fim do degradê, padrão)
@@ -7565,6 +7934,8 @@ const HELP_GESTURES = [
   ['Two fingers', 'Pinch to zoom and drag to pan (tablet)'],
   ['Pen and finger', 'With a pen, the finger only pans; the Finger button changes that'],
   ['Double tap', 'On a text or formula: edit it. On a curve, polyline or pen stroke: edit its points'],
+  ['Pen tips', 'Styles > Pen: round pen, fountain pen (with nib angle), brush (tapers; thicker with more pen pressure), marker, pencil, highlighter (wide, see-through, behind the other objects); Smoothing: faithful to the hand or smoother with fewer points'],
+  ['Hold still at the end of a pen stroke', 'A line, circle, ellipse, rectangle or triangle drawn by hand becomes the perfect, editable shape; move on to keep the stroke (switch it off in Styles > Pen)'],
   ['Drag a shape button', 'Drop that shape (or a sample) right where you let go'],
   ['Drop image files', 'PNG, JPG or PDF files dropped on the drawing become images there (a PDF gives its first page)'],
   ['Drag the padlock button', 'Onto an object: lock it. Onto a locked object: unlock it'],

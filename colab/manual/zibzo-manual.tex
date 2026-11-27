@@ -494,9 +494,45 @@ the drop gives a sample to edit.
 \btn{Pan}{Pan} (\keys{H}) moves the canvas without touching the drawing.
 
 \section{Pen and eraser}\label{sec:pen}
-\btn{Pen}{Pen} (\keys{P}) draws freehand strokes with the current stroke color, thickness and line type.
+\btn{Pen}{Pen} (\keys{P}) draws freehand strokes with the current stroke color, thickness and line type, and with the chosen pen tip.
 A stroke can later be edited point by point (Section~\ref{sec:points}): the first time, it is turned into a
 smooth curve with a few points that follows it within about 1.5\,px on screen.
+
+\paragraph{Pen tips.}\index{pen!tips|textbf}\index{fountain pen}\index{brush}\index{marker}\index{pencil}\index{highlighter|textbf}
+With \btn{Pen}{Pen} chosen, or with pen strokes selected, the \ui{Styles} panel shows a \ui{Pen} section with six tips
+(Figure~\ref{fig:pentips}):
+\begin{description}
+  \item[Round pen] the usual stroke, with the same width all along. It is the only tip that takes a line type (dashes).
+  \item[Fountain pen] a flat nib held at an angle: the stroke is wide across the nib and thin along it.
+        \ui{Nib angle} (0° to 180°) turns the nib.
+  \item[Brush] gets thinner at the start and at the end; with a pen that senses pressure, it is thicker where you press harder.
+  \item[Marker] wide and even, with square ends.
+  \item[Pencil] thin; with a pressure pen it varies a little. On screen it has a light grain; in the exports it is a smooth line.
+  \item[Highlighter] wide, see-through (opacity 40\%) and with square ends. A new highlighter stroke goes \emph{behind}
+        all the other objects, so it marks text and figures without covering them.
+\end{description}
+With nothing selected, the tip applies to the next strokes, and each tip remembers its own thickness (the highlighter
+also its color, yellow at first). With pen strokes selected, the tip changes on them (one undo step). A style button
+copied from a pen stroke can carry its tip (Section~\ref{sec:copystyle}). Except for the round pen, the stroke is
+exported as a filled shape --- its outline --- so it looks the same in SVG, PNG, PDF, EPS, TikZ and PSfrag.
+Editing the points of a stroke turns it into a curve with an ordinary stroke.
+
+\paragraph{Smoothing.}\index{smoothing}
+\ui{Smoothing} goes from \emph{faithful to the hand} (0\%, slider to the left) to \emph{smoother} (100\%): towards the
+right the shaking of the hand is evened out and the stroke keeps fewer points. It applies to the next strokes.
+
+\paragraph{Perfect shapes.}\index{shape recognition}\index{perfect shapes}
+Draw a line, circle, ellipse, rectangle or triangle by hand and, at the end, \textbf{hold still} for half a second
+without lifting: the scribble turns into the perfect shape (a nearly round ellipse becomes a circle; an ellipse or a
+rectangle may be tilted). Moving on turns it back into the stroke; lifting creates the shape, an ordinary object that
+can be edited like any other, with the current stroke and fill. The box \ui{Hold at the end: perfect shape} in the
+\ui{Pen} section turns this off.
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[b]{0.62\linewidth}\centering\framed{width=\linewidth}{pen-tips}\caption{Round pen, fountain pen and brush (with pressure); marker and pencil; a circle drawn by hand and held at the end (left) and the same scribble not held (right); a highlighter stroke behind a text.}\end{subfigure}\hspace{6mm}
+\begin{subfigure}[b]{0.25\linewidth}\centering\framed{width=\linewidth}{pen-panel}\caption{The \ui{Pen} section of \ui{Styles}.}\end{subfigure}
+\caption{Pen tips, smoothing and perfect shapes.}\label{fig:pentips}
+\end{figure}
 
 \btn{Eraser}{Eraser} (\keys{E}) deletes whole objects: drag over them. It takes a whole group at once, and it does not
 touch locked objects or levels.
@@ -772,7 +808,7 @@ eyedropper onto the figure): a new button appears next to it, painted with that 
   \item \textbf{tap} a style button to apply the style to the selection;
   \item \textbf{drag} it onto a figure to apply it to that figure (to the whole group);
   \item \textbf{hold} it to choose which aspects it carries --- stroke color, thickness, line type (with its dash spacing), opacity, fill, gradient,
-        pattern, arrowheads, thick arrow body width, rounded corners, font --- to move it to another palette, or to remove it.
+        pattern, arrowheads, thick arrow body width, rounded corners, font, pen tip --- to move it to another palette, or to remove it.
 \end{itemize}
 Style buttons are stored in the browser, like the palettes, not in the drawing, so they are there for every drawing.
 
