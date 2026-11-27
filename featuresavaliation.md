@@ -1,80 +1,93 @@
-# Avaliação do Mexendo frente aos concorrentes
+# zibzo: feature evaluation against competitors
 
-Data: 27/11/2026. Avaliei a cópia do MacBook Air (`colab/`) rodando de verdade no navegador (Chromium, tela 1440×900): desenhei formas, criei texto, selecionei objetos e li o código e o README. Esta avaliação atualiza a lista de 26/11 ("Comparar com outros editores vetoriais").
+Date: 27 Nov 2026 (second evaluation of the day). This replaces the Portuguese version written this morning. I read the current code (`colab/public/app.js`, about 8,100 lines, plus `export.js`, `images.js`, `shared.js`, `ui.js`, `sw.js`), the in-app help lists and the README of the latest SmaniaD/zibzo `main`.
 
-## Resumo
+## Summary
 
-O app é bom. No nicho de **figuras científicas com LaTeX** não existe um concorrente que junte tudo o que ele junta: roda na web e no tablet, tem colaboração em tempo real, fórmulas LaTeX e exporta para TikZ, PSfrag, EPS, PDF, SVG e PNG com o mesmo resultado da tela. O que mais falta para competir de igual com draw.io e Mathcha são **setas presas às formas** e **imagens**. A usabilidade é razoável, mas os botões só com ícone e a falta de ajuda atrapalham quem chega pela primeira vez.
+zibzo has moved from "good, but missing basics" to "complete for its niche". Since the first evaluation it gained number fields with align and distribute, an in-app help with button names, a per-object lock, images (PNG, JPG and the first page of a PDF), tool-aware mouse cursors, a much richer pen (tips, smoothing, shape recognition, highlighter), palettes that dock as edge tabs, an MIT license with a logo, English and Portuguese manuals, and a standalone offline PWA at smaniad.github.io/zibzo.
 
-## Comparação com outros editores
+For **scientific figures with LaTeX**, there is still no competitor that combines all of this: it runs in the browser and on a tablet, works offline with no account, has real-time collaboration, LaTeX formulas, and exports the same picture to TikZ, PSfrag, EPS, PDF, SVG, PNG and JPG. The two gaps that still matter most against draw.io, Mathcha and Excalidraw are **arrows attached to shapes** and **two-way clipboard with a right-click menu**. Richer text (alignment, wrapping, inline math) is next.
 
-| Editor | Onde é melhor que o Mexendo | Onde o Mexendo é melhor |
+## Comparison with other editors
+
+| Editor | Where it beats zibzo | Where zibzo beats it |
 |---|---|---|
-| **Inkscape + TexText** | Muito mais recursos de vetor (texto em caminho, filtros, importação de PDF/SVG, extensões), maduro | Web, tablet, colaboração; TikZ e PSfrag de verdade; LaTeX integrado sem plugin; bem mais simples |
-| **Ipe** | Feito em torno do LaTeX (o texto inteiro é LaTeX), encaixe muito preciso, páginas e apresentações | Web, tablet, colaboração, degradês, padrões, mais formatos de exportação |
-| **Mathcha** | Concorrente mais próximo: web, matemática, exporta TikZ; tem conectores, eixos, gráficos de funções, texto com matemática no meio | Código aberto e seu; colaboração em tempo real; exporta EPS e PSfrag; operações booleanas; níveis; GitHub/Dropbox |
-| **draw.io (diagrams.net)** | Conectores, bibliotecas enormes de formas, páginas, importação | LaTeX de verdade (draw.io só usa MathJax na tela), TikZ, EPS, PSfrag, padrões de hachura, desenho à mão em tablet |
-| **TikZiT** | Edita direto um `.tikz` (nós e arestas) | Desenho livre de verdade; TikZiT só faz grafos |
-| **Excalidraw / tldraw** | Muito fáceis de usar, setas presas às formas, colar imagens | Figuras para artigo (fontes de verdade, LaTeX, exportações vetoriais precisas) |
-| **Figma** | Interface muito polida, componentes, auto layout | Feito para ciência: LaTeX, TikZ, EPS; sem conta e sem nuvem obrigatória |
-| **GeoGebra** | Construções geométricas com dependência (ponto médio, perpendicular que se refaz), gráficos de funções | Desenho livre e exportação para LaTeX muito melhor |
-| **Xfig** | Exporta para LaTeX há décadas | Moderno em tudo |
+| **Mathcha** | Closest rival: web, math-first, TikZ export; connectors, axes and function plots, text with inline math | Open source and self-hostable; works offline as a PWA; real-time collaboration; EPS and PSfrag export; editable boolean operations; levels; images in every export; GitHub and Dropbox saving |
+| **draw.io (diagrams.net)** | Connectors and routing, huge shape libraries, multiple pages, SVG/VSDX import, mature clipboard and context menu | Real LaTeX in vector exports (draw.io only renders MathJax on screen), TikZ, EPS, PSfrag, hatch patterns, natural pen drawing with tips and shape recognition |
+| **Excalidraw / tldraw** | Very easy to learn, arrows bound to shapes, full clipboard (paste SVG/text, copy as PNG/SVG), context menu, large community libraries | Publication output: real fonts, LaTeX, exact vector exports to TikZ/EPS/PDF; gradients, patterns, boolean operations, numeric geometry |
+| **Inkscape (+ TexText)** | Far more vector power: text on path, filters, SVG/PDF import as editable paths, extensions, multi-page | Web and tablet, collaboration, built-in LaTeX with no plugin, real TikZ and PSfrag output, much simpler UI |
+| **Ipe** | Built around LaTeX (all text is LaTeX, inline math everywhere), precise snapping, pages and presentations | Web, tablet, collaboration, gradients, patterns, images, pen tools, more export formats |
+| **TikZ editors (TikZiT, TikzEdt, KtikZ)** | Edit `.tikz` source directly, round-trip with the paper's code | Free drawing, styles, images and pen input; TikZiT only does node-and-edge graphs, TikzEdt/KtikZ are code editors with a preview |
+| **GeoGebra** | Dependent geometric constructions (midpoint, perpendicular, intersection that update), function plots, CAS | Free drawing, styles and far better LaTeX/TikZ export |
+| **Xournal++ / GoodNotes / OneNote** | Mature handwriting with full pressure everywhere, pages, PDF annotation | Turns handwriting into vector figures: shape recognition, editable strokes, exports to TikZ/EPS/PDF |
+| **Figma / Penpot** | Very polished UI, components, auto layout, comments, prototyping | Made for science: LaTeX, TikZ, EPS, PSfrag; no account and no mandatory cloud |
+| **Xfig** | Decades of LaTeX export | Modern in every way |
 
-## Pontos fortes
+## Strengths
 
-- **Exportação**: SVG, PDF, EPS, TikZ, LaTeX standalone, LaTeX + PSfrag, PNG e JPG, todas com a mesma caixa e testadas pixel a pixel. Nenhum concorrente tem esse conjunto.
-- **LaTeX**: fórmulas com MathJax offline, que no TikZ e no PSfrag vão como código LaTeX e são compostas pelo próprio documento.
-- **Colaboração em tempo real** com desfazer por pessoa, e "abrir em outra aba" para editar só um objeto ou grupo.
-- **Tablet**: dois dedos para zoom, caneta desenha e dedo só move, borracha da caneta, botões grandes, arrastar o botão da forma para o desenho.
-- **Estilos ricos**: degradê linear e radial, 10 padrões de hachura com cor própria, 10 tipos de linha, opacidade, botões de estilo e conta-gotas, estilos também em texto e fórmula.
-- **Operações booleanas editáveis** (a árvore de formas continua viva), coisa que nem o Inkscape faz.
-- **Setas muito completas**: pontas, setas grossas, curvas e circulares.
-- **Guias inteligentes** (Align) com espaçamento igual, grade com encaixe, níveis com destaque.
-- **11 famílias de fontes** embutidas no PDF e EPS, com negrito e itálico.
-- **Salvar no GitHub e no Dropbox** com versões e auto-save; arquivo `.mexendo` aberto e legível.
-- **Paletas reorganizáveis** e temas.
+- **Exports**: SVG, PDF, EPS, TikZ, standalone LaTeX, LaTeX + PSfrag, PNG and JPG, all with the same bounding box and checked pixel by pixel. Images now go into every format (PDF image XObjects with soft masks, TikZ `\includegraphics` in a zip, EPS with a thresholded mask). No competitor has this set.
+- **LaTeX**: formulas rendered offline with MathJax; in TikZ and PSfrag they stay LaTeX code typeset by the paper itself.
+- **Standalone PWA**: installable, works offline, internal drawing library in the browser, several tabs on the same drawing kept in sync, plus the optional server for real-time collaboration with per-person undo.
+- **Tablet and pen**: pinch zoom, pen draws and finger pans, pen eraser, six pen tips (round, fountain with nib angle, brush with pressure, marker, pencil, highlighter behind other objects), smoothing, and hold-still shape recognition (line, circle, ellipse, rectangle, triangle become perfect editable shapes).
+- **Precision**: Info panel with typed X, Y, W, H, angle and level (fields accept sums), align (6 ways) and distribute; smart guides with equal spacing; grid snap; proportion padlock.
+- **Rich styles**: linear and radial gradients, 10 hatch patterns with their own color, line types with dash length and gap, opacity, frames on images, style buttons and eyedropper, the same styles on text and formulas.
+- **Editable boolean operations** (the shape tree stays alive), which even Inkscape does not do.
+- **Arrows**: many heads, thick arrows, curved and circular arrows.
+- **11 font families** embedded in PDF and EPS, with bold and italic.
+- **Discoverability**: help dialog (`?`) listing every button, shortcut and gesture; "Show button names" for tablets; tool-aware mouse cursors; manuals in English and Portuguese linked from the help.
+- **Layout**: palettes that can be moved, resized, named and pushed to an edge to become drawer tabs; themes; sensible defaults with a restore option.
+- **Lock**: per-object lock that is still selectable, with a padlock you can drag onto objects.
+- **Saving**: GitHub and Dropbox with versions and autosave (one leader tab per drawing), open `.zibzo` JSON format.
+- **Open source** under MIT, with a clean public repository.
 
-## Pontos fracos (usabilidade)
+## Weaknesses (usability)
 
-1. ~~**Botões só com ícone.**~~ **Resolvido em 27/11:** a opção "Show button names" (menu do tema, ou a caixa no alto da ajuda) escreve um nome curto embaixo de cada ícone; fica guardada no navegador. Antes, o nome aparecia só passando o mouse, o que não existe no tablet.
-2. ~~**Sem ajuda dentro do app**~~ **Resolvido em 27/11:** botão **?** e tecla `?` abrem a ajuda com todos os botões (ícone, nome e o que faz), os atalhos de teclado e os gestos; na primeira vez que o app abre num navegador, um aviso mostra onde ela está.
-3. ~~**A ferramenta de texto fica ativa depois de usada.**~~ **Resolvido em 27/11:** depois de criar um texto ou fórmula a ferramenta volta para a seleção, e tocar fora de um texto que está sendo escrito só termina esse texto. Tocar fora para terminar um texto abre outro texto ali, e a próxima tecla digitada vai parar nele (no teste, apertar `V` para voltar à seleção escreveu "v" num texto novo). O Excalidraw volta para a seleção depois de cada texto, a não ser que a ferramenta esteja travada.
-4. **Botão direito bloqueado** e sem menu de contexto, o que no computador é o caminho natural para agrupar, ordenar e copiar estilo.
-5. **Copiar e colar só funciona dentro do app**: desde 27/11 dá para colar uma imagem (PNG, JPG, PDF) vinda de outro programa; ainda não SVG nem texto, nem copiar a seleção para colar no Word ou no PowerPoint.
-6. ~~**Nenhum campo numérico**~~ **Resolvido em 27/11:** o painel Info mostra X, Y, ângulo, largura e altura (comprimento numa linha) da seleção, para digitar.
-7. **Muitos painéis abertos ao mesmo tempo** (Styles, Levels, Info) ocupam boa parte da tela num notebook. Ajudaria se Info e Styles se juntassem, ou se os painéis se recolhessem sozinhos.
-8. **O nome "Mexendo" e a interface em inglês** podem confundir o público (o README e o código misturam inglês e português).
+1. **No right-click menu.** The canvas blocks the context menu. On a computer that is the natural place for group, order, lock, copy style and export selection.
+2. **Clipboard is one-way.** Pasting a screenshot or an image file works now, but pasting SVG or plain text from another program does not, and copying a selection to paste into Word, PowerPoint, Slack or Inkscape only puts a placeholder text on the clipboard.
+3. **Arrows do not follow shapes.** Moving a box leaves its arrows behind, which makes diagrams and graphs tedious to edit.
+4. **Text is basic.** No left/center/right alignment, no wrapping inside a width, no text inside shapes, and formulas cannot sit inside a sentence (`the area is $\pi r^2$`).
+5. **Groups are flat.** Grouping a group with another object makes one big group, so nested structure is lost.
+6. **PDF import is a raster of page 1.** Figures from matplotlib or Inkscape cannot be brought in as editable vectors.
+7. **`app.js` is about 400 KB in one file.** It keeps growing and several threads edit it at once; splitting it into modules (tools, panels, collaboration, cloud, help) would make connectors and text work safer.
 
-## O que falta, por prioridade
+Fixed since the first evaluation: icon-only buttons (button names and help), no in-app help, text tool staying active after a text, no number fields, too many open panels (edge tabs), and the confusing name (now zibzo).
 
-### Alta
-1. **Setas presas às formas (conectores).** Hoje a ponta da seta fica num ponto fixo da tela: se você move o retângulo, a seta fica para trás e precisa ser arrumada à mão. Com conectores, a ponta da seta "gruda" na forma (num lado, num canto ou no centro) e, quando a forma se move, gira ou muda de tamanho, a seta acompanha sozinha e se redesenha. É o que faz draw.io, Mathcha, Excalidraw, tldraw, Ipe e TikZiT servirem para diagramas, fluxogramas, grafos e esquemas. No TikZ isso vira `\draw (A) -- (B)` entre nós com nome, o que deixaria a exportação ainda melhor. Esforço médio a grande.
-2. ~~**Imagens**~~ **Resolvido em 27/11:** colar (Ctrl+V), arrastar arquivos para o desenho ou o botão **Image** põem PNG, JPG (também GIF/WebP) ou a 1ª página de um PDF (pdf.js, ~300 dpi, fundo transparente, do tamanho da página) no desenho, tudo no navegador, com e sem servidor. A imagem é um objeto: move, redimensiona (cadeado das proporções fechado ao entrar), gira, espelha, níveis, trava, duplica, copia e cola (até entre desenhos), campos do Info. Moldura pelo Styles (cor, espessura, tipo de linha, opacidade própria "Frame opacity") e Copy style. Guardada uma vez por conteúdo (id = hash), até 2400 px e ~4,5 MB, foto em JPEG; as que ninguém usa somem ao reabrir. Exportação em todos os formatos, conferida com a tela: SVG/PNG/JPG (data URI), PDF (XObject JPEG ou Flate + SMask), EPS (DCT/Flate; transparência vira recorte a 50%), TikZ/LaTeX (.zip com os arquivos e `\includegraphics`), PSfrag (no EPS), .zibzo, GitHub/Dropbox.
-3. **Área de transferência do sistema e menu do botão direito**: colar imagem, SVG e texto; copiar a seleção como SVG/PNG. Esforço pequeno a médio.
-4. ~~**Campos numéricos e alinhar/distribuir**~~ **Resolvido em 27/11:** com algo selecionado, o painel Info começa com X, Y, ângulo, largura e altura (numa linha, o comprimento), que se digitam (aceita contas como `120+15`, Tab passa ao próximo campo). Com duas ou mais peças (um grupo conta como uma), seis botões alinham pelas bordas e centros; com três ou mais, dois botões distribuem com o mesmo vão na horizontal ou na vertical.
-5. **Texto mais completo**: alinhamento (esquerda, centro, direita), quebra automática dentro de uma largura, texto dentro de formas e **fórmula no meio do texto** (`a área é $\pi r^2$`). Este último é o que Ipe e Mathcha fazem e que mais pesa para quem escreve artigo. Esforço médio.
-6. ~~**Ajuda e nomes nos botões**~~ **Resolvido em 27/11:** opção "Show button names" (nome curto embaixo de cada ícone) e tela de ajuda pelo botão **?** ou pela tecla `?`, com todos os botões, atalhos e gestos. (A ferramenta de texto que ficava ativa já tinha sido corrigida.)
+## What is missing, by priority
 
-### Média
-7. **Eixos e gráficos de funções**: eixos com marcas e números, curva `y = f(x)` ou a partir de dados (CSV), exportando para TikZ/pgfplots. Muito usado em artigos; Mathcha e GeoGebra têm. Esforço médio a grande.
-8. **Importar SVG e PDF** (abrir figuras feitas no Inkscape ou no matplotlib como objetos editáveis). Esforço médio.
-9. ~~**Travar um objeto** sozinho~~ **Resolvido em 27/11:** botão do cadeado (Ctrl+Shift+L) trava a seleção: o objeto não se seleciona, não se move e a borracha não o apaga; o toque passa para o que está embaixo. Com nada selecionado, o mesmo botão destrava tudo e seleciona o que destravou. Vale para todos na sala.
-10. **Grupos dentro de grupos** (hoje agrupar um grupo com outro gera um grupo só). Esforço médio.
-11. **Pontos de construção**: ponto médio, interseção, perpendicular, tangente, cotas com medida. Útil em geometria e física. Esforço médio.
-12. **Versão standalone (PWA)**, já planejada em `plans.md`.
+### High
+1. **Arrows attached to shapes (connectors).** The arrow end snaps to a side, corner or center of a shape and follows it when the shape moves, rotates or resizes. This is what makes draw.io, Mathcha, Excalidraw, tldraw, Ipe and TikZiT good for flowcharts, graphs and schematics. In TikZ it becomes named nodes and `\draw (A) -- (B)`. Medium to large effort.
+2. **Two-way system clipboard and a right-click menu.** Paste SVG (as editable objects) and plain text (as a text object); copy the selection as SVG and PNG for other programs; a context menu with the common actions. Small to medium effort.
+3. **Richer text.** Alignment, wrapping inside a width, text inside shapes, and **inline math in text**. Inline math is what Ipe and Mathcha offer and what paper authors miss most. Medium effort.
 
-### Baixa
-13. **Login, permissões e link só para ver**, necessários antes de abrir o servidor fora da rede local.
-14. **Bibliotecas de formas** (circuitos, óptica, física, química) e **modelos**.
-15. **Pressão da caneta** no tablet.
-16. **Comentários** presos ao desenho, **seguir alguém** e **ponteiro laser**.
-17. **Várias páginas ou pranchetas** no mesmo arquivo e **minimapa**.
-18. **Sombra e desfoque**.
+### Medium
+4. **Axes and function plots.** Axes with ticks and numbers, `y = f(x)` curves or CSV data, exported to TikZ/pgfplots. Mathcha and GeoGebra have it. Medium to large effort.
+5. **SVG import and vector PDF import** as editable objects. Medium effort (SVG first; vector PDF is much harder).
+6. **Nested groups.** Medium effort.
+7. **Construction points.** Midpoint, intersection, perpendicular, tangent, dimension lines with measurements. Useful in geometry and physics. Medium effort.
+8. **Shape libraries and templates** (circuits, optics, physics, chemistry, plot frames). Medium effort, mostly content.
 
-## Outras observações
+### Low
+9. **Login, permissions and view-only links** before exposing the collaboration server outside a home network.
+10. **Pressure on every pen tip** (today only the brush uses it).
+11. **Comments, follow a collaborator, laser pointer.**
+12. **Several pages or artboards** in one file, and a minimap.
+13. **Shadow and blur.**
 
-- **Ordem sugerida**: os itens 4, 6 e 9 já foram feitos (27/11); agora 1 e 2, que são os que mais pesam frente ao draw.io e ao Mathcha, e então 5.
-- **Pendências técnicas já conhecidas**: as exportações pelo servidor (`/api/room/...`) estimam a largura do texto e podem gerar página larga demais; a caixa exportada pode variar 1 px com o zoom; o EPS não tem transparência.
-- **Segurança**: hoje qualquer pessoa na rede local edita qualquer sala. Tudo bem para uso doméstico, mas é a primeira coisa a resolver antes de publicar o servidor.
-- **README**: a seção de exportação ainda diz que o texto do PDF/EPS é sempre Helvetica; depois das 11 fontes isso mudou e vale atualizar.
-- **Arquivo `app.js` com ~320 KB**: crescer mais nesse ritmo vai dificultar manutenção; dividir em módulos (ferramentas, painéis, colaboração, nuvem) ajudaria antes dos conectores.
+## Done since the first evaluation (27 Nov 2026)
+
+- Number fields (X, Y, W, H, angle, level) with align and distribute (old item 4).
+- Help dialog with `?`, button names option, text tool returns to selection (old item 6).
+- Per-object lock, selectable, with a draggable padlock (old item 9).
+- Images: paste or drop PNG, JPG, GIF, WebP and PDF page 1, with frames and in all exports (old item 2).
+- Standalone offline PWA with an internal library and synced tabs (old item 12).
+- Mouse cursors that show the tool and target.
+- Pen tips, smoothing, shape recognition and highlighter.
+- Palette edge tabs, resizable palettes, named tabs.
+- MIT license, third-party notices, logo and splash; English and Portuguese manuals; new README.
+
+## Other notes
+
+- **Suggested order**: clipboard and context menu first (quick and felt by every desktop user), then connectors (the biggest gap against draw.io and Mathcha), then inline math and text alignment.
+- **Known technical limits**: EPS has no transparency (images are thresholded and opacity is mixed with white); the exported box may differ by 1 px with zoom.
+- **Security**: anyone on the local network can edit any room on the collaboration server. Fine at home; the public PWA has no server, so this only matters if the server is exposed.
+- **Repository history** was cleaned of old secrets on 27 Nov; the old Dropbox token and server secrets still need to be revoked or rotated.
