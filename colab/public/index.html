@@ -16,14 +16,15 @@
 <script src="mode.js"></script>
 <script>
   // o tema escolhido entra antes do primeiro desenho, para a página não piscar na cor errada
-  try { document.documentElement.setAttribute('data-theme', (JSON.parse(localStorage.getItem('mexendo.theme')) || 'classic').replace('dusk', 'dark')); } catch (e) {}
+  try { document.documentElement.setAttribute('data-theme', (JSON.parse(localStorage.getItem('mexendo.theme')) || 'pro').replace('dusk', 'dark').replace(/^classic$/, 'pro')); } catch (e) {}
 </script>
 <style>
   /* ---- temas da interface. Cada tema é só um bloco de variáveis. Um tema NUNCA mexe no
      desenho: o papel, a grade e as cores dos objetos são os mesmos em todos; só mudam os
      botões, os painéis, as etiquetas e a cor da moldura de seleção.
      off/on = gradiente do botão normal e do ativo; ink = ícones e letras sobre o botão;
-     panel = fundo dos painéis e das etiquetas; sl = barra deslizante; accent = seleção. */
+     panel = fundo dos painéis e das etiquetas; sl = barra deslizante; accent = seleção.
+     :root é só a base que os temas herdam (era o antigo Classic, que saiu do menu). */
   :root {
     --paper: #ffffff; --paper-focus: #fffdf3; --grid-minor: #c9d3de; --grid-major: #a9b7c6;
     --off1: #F60; --off2: #FF6; --on1: #0667C2; --on2: #99C4EC; --sl1: #F60; --sl2: #FF6;
