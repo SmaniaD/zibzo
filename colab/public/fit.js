@@ -1,4 +1,4 @@
-// Mexendo — transformar um traço de caneta (centenas de pontos) numa curva de Bézier com
+// zibzo — transformar um traço de caneta (centenas de pontos) numa curva de Bézier com
 // poucos pontos, para que dê para editar. É o método clássico de Schneider ("An algorithm for
 // automatically fitting digitized curves", Graphics Gems, 1990): tenta uma única cúbica; se
 // o erro passa do tolerado, divide no ponto pior e tenta de novo em cada metade. Antes disso

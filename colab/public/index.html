@@ -3,8 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Mexendo — collaborative drawing</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 50'%3E%3Crect width='50' height='50' rx='10' fill='%23F60'/%3E%3Ccircle cx='25' cy='25' r='13' fill='none' stroke='%231b1b1b' stroke-width='5'/%3E%3C/svg%3E">
+<title>zibzo</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ff6600">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="zibzo">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<!-- sem servidor (GitHub Pages, app instalado) este arquivo diz false; o server.mjs responde true -->
+<script src="mode.js"></script>
 <script>
   // o tema escolhido entra antes do primeiro desenho, para a página não piscar na cor errada
   try { document.documentElement.setAttribute('data-theme', (JSON.parse(localStorage.getItem('mexendo.theme')) || 'classic').replace('dusk', 'dark')); } catch (e) {}
@@ -99,6 +108,23 @@
   }
   dialog .row { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
   dialog .row .gap { flex: 1; }
+  /* biblioteca de desenhos (modo sem servidor) */
+  #libDialog { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 40px); }
+  #libDialog .newrow { margin-top: 6px; flex-wrap: nowrap; }
+  #libDialog .newrow input { margin: 0; flex: 1; min-width: 0; }
+  .libgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-top: 12px; }
+  .libcard { border: 1px solid #cbd2d9; border-radius: 10px; overflow: hidden; background: #f5f7fa; display: flex; flex-direction: column; }
+  .libcard.here { border-color: #0667C2; box-shadow: 0 0 0 2px #0667C2; }
+  .libthumb { display: block; width: 100%; aspect-ratio: 4 / 3; border: 0; padding: 0; background: #fff center / contain no-repeat; cursor: pointer; border-bottom: 1px solid #e4e7eb; border-radius: 0; }
+  .libthumb.empty::after { content: 'empty'; color: #9aa5b1; font-size: 12px; }
+  .libinfo { padding: 7px 9px 4px; }
+  .libinfo b { display: block; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .libinfo span { font-size: 11.5px; color: #616e7c; }
+  .libacts { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 7px 8px; }
+  dialog .libacts button { font-size: 11.5px; padding: 4px 7px; border-radius: 6px; }
+  #libTrashBox { margin-top: 14px; font-size: 13px; }
+  #libTrashBox summary { cursor: pointer; font-weight: bold; }
+  #libStatus.bad { color: #c92a2a; }
   dialog button { font: bold 13px Helvetica, Arial, sans-serif; padding: 8px 12px; border-radius: 7px; border: 1px solid #7b8794; background: #e4e7eb; color: #1f2933; }
   dialog button.main { background: #0667C2; border-color: #0667C2; color: #fff; }
   dialog .kinds { margin-top: 0; gap: 18px; }
@@ -170,7 +196,7 @@
 
 <textarea id="editor" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
 <input type="color" id="colorpick" tabindex="-1" aria-hidden="true">
-<input type="file" id="filepick" accept=".mexendo,.json,application/json" tabindex="-1" aria-hidden="true">
+<input type="file" id="filepick" accept=".zibzo,.mexendo,.json,application/json" tabindex="-1" aria-hidden="true">
 
 <dialog id="ghDialog">
   <form id="ghForm" autocomplete="off">
@@ -214,6 +240,32 @@
       <button type="button" data-do="ok" class="main">Save settings</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="libDialog">
+  <form id="libForm" autocomplete="off">
+    <h2>Drawings on this device</h2>
+    <div class="row newrow">
+      <input type="text" name="title" placeholder="Name of a new drawing" spellcheck="false">
+      <button type="button" data-do="new" class="main">New drawing</button>
+    </div>
+    <div id="libList" class="libgrid"></div>
+    <details id="libTrashBox">
+      <summary>Trash</summary>
+      <p>Deleted drawings stay here for 30 days.</p>
+      <div id="libTrash" class="libgrid"></div>
+    </details>
+    <p id="libStatus"></p>
+    <p id="libKeep"></p>
+    <div class="row">
+      <button type="button" data-do="import">Open files as new drawings…</button>
+      <button type="button" data-do="backup">Back up all (.zip)</button>
+      <button type="button" data-do="install" id="libInstall" hidden>Install zibzo as an app</button>
+      <span class="gap"></span>
+      <button type="button" data-do="close" class="main">Close</button>
+    </div>
+  </form>
+  <input type="file" id="libPick" accept=".zibzo,.mexendo,.json,application/json" multiple hidden>
 </dialog>
 
 <script type="module" src="app.js"></script>

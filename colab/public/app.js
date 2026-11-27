@@ -13,7 +13,10 @@ import { fontFiles, formulaPieces, textGlyphs, toEPS, toPDF, toPSfrag, toTikZ, z
 import { strokeToNodes } from './fit.js';
 import { canCombine, combineSeq, compoundShape, loadPaper, membersOf } from './boolean.js';
 import { canonical, cleanDir, github, parseRepo, repoFile } from './github.js';
+import { DROPBOX_APP_KEY, dropbox, dropboxCanRedirect, dropboxLogin, dropboxLoginUrl } from './dropbox.js';
 import { renderTex } from './tex.js';
+import { LocalSocket, canSyncTabs } from './localhub.js';
+import { TRASH_DAYS, createDrawing, getDrawing, keepStorage, listDrawings, onLibraryChange, removeDrawing, updateDrawing } from './library.js';
 import { Panel, Strip, animate, button, clamp, el, findUI, icon, setAttrs, slider, store, ui } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,9 +31,29 @@ const BLUE = 'var(--accent)'; // cor da seleção: vem do tema
 const r2 = (v) => Math.round(v * 100) / 100;
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
+// ------------------------------------------------------------------- modo
+//
+// Com servidor (server.mjs): as salas e a colaboração passam pelo servidor, por WebSocket.
+// Sem servidor (GitHub Pages, app instalado, offline): os desenhos ficam neste navegador e as
+// abas se sincronizam entre si (localhub.js). Quem decide é public/mode.js, que o servidor
+// substitui; ?mode=local ou ?mode=server forçam um dos dois.
+const LOCAL = new URLSearchParams(location.search).get('mode') === 'local' || (new URLSearchParams(location.search).get('mode') !== 'server' && !window.ZIBZO_SERVER);
+
 // ------------------------------------------------------------------- sala
 
 const params = new URLSearchParams(location.search);
+// Volta da entrada no Dropbox (?code=…&state=…): tira isso do endereço e retoma a sala em que
+// a pessoa estava. O código é trocado pelas chaves mais adiante (dbxReturn).
+let dbxBack = null;
+if (params.has('state') && (params.has('code') || params.has('error'))) {
+  const saved = store.get('dbxlogin', null);
+  if (saved && saved.state === params.get('state')) {
+    dbxBack = { ...saved, code: params.get('code'), error: params.get('error_description') || params.get('error') || '' };
+    for (const k of ['code', 'state', 'error', 'error_description']) params.delete(k);
+    if (!params.has('room') && saved.room) params.set('room', saved.room);
+    history.replaceState(null, '', '?' + params);
+  }
+}
 // ?room=name (links antigos usavam ?sala= e a sala padrão se chamava "principal")
 const legacyRoom = params.get('room') === null ? params.get('sala') : null;
 // nome de sala: minúsculas, sem acentos, só letras, números, - e _
@@ -57,7 +80,7 @@ const focus = focusParam && /^[A-Za-z0-9_-]{1,40}$/.test(focusParam)
 // focus.shape: a aba abre as formas guardadas dentro de uma forma combinada (?shape=1), para
 // editar cada uma; o resultado aparece clarinho embaixo e se refaz a cada mudança
 const viewKey = 'view.' + room + (focus ? '.' + focus.key : '');
-document.title = focus ? `Mexendo — ${room} › ${focus.shape ? 'shapes' : 'object'}` : `Mexendo — ${room}`;
+document.title = focus ? `zibzo — ${room} › ${focus.shape ? 'shapes' : 'object'}` : `zibzo — ${room}`;
 
 // ----------------------------------------------------------------- estado
 
@@ -159,7 +182,7 @@ async function fontsReady() {
     const f = textFont(o), F = FONTS[f.family];
     if (F.web) want.add(`${f.italic ? 'italic ' : ''}${f.bold ? 'bold ' : ''}16px '${F.web}'`);
   }
-  if (fontsUsed(S.doc).has('greek')) want.add("16px 'Mexendo Greek'");
+  if (fontsUsed(S.doc).has('greek')) want.add("16px 'zibzo Greek'");
   if (!want.size) return;
   await Promise.all([...want].map((w) => document.fonts.load(w).catch(() => null)));
   remeasureTexts();
@@ -930,7 +953,8 @@ const net = {
   retry: 500,
 
   connect() {
-    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+    // sem servidor, a "conexão" é com a aba líder deste desenho (localhub.js)
+    const ws = LOCAL ? new LocalSocket(room) : new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
     this.ws = ws;
     ws.onopen = () => {
       this.retry = 500;
@@ -1022,10 +1046,10 @@ const net = {
         for (const p of m.peers) S.peers.set(p.id, { ...p });
         this.adopt(m.doc);
         for (const b of this.unacked) this.ws.send(JSON.stringify({ t: 'op', n: b.n, ops: b.ops })); // reenvia o que ficou pendente
-        if (first) { ghPending(); if (!gh.known) ghCheck(); }
+        if (first) { ghPending(); if (!gh.known) ghCheck(); dbxReturn(); }
         if (first && !S.hadView) fitView();
         // servidor antigo não manda `fresh`; servidor novo manda false se os arquivos mudaram depois que ele iniciou
-        S.stale = m.fresh !== true;
+        S.stale = m.fresh !== true || !!S.oldServer;
         updateChips();
         if (S.stale) toast('The server is running an old version: stop it (Ctrl+C) and start it again');
         else if (!first) toast('Reconnected');
@@ -3875,15 +3899,16 @@ function makeButtons() {
   });
   act('theme', 'Interface theme (and restore the default palettes)', themeMenu);
   act('isolate', 'Open the selected object or group alone in another tab', openIsolated);
-  act('import', 'Open a drawing file (.mexendo) and add it to this drawing', () => { filepick.value = ''; filepick.click(); });
-  act('github', 'Save to GitHub: versions, auto-save, open a figure from the repository', ghMenu);
+  if (LOCAL) act('library', 'Drawings on this device: new, open, rename, duplicate, delete, backup', openLibrary);
+  act('import', 'Open a drawing file (.zibzo) and add it to this drawing', () => { filepick.value = ''; filepick.click(); });
+  act('github', 'Save to the cloud (GitHub or Dropbox): versions, auto-save, open a saved figure', ghMenu);
   act('export', 'Download the drawing: SVG, PDF, EPS, PNG or JPG', exportMenu);
   loadStyles(); // os botões de estilo vêm depois dos outros
   actionButtons.finger.setActive(S.fingerDraws);
   setSnap(S.snap);
   setAlign(S.align);
   setTheme(S.theme);
-  actionButtons.github.setActive(ghReady() && gh.cfg.auto);
+  actionButtons.github.setActive(ghReady() && cloudCfg().auto);
   ghDot();
 }
 
@@ -3904,7 +3929,7 @@ function saveLayout() {
 //  - embaixo, o que configura o desenho e a tela (grade, fundo, salvar, abrir, baixar, tema).
 // Um botão novo que não esteja nestas listas vai para a de cima (antes do conta-gotas).
 const DEFAULT_TOP = ['undo', 'redo', 'duplicate', 'trash', 'group', 'ungroup', 'flipH', 'flipV', 'unite', 'subtract', 'intersect', 'front', 'back', 'isolate', 'copystyle'];
-const DEFAULT_BOTTOM = ['fit', 'grid', 'snap', 'align', 'background', 'finger', 'github', 'import', 'export', 'theme'];
+const DEFAULT_BOTTOM = ['fit', 'grid', 'snap', 'align', 'background', 'finger', 'library', 'github', 'import', 'export', 'theme'];
 
 // tamanho de uma paleta com n botões, como Strip.layout calcula: [comprimento, largura]
 function stripSize(n, horizontal) {
@@ -5817,7 +5842,7 @@ function updateChips() {
   if (!chips.room) return;
   const H = window.innerHeight, W = window.innerWidth;
   chips.dot.setAttribute('fill', !S.online ? '#fa5252' : S.stale ? '#fd7e14' : '#40c057');
-  chips.roomText.textContent = !S.online ? `${room} — offline` : S.stale ? `${room} — restart the server` : room;
+  chips.roomText.textContent = !S.online ? `${room} — ${LOCAL ? 'opening…' : 'offline'}` : S.stale ? `${room} — restart the server` : room;
   let x = 30 + chips.roomText.getComputedTextLength() + 22;
   chips.people.textContent = '';
   if (S.online) {
@@ -5936,12 +5961,16 @@ async function exportImage(kind, scale, transparent = false) {
   img.src = url;
 }
 
-// ---- formato próprio (.mexendo): o documento como ele é, para abrir de novo aqui ou no
-// Mexendo de outra pessoa. É JSON: { format, version, room, saved, doc }.
-const FILE_FORMAT = 'mexendo-drawing';
+// ---- formato próprio (.zibzo): o documento como ele é, para abrir de novo aqui ou no
+// zibzo de outra pessoa. É JSON: { format, version, room, saved, doc }. Os arquivos antigos
+// (.mexendo, formato 'mexendo-drawing') continuam abrindo.
+const FILE_FORMAT = 'zibzo-drawing';
+const FILE_EXT = 'zibzo';
+const OLD_EXT = 'mexendo';
+const isDrawingFile = (raw) => !!raw && (raw.format === FILE_FORMAT || raw.format === 'mexendo-drawing');
 
 function exportNative() {
-  saveFile([JSON.stringify({ format: FILE_FORMAT, version: 1, room, saved: new Date().toISOString(), doc: exportDoc() })], 'application/json', 'mexendo');
+  saveFile([JSON.stringify({ format: FILE_FORMAT, version: 1, room, saved: new Date().toISOString(), doc: exportDoc() })], 'application/json', FILE_EXT);
 }
 
 // Abrir um arquivo ACRESCENTA o desenho dele a este (numa sala vazia, dá o desenho do arquivo).
@@ -5952,8 +5981,8 @@ function importDrawing(text) {
   if (focus) return toast('Go back to the whole drawing to open a file');
   let raw;
   try { raw = JSON.parse(text); } catch { raw = null; }
-  const src = raw && raw.format === FILE_FORMAT ? raw.doc : raw;
-  if (!src || typeof src !== 'object' || !Array.isArray(src.layers) || !src.objects || typeof src.objects !== 'object') return toast('This is not a Mexendo drawing file');
+  const src = isDrawingFile(raw) ? raw.doc : raw;
+  if (!src || typeof src !== 'object' || !Array.isArray(src.layers) || !src.objects || typeof src.objects !== 'object') return toast('This is not a zibzo drawing file');
   const doc = cleanDoc(src); // a mesma conferência que o servidor faz: o que não for válido fica de fora
   const by = sortedObjects(doc, true), total = Object.keys(doc.objects).length;
   if (!total) return toast('The file has no objects');
@@ -6019,20 +6048,91 @@ const gh = {
   known: false, // já se conferiu com o GitHub nesta sessão?
   busy: false, lastTry: Date.now(), warned: '', dot: null, dotState: '',
 };
-const ghReady = () => !!(gh.cfg.repo && gh.cfg.token);
-const ghPath = (ext, name = room) => (gh.cfg.dir ? gh.cfg.dir + '/' : '') + name + '.' + ext;
-const ghKey = (path) => `${gh.cfg.repo}@${gh.cfg.branch}/${path}`;
-// (relido do armazenamento a cada vez: outras abas deste navegador também gravam)
+// ---- Dropbox: a outra nuvem (ver dropbox.js). O botão, a bolinha, o menu e a gravação são os
+// mesmos; só muda com quem se fala. `cloudKind` diz qual das duas está em uso neste navegador.
+const dbx = { cfg: { appKey: DROPBOX_APP_KEY, dir: '', refresh: '', access: '', expires: 0, account: '', who: '', svg: true, auto: false, every: 5, ...store.get('dropbox', null) } };
+if (!dbx.cfg.appKey) dbx.cfg.appKey = DROPBOX_APP_KEY;
+const dbxStore = () => store.set('dropbox', dbx.cfg);
+let cloudKind = store.get('cloud', 'github') === 'dropbox' ? 'dropbox' : 'github';
+const isDbx = () => cloudKind === 'dropbox';
+const cloudCfg = () => (isDbx() ? dbx.cfg : gh.cfg);
+const cloudName = () => (isDbx() ? 'Dropbox' : 'GitHub');
+const cloudApi = () => (isDbx() ? dropbox(dbx.cfg, dbxStore) : github(gh.cfg));
+const ghReady = () => (isDbx() ? !!(dbx.cfg.appKey && dbx.cfg.refresh) : !!(gh.cfg.repo && gh.cfg.token));
+const ghPath = (ext, name = room) => (cloudCfg().dir ? cloudCfg().dir + '/' : '') + name + '.' + ext;
+const ghKey = (path) => (isDbx() ? `dropbox:${dbx.cfg.account}/${path}` : `${gh.cfg.repo}@${gh.cfg.branch}/${path}`);
+// Lido e gravado sempre no armazenamento (não só na memória): outra aba do mesmo navegador
+// pode ter gravado nesse meio tempo, e a aba que assume a gravação automática precisa saber.
 const ghRemember = (path, sha) => { gh.shas = { ...store.get('ghsha', null), [ghKey(path)]: sha }; store.set('ghsha', gh.shas); };
 const ghKnownSha = (path) => (store.get('ghsha', null) || {})[ghKey(path)];
+
+// ---- Uma aba só grava sozinha. Com a mesma figura aberta em várias abas deste navegador, a
+// gravação automática (GitHub ou Dropbox) fica com uma delas: a que tem o "turno", um registro
+// no localStorage {id da aba, quando} renovado a cada volta do relógio. Se a aba fecha, ela larga
+// o turno; se morre sem largar, o turno vence em 90 s (abas escondidas só andam ~1 vez por minuto)
+// e outra aba assume. Não usa navigator.locks: ele não existe em http na rede local (o tablet).
+const TAB_ID = Math.random().toString(36).slice(2) + Date.now().toString(36);
+const LEAD_TTL = 90000;
+const leads = {}; // nome do turno ('cloud') -> chave que esta aba tem agora
+function tabLetGo(name) {
+  const k = leads[name];
+  if (!k) return;
+  try { if (store.get(k, null)?.id === TAB_ID) localStorage.removeItem('mexendo.' + k); } catch { /* sem armazenamento */ }
+  leads[name] = '';
+}
+// `active`: esta aba quer gravar sozinha agora? Devolve se ela tem o turno de `key`.
+function tabLead(name, key, active) {
+  if (!active) { tabLetGo(name); return false; }
+  if (leads[name] && leads[name] !== key) tabLetGo(name); // mudou de figura ou de nuvem
+  const now = Date.now(), cur = store.get(key, null);
+  if (cur && cur.id !== TAB_ID && now - cur.t < LEAD_TTL) return false; // outra aba viva tem o turno
+  store.set(key, { id: TAB_ID, t: now });
+  if (store.get(key, null)?.id !== TAB_ID) return false; // outra aba pegou no mesmo instante
+  leads[name] = key;
+  return true;
+}
+addEventListener('pagehide', () => { for (const name in leads) tabLetGo(name); });
+const ghLeadKey = () => (isDbx() ? 'dblead:' : 'ghlead:') + ghKey(ghPath(FILE_EXT));
+const ghLead = () => tabLead('cloud', ghLeadKey(), !!(cloudCfg().auto && ghReady() && !focus));
+
+// Avisa as outras abas que esta figura está gravada na nuvem assim (o hash do desenho), para a
+// bolinha delas ficar verde e o relógio delas recomeçar a contar.
+function ghHash(text) { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36) + ':' + text.length; }
+function ghTellTabs(path, docText) { store.set('ghsaved', { key: ghKey(path), h: ghHash(docText), t: Date.now(), tab: TAB_ID }); }
+addEventListener('storage', (e) => {
+  if (!e.newValue) return;
+  let v;
+  try { v = JSON.parse(e.newValue); } catch { return; }
+  if (e.key === 'mexendo.github' || e.key === 'mexendo.dropbox' || e.key === 'mexendo.cloud') {
+    // ajustes mudados em outra aba (ligar/desligar a gravação automática, trocar de nuvem, chave renovada)
+    if (e.key === 'mexendo.github') gh.cfg = { ...gh.cfg, ...v };
+    else if (e.key === 'mexendo.dropbox') dbx.cfg = { ...dbx.cfg, ...v };
+    else {
+      const kind = v === 'dropbox' ? 'dropbox' : 'github';
+      if (kind === cloudKind) return;
+      cloudKind = kind;
+      Object.assign(gh, { lastText: null, savedRev: -1, known: false, warned: '', lastTry: Date.now() });
+      ghCheck();
+    }
+    actionButtons.github?.setActive(ghReady() && cloudCfg().auto);
+    gh.dotState = '?';
+    ghDot();
+  } else if (e.key === 'mexendo.ghsaved') {
+    if (!v || v.tab === TAB_ID || !ghReady() || focus || v.key !== ghKey(ghPath(FILE_EXT))) return;
+    gh.lastTry = Math.max(gh.lastTry, v.t || 0);
+    if (gh.busy) return;
+    const docText = canonical(S.doc);
+    if (ghHash(docText) === v.h) { gh.lastText = docText; ghSaved(S.rev); }
+  }
+});
 // A bolinha no canto do botão da nuvem diz como a figura está em relação ao GitHub:
 //   verde = gravada lá;  vermelha = há mudanças que ainda não foram gravadas;
 //   laranja = gravando agora;  cinza = ainda não conferiu.  Sem ajustes, não aparece.
 const GH_DOT = {
-  saved: ['#2f9e44', 'Saved to GitHub'],
-  dirty: ['#e03131', 'Changes not saved to GitHub yet'],
-  busy: ['#f08c00', 'Saving to GitHub…'],
-  unknown: ['#868e96', 'Not checked against GitHub yet'],
+  saved: ['#2f9e44', 'Saved to %'],
+  dirty: ['#e03131', 'Changes not saved to % yet'],
+  busy: ['#f08c00', 'Saving to %…'],
+  unknown: ['#868e96', 'Not checked against % yet'],
 };
 function ghDot(flash = false) {
   const b = actionButtons.github;
@@ -6049,7 +6149,7 @@ function ghDot(flash = false) {
   gh.dot.setAttribute('data-state', state);
   if (!state) return;
   gh.dotCircle.setAttribute('fill', GH_DOT[state][0]);
-  gh.dotTip.textContent = GH_DOT[state][1];
+  gh.dotTip.textContent = GH_DOT[state][1].replace('%', cloudName());
   if (flash) { // acabou de gravar: a bolinha cresce por um instante
     gh.dotCircle.setAttribute('r', 10);
     setTimeout(() => gh.dotCircle.setAttribute('r', 6.5), 700);
@@ -6061,9 +6161,10 @@ function ghSaved(rev, flash = false) { gh.savedRev = rev; gh.known = true; ghDot
 // ao abrir a sala (e ao mudar os ajustes): a figura que está no GitHub é igual a esta?
 async function ghCheck() {
   if (!ghReady() || focus || gh.busy) return ghDot();
-  const rev = S.rev, docText = canonical(S.doc), path = ghPath('mexendo');
+  const rev = S.rev, docText = canonical(S.doc), path = ghPath(FILE_EXT), kind = cloudKind;
   try {
-    const remote = await github(gh.cfg).read(path);
+    const remote = await cloudApi().read(path);
+    if (kind !== cloudKind) return null; // trocaram de nuvem enquanto a resposta vinha
     let same = false;
     if (remote) try { same = canonical(JSON.parse(remote.text).doc) === docText; } catch { /* não é um arquivo nosso */ }
     if (same) { gh.lastText = docText; ghRemember(path, remote.sha); ghTellTabs(path, docText); return ghSaved(rev); }
@@ -6077,36 +6178,36 @@ const ghSpot = () => { const r = actionButtons.github.g.getBoundingClientRect();
 // Grava a figura. `auto`: chamada do relógio (não pergunta nada, não insiste);
 // `replace`: a pessoa já respondeu que quer substituir a versão que está lá.
 async function saveToGitHub({ auto = false, replace = false } = {}) {
-  if (focus) return auto ? null : toast('Go back to the whole drawing to save it to GitHub');
+  if (focus) return auto ? null : toast(`Go back to the whole drawing to save it to ${cloudName()}`);
   if (!ghReady()) return auto ? null : openGitHubDialog();
   if (gh.busy) return null;
   const rev = S.rev, docText = canonical(S.doc);
-  if (docText === gh.lastText) { ghSaved(rev); return auto ? null : toast('No changes since the last save to GitHub'); }
+  if (docText === gh.lastText) { ghSaved(rev); return auto ? null : toast(`No changes since the last save to ${cloudName()}`); }
   // o que vai ser gravado é o desenho deste instante, mesmo que ele mude enquanto o GitHub responde
   const n = Object.keys(S.doc.objects).length;
-  const fileText = repoFile(room, S.doc, new Date().toISOString()), svgText = gh.cfg.svg ? toSVG(S.doc) : null;
+  const fileText = repoFile(room, S.doc, new Date().toISOString()), svgText = cloudCfg().svg ? toSVG(S.doc) : null;
   gh.busy = true;
   gh.lastTry = Date.now();
   ghDot();
   try {
-    const api = github(gh.cfg), path = ghPath('mexendo');
+    const api = cloudApi(), path = ghPath(FILE_EXT);
     const remote = await api.read(path);
     if (remote) {
       let same = false;
       try { same = canonical(JSON.parse(remote.text).doc) === docText; } catch { /* arquivo que não é nosso: será substituído se a pessoa quiser */ }
-      if (same) { gh.lastText = docText; ghRemember(path, remote.sha); ghTellTabs(path, docText); gh.busy = false; ghSaved(rev); return auto ? null : toast('GitHub already has this version'); }
+      if (same) { gh.lastText = docText; ghRemember(path, remote.sha); ghTellTabs(path, docText); gh.busy = false; ghSaved(rev); return auto ? null : toast(`${cloudName()} already has this version`); }
       // Mudou lá desde a última vez que este navegador gravou (ou nunca gravou): outra pessoa,
       // outro aparelho, ou uma figura diferente com o mesmo nome. Só a pessoa decide.
       if (!replace && remote.sha !== ghKnownSha(path)) {
         if (!auto) return ghAskReplace();
-        if (gh.warned !== remote.sha) { gh.warned = remote.sha; toast('GitHub has another version of this figure: use "Save to GitHub now" to decide'); }
+        if (gh.warned !== remote.sha) { gh.warned = remote.sha; toast(`${cloudName()} has another version of this figure: use "Save to ${cloudName()} now" to decide`); }
         return null;
       }
     }
     const w = await api.write(path, fileText, `${room}: ${auto ? 'auto-save' : 'save'} (${n} object${n === 1 ? '' : 's'})`, remote ? remote.sha : undefined);
     ghRemember(path, w.sha);
-    gh.lastText = docText;
     ghTellTabs(path, docText);
+    gh.lastText = docText;
     gh.warned = '';
     gh.busy = false;
     ghSaved(rev, true); // a bolinha fica verde e pisca
@@ -6114,11 +6215,11 @@ async function saveToGitHub({ auto = false, replace = false } = {}) {
       try {
         const sp = ghPath('svg'), old = await api.read(sp);
         if (!old || old.text !== svgText) await api.write(sp, svgText, `${room}: SVG copy`, old ? old.sha : undefined);
-      } catch (e) { return toast(`Saved to GitHub, but the SVG copy failed: ${e.message}`); }
+      } catch (e) { return toast(`Saved to ${cloudName()}, but the SVG copy failed: ${e.message}`); }
     }
-    return toast(`${auto ? 'Auto-saved' : 'Saved'} to GitHub (commit ${w.commit.slice(0, 7)})`);
+    return toast(`${auto ? 'Auto-saved' : 'Saved'} to ${cloudName()}${isDbx() ? '' : ` (commit ${w.commit.slice(0, 7)})`}`);
   } catch (e) {
-    return toast(e.status === 409 || e.status === 422 ? 'The figure changed on GitHub this very moment: try again' : (auto ? 'Auto-save to GitHub failed: ' : '') + e.message);
+    return toast(e.status === 409 || e.status === 422 ? `The figure changed on ${cloudName()} this very moment: try again` : (auto ? `Auto-save to ${cloudName()} failed: ` : '') + e.message);
   } finally {
     gh.busy = false;
     gh.known = true;
@@ -6127,80 +6228,30 @@ async function saveToGitHub({ auto = false, replace = false } = {}) {
 }
 
 function ghAskReplace() {
-  toast('GitHub has another version of this figure (saved elsewhere). Its history is kept either way.');
+  toast(`${cloudName()} has another version of this figure (saved elsewhere). Its history is kept either way.`);
   openPopup(...ghSpot(), [
-    ['Replace the version on GitHub', () => saveToGitHub({ replace: true })],
+    [`Replace the version on ${cloudName()}`, () => saveToGitHub({ replace: true })],
     ['Cancel', () => {}],
   ], 300);
 }
 
-// ---- Gravação automática: só uma aba por figura
-// Com a mesma figura aberta em várias abas deste navegador, só uma delas grava sozinha: a que tem
-// a vez. A vez é um bilhete no localStorage (a aba e a hora), que a dona renova a cada passada do
-// relógio. Ao fechar, a aba devolve a vez na hora; se ela travar ou sumir sem avisar, o bilhete
-// vence em 90 s e outra aba assume (90 s porque o navegador acorda abas escondidas só uma vez por minuto).
-// Gravar à mão continua valendo em qualquer aba.
-const GH_TAB = Math.random().toString(36).slice(2) + Date.now().toString(36);
-const GH_LEASE = 90000;
-const ghLeadKey = () => 'ghlead:' + ghKey(ghPath('mexendo'));
-function ghLetGo() {
-  if (!gh.leadKey) return;
-  try { if (store.get(gh.leadKey, null)?.id === GH_TAB) localStorage.removeItem('mexendo.' + gh.leadKey); } catch { /* sem armazenamento */ }
-  gh.leadKey = '';
-}
-// esta aba é a que grava sozinha? (pega a vez se ela estiver livre ou vencida, e renova a sua)
-function ghLead() {
-  if (!(gh.cfg.auto && ghReady() && !focus)) { ghLetGo(); return false; }
-  const k = ghLeadKey(), now = Date.now();
-  if (gh.leadKey && gh.leadKey !== k) ghLetGo(); // os ajustes mudaram: a vez antiga não vale mais
-  const cur = store.get(k, null);
-  if (cur && cur.id !== GH_TAB && now - cur.t < GH_LEASE) return false;
-  store.set(k, { id: GH_TAB, t: now });
-  if (store.get(k, null)?.id !== GH_TAB) return false; // sem armazenamento, ou outra aba pegou no mesmo instante
-  gh.leadKey = k;
-  return true;
-}
-addEventListener('pagehide', ghLetGo);
-
-// Quando uma aba grava (ou confere), as outras ficam sabendo: a bolinha delas fica verde se o
-// desenho delas é o mesmo, e a próxima a ter a vez conta os 5 minutos a partir dessa gravação.
-function ghHash(text) { // FNV-1a de 32 bits: basta para saber se dois desenhos são iguais
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
-  return (h >>> 0).toString(36) + ':' + text.length;
-}
-function ghTellTabs(path, docText) { store.set('ghsaved', { key: ghKey(path), h: ghHash(docText), t: Date.now(), tab: GH_TAB }); }
-addEventListener('storage', (e) => {
-  if (e.key === 'mexendo.github' && e.newValue) { // ajustes mudados noutra aba (ligar/desligar a gravação automática etc.)
-    try { gh.cfg = { ...gh.cfg, ...JSON.parse(e.newValue) }; } catch { return; }
-    actionButtons.github?.setActive(ghReady() && gh.cfg.auto);
-    ghDot();
-  } else if (e.key === 'mexendo.ghsaved' && e.newValue) {
-    let m;
-    try { m = JSON.parse(e.newValue); } catch { return; }
-    if (!m || m.tab === GH_TAB || !ghReady() || m.key !== ghKey(ghPath('mexendo'))) return;
-    gh.lastTry = Math.max(gh.lastTry, m.t || 0);
-    if (gh.busy || focus) return;
-    const docText = canonical(S.doc);
-    if (ghHash(docText) === m.h) { gh.lastText = docText; ghSaved(S.rev); }
-  }
-});
-
-// a cada 5 minutos, se a opção estiver ligada, o desenho tiver mudado e esta aba tiver a vez
+// a cada 5 minutos, se a opção estiver ligada e o desenho tiver mudado; só na aba que tem o turno
 setInterval(() => {
-  const every = Math.max(0.01, +gh.cfg.every || 5) * 60000;
+  const every = Math.max(0.01, +cloudCfg().every || 5) * 60000;
   if (ghLead() && S.online && Date.now() - gh.lastTry >= every) saveToGitHub({ auto: true });
-}, Math.min(30000, Math.max(250, ((+gh.cfg.every || 5) * 60000) / 4)));
+}, Math.min(30000, Math.max(250, ((+cloudCfg().every || 5) * 60000) / 4)));
 
 // Abre uma figura do repositório (ou uma versão antiga dela) numa aba nova, numa sala própria.
 // A aba é aberta já no toque (senão o navegador barra) e recebe o endereço quando o arquivo chega.
-function ghOpen(name, sha) {
-  const target = roomName(sha ? `${name}-${sha.slice(0, 7)}` : name);
+// `tag` distingue a sala de cada versão (as revisões do Dropbox começam todas parecidas: lá vai a data).
+// `ext`: os arquivos antigos (.mexendo) abrem também; a figura passa a ser gravada como .zibzo.
+function ghOpen(name, sha, tag = sha ? sha.slice(0, 7) : '', ext = FILE_EXT) {
+  const target = roomName(sha ? `${name}-${tag}` : name);
   const tab = window.open('', '_blank');
-  github(gh.cfg).read(ghPath('mexendo', name), sha).then((f) => {
-    if (!f) throw new Error('That file is no longer on GitHub');
+  cloudApi().read(ghPath(ext, name), sha).then((f) => {
+    if (!f) throw new Error(`That file is no longer on ${cloudName()}`);
     // a sala nova pega o arquivo daqui ao abrir; se for a própria figura (não uma versão), continua a história dela
-    store.set('pending.' + target, { text: f.text, path: sha ? null : ghPath('mexendo', name), sha: f.sha });
+    store.set('pending.' + target, { text: f.text, path: sha || ext !== FILE_EXT ? null : ghPath(FILE_EXT, name), sha: f.sha });
     if (!store.get('pending.' + target, null)) throw new Error('The figure is too large to hand over to a new tab');
     const url = `${location.pathname}?${new URLSearchParams({ room: target })}`;
     if (tab) tab.location = url; else location.href = url;
@@ -6212,7 +6263,7 @@ function ghPending() {
   const p = store.get('pending.' + room, null);
   if (!p) return;
   store.set('pending.' + room, null);
-  if (Object.keys(S.doc.objects).length) return toast('This room already has a drawing: the figure from GitHub was not loaded');
+  if (Object.keys(S.doc.objects).length) return toast('This room already has a drawing: the saved figure was not loaded');
   importDrawing(p.text);
   if (p.path) { ghRemember(p.path, p.sha); gh.lastText = canonical(S.doc); ghSaved(S.rev); }
 }
@@ -6222,53 +6273,111 @@ const ghWhen = (iso) => { const d = new Date(iso); return Number.isNaN(+d) ? '' 
 async function ghHistory() {
   const at = ghSpot();
   try {
-    const list = await github(gh.cfg).history(ghPath('mexendo'), 10);
-    if (!list.length) return toast('This figure has no versions on GitHub yet');
+    const list = await cloudApi().history(ghPath(FILE_EXT), 10);
+    if (!list.length) return toast(`This figure has no versions on ${cloudName()} yet`);
     toast('Tap a version to open it in another tab');
-    return openPopup(...at, list.map((c) => [`${ghWhen(c.date)}  ·  ${c.message.replace(room + ': ', '')}`, () => ghOpen(room, c.sha)]), 340);
+    return openPopup(...at, list.map((c) => [`${ghWhen(c.date)}  ·  ${c.message.replace(room + ': ', '')}`, () => ghOpen(room, c.sha, isDbx() ? c.date.replace(/\D/g, '').slice(0, 14) : undefined)]), 340);
   } catch (e) { return toast(e.message); }
 }
 
 async function ghList() {
   const at = ghSpot();
   try {
-    const all = (await github(gh.cfg).list(gh.cfg.dir)).filter((f) => f.name.endsWith('.mexendo')).map((f) => f.name.slice(0, -8)).sort();
-    if (!all.length) return toast('No figures in that folder of the repository yet');
+    // .zibzo, e os .mexendo antigos que ainda não têm um .zibzo com o mesmo nome
+    const files = new Map();
+    for (const f of await cloudApi().list(cloudCfg().dir)) {
+      const m = /^(.+)\.(zibzo|mexendo)$/.exec(f.name);
+      if (m && (m[2] === FILE_EXT || !files.has(m[1]))) files.set(m[1], m[2]);
+    }
+    const all = [...files.keys()].sort();
+    if (!all.length) return toast(`No figures in that folder on ${cloudName()} yet`);
     if (all.length > 12) toast(`Showing 12 of the ${all.length} figures`);
-    return openPopup(...at, all.slice(0, 12).map((name) => [name + (name === room ? '  (this one)' : ''), () => ghOpen(name)]), 300);
+    return openPopup(...at, all.slice(0, 12).map((name) => [name + (name === room ? '  (this one)' : files.get(name) === OLD_EXT ? '  (.mexendo)' : ''), () => ghOpen(name, undefined, '', files.get(name))]), 300);
   } catch (e) { return toast(e.message); }
 }
 
 function ghMenu() {
   if (!ghReady()) return openGitHubDialog();
   return openPopup(...ghSpot(), [
-    ['Save to GitHub now', () => saveToGitHub()],
+    [`Save to ${cloudName()} now`, () => saveToGitHub()],
     ['Versions of this figure…', ghHistory],
-    ['Open a figure from GitHub…', ghList],
-    [`Auto-save every 5 min: ${gh.cfg.auto ? 'on' : 'off'}`, () => { gh.cfg.auto = !gh.cfg.auto; ghStore(); toast(gh.cfg.auto ? 'Auto-save on: every 5 minutes, when the drawing has changed' : 'Auto-save off'); }],
-    ['GitHub settings…', openGitHubDialog],
+    [`Open a figure from ${cloudName()}…`, ghList],
+    [`Auto-save every 5 min: ${cloudCfg().auto ? 'on' : 'off'}`, () => { const c = cloudCfg(); c.auto = !c.auto; ghStore(); toast(c.auto ? 'Auto-save on: every 5 minutes, when the drawing has changed' : 'Auto-save off'); }],
+    ['Settings (GitHub or Dropbox)…', openGitHubDialog],
   ], 290);
 }
 
 function ghStore() {
   store.set('github', gh.cfg);
-  actionButtons.github?.setActive(ghReady() && gh.cfg.auto);
+  dbxStore();
+  store.set('cloud', cloudKind);
+  actionButtons.github?.setActive(ghReady() && cloudCfg().auto);
+  gh.dotState = '?'; // o nome da nuvem pode ter mudado: refaz a bolinha e a dica dela
   ghDot();
 }
 
-// a janela de ajustes (HTML): repositório, pasta, ramo, token e as duas opções
+// volta ao estado "ainda não conferido" depois de mudar de nuvem ou de ajustes
+function cloudReset() {
+  gh.lastText = null;
+  gh.savedRev = -1;
+  gh.known = false;
+  gh.warned = '';
+  gh.lastTry = Date.now();
+  ghStore();
+  ghCheck();
+}
+
+// Fim da entrada no Dropbox: troca o código pelas chaves e passa a usar o Dropbox.
+// `login` é o que foi guardado no começo (dropboxLoginUrl) mais os ajustes escolhidos.
+async function dbxConnect(code, login) {
+  const cfg = { ...dbx.cfg, appKey: login.appKey, dir: login.dir, svg: !!login.svg, auto: !!login.auto, refresh: '', access: '', expires: 0, who: '' };
+  await dropboxLogin(cfg, code, login);
+  try { cfg.who = (await dropbox(cfg).check()).name; } catch { /* ligou, só não disse o nome */ }
+  dbx.cfg = cfg;
+  cloudKind = 'dropbox';
+  cloudReset();
+  toast(`Dropbox connected${cfg.who ? ' as ' + cfg.who : ''}: figures go to the app's folder${cfg.dir ? ', in ' + cfg.dir : ''}`);
+}
+// ao abrir a página: a pessoa está voltando da entrada no Dropbox?
+async function dbxReturn() {
+  const b = dbxBack;
+  if (!b) return null;
+  dbxBack = null;
+  store.set('dbxlogin', null);
+  if (!b.code) return toast(`Dropbox was not connected${b.error ? ': ' + b.error : ''}`);
+  try { return await dbxConnect(b.code, b); } catch (e) { return toast(e.message); }
+}
+
+// a janela de ajustes (HTML): qual das nuvens, os campos de cada uma e as duas opções
 const ghDialog = $('ghDialog'), ghForm = $('ghForm'), ghStatus = $('ghStatus');
+let dbxLoginNow = null; // entrada pelo código colado: o que foi pedido ao Dropbox, à espera do código
+function ghShowKind() {
+  const d = ghForm.elements.kind.value === 'dropbox';
+  $('ghPart').style.display = d ? 'none' : '';
+  $('dbxPart').style.display = d ? '' : 'none';
+  ghForm.querySelector('[data-do=connect]').style.display = dropboxCanRedirect() ? '' : 'none';
+  $('dbxCodeRow').style.display = dbxLoginNow ? '' : 'none';
+  // o endereço de volta tem de estar cadastrado no app, letra por letra: mostra qual é
+  $('dbxBack').textContent = dropboxCanRedirect() ? `"Connect to Dropbox" only works if the app's Redirect URIs (Settings tab) has exactly: ${location.origin + location.pathname} — "Connect with a code" needs none.` : '';
+  $('dbxWho').textContent = dbx.cfg.refresh ? `Connected${dbx.cfg.who ? ' as ' + dbx.cfg.who : ''}.` : 'Not connected yet.';
+}
 function openGitHubDialog() {
   const f = ghForm.elements;
+  f.kind.value = cloudKind;
   f.repo.value = gh.cfg.repo;
   f.dir.value = gh.cfg.dir;
   f.branch.value = gh.cfg.branch;
   f.token.value = '';
   f.token.placeholder = gh.cfg.token ? '(saved: leave empty to keep it)' : 'github_pat_...';
-  f.svg.checked = !!gh.cfg.svg;
-  f.auto.checked = !!gh.cfg.auto;
+  f.appKey.value = dbx.cfg.appKey;
+  f.dbxDir.value = dbx.cfg.dir;
+  f.code.value = '';
+  dbxLoginNow = null;
+  f.svg.checked = !!cloudCfg().svg;
+  f.auto.checked = !!cloudCfg().auto;
   ghStatus.textContent = '';
   ghStatus.className = '';
+  ghShowKind();
   ghDialog.showModal();
 }
 function ghFormCfg() {
@@ -6280,17 +6389,25 @@ function ghFormCfg() {
 }
 const ghSay = (text, bad = false) => { ghStatus.textContent = text; ghStatus.className = bad ? 'bad' : ''; };
 ghForm.addEventListener('submit', (e) => e.preventDefault());
+ghForm.addEventListener('change', (e) => { if (e.target.name === 'kind') { ghSay(''); ghShowKind(); } });
 ghForm.addEventListener('click', async (e) => {
   const what = e.target.closest('button')?.getAttribute('data-do');
   if (!what) return;
   if (what === 'cancel') return ghDialog.close();
+  const toDropbox = ghForm.elements.kind.value === 'dropbox';
   if (what === 'forget') {
-    gh.cfg.token = '';
-    gh.cfg.auto = false;
+    if (toDropbox) {
+      if (dbx.cfg.refresh) dropbox({ ...dbx.cfg }).revoke().catch(() => {}); // avisa o Dropbox, se der
+      Object.assign(dbx.cfg, { refresh: '', access: '', expires: 0, who: '', auto: false });
+    } else {
+      gh.cfg.token = '';
+      gh.cfg.auto = false;
+    }
     ghStore();
     ghDialog.close();
-    return toast('GitHub disconnected: the token was removed from this browser');
+    return toast(toDropbox ? 'Dropbox disconnected: its keys were removed from this browser' : 'GitHub disconnected: the token was removed from this browser');
   }
+  if (toDropbox) return dbxDialogDo(what);
   const r = ghFormCfg();
   if (r.error) return ghSay(r.error, true);
   if (what === 'test') {
@@ -6302,20 +6419,67 @@ ghForm.addEventListener('click', async (e) => {
     } catch (err) { return ghSay(err.message, true); }
   }
   gh.cfg = r.cfg;
-  gh.lastText = null;
-  gh.savedRev = -1;
-  gh.known = false;
-  gh.lastTry = Date.now();
-  ghStore();
-  ghCheck();
+  cloudKind = 'github';
+  cloudReset();
   ghDialog.close();
   return toast(`GitHub: figures go to ${gh.cfg.repo}${gh.cfg.dir ? '/' + gh.cfg.dir : ''}`);
 });
 
+// os botões da janela quando a nuvem escolhida é o Dropbox
+async function dbxDialogDo(what) {
+  const f = ghForm.elements, appKey = f.appKey.value.trim(), dir = cleanDir(f.dbxDir.value);
+  if (!/^[a-z0-9]{6,40}$/i.test(appKey)) return ghSay('Paste the App key of your Dropbox app', true);
+  const want = { appKey, dir, svg: f.svg.checked, auto: f.auto.checked };
+  if (what === 'connect' || what === 'code') {
+    // 'connect': o Dropbox devolve a pessoa para cá;  'code': ele mostra um código para colar
+    const back = what === 'connect' ? location.origin + location.pathname : '';
+    const tab = back ? null : window.open('', '_blank'); // aberta já no toque, senão o navegador barra
+    let l;
+    try { l = await dropboxLoginUrl({ ...dbx.cfg, appKey }, back); } catch (err) { if (tab) tab.close(); return ghSay(err.message, true); }
+    const login = { ...want, verifier: l.verifier, state: l.state, redirect: l.redirect, room };
+    if (back) {
+      store.set('dbxlogin', login);
+      net.flush();
+      location.href = l.url;
+      return null;
+    }
+    dbxLoginNow = login;
+    if (tab) { tab.opener = null; tab.location = l.url; }
+    $('dbxLink').href = l.url;
+    f.code.value = '';
+    ghShowKind();
+    f.code.focus();
+    return ghSay(`${tab ? 'Allow the access in the Dropbox tab' : 'Open the Dropbox page (link above) and allow the access'}, then paste the code here and press Save settings`);
+  }
+  if (what === 'test') {
+    if (!dbx.cfg.refresh) return ghSay('Connect to Dropbox first', true);
+    ghSay('Asking Dropbox…');
+    try {
+      const api = dropbox(dbx.cfg, dbxStore), info = await api.check();
+      const n = (await api.list(dir)).filter((i) => /\.(zibzo|mexendo)$/.test(i.name)).length;
+      return ghSay(`OK: ${info.name}, ${n} figure${n === 1 ? '' : 's'} in ${dir ? 'the folder ' + dir : "the app's folder"}`);
+    } catch (err) { return ghSay(err.message, true); }
+  }
+  const code = f.code.value.trim();
+  if (dbxLoginNow && code) {
+    ghSay('Asking Dropbox…');
+    try { await dbxConnect(code, { ...dbxLoginNow, ...want }); } catch (err) { return ghSay(err.message, true); }
+    dbxLoginNow = null;
+    return ghDialog.close();
+  }
+  if (!dbx.cfg.refresh) return ghSay(dbxLoginNow ? 'Paste the code shown by Dropbox' : 'Connect to Dropbox first', true);
+  if (appKey !== dbx.cfg.appKey) return ghSay('The App key changed: connect again', true);
+  Object.assign(dbx.cfg, want);
+  cloudKind = 'dropbox';
+  cloudReset();
+  ghDialog.close();
+  return toast(`Dropbox: figures go to the app's folder${dir ? ', in ' + dir : ''}`);
+}
+
 function exportMenu() {
   const r = actionButtons.export.g.getBoundingClientRect();
   openPopup(r.left, r.bottom + 8, [
-    ['Mexendo file  (to open again)', exportNative],
+    ['zibzo file  (to open again)', exportNative],
     ['SVG  (vector)', exportSVG],
     ['PDF  (vector, same size)', exportPDF],
     ['EPS  (vector)', exportEPS],
@@ -6328,6 +6492,204 @@ function exportMenu() {
     ['JPG  3× resolution', () => exportImage('jpg', 3)],
     ['PNG  3×, transparent background', () => exportImage('png', 3, true)],
   ]);
+}
+
+// ---------------------------------------------------- biblioteca (sem servidor)
+//
+// Os desenhos deste aparelho (library.js): novo, abrir, renomear, duplicar, baixar, lixeira,
+// abrir arquivos como desenhos novos e um backup .zip de todos. Cada desenho é uma sala.
+
+const libDialog = $('libDialog'), libForm = $('libForm'), libPick = $('libPick');
+const libSay = (text, bad = false) => { $('libStatus').textContent = text; $('libStatus').className = bad ? 'bad' : ''; };
+const libWhen = (t) => new Date(t).toLocaleString('en', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+const libGo = (id) => { net.flush(); location.href = `${location.pathname}?${new URLSearchParams({ room: id })}`; };
+const libThumbs = new Map(); // id -> { updated, url }
+
+function libThumb(r) {
+  const have = libThumbs.get(r.id);
+  if (have && have.updated === r.updated) return have.url;
+  let url = '';
+  try {
+    if (r.doc && Object.keys(r.doc.objects || {}).length) {
+      const doc = cleanDoc(r.doc);
+      url = URL.createObjectURL(new Blob([toSVG(doc)], { type: 'image/svg+xml' }));
+    }
+  } catch { url = ''; }
+  if (have?.url) URL.revokeObjectURL(have.url);
+  libThumbs.set(r.id, { updated: r.updated, url });
+  return url;
+}
+
+function libButton(parent, text, fn, title = '') {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = text;
+  if (title) b.title = title;
+  b.onclick = (e) => { e.preventDefault(); fn(); };
+  parent.appendChild(b);
+  return b;
+}
+
+function libCard(r, trash) {
+  const card = document.createElement('div');
+  card.className = 'libcard' + (r.id === room ? ' here' : '');
+  const thumb = document.createElement('button');
+  thumb.type = 'button';
+  thumb.className = 'libthumb';
+  const url = libThumb(r);
+  if (url) thumb.style.backgroundImage = `url("${url}")`; else thumb.classList.add('empty');
+  thumb.title = trash ? 'In the trash' : 'Open';
+  if (!trash) thumb.onclick = () => (r.id === room ? libDialog.close() : libGo(r.id));
+  card.appendChild(thumb);
+  const info = document.createElement('div');
+  info.className = 'libinfo';
+  const b = document.createElement('b');
+  b.textContent = r.title || r.id;
+  b.title = r.title || r.id;
+  const n = Object.keys(r.doc?.objects || {}).length;
+  const span = document.createElement('span');
+  span.textContent = trash ? `deleted ${libWhen(r.deleted)}` : `${libWhen(r.updated)} · ${n} object${n === 1 ? '' : 's'}${r.id === room ? ' · open here' : ''}`;
+  info.append(b, span);
+  card.appendChild(info);
+  const acts = document.createElement('div');
+  acts.className = 'libacts';
+  if (trash) {
+    libButton(acts, 'Restore', () => updateDrawing(r.id, { deleted: undefined }).then(libRender));
+    libButton(acts, 'Delete forever', () => {
+      if (!confirm(`Delete "${r.title || r.id}" forever? This cannot be undone.`)) return;
+      removeDrawing(r.id).then(libRender);
+    });
+  } else {
+    libButton(acts, 'Open', () => (r.id === room ? libDialog.close() : libGo(r.id)));
+    libButton(acts, 'New tab', () => window.open(`${location.pathname}?${new URLSearchParams({ room: r.id })}`, '_blank'), 'Open in another tab (the tabs stay in sync)');
+    libButton(acts, 'Rename', () => {
+      const t = prompt('New name of the drawing', r.title || r.id);
+      if (t && t.trim()) updateDrawing(r.id, { title: t.trim().slice(0, 80) }).then(libRender);
+    });
+    libButton(acts, 'Duplicate', async () => {
+      const id = await createDrawing(roomName((r.title || r.id) + '-copy'), `${r.title || r.id} (copy)`, r.doc);
+      libRender();
+      libSay(`Copy created: ${id}`);
+    });
+    libButton(acts, 'Download', () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: FILE_FORMAT, version: 1, room: r.id, title: r.title, saved: new Date(r.updated).toISOString(), doc: r.doc })], { type: 'application/json' }));
+      a.download = `${r.id}.${FILE_EXT}`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }, `Download as a .${FILE_EXT} file`);
+    libButton(acts, 'Delete', () => updateDrawing(r.id, { deleted: Date.now() }).then(() => { libRender(); libSay(`"${r.title || r.id}" went to the trash (kept for ${TRASH_DAYS} days)`); }));
+  }
+  card.appendChild(acts);
+  return card;
+}
+
+let libList = [];
+async function libRender() {
+  if (!libDialog.open) return;
+  try { libList = await listDrawings(); } catch (e) { return libSay(e.message, true); }
+  const live = libList.filter((r) => !r.deleted).sort((a, b) => b.updated - a.updated);
+  const gone = libList.filter((r) => r.deleted).sort((a, b) => b.deleted - a.deleted);
+  const list = $('libList'), trash = $('libTrash');
+  list.textContent = '';
+  trash.textContent = '';
+  for (const r of live) list.appendChild(libCard(r, false));
+  for (const r of gone) trash.appendChild(libCard(r, true));
+  if (!live.length) list.textContent = 'No drawings yet.';
+  $('libTrashBox').hidden = !gone.length;
+  $('libTrashBox').querySelector('summary').textContent = `Trash (${gone.length})`;
+}
+
+async function openLibrary() {
+  libSay('');
+  libForm.elements.title.value = '';
+  libDialog.showModal();
+  libRender();
+  const kept = await keepStorage();
+  $('libKeep').textContent = kept === true ? 'The drawings are kept in this browser (it will not erase them to free space). Save to the cloud or back up to keep copies elsewhere.'
+    : 'The browser may erase these drawings if it runs short of space or, on Safari, after 7 days without a visit. Install zibzo as an app, save to the cloud, or back up.';
+  $('libInstall').hidden = !installPrompt;
+}
+
+onLibraryChange(() => libRender());
+
+async function libImport(files) {
+  let made = 0, last = '';
+  for (const file of files) {
+    try {
+      const raw = JSON.parse(await file.text());
+      const src = isDrawingFile(raw) ? raw.doc : raw;
+      if (!src || typeof src !== 'object' || !Array.isArray(src.layers) || !src.objects) throw new Error('not a drawing');
+      const base = file.name.replace(/\.(zibzo|mexendo|json)$/i, '');
+      last = await createDrawing(roomName(base), (isDrawingFile(raw) && raw.title) || base, cleanDoc(src));
+      made++;
+    } catch { libSay(`${file.name} is not a zibzo drawing file`, true); }
+  }
+  if (made) { libRender(); libSay(made === 1 ? `Created the drawing ${last}` : `Created ${made} drawings`); }
+}
+libPick.onchange = () => { if (libPick.files?.length) libImport([...libPick.files]); libPick.value = ''; };
+
+libForm.addEventListener('submit', (e) => e.preventDefault());
+libForm.addEventListener('click', async (e) => {
+  const what = e.target.closest('button')?.getAttribute('data-do');
+  if (!what) return;
+  if (what === 'close') return libDialog.close();
+  if (what === 'import') return libPick.click();
+  if (what === 'install') return installApp();
+  if (what === 'new') {
+    const title = libForm.elements.title.value.trim().slice(0, 80) || 'Untitled';
+    const id = await createDrawing(roomName(title === 'Untitled' ? 'drawing' : title), title, newDoc());
+    return libGo(id);
+  }
+  if (what === 'backup') {
+    const all = libList.filter((r) => !r.deleted);
+    if (!all.length) return libSay('There is nothing to back up yet');
+    const files = all.map((r) => ({ name: `${r.id}.${FILE_EXT}`, data: JSON.stringify({ format: FILE_FORMAT, version: 1, room: r.id, title: r.title, saved: new Date(r.updated).toISOString(), doc: r.doc }) }));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([zipStore(files)], { type: 'application/zip' }));
+    a.download = `zibzo-backup-${new Date().toISOString().slice(0, 10)}.zip`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    return libSay(`${a.download}: ${all.length} drawing${all.length === 1 ? '' : 's'}. "Open files as new drawings" brings them back (unzip first).`);
+  }
+  return null;
+});
+
+// ---- app instalável e offline (service worker, só sem servidor)
+let installPrompt = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; if (libDialog.open) $('libInstall').hidden = false; });
+async function installApp() {
+  if (!installPrompt) return libSay('Use the browser menu to install (on iPad: Share, then Add to Home Screen)');
+  installPrompt.prompt();
+  const r = await installPrompt.userChoice.catch(() => null);
+  installPrompt = null;
+  $('libInstall').hidden = true;
+  if (r?.outcome === 'accepted') libSay('zibzo is installed: it opens from the dock / home screen and works offline');
+}
+
+if (LOCAL) {
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    const hadWorker = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').catch((e) => console.warn('zibzo: no offline mode', e));
+    // versão nova publicada: avisa uma vez (o código novo vale a partir do próximo carregamento)
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadWorker) toast('zibzo was updated: reload the page to use the new version'); });
+  }
+  // voltou do cache de páginas do navegador (botão voltar): recarrega para a sincronização das abas recomeçar
+  addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+  if (!canSyncTabs) setTimeout(() => toast('Here the tabs of the same drawing do not sync (this needs https or localhost)'), 1500);
+  // Um server.mjs antigo (iniciado antes desta versão) entrega o mode.js de "sem servidor": a página
+  // cairia aqui, com os desenhos do navegador e não os do servidor. Se há um servidor respondendo, avisa.
+  if (!params.has('mode') && location.protocol === 'http:') { // o server.mjs é http; o GitHub Pages, https
+    fetch('api/room/main.json', { cache: 'no-store' }).then((r) => {
+      if (r.ok && /json/.test(r.headers.get('content-type') || '')) {
+        S.stale = S.oldServer = true;
+        updateChips();
+        toast('The zibzo server here runs an old version: stop it (Ctrl+C) and start it again, then reload');
+      }
+    }).catch(() => {});
+  }
+  // o nome dado na biblioteca vai para o título da aba
+  if (!focus) getDrawing(room).then((r) => { if (r?.title && r.title !== room) document.title = `${r.title} — zibzo`; }).catch(() => {});
 }
 
 // ----------------------------------------------------------------- teclado
@@ -6399,4 +6761,4 @@ updateChips();
 net.connect();
 
 // para depurar no console do navegador
-window.mexendo = { S, net, exec, undo, redo, select, toSVG: () => toSVG(S.doc) };
+window.zibzo = { S, net, exec, undo, redo, select, toSVG: () => toSVG(S.doc), local: LOCAL, library: () => (LOCAL ? openLibrary() : null) };

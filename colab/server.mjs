@@ -1,4 +1,4 @@
-// server.mjs — servidor local do Mexendo colaborativo.
+// server.mjs — servidor local do zibzo colaborativo (o modo com servidor).
 //
 //   node server.mjs            (porta 3000)
 //   PORT=8080 node server.mjs
@@ -17,7 +17,8 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { fileURLToPath } from 'node:url';
-import { applyOp, cleanDoc, cleanObject, fontFaceCSS, fontsUsed, isLayerOp, isPts, newDoc, toSVG } from './public/shared.js';
+import { cleanDoc, fontFaceCSS, fontsUsed, newDoc, toSVG } from './public/shared.js';
+import { createRoom } from './public/room.js';
 import { fontFiles, toEPS, toPDF, toTikZ } from './public/export.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -29,7 +30,6 @@ const MAX_MSG = 2 * 1024 * 1024; // maior mensagem aceita de um cliente
 const MAX_BUFFERED = 16 * 1024 * 1024; // cliente lento demais é desconectado
 const SAVE_DELAY = 700;
 const ROOM_RE = /^[a-z0-9_-]{1,64}$/;
-const PEER_COLORS = ['#e03131', '#1971c2', '#2f9e44', '#f08c00', '#9c36b5', '#0c8599', '#d6336c', '#5f3dc4'];
 
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -48,7 +48,13 @@ const rooms = new Map(); // nome -> Promise<sala>
 function getRoom(name) {
   let p = rooms.get(name);
   if (!p) {
-    p = loadDoc(name).then((doc) => ({ name, doc, clients: new Set(), timer: null, dirty: false }));
+    p = loadDoc(name).then((doc) => {
+      // a lógica da sala (protocolo, ops, camadas) é a mesma do modo sem servidor: public/room.js
+      const room = createRoom(name, doc, { onChange: () => touch(room), fresh: upToDate });
+      room.timer = null;
+      room.dirty = false;
+      return room;
+    });
     rooms.set(name, p);
   }
   return p;
@@ -237,23 +243,9 @@ setInterval(() => {
 
 // --------------------------------------------------------------- protocolo
 
-const cleanName = (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 24) : '') || 'Anonymous';
-const finite = (v) => typeof v === 'number' && Number.isFinite(v);
-
 function attach(conn) {
-  const me = { id: crypto.randomBytes(5).toString('hex'), name: 'Anonymous', color: PEER_COLORS[0], conn, room: null };
+  const me = { id: crypto.randomBytes(5).toString('hex'), name: 'Anonymous', color: '', send: (obj) => conn.send(JSON.stringify(obj)), room: null };
   let joining = false;
-
-  const send = (obj) => conn.send(JSON.stringify(obj));
-  const others = (obj) => {
-    const text = JSON.stringify(obj);
-    for (const c of me.room.clients) if (c !== me) c.conn.send(text);
-  };
-  const everyone = (obj) => {
-    const text = JSON.stringify(obj);
-    for (const c of me.room.clients) c.conn.send(text);
-  };
-  const pub = (c) => ({ id: c.id, name: c.name, color: c.color });
 
   conn.on('message', async (text) => {
     let m;
@@ -268,67 +260,20 @@ function attach(conn) {
       const room = await loading;
       if (conn.closed) return;
       if (rooms.get(m.room) !== loading) rooms.set(m.room, loading); // a sala foi descarregada enquanto carregava
-      me.name = cleanName(m.name);
-      const used = new Set([...room.clients].map((c) => c.color));
-      me.color = PEER_COLORS.find((c) => !used.has(c)) || PEER_COLORS[room.clients.size % PEER_COLORS.length];
       me.room = room;
-      room.clients.add(me);
-      send({ t: 'init', id: me.id, color: me.color, name: me.name, fresh: upToDate(), doc: room.doc, peers: [...room.clients].filter((c) => c !== me).map(pub) });
-      others({ t: 'join', peer: pub(me) });
+      room.join(me, m.name);
       console.log(`[${room.name}] + ${me.name} (${room.clients.size} online)`);
       return;
     }
 
-    const room = me.room;
-    if (!room) return;
-
-    if (m.t === 'op') {
-      if (!Array.isArray(m.ops) || m.ops.length > 2000 || !Number.isInteger(m.n)) return conn.close(1008);
-      const applied = [];
-      let bad = false, layers = false;
-      for (const op of m.ops) {
-        const r = applyOp(room.doc, op);
-        if (r === 'ok') { applied.push(op); if (isLayerOp(op)) layers = true; }
-        else if (r === 'bad') bad = true;
-      }
-      if (applied.length) {
-        touch(room);
-        others({ t: 'op', from: me.id, ops: applied });
-      }
-      // ordem das camadas: o servidor manda a versão oficial para todos convergirem
-      if (layers) everyone({ t: 'lorder', order: room.doc.layers.map((l) => l.id) });
-      // op recusada: devolve o documento inteiro para esse cliente se realinhar
-      if (bad) send({ t: 'sync', n: m.n, doc: room.doc, fresh: upToDate() });
-      else send({ t: 'ack', n: m.n });
-      return;
-    }
-
-    if (m.t === 'pres') {
-      // cursor e rascunho do que a pessoa está desenhando agora (não é salvo)
-      const out = { t: 'pres', id: me.id };
-      if (finite(m.x) && finite(m.y)) { out.x = m.x; out.y = m.y; }
-      if (m.d === null) out.d = null;
-      else if (m.d !== undefined) {
-        const d = cleanObject({ ...m.d, id: 'draft', layer: 'draft' });
-        if (d) out.d = d;
-      }
-      if (m.a !== undefined && isPts(m.a, 4000)) out.a = m.a;
-      others(out);
-      return;
-    }
-
-    if (m.t === 'name') {
-      me.name = cleanName(m.name);
-      everyone({ t: 'peer', peer: pub(me) });
-    }
+    if (me.room && !me.room.handle(me, m)) conn.close(1008);
   });
 
   conn.on('close', () => {
     conns.delete(conn);
     const room = me.room;
     if (!room) return;
-    room.clients.delete(me);
-    others({ t: 'leave', id: me.id });
+    room.leave(me);
     console.log(`[${room.name}] - ${me.name} (${room.clients.size} online)`);
     if (!room.clients.size && !room.dirty) rooms.delete(room.name);
   });
@@ -347,6 +292,7 @@ const MIME = {
   '.ico': 'image/x-icon',
   '.otf': 'font/otf',
   '.pfa': 'application/x-font-type1',
+  '.webmanifest': 'application/manifest+json',
 };
 
 // as fontes que vêm com o editor (public/fonts), para o PDF, o EPS e o SVG do endereço /api
@@ -394,6 +340,9 @@ async function onRequest(req, res) {
       return reply(200, JSON.stringify(doc), MIME['.json']);
     }
 
+    // public/mode.js diz à página que ela está sem servidor (GitHub Pages, PWA); daqui, com servidor
+    if (p === '/mode.js') return reply(200, 'window.ZIBZO_SERVER = true;\n', MIME['.js']);
+
     if (p === '/') p = '/index.html';
     const file = path.normalize(path.join(PUBLIC, p));
     if (!file.startsWith(PUBLIC + path.sep)) return reply(403, 'forbidden');
@@ -412,7 +361,7 @@ async function onRequest(req, res) {
 const server = http.createServer(onRequest);
 server.on('upgrade', onUpgrade);
 server.listen(PORT, HOST, () => {
-  console.log('\nMexendo collaborative drawing is running.\n');
+  console.log('\nzibzo collaborative drawing is running.\n');
   console.log(`  on this computer:      http://localhost:${PORT}`);
   if (HOST === '0.0.0.0') {
     for (const list of Object.values(os.networkInterfaces())) {

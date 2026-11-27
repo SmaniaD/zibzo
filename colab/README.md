@@ -1,6 +1,13 @@
-# Mexendo — collaborative drawing (local test version)
+# zibzo — vector drawing editor
 
-An SVG drawing editor that several people can edit at the same time.
+An SVG drawing editor. It runs in two ways, from the same files:
+
+- **Without a server (the app):** a static site, <https://smaniad.github.io/zibzo/>. It
+  installs as an app, works offline, keeps the drawings on the device, and several tabs of
+  the same drawing stay in sync. No collaboration between devices or people. See
+  [zibzo without a server](#zibzo-without-a-server-the-app).
+- **With the server (collaborative):** `node server.mjs` on a computer; everyone on the
+  network edits the same drawing at the same time. That is the rest of this section.
 The whole interface is SVG, in the style of the prototype (`../moving-2022-02-28.html`):
 strips of 50×50 buttons with the orange→yellow gradient, blue when active, and caps
 at the ends to drag, collapse and flip them.
@@ -30,7 +37,50 @@ the same address edits the same drawing. To test alone, open two windows.
 
 The server accepts anyone on the local network, with no password — it is a test version.
 
-## Where the drawing lives
+## zibzo without a server (the app)
+
+Open <https://smaniad.github.io/zibzo/> (or serve `public/` with any static server on
+`https` or `localhost`). Nothing to install, but it can be installed:
+
+- **Chrome / Edge (Mac, Windows, Android):** the install icon in the address bar, or
+  *Drawings* (the four-squares button) → *Install zibzo as an app*.
+- **Safari on Mac:** File → *Add to Dock*. **iPad / iPhone:** Share → *Add to Home Screen*.
+
+After the first visit everything (code, fonts, MathJax) is kept by the browser, so it opens
+and works offline. When a new version is published, the next visit with internet picks it up.
+
+- **Drawings** button: the drawings on this device, with a preview. *New drawing*, *Open*,
+  *New tab*, *Rename*, *Duplicate*, *Download* (`.zibzo`), *Delete* (to a trash kept for 30
+  days), *Open files as new drawings* (`.zibzo` and old `.mexendo`), *Back up all* (a `.zip`
+  of `.zibzo` files).
+- Each drawing is a room, `?room=<name>`, saved in the browser (IndexedDB) on every change.
+- **Several tabs** (or app windows) of the same drawing edit it together, as with the server:
+  one tab is the leader and keeps the drawing; if it closes, another takes over at once.
+  This needs `https` or `localhost` (Web Locks); elsewhere each tab is on its own and the
+  editor says so.
+- **GitHub and Dropbox** work the same as with the server (they are called from the browser).
+  The settings are per site, so paste the token / App key once on the new address, and add
+  `https://smaniad.github.io/zibzo/` to the Dropbox app's redirect URIs. Auto-save runs in
+  one tab only; if it closes, another tab takes over.
+- **Keep copies elsewhere.** The browser may erase site data when it runs short of space,
+  and Safari erases data of sites that were not installed after 7 days without a visit. The
+  editor asks the browser to keep the drawings and tells you in *Drawings* whether it agreed.
+  Installing the app, saving to the cloud, or *Back up all* keeps you safe.
+- Not available without the server: collaboration with other devices or people, and the
+  `/api/room/...` addresses (the download button still exports everything).
+
+`?mode=local` forces this mode on the server's address too (useful for testing);
+`?mode=server` forces the other one.
+
+### Publishing
+
+`.github/workflows/pages.yml` publishes `colab/public` to GitHub Pages on every push to
+`main` that touches it. Once: Settings → Pages → *Source: GitHub Actions*. The site address
+is `https://<user>.github.io/<repository>/`, so the repository is named `zibzo`. Before
+publishing, the workflow runs `node colab/tools/build-sw.mjs`, which writes the file list
+and version into `public/sw.js` (the offline copy).
+
+## Where the drawing lives (with the server)
 
 - `data/<room>.json` — written by the server on every change (atomic file replace)
 - `http://localhost:3000/api/room/<room>.svg` — the drawing as plain SVG (each level becomes a `<g>`, which Inkscape reads as a layer)
@@ -78,12 +128,12 @@ TikZ and PNG come out transparent; JPG has no transparency, so it comes out whit
 choice ever made (older drawings), the formats behave as they always did: SVG, PDF, EPS and
 TikZ without a background, PNG and JPG on white.
 
-The download button opens a list: the Mexendo file, SVG, PDF, EPS, TikZ, LaTeX, PNG, PNG 3×, JPG, JPG 3×, and PNG 3× with a transparent background. Every format
+The download button opens a list: the zibzo file, SVG, PDF, EPS, TikZ, LaTeX, PNG, PNG 3×, JPG, JPG 3×, and PNG 3× with a transparent background. Every format
 has the same box as the SVG (the drawing plus a 20 px margin), so they overlay exactly.
 
-- **Mexendo file** (`.mexendo`) — the drawing itself, complete and editable: every object,
+- **zibzo file** (`.zibzo`; old `.mexendo` files still open) — the drawing itself, complete and editable: every object,
   level, group and formula, as JSON (`{ format, version, room, saved, doc }`). It is the
-  format for keeping a copy or sending a drawing to someone else who uses Mexendo. To open
+  format for keeping a copy or sending a drawing to someone else who uses zibzo. To open
   one, use the **open file** button (the arrow pointing up, next to the download button) or
   drag the file onto the drawing. Opening *adds* the file's drawing to the current one — in
   an empty room that gives exactly the drawing of the file. Everything gets new identifiers,
@@ -148,7 +198,7 @@ browser. Each save is a commit, so every figure has its history there.
 
 What the menu of the button does once that is set:
 
-- **Save to GitHub now** — writes `<folder>/<room>.mexendo` (the editable drawing, one
+- **Save to GitHub now** — writes `<folder>/<room>.zibzo` (the editable drawing, one
   object per line so that git diffs are readable) and, if the option is on, an SVG copy next
   to it. Nothing is committed when the drawing has not changed.
 - **Auto-save every 5 min** — the same, by itself, every five minutes, only when the
@@ -167,7 +217,7 @@ opened, the editor asks GitHub once whether the figure there is the same.
 Things to know:
 
 - The token is stored only in this browser (local storage) and is sent only to GitHub. It
-  is not sent to the Mexendo server and is not written into any exported file. Anyone who
+  is not sent to the zibzo server and is not written into any exported file. Anyone who
   can use this browser profile can use it — hence the single-repository token with an
   expiry date. *Disconnect* in the settings removes it.
 - If the figure on GitHub was changed somewhere else since this browser last saved it (another
@@ -243,12 +293,19 @@ Extra packages (`\cancel`, `\color`, `mhchem`, `physics`, `braket`...) load by t
 ## Files
 
 ```
-server.mjs          server: files, WebSocket, rooms, saving, export
+server.mjs          server: files, WebSocket, rooms, saving, export (collaborative mode)
 public/index.html   the page: one <svg> and the prototype's gradients
 public/shared.js    drawing model, validation, operations, object -> SVG (used by server and browser)
 public/export.js    vector PDF, EPS, TikZ and LaTeX from the same drawing description (used by server and browser)
 public/ui.js        strips, panels, buttons, icons — all SVG
-public/app.js       the editor: tools, selection, undo, network, pen/touch
+public/app.js       the editor: tools, selection, undo, network, pen/touch, drawing library
+public/room.js      a room: the protocol and the operations (used by the server and by localhub.js)
+public/localhub.js  the mode without a server: tabs in sync through a leader tab (Web Locks + BroadcastChannel)
+public/library.js   the drawings on this device (IndexedDB)
+public/mode.js      says "no server"; server.mjs answers this address with "server"
+public/sw.js        offline copy of the app (service worker), only without the server
+public/manifest.webmanifest, public/icons/   the installable app
+tools/build-sw.mjs  writes the file list and version into sw.js (run by the Pages workflow)
 public/fit.js       pen stroke -> curve with few points (curve fitting), for point editing
 public/github.js    saving figures to a GitHub repository (REST API, from the browser)
 public/dropbox.js   saving figures to Dropbox (HTTP API and OAuth with PKCE, from the browser)

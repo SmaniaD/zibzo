@@ -32,17 +32,17 @@ export const FONTS = {
   sans: { name: 'Helvetica', css: FONT, faces: 4 },
   serif: { name: 'Times', css: "Times, 'Times New Roman', serif", faces: 4 },
   mono: { name: 'Courier', css: "Courier, 'Courier New', monospace", faces: 4 },
-  palatino: { name: 'Palatino', web: 'Mexendo Palatino', also: "'TeX Gyre Pagella', Palatino, 'Palatino Linotype'", faces: 4, generic: 'serif' },
-  bookman: { name: 'Bookman', web: 'Mexendo Bookman', also: "'TeX Gyre Bonum', 'Bookman Old Style', Bookman", faces: 4, generic: 'serif' },
-  schoolbook: { name: 'New Century Schoolbook', web: 'Mexendo Schoolbook', also: "'TeX Gyre Schola', 'New Century Schoolbook', 'Century Schoolbook'", faces: 4, generic: 'serif' },
-  avantgarde: { name: 'Avant Garde', web: 'Mexendo Avant Garde', also: "'TeX Gyre Adventor', 'ITC Avant Garde Gothic', 'Avant Garde'", faces: 4, generic: 'sans-serif' },
-  chancery: { name: 'Zapf Chancery', web: 'Mexendo Chancery', also: "'TeX Gyre Chorus', 'Zapf Chancery', 'URW Chancery L'", faces: 1, generic: 'cursive' },
-  lmodern: { name: 'Latin Modern', web: 'Mexendo Latin Modern', also: "'Latin Modern Roman', 'LM Roman 10'", faces: 4, generic: 'serif' },
-  symbol: { name: 'Symbol', web: 'Mexendo Symbol', also: "'Standard Symbols PS', Symbol", faces: 1, sym: true, generic: 'serif' },
-  dingbats: { name: 'Zapf Dingbats', web: 'Mexendo Dingbats', also: "D050000L, 'Zapf Dingbats', ZapfDingbats", faces: 1, sym: true, generic: 'serif' },
+  palatino: { name: 'Palatino', web: 'zibzo Palatino', also: "'TeX Gyre Pagella', Palatino, 'Palatino Linotype'", faces: 4, generic: 'serif' },
+  bookman: { name: 'Bookman', web: 'zibzo Bookman', also: "'TeX Gyre Bonum', 'Bookman Old Style', Bookman", faces: 4, generic: 'serif' },
+  schoolbook: { name: 'New Century Schoolbook', web: 'zibzo Schoolbook', also: "'TeX Gyre Schola', 'New Century Schoolbook', 'Century Schoolbook'", faces: 4, generic: 'serif' },
+  avantgarde: { name: 'Avant Garde', web: 'zibzo Avant Garde', also: "'TeX Gyre Adventor', 'ITC Avant Garde Gothic', 'Avant Garde'", faces: 4, generic: 'sans-serif' },
+  chancery: { name: 'Zapf Chancery', web: 'zibzo Chancery', also: "'TeX Gyre Chorus', 'Zapf Chancery', 'URW Chancery L'", faces: 1, generic: 'cursive' },
+  lmodern: { name: 'Latin Modern', web: 'zibzo Latin Modern', also: "'Latin Modern Roman', 'LM Roman 10'", faces: 4, generic: 'serif' },
+  symbol: { name: 'Symbol', web: 'zibzo Symbol', also: "'Standard Symbols PS', Symbol", faces: 1, sym: true, generic: 'serif' },
+  dingbats: { name: 'Zapf Dingbats', web: 'zibzo Dingbats', also: "D050000L, 'Zapf Dingbats', ZapfDingbats", faces: 1, sym: true, generic: 'serif' },
 };
 // reserva das fontes que vêm com o editor: gregos e símbolos de matemática, tirados da Symbol
-const GREEK = 'Mexendo Greek';
+const GREEK = 'zibzo Greek';
 // (depois da que vem com o editor, a mesma instalada no aparelho: é o que o Inkscape, que não lê
 // as fontes de dentro do SVG, vai usar)
 for (const f of Object.values(FONTS)) if (f.web) f.css = `'${f.web}', ${f.also}, ${f.sym ? '' : `'${GREEK}', `}${f.generic}`;
@@ -743,7 +743,7 @@ const W_TABLES = {
   'dingbats': '00000000000000000000000000000000000000000000000000000000000000004MFEF1FEFKBFCLCMCNAoF0Eh8bDNEFEbEFEnFEBpDEBwBv8xAbBxBuBtBo7k8e8P91AqCICKCKCMCPCQCmCtCLD9CtD1CmC_ERBeBJBjCMCOAtC8C0COBtB3B4AgAzCwClCLCLB3AlAuAnCICJB9CNCHCNDfBvBwBwBtBtDyDyCKCG6s2A4L6V6868ASAS0066664z4z4K4K7z7z6Q6Q3g3g5E5E0000000000000000000000000000000000004MBS8W8WEEARBuBuC89JAs9oCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKD-D6Fu7ABiESBiEMEVEWEWD2DfCyESESELEYEZ7FDpD4D4DZDZAuAuDg00DgBuEoC3DXC3DuF7DuC_DfEVFAEM00',
 };
 // gregos e símbolos de matemática que a fonte Symbol tem: caractere -> código nela. O PDF e o EPS
-// tiram dela o que a fonte do texto não tem; na tela, a fonte de reserva ("Mexendo Greek") é a mesma.
+// tiram dela o que a fonte do texto não tem; na tela, a fonte de reserva ("zibzo Greek") é a mesma.
 const SYM_CHARS = '\u0391\u0392\u0393\u0395\u0396\u0397\u0398\u0399\u039a\u039b\u039c\u039d\u039e\u039f\u03a0\u03a1\u03a3\u03a4\u03a5\u03a6\u03a7\u03a8\u03b1\u03b2\u03b3\u03b4\u03b5\u03b6\u03b7\u03b8\u03b9\u03ba\u03bb\u03bd\u03be\u03bf\u03c0\u03c1\u03c2\u03c3\u03c4\u03c5\u03c6\u03c7\u03c8\u03c9\u03d1\u03d2\u03d5\u03d6\u2022\u2026\u2032\u2033\u2044\u20ac\u2111\u2118\u211c\u2126\u2135\u2190\u2191\u2192\u2193\u2194\u21b5\u21d0\u21d1\u21d2\u21d3\u21d4\u2200\u2202\u2203\u2205\u2206\u2207\u2208\u2209\u220b\u220f\u2211\u2212\u2217\u221a\u221d\u221e\u2220\u2223\u2227\u2228\u2229\u222a\u222b\u2234\u223c\u2245\u2248\u2260\u2261\u2264\u2265\u2282\u2283\u2284\u2286\u2287\u2295\u2297\u22a5\u22c5\u2320\u2321\u2329\u232a\u25ca\u2660\u2663\u2665\u2666\uf6d9\uf6da\uf6db\uf8e5\uf8e6\uf8e7\uf8e8\uf8e9\uf8ea\uf8eb\uf8ec\uf8ed\uf8ee\uf8ef\uf8f0\uf8f1\uf8f2\uf8f3\uf8f4\uf8f5\uf8f6\uf8f7\uf8f8\uf8f9\uf8fa\uf8fb\uf8fc\uf8fd\uf8fe\uf8ff';
 const SYM_CODES = '111217151Q181H191B1C1D1E1O1F1G1I1J1K1L16131P1X1Y1d1a1b1w1e1n1f1h1i1k1u1l1m1o1M1p1q1r1c1Z1v1t1A2X1g1s2t2y2Y2o2a2W3133321N302i2j2k2l2h2_3S3T3U3V3R0Y2s0a36143H3E3F0d3L3b0j0g3M2r2b3G1y3P3Q37383o1S1-102x2v2w2Z2p3C393B3D3A35341U3N3p3r3X3n3W2g2d2f2e3J3I3K1W2z2-3Y3Z3a3c3d3e3f3g3h3i3j3k3l3q3s3t3u3v3w3x3y3z3-20';
 export const UNI2SYM = new Map([...SYM_CHARS].map((c, i) => [c, b64n(SYM_CODES, 2 * i)]));

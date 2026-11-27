@@ -1,9 +1,9 @@
-// Mexendo — guardar as figuras num repositório do GitHub, direto do navegador.
+// zibzo — guardar as figuras num repositório do GitHub, direto do navegador.
 //
 // Usa a API REST do GitHub com um token de acesso pessoal da própria pessoa (de preferência
 // "fine-grained", restrito ao repositório das figuras, com a permissão Contents: Read and
 // write). Cada gravação é um commit, então o histórico de cada figura é o histórico do git.
-// O token fica só neste navegador: não vai para o servidor do Mexendo nem para os arquivos.
+// O token fica só neste navegador: não vai para o servidor do zibzo nem para os arquivos.
 //
 // Só o que fala com a API está aqui; o que decide quando salvar e os menus ficam em app.js.
 
@@ -123,10 +123,10 @@ export function canonical(v) {
   return JSON.stringify(v);
 }
 
-// O arquivo .mexendo para o repositório: JSON válido, mas com um objeto por linha e em ordem
+// O arquivo .zibzo para o repositório: JSON válido, mas com um objeto por linha e em ordem
 // fixa, para o "diff" do git mostrar só o que mudou.
 export function repoFile(room, doc, saved) {
   const ids = Object.keys(doc.objects).sort();
-  const head = `{"format":"mexendo-drawing","version":1,"room":${JSON.stringify(room)},"saved":${JSON.stringify(saved)},"doc":{"v":${JSON.stringify(doc.v ?? 1)},${doc.bg ? `"bg":${JSON.stringify(doc.bg)},` : ''}"layers":[\n`;
+  const head = `{"format":"zibzo-drawing","version":1,"room":${JSON.stringify(room)},"saved":${JSON.stringify(saved)},"doc":{"v":${JSON.stringify(doc.v ?? 1)},${doc.bg ? `"bg":${JSON.stringify(doc.bg)},` : ''}"layers":[\n`;
   return head + doc.layers.map((l) => canonical(l)).join(',\n') + '\n],"objects":{\n' + ids.map((id) => `${JSON.stringify(id)}:${canonical(doc.objects[id])}`).join(',\n') + '\n}}}\n';
 }

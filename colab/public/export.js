@@ -1,4 +1,4 @@
-// Mexendo — exportar em PDF e em EPS (PostScript encapsulado), vetoriais, sem bibliotecas.
+// zibzo — exportar em PDF e em EPS (PostScript encapsulado), vetoriais, sem bibliotecas.
 //
 // Os dois saem do mesmo lugar que o SVG: de `spec(o)`, que diz como cada objeto é desenhado.
 // Primeiro o documento vira uma "cena" neutra (caminhos já em curvas de Bézier, cores em
@@ -691,7 +691,7 @@ export function toPDF(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) 
   for (const k of usedFaces) fontRefs.push(`/${k} ${embedFont(add, faceOfKey(k), fonts)} 0 R`);
 
   const safe = String(title).replace(/[^\x20-\x7e]/g, '?').replace(/[()\\]/g, '');
-  const INFO = add(`<< /Title (${safe}) /Producer (Mexendo) >>`);
+  const INFO = add(`<< /Title (${safe}) /Producer (zibzo) >>`);
   objs[0] = '<< /Type /Catalog /Pages 2 0 R >>';
   objs[1] = '<< /Type /Pages /Kids [3 0 R] /Count 1 >>';
   objs[2] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(W)} ${f(H)}] /Resources ${RES} 0 R /Contents 4 0 R >>`;
@@ -797,7 +797,7 @@ function epsOf({ box, nodes, bg }, title, fonts = {}) {
     `%%BoundingBox: 0 0 ${Math.ceil(W)} ${Math.ceil(H)}`,
     `%%HiResBoundingBox: 0 0 ${f(W)} ${f(H)}`,
     `%%Title: ${safe}`,
-    '%%Creator: Mexendo',
+    '%%Creator: zibzo',
     '%%LanguageLevel: 3', // nível 3 por causa dos degradês (shfill)
     `%%DocumentNeededResources: font ${needed.join(' ')}`,
     ...(supplied.length ? [`%%DocumentSuppliedResources: font ${supplied.join(' ')}`] : []),
@@ -1023,7 +1023,7 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
   ].join('\n');
   if (!standalone) {
     return [
-      `% ${safe} - drawn with Mexendo. A TikZ picture: \\input{this file} in a document with \\usepackage{tikz}`,
+      `% ${safe} - drawn with zibzo. A TikZ picture: \\input{this file} in a document with \\usepackage{tikz}`,
       '% (and amsmath/amssymb if it has formulas). Text and formulas are typeset by your document, in its fonts;',
       '% the fonts must be scalable to any size: load lmodern (or fix-cm) if LaTeX warns about font sizes. With lmodern,',
     '% also add \\DeclareFontFamily{OMX}{lmex}{}\\DeclareFontShape{OMX}{lmex}{m}{n}{<->lmex10}{} or sums, integrals and big brackets stay small.',
@@ -1035,7 +1035,7 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
     ].join('\n');
   }
   return [
-    `% ${safe} - drawn with Mexendo. Compile with pdflatex (or xelatex): the PDF has exactly the size of the drawing.`,
+    `% ${safe} - drawn with zibzo. Compile with pdflatex (or xelatex): the PDF has exactly the size of the drawing.`,
     '\\documentclass[tikz, border=0pt]{standalone}',
     '\\usepackage[T1]{fontenc}',
     '\\usepackage[utf8]{inputenc}',
@@ -1099,7 +1099,7 @@ export function toPSfrag(doc, { margin = 20, title = 'drawing', name = 'drawing'
   });
   const safe = String(title).replace(/[^\x20-\x7e]/g, '?').replace(/[%\\{}]/g, '');
   const tex = [
-    `% ${safe} - drawn with Mexendo. LaTeX + PSfrag: ${name}.eps has short tags (tx1, eq2, ...) where`,
+    `% ${safe} - drawn with zibzo. LaTeX + PSfrag: ${name}.eps has short tags (tx1, eq2, ...) where`,
     '% the texts and formulas go; each \\psfrag below replaces one tag by text typeset by LaTeX.',
     '% Edit them freely: \\psfrag{tag}[where on the LaTeX text][where on the tag][scale][rotation]{text}.',
     '% The reference point Bl = baseline, left (as on the screen); B,t,b,c x l,r,c also work.',

@@ -106,6 +106,8 @@ const ICONS = {
   // alinhar: dois blocos com o topo na mesma guia tracejada
   align: [{ d: 'M7 14 H43', 'stroke-width': 2, 'stroke-dasharray': '3 3' }, { tag: 'rect', x: 11, y: 14, width: 11, height: 16, fill: true }, { tag: 'rect', x: 28, y: 14, width: 11, height: 24 }],
   export: ['M25 10 V30', 'M17 23 L25 31 L33 23', 'M12 35 V40 H38 V35'],
+  // biblioteca: quatro desenhos guardados, um deles aberto
+  library: [{ tag: 'rect', x: 10, y: 11, width: 13, height: 12, rx: 2, fill: true }, { tag: 'rect', x: 27, y: 11, width: 13, height: 12, rx: 2 }, { tag: 'rect', x: 10, y: 28, width: 13, height: 12, rx: 2 }, { tag: 'rect', x: 27, y: 28, width: 13, height: 12, rx: 2 }],
   import: ['M25 31 V11', 'M17 18 L25 10 L33 18', 'M12 35 V40 H38 V35'],
   github: ['M17 33 H34 a6.5 6.5 0 0 0 0.6 -13 a9.5 9.5 0 0 0 -18.4 -1.2 a7.2 7.2 0 0 0 0.8 14.2', 'M25 41 V26', 'M20 30.5 L25 25.5 L30 30.5'],
   isolate: ['M27 12 H38 V23', 'M38 12 L23 27', 'M31 29 V38 H12 V19 H21'],

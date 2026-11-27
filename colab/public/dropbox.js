@@ -1,4 +1,4 @@
-// Mexendo — guardar as figuras no Dropbox da pessoa, direto do navegador.
+// zibzo — guardar as figuras no Dropbox da pessoa, direto do navegador.
 //
 // Usa a API HTTP do Dropbox com um app registrado em dropbox.com/developers/apps
 // ("Scoped access", "App folder"): o app só enxerga a pasta dele, Apps/<nome do app>.
