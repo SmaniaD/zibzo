@@ -6045,7 +6045,70 @@ const cloudApi = () => (isDbx() ? dropbox(dbx.cfg, dbxStore) : github(gh.cfg));
 const ghReady = () => (isDbx() ? !!(dbx.cfg.appKey && dbx.cfg.refresh) : !!(gh.cfg.repo && gh.cfg.token));
 const ghPath = (ext, name = room) => (cloudCfg().dir ? cloudCfg().dir + '/' : '') + name + '.' + ext;
 const ghKey = (path) => (isDbx() ? `dropbox:${dbx.cfg.account}/${path}` : `${gh.cfg.repo}@${gh.cfg.branch}/${path}`);
-const ghRemember = (path, sha) => { gh.shas[ghKey(path)] = sha; store.set('ghsha', gh.shas); };
+// Lido e gravado sempre no armazenamento (não só na memória): outra aba do mesmo navegador
+// pode ter gravado nesse meio tempo, e a aba que assume a gravação automática precisa saber.
+const ghRemember = (path, sha) => { gh.shas = { ...store.get('ghsha', null), [ghKey(path)]: sha }; store.set('ghsha', gh.shas); };
+const ghKnownSha = (path) => (store.get('ghsha', null) || {})[ghKey(path)];
+
+// ---- Uma aba só grava sozinha. Com a mesma figura aberta em várias abas deste navegador, a
+// gravação automática (GitHub ou Dropbox) fica com uma delas: a que tem o "turno", um registro
+// no localStorage {id da aba, quando} renovado a cada volta do relógio. Se a aba fecha, ela larga
+// o turno; se morre sem largar, o turno vence em 90 s (abas escondidas só andam ~1 vez por minuto)
+// e outra aba assume. Não usa navigator.locks: ele não existe em http na rede local (o tablet).
+const TAB_ID = Math.random().toString(36).slice(2) + Date.now().toString(36);
+const LEAD_TTL = 90000;
+const leads = {}; // nome do turno ('cloud') -> chave que esta aba tem agora
+function tabLetGo(name) {
+  const k = leads[name];
+  if (!k) return;
+  try { if (store.get(k, null)?.id === TAB_ID) localStorage.removeItem('mexendo.' + k); } catch { /* sem armazenamento */ }
+  leads[name] = '';
+}
+// `active`: esta aba quer gravar sozinha agora? Devolve se ela tem o turno de `key`.
+function tabLead(name, key, active) {
+  if (!active) { tabLetGo(name); return false; }
+  if (leads[name] && leads[name] !== key) tabLetGo(name); // mudou de figura ou de nuvem
+  const now = Date.now(), cur = store.get(key, null);
+  if (cur && cur.id !== TAB_ID && now - cur.t < LEAD_TTL) return false; // outra aba viva tem o turno
+  store.set(key, { id: TAB_ID, t: now });
+  if (store.get(key, null)?.id !== TAB_ID) return false; // outra aba pegou no mesmo instante
+  leads[name] = key;
+  return true;
+}
+addEventListener('pagehide', () => { for (const name in leads) tabLetGo(name); });
+const ghLeadKey = () => (isDbx() ? 'dblead:' : 'ghlead:') + ghKey(ghPath('mexendo'));
+const ghLead = () => tabLead('cloud', ghLeadKey(), !!(cloudCfg().auto && ghReady() && !focus));
+
+// Avisa as outras abas que esta figura está gravada na nuvem assim (o hash do desenho), para a
+// bolinha delas ficar verde e o relógio delas recomeçar a contar.
+function ghHash(text) { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36) + ':' + text.length; }
+function ghTellTabs(path, docText) { store.set('ghsaved', { key: ghKey(path), h: ghHash(docText), t: Date.now(), tab: TAB_ID }); }
+addEventListener('storage', (e) => {
+  if (!e.newValue) return;
+  let v;
+  try { v = JSON.parse(e.newValue); } catch { return; }
+  if (e.key === 'mexendo.github' || e.key === 'mexendo.dropbox' || e.key === 'mexendo.cloud') {
+    // ajustes mudados em outra aba (ligar/desligar a gravação automática, trocar de nuvem, chave renovada)
+    if (e.key === 'mexendo.github') gh.cfg = { ...gh.cfg, ...v };
+    else if (e.key === 'mexendo.dropbox') dbx.cfg = { ...dbx.cfg, ...v };
+    else {
+      const kind = v === 'dropbox' ? 'dropbox' : 'github';
+      if (kind === cloudKind) return;
+      cloudKind = kind;
+      Object.assign(gh, { lastText: null, savedRev: -1, known: false, warned: '', lastTry: Date.now() });
+      ghCheck();
+    }
+    actionButtons.github?.setActive(ghReady() && cloudCfg().auto);
+    gh.dotState = '?';
+    ghDot();
+  } else if (e.key === 'mexendo.ghsaved') {
+    if (!v || v.tab === TAB_ID || !ghReady() || focus || v.key !== ghKey(ghPath('mexendo'))) return;
+    gh.lastTry = Math.max(gh.lastTry, v.t || 0);
+    if (gh.busy) return;
+    const docText = canonical(S.doc);
+    if (ghHash(docText) === v.h) { gh.lastText = docText; ghSaved(S.rev); }
+  }
+});
 // A bolinha no canto do botão da nuvem diz como a figura está em relação ao GitHub:
 //   verde = gravada lá;  vermelha = há mudanças que ainda não foram gravadas;
 //   laranja = gravando agora;  cinza = ainda não conferiu.  Sem ajustes, não aparece.
@@ -6088,7 +6151,7 @@ async function ghCheck() {
     if (kind !== cloudKind) return null; // trocaram de nuvem enquanto a resposta vinha
     let same = false;
     if (remote) try { same = canonical(JSON.parse(remote.text).doc) === docText; } catch { /* não é um arquivo nosso */ }
-    if (same) { gh.lastText = docText; ghRemember(path, remote.sha); return ghSaved(rev); }
+    if (same) { gh.lastText = docText; ghRemember(path, remote.sha); ghTellTabs(path, docText); return ghSaved(rev); }
     gh.known = true; // conferido: o que está lá é diferente (ou não há nada lá)
     return ghDot();
   } catch { return ghDot(); } // sem conexão ou token recusado: continua "não conferido"
@@ -6116,10 +6179,10 @@ async function saveToGitHub({ auto = false, replace = false } = {}) {
     if (remote) {
       let same = false;
       try { same = canonical(JSON.parse(remote.text).doc) === docText; } catch { /* arquivo que não é nosso: será substituído se a pessoa quiser */ }
-      if (same) { gh.lastText = docText; ghRemember(path, remote.sha); gh.busy = false; ghSaved(rev); return auto ? null : toast(`${cloudName()} already has this version`); }
+      if (same) { gh.lastText = docText; ghRemember(path, remote.sha); ghTellTabs(path, docText); gh.busy = false; ghSaved(rev); return auto ? null : toast(`${cloudName()} already has this version`); }
       // Mudou lá desde a última vez que este navegador gravou (ou nunca gravou): outra pessoa,
       // outro aparelho, ou uma figura diferente com o mesmo nome. Só a pessoa decide.
-      if (!replace && remote.sha !== gh.shas[ghKey(path)]) {
+      if (!replace && remote.sha !== ghKnownSha(path)) {
         if (!auto) return ghAskReplace();
         if (gh.warned !== remote.sha) { gh.warned = remote.sha; toast(`${cloudName()} has another version of this figure: use "Save to ${cloudName()} now" to decide`); }
         return null;
@@ -6127,6 +6190,7 @@ async function saveToGitHub({ auto = false, replace = false } = {}) {
     }
     const w = await api.write(path, fileText, `${room}: ${auto ? 'auto-save' : 'save'} (${n} object${n === 1 ? '' : 's'})`, remote ? remote.sha : undefined);
     ghRemember(path, w.sha);
+    ghTellTabs(path, docText);
     gh.lastText = docText;
     gh.warned = '';
     gh.busy = false;
@@ -6155,10 +6219,10 @@ function ghAskReplace() {
   ], 300);
 }
 
-// a cada 5 minutos, se a opção estiver ligada e o desenho tiver mudado
+// a cada 5 minutos, se a opção estiver ligada e o desenho tiver mudado; só na aba que tem o turno
 setInterval(() => {
   const every = Math.max(0.01, +cloudCfg().every || 5) * 60000;
-  if (cloudCfg().auto && ghReady() && !focus && S.online && Date.now() - gh.lastTry >= every) saveToGitHub({ auto: true });
+  if (ghLead() && S.online && Date.now() - gh.lastTry >= every) saveToGitHub({ auto: true });
 }, Math.min(30000, Math.max(250, ((+cloudCfg().every || 5) * 60000) / 4)));
 
 // Abre uma figura do repositório (ou uma versão antiga dela) numa aba nova, numa sala própria.
