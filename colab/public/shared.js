@@ -174,6 +174,9 @@ const COMMON = {
   // Cadeado de escala (o da moldura): true = as alças só ampliam por igual (x e y juntos). Num grupo, vai
   // repetido em cada membro, como o `grot`.
   slock: bool,
+  // Objeto travado: true = não dá para selecionar, mover nem apagar com a borracha (o toque passa
+  // direto para o que está embaixo). Destrava pelo botão do cadeado, com nada selecionado.
+  lock: bool,
   // Forma combinada "viva" (unir/cruzar/subtrair sem perder as formas usadas): cada forma usada
   // continua no desenho, escondida, com `cmp` = id do resultado e `bop` = o que ela faz com as
   // de baixo dela (a de baixo de todas é a base). `boff` = fica fora da conta por enquanto.

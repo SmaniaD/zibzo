@@ -1,0 +1,6 @@
+headings_flag 1
+heading_prefix "\n\\pagebreak[2]\\vspace{6pt}{\\sffamily\\bfseries\\color{zorange}\\large "
+heading_suffix "}\\par\\nopagebreak\n"
+delim_0 "\\dotfill "
+delim_1 "\\dotfill "
+delim_2 "\\dotfill "

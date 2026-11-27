@@ -104,6 +104,7 @@ const S = {
   rev: 0, // conta as mudanças do desenho
   align: store.get('align', false), // alinhar com os outros objetos (guias inteligentes)
   snap: store.get('snap', 'off'), // grudar na grade: 'off' | 'minor' (8) | 'major' (80)
+  labels: store.get('labels', false), // mostrar o nome curto embaixo do ícone de cada botão
   fingerDraws: true, // desligado sozinho quando uma caneta aparece: aí o dedo só move a tela
   online: false,
   stale: false, // o servidor está rodando código mais antigo que o desta página
@@ -325,6 +326,7 @@ function drawObject(o, g) {
     setAttrs(hit, { x: b.x, y: b.y, width: b.w, height: b.h });
   });
   setAttrs(g, { opacity: s.opacity, transform: s.transform });
+  g.classList.toggle('olock', !!o.lock); // travado: o toque passa direto (index.html)
 }
 
 // ---- aba de isolamento: quem aparece
@@ -353,7 +355,7 @@ function setLevel(id) {
   queueShapesPanel();
 }
 // dá para tocar/selecionar? (na aba das formas, o resultado é só para ver)
-const pickable = (o) => inFocus(o) && !(focus?.shape && o.id === focus.id);
+const pickable = (o) => inFocus(o) && !o.lock && !(focus?.shape && o.id === focus.id);
 
 function showHide(o, g) {
   if (focus?.shape && o.id === focus.id) { g.classList.add('nopick'); g.style.opacity = '0.3'; }
@@ -539,6 +541,7 @@ function reflect(op) {
         if (focus && o.id === focus.id) syncFocus();
         else if (!showHide(o, g) && !inFocus(o)) S.sel.delete(o.id);
       }
+      if (o.lock && S.sel.has(o.id)) { S.sel.delete(o.id); showInfo(); }
       drawObject(o, g);
       break;
     }
@@ -577,7 +580,7 @@ function apply(op) {
 const clone = (v) => JSON.parse(JSON.stringify(v));
 // valor atual de uma propriedade, com o padrão das opcionais (seta no formato antigo: ponta aberta no fim)
 const current = (o, k) => o[k] ?? (k === 'h2' && o.arrow ? 'open' : UNSET[k]);
-const UNSET = { rot: 0, grot: 0, slock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false }; // valor de uma propriedade opcional que o objeto ainda não tem
+const UNSET = { rot: 0, grot: 0, slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false }; // valor de uma propriedade opcional que o objeto ainda não tem
 
 // a op que desfaz `op`, calculada ANTES de aplicá-la
 function inverse(op) {
@@ -1183,7 +1186,7 @@ function dropPeer(p) {
 
 // Quem é de um grupo traz o grupo inteiro: tocar em um seleciona todos.
 function withGroups(ids) {
-  const out = new Set(ids), groups = new Set();
+  const out = new Set([...ids].filter((id) => !S.doc.objects[id]?.lock)), groups = new Set(); // travado não entra
   for (const id of out) {
     const g = S.doc.objects[id]?.group;
     if (g && g !== focus?.gid) groups.add(g); // na aba de isolamento, os membros do grupo aberto se editam um a um
@@ -1191,7 +1194,7 @@ function withGroups(ids) {
   if (!groups.size) return out;
   for (const id in S.doc.objects) {
     const o = S.doc.objects[id];
-    if (!o.group || !groups.has(o.group)) continue;
+    if (!o.group || !groups.has(o.group) || o.lock) continue;
     const l = layerOf(o.layer);
     if (usable(l)) out.add(id);
   }
@@ -1447,6 +1450,7 @@ let liveFrame = null;
 function renderOverlay() {
   overlayQueued = false;
   updateFocusChip();
+  updateGeoFields();
   ov.sel.textContent = '';
   drawBezierMarks();
   const objs = nodeEdit ? [] : selected();
@@ -1797,12 +1801,21 @@ function infoKind() {
   return null;
 }
 
+// com algo selecionado, o painel Info começa pela posição e o tamanho (e, com várias peças,
+// alinhar/distribuir); o desenho dessa parte depende de ser uma linha e de quantas peças são
+function geoKey() {
+  const objs = !bez && !nodeEdit ? selected() : [];
+  if (!objs.length) return '';
+  return (objs.length === 1 && objs[0].type === 'line' ? 'L' : 'B') + Math.min(selUnits().length, 3);
+}
+
 let infoShown = null; // o que o painel está mostrando agora
 function showInfo(refresh = true) {
   if (!panels.info) return;
-  const kind = infoKind(), on = kind !== null;
-  const toggled = panels.info.setShown(on) || kind !== infoShown;
-  infoShown = kind;
+  const kind = infoKind(), geo = geoKey(), on = kind !== null || geo !== '';
+  const key = kind + '/' + geo;
+  const toggled = panels.info.setShown(on) || key !== infoShown;
+  infoShown = key;
   if (toggled || (on && refresh)) { panels.info.refresh(); panels.info.clampToView(); }
 }
 
@@ -1861,12 +1874,19 @@ function textOutline(o, px) {
 const FILL_KEYS = new Set(['fill', 'grad', 'fill2', 'gang', 'hatch', 'hcol', 'hgap']);
 
 let styleTx = null;
+// o que os botões de estilo mudam: a seleção; sem seleção, na aba de um objeto isolado, o próprio
+// objeto (na aba das formas, a forma combinada que está aberta)
+function styleTargets() {
+  if (S.sel.size || !focus || focus.missing) return selected();
+  const o = S.doc.objects[focus.shape ? curLevel() : focus.id];
+  return o && usable(layerOf(o.layer)) ? [o] : [];
+}
 // phase: 'set' (clique), 'drag' (arrastando a barra), 'end'
 function setStyle(key, val, phase = 'set') {
   S.style[key] = val;
   store.set('style', S.style);
-  const ops = [];
-  for (const o of selected()) {
+  const ops = [], targets = styleTargets();
+  for (const o of targets) {
     const p = stylePatch(o, key, val);
     if (p) ops.push({ k: 'set', id: o.id, p });
   }
@@ -1875,7 +1895,7 @@ function setStyle(key, val, phase = 'set') {
     panels.style?.refresh();
     return;
   }
-  if (!styleTx) styleTx = beginTx([...S.sel], (o) => (isTexty(o) ? ['ow', 'fill', 'op', 'hgap', 'gang'] : fillable(o) ? ['sw', 'op', 'hgap', 'gang'] : ['sw', 'op']));
+  if (!styleTx) styleTx = beginTx(targets.map((o) => o.id), (o) => (isTexty(o) ? ['ow', 'fill', 'op', 'hgap', 'gang'] : fillable(o) ? ['sw', 'op', 'hgap', 'gang'] : ['sw', 'op']));
   transient(ops);
   if (phase === 'end') endStyleDrag();
 }
@@ -2385,6 +2405,7 @@ function setTheme(id) {
 function themeMenu() {
   const r = actionButtons.theme.g.getBoundingClientRect();
   const items = THEMES.map(([id, name]) => [`${id === S.theme ? '●' : '○'}  ${name}`, () => setTheme(id)]);
+  items.push([`${S.labels ? '☑' : '☐'}  Show button names`, () => setLabels(!S.labels)]);
   items.push(['↺  Restore the default palettes', restoreLayout]);
   openPopup(r.left, r.bottom + 8, items);
 }
@@ -3028,9 +3049,13 @@ function selectAction(e) {
 }
 
 function textAction(tool) {
+  // tocar fora de um texto que está sendo escrito só termina esse texto (e volta para a seleção);
+  // não abre outro texto ali
+  const wasEditing = !!editing;
   return {
     move() {},
     up(ev) {
+      if (wasEditing) { closeEditor(true); if (S.tool === tool) setTool('select'); return; }
       const o = S.doc.objects[objectAt(document.elementFromPoint(ev.clientX, ev.clientY))];
       if (o?.type === 'text') return editText(o);
       if (o?.type === 'tex') return editTex(o);
@@ -3582,7 +3607,8 @@ svg.addEventListener('pointerdown', (e) => {
       d.timer = setTimeout(() => {
         if (uiDrag !== d || d.moved) return;
         d.held = true; // o resto deste gesto não conta mais como toque nem como arrasto
-        h.hold(d.ev);
+        // ...a não ser que o segurar comece um arrasto (aleta que volta a ser paleta)
+        if (h.hold(d.ev) === 'drag') { d.held = false; d.moved = true; }
       }, HOLD_MS);
     }
     try { svg.setPointerCapture(e.pointerId); } catch { /* ponteiro já solto */ }
@@ -3681,9 +3707,9 @@ svg.addEventListener('wheel', (e) => {
 let editing = null;
 
 // anchorBottom: em vez de crescer para baixo a partir de y, a caixa fica com a base presa nessa altura
-function openEditor({ x, y = 0, size, color = '#1e1e1e', value = '', single = false, width = null, mono = false, font = null, placeholder = '', anchorBottom = null, onInput = null, done }) {
+function openEditor({ x, y = 0, size, color = '#1e1e1e', value = '', single = false, width = null, mono = false, font = null, placeholder = '', anchorBottom = null, onInput = null, onTab = null, done }) {
   if (editing) closeEditor(true);
-  editing = { done, single, width, anchorBottom, onInput, font: font && { ...font } };
+  editing = { done, single, width, anchorBottom, onInput, onTab, font: font && { ...font } };
   Object.assign(editor.style, {
     display: 'block', left: x + 'px', top: y + 'px', fontSize: size + 'px',
     color: color === '#ffffff' ? '#888' : color,
@@ -3724,6 +3750,7 @@ editor.addEventListener('blur', () => closeEditor(true));
 editor.addEventListener('keydown', (e) => {
   e.stopPropagation();
   if (e.key === 'Escape') closeEditor(false);
+  else if (e.key === 'Tab' && editing?.onTab) { e.preventDefault(); const go = editing.onTab; closeEditor(true); go(e.shiftKey); }
   else if (e.key === 'Enter' && (editing?.single || e.ctrlKey || e.metaKey)) { e.preventDefault(); closeEditor(true); }
   else if (editing?.font && (e.ctrlKey || e.metaKey) && !e.altKey && /^[bi]$/i.test(e.key)) {
     // negrito / itálico do texto inteiro enquanto se digita
@@ -3762,11 +3789,15 @@ function editText(o, at) {
         const n = { id: uid(), type: 'text', ...newProps(), x: r2(at.x), y: r2(at.y), size, text, ...styleFor('text'), ...textStyleNew(), ...(font.bold ? { bold: true } : {}), ...(font.italic ? { italic: true } : {}) };
         if (!font.bold) delete n.bold;
         if (!font.italic) delete n.italic;
-        if (addNew([n])) select([n.id], false);
+        if (addNew([n])) { leaveTextTool(); select([n.id], false); }
       }
     },
   });
 }
+
+// depois de criar um texto ou fórmula, a ferramenta volta para a seleção (a próxima tecla não
+// vai parar num texto novo)
+function leaveTextTool() { if (S.tool === 'text' || S.tool === 'tex') setTool('select'); }
 
 // Fórmula LaTeX: digita-se o código numa caixa acima; a fórmula aparece desenhada
 // embaixo, no lugar onde vai ficar, e é refeita a cada tecla.
@@ -3828,7 +3859,7 @@ function editTex(o, at, initial) {
           if (S.doc.objects[o.id]) exec([{ k: 'set', id: o.id, p: { tex: src, mj: r.mj } }]);
         } else {
           const n = { id: uid(), type: 'tex', ...newProps(), x: r2(at.x), y: r2(at.y), size, tex: src, mj: r.mj, ...styleFor('tex') };
-          if (addNew([n])) select([n.id], false);
+          if (addNew([n])) { leaveTextTool(); select([n.id], false); }
         }
       };
       if (last.src === src && (last.mj || last.error)) commit(last);
@@ -3928,11 +3959,14 @@ function makeButtons() {
   });
   act('theme', 'Interface theme (and restore the default palettes)', themeMenu);
   act('isolate', 'Open the selected object or group alone in another tab', openIsolated);
+  act('lockobj', 'Lock the selection (Ctrl+Shift+L): it can no longer be selected, moved or erased, and taps go through it. With nothing selected: unlock everything', lockSelection);
   if (LOCAL) act('library', 'Drawings on this device: new, open, rename, duplicate, delete, backup', openLibrary);
   act('import', 'Open a drawing file (.zibzo) and add it to this drawing', () => { filepick.value = ''; filepick.click(); });
   act('github', 'Save to the cloud (GitHub or Dropbox): versions, auto-save, open a saved figure', ghMenu);
   act('export', 'Download the drawing: SVG, PDF, EPS, PNG or JPG', exportMenu);
+  act('help', 'Help: what each button does, keyboard shortcuts and gestures (?)', openHelp);
   loadStyles(); // os botões de estilo vêm depois dos outros
+  setLabels(S.labels);
   actionButtons.finger.setActive(S.fingerDraws);
   setSnap(S.snap);
   setAlign(S.align);
@@ -3947,7 +3981,11 @@ function makeButtons() {
 function saveLayout() {
   store.set('layout', {
     v: 1,
-    strips: strips.map((s) => ({ id: s.id, x: Math.round(s.x), y: Math.round(s.y), h: s.horizontal, o: s.open, b: s.buttons.map((b) => b.name) })),
+    strips: strips.map((s) => ({
+      id: s.id, x: Math.round(s.x), y: Math.round(s.y), h: s.horizontal, o: s.open, b: s.buttons.map((b) => b.name),
+      d: s.dock ? { s: s.dock.s, p: Math.round(s.dock.p), o: s.dock.o } : undefined, // aleta na borda da tela
+      n: s.name || undefined, // nome da aleta
+    })),
   });
 }
 
@@ -3957,8 +3995,8 @@ function saveLayout() {
 //    estilos copiados logo ao lado;
 //  - embaixo, o que configura o desenho e a tela (grade, fundo, salvar, abrir, baixar, tema).
 // Um botão novo que não esteja nestas listas vai para a de cima (antes do conta-gotas).
-const DEFAULT_TOP = ['undo', 'redo', 'duplicate', 'trash', 'group', 'ungroup', 'flipH', 'flipV', 'unite', 'subtract', 'intersect', 'front', 'back', 'isolate', 'copystyle'];
-const DEFAULT_BOTTOM = ['fit', 'grid', 'snap', 'align', 'background', 'finger', 'library', 'github', 'import', 'export', 'theme'];
+const DEFAULT_TOP = ['undo', 'redo', 'duplicate', 'trash', 'group', 'ungroup', 'flipH', 'flipV', 'unite', 'subtract', 'intersect', 'front', 'back', 'lockobj', 'isolate', 'copystyle'];
+const DEFAULT_BOTTOM = ['fit', 'grid', 'snap', 'align', 'background', 'finger', 'library', 'github', 'import', 'export', 'theme', 'help'];
 
 // tamanho de uma paleta com n botões, como Strip.layout calcula: [comprimento, largura]
 function stripSize(n, horizontal) {
@@ -4036,7 +4074,7 @@ function loadLayout() {
   for (const st of saved.strips.slice(0, 30)) {
     if (!st || typeof st.id !== 'string' || !Number.isFinite(st.x) || !Number.isFinite(st.y) || !Array.isArray(st.b)) continue;
     const b = st.b.filter((n) => typeof n === 'string' && Object.hasOwn(buttons, n) && !seen.has(n) && seen.add(n));
-    out.push({ id: st.id.slice(0, 40), x: st.x, y: st.y, h: !!st.h, o: st.o !== false, b });
+    out.push({ id: st.id.slice(0, 40), x: st.x, y: st.y, h: !!st.h, o: st.o !== false, b, d: st.d, n: typeof st.n === 'string' ? st.n : '' });
   }
   if (!out.length) return defaultLayout();
   // Botões que o arranjo guardado não conhece (criados numa versão mais nova): cada um entra
@@ -4056,7 +4094,7 @@ function loadLayout() {
 }
 
 function addStrip(st) {
-  const s = new Strip(G.menu, { id: st.id, x: st.x ?? 0, y: st.y, horizontal: st.h, open: st.o, onChange: saveLayout, onHold: stripMenu });
+  const s = new Strip(G.menu, { id: st.id, x: st.x ?? 0, y: st.y, horizontal: st.h, open: st.o, dock: st.d, name: st.n, onChange: saveLayout, onHold: stripMenu });
   for (const name of st.b) s.insert(buttons[name]);
   s.layout();
   strips.push(s);
@@ -4233,6 +4271,13 @@ function stripMenu(s, e) {
       other.clampToView();
       saveLayout();
       if (moved.length) toast(`Its ${moved.length} buttons moved to another palette`);
+    }],
+    // nome que aparece na aleta quando a paleta é guardada na borda da tela
+    [s.name ? `Rename the tab (${s.name.length > 12 ? s.name.slice(0, 11) + '…' : s.name})` : 'Name the tab', () => {
+      const t = prompt('Name shown on the tab when this palette is kept at a screen edge (empty = the icon of its first button)', s.name);
+      if (t === null) return;
+      s.setName(t);
+      if (!s.dock) toast('Push the palette against a screen edge and wait to make it a tab');
     }],
     ['Restore the default palettes', restoreLayout],
   ]);
@@ -5027,6 +5072,240 @@ function buildTexPanel(body, width) {
 }
 
 function buildInfoPanel(body, width) {
+  geoFields = new Map();
+  const objs = !bez && !nodeEdit ? selected() : [];
+  const top = objs.length ? buildGeoSection(body, width, objs) : 0;
+  const kind = infoKind();
+  if (kind === null) return top;
+  if (!top) return buildInfoKind(body, width);
+  el('line', { x1: 8, x2: width - 8, y1: top + 2, y2: top + 2, stroke: 'var(--tile-edge)', 'stroke-width': 1 }, body);
+  return top + buildInfoKind(el('g', { transform: `translate(0 ${top})` }, body), width);
+}
+
+// ---- posição, tamanho e ângulo digitados
+// X e Y: o canto de cima à esquerda da caixa reta que envolve a seleção (a que as guias usam).
+// Largura e altura: as da caixa do objeto antes de girar (vários objetos, ou um grupo: a moldura
+// do conjunto). Ângulo: o do objeto, ou o da moldura do grupo; numa seleção solta, a moldura é
+// sempre reta, então o ângulo digitado gira tudo esse tanto. Linha/seta: comprimento e ângulo.
+let geoFields = new Map(); // chave -> <text> com o valor (atualizado ao mover, ver renderOverlay)
+
+function geoOf(objs) {
+  if (!objs.length) return null;
+  let bb = null;
+  for (const o of objs) bb = unionBox(bb, aabb(o));
+  if (objs.length === 1 && objs[0].type === 'line') {
+    const o = objs[0];
+    return { line: true, x: bb.x, y: bb.y, w: Math.hypot(o.x2 - o.x1, o.y2 - o.y1), h: 0, rot: (Math.atan2(o.y2 - o.y1, o.x2 - o.x1) * 180) / Math.PI };
+  }
+  if (objs.length === 1) { const b = localBox(objs[0]); return { x: bb.x, y: bb.y, w: b.w, h: b.h, rot: objs[0].rot || 0 }; }
+  const F = selFrame(objs);
+  return { x: bb.x, y: bb.y, w: F.w, h: F.h, rot: F.rot };
+}
+
+const fmtNum = (v) => String(Math.round(v * 100) / 100 + 0); // + 0: sem "-0"
+const fmtGeo = (k, v) => (k === 'rot' ? fmtNum(v) + '°' : fmtNum(v));
+
+// conta simples digitada no campo ("120+15", "1,5*40"); null se não for número
+function evalNum(text) {
+  const t = String(text).trim().replace(/,/g, '.').replace(/°|px|\s/g, '');
+  if (!t || !/^[-+*/().\d]+$/.test(t)) return null;
+  try {
+    const v = Function(`"use strict"; return (${t});`)();
+    return typeof v === 'number' && Number.isFinite(v) ? v : null;
+  } catch { return null; }
+}
+
+function setGeo(key, v) {
+  const objs = selected(), G0 = geoOf(objs);
+  if (!G0) return;
+  const set = (ops) => { if (ops.length) exec(ops); };
+  if (key === 'x' || key === 'y') {
+    const dx = key === 'x' ? v - G0.x : 0, dy = key === 'y' ? v - G0.y : 0;
+    if (Math.abs(dx) < 0.005 && Math.abs(dy) < 0.005) return;
+    return set(objs.map((o) => ({ k: 'set', id: o.id, p: movePatch(o.type, o, dx, dy) })));
+  }
+  if (key === 'rot') {
+    const d = v - G0.rot;
+    if (Math.abs(d) < 0.005) return;
+    if (G0.line) {
+      const o = objs[0], c = lineFrame(o).c, a = rotatePoint({ x: o.x1, y: o.y1 }, c, d), b = rotatePoint({ x: o.x2, y: o.y2 }, c, d);
+      return set([{ k: 'set', id: o.id, p: { x1: r2(a.x), y1: r2(a.y), x2: r2(b.x), y2: r2(b.y) } }]);
+    }
+    if (objs.length === 1) return set([{ k: 'set', id: objs[0].id, p: { rot: Math.round(normDeg(v) * 100) / 100 } }]);
+    // como girar a moldura (groupRotateAction): cada um gira em torno do centro do conjunto
+    const c = selFrame(objs).c;
+    const isGroup = !!objs[0].group && objs.every((o) => o.group === objs[0].group);
+    const grot = Math.round(normDeg(v) * 100) / 100;
+    return set(objs.map((o) => {
+      let p;
+      if (o.type === 'line') {
+        const a = rotatePoint({ x: o.x1, y: o.y1 }, c, d), b = rotatePoint({ x: o.x2, y: o.y2 }, c, d);
+        p = { x1: r2(a.x), y1: r2(a.y), x2: r2(b.x), y2: r2(b.y) };
+      } else {
+        const oc = boxCenter(localBox(o)), nc = rotatePoint(oc, c, d);
+        p = { x: r2(o.x + nc.x - oc.x), y: r2(o.y + nc.y - oc.y), rot: Math.round(normDeg((o.rot || 0) + d) * 100) / 100 };
+      }
+      if (isGroup) p.grot = grot;
+      return { k: 'set', id: o.id, p };
+    }));
+  }
+  // largura / altura (ou o comprimento da linha)
+  if (!(v > 0)) return toast('Type a size larger than 0');
+  if (G0.line) {
+    const o = objs[0], L = G0.w;
+    if (!(L > 0)) return;
+    const f = v / L;
+    return set([{ k: 'set', id: o.id, p: { x2: r2(o.x1 + (o.x2 - o.x1) * f), y2: r2(o.y1 + (o.y2 - o.y1) * f) } }]);
+  }
+  const single = objs.length === 1;
+  const F = single ? null : selFrame(objs);
+  const rot = single ? objs[0].rot || 0 : F.rot;
+  const b0 = single ? localBox(objs[0]) : { x: F.c.x - F.w / 2, y: F.c.y - F.h / 2, w: F.w, h: F.h };
+  const old = key === 'w' ? b0.w : b0.h;
+  if (!(old > 0)) return toast(key === 'w' ? 'This has no width to stretch' : 'This has no height to stretch');
+  // como nas alças: texto, cadeado fechado e conjunto com algo girado só mudam por igual
+  const uniform = objs.some(isTexty) || scaleLocked(objs) || (!single && (rot || objs.some((o) => o.rot)));
+  let w = b0.w, h = b0.h;
+  if (key === 'w') { w = v; if (uniform) h = b0.h * (v / b0.w); } else { h = v; if (uniform) w = b0.w * (v / b0.h); }
+  // o canto de cima à esquerda (no referencial do objeto) fica parado
+  const c = rotatePoint({ x: b0.x + w / 2, y: b0.y + h / 2 }, boxCenter(b0), rot);
+  const b1 = { x: c.x - w / 2, y: c.y - h / 2, w, h };
+  set(objs.map((o) => ({ k: 'set', id: o.id, p: mapPatch(o, b0, b1) })));
+}
+
+function editGeo(key) {
+  const t = geoFields.get(key);
+  if (!t) return;
+  const r = t.parentNode.querySelector('rect').getBoundingClientRect();
+  const order = [...geoFields.keys()];
+  openEditor({
+    x: r.left + 2, y: r.top + 3, size: 13, value: t.textContent.replace('°', ''), single: true, width: r.width - 6,
+    // Tab / Shift+Tab: o próximo campo (o painel já foi refeito com o valor novo)
+    onTab: (back) => editGeo(order[(order.indexOf(key) + (back ? order.length - 1 : 1)) % order.length]),
+    done(value) {
+      if (value === null) return;
+      const n = evalNum(value);
+      if (n === null) { if (value.trim()) toast('Type a number'); return; }
+      setGeo(key, n);
+      panels.info?.refresh();
+    },
+  });
+}
+
+function updateGeoFields() {
+  if (!geoFields.size || !panels.info?.shown) return;
+  const G0 = geoOf(selected());
+  if (!G0) return;
+  for (const [k, t] of geoFields) { const s = fmtGeo(k, G0[k]); if (t.textContent !== s) t.textContent = s; }
+}
+
+// as peças da seleção: um grupo inteiro conta como uma peça só
+function selUnits() {
+  const m = new Map();
+  for (const o of selected()) {
+    const key = o.group && o.group !== focus?.gid ? 'g:' + o.group : o.id;
+    if (!m.has(key)) m.set(key, []);
+    m.get(key).push(o);
+  }
+  return [...m.values()].map((objs) => {
+    let b = null;
+    for (const o of objs) b = unionBox(b, aabb(o));
+    return { objs, b };
+  });
+}
+
+// alinhar as peças pela caixa que envolve todas: 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom'
+function alignSelection(how) {
+  const U = selUnits();
+  if (U.length < 2) return toast('Select two or more objects to align them');
+  let B = null;
+  for (const u of U) B = unionBox(B, u.b);
+  const ops = [];
+  for (const u of U) {
+    const b = u.b;
+    const dx = how === 'left' ? B.x - b.x : how === 'right' ? B.x + B.w - b.x - b.w : how === 'hcenter' ? B.x + B.w / 2 - b.x - b.w / 2 : 0;
+    const dy = how === 'top' ? B.y - b.y : how === 'bottom' ? B.y + B.h - b.y - b.h : how === 'vcenter' ? B.y + B.h / 2 - b.y - b.h / 2 : 0;
+    if (Math.abs(dx) < 0.005 && Math.abs(dy) < 0.005) continue;
+    for (const o of u.objs) ops.push({ k: 'set', id: o.id, p: movePatch(o.type, o, dx, dy) });
+  }
+  if (!ops.length) return toast('Already aligned');
+  exec(ops);
+}
+
+// distribuir: a primeira e a última peça ficam; as do meio passam a ter o mesmo vão entre si
+function distributeSelection(axis) {
+  const U = selUnits();
+  if (U.length < 3) return toast('Select three or more objects to distribute them');
+  const X = axis === 'x', pos = (u) => (X ? u.b.x : u.b.y), size = (u) => (X ? u.b.w : u.b.h);
+  U.sort((a, c) => pos(a) + size(a) / 2 - pos(c) - size(c) / 2);
+  const first = U[0], last = U[U.length - 1];
+  const gap = (pos(last) + size(last) - pos(first) - U.reduce((t, u) => t + size(u), 0)) / (U.length - 1);
+  const ops = [];
+  let at = pos(first) + size(first) + gap;
+  for (const u of U.slice(1, -1)) {
+    const d = at - pos(u);
+    at += size(u) + gap;
+    if (Math.abs(d) < 0.005) continue;
+    for (const o of u.objs) ops.push({ k: 'set', id: o.id, p: movePatch(o.type, o, X ? d : 0, X ? 0 : d) });
+  }
+  if (!ops.length) return toast('Already evenly spaced');
+  exec(ops);
+}
+
+const ALIGNS = [['alLeft', 'left', 'Align left edges'], ['alCenter', 'hcenter', 'Align centers (vertical line)'], ['alRight', 'right', 'Align right edges'],
+  ['alTop', 'top', 'Align top edges'], ['alMiddle', 'vcenter', 'Align middles (horizontal line)'], ['alBottom', 'bottom', 'Align bottom edges']];
+
+function buildGeoSection(body, width, objs) {
+  const pad = 8, inner = width - 2 * pad, col = (inner - 12) / 3;
+  const G0 = geoOf(objs), units = selUnits().length;
+  let y = 16;
+  label(body, pad, y, objs.length === 1 ? 'Position and size' : units > 1 ? `Position and size (${units} objects)` : 'Position and size (group)');
+  y += 7;
+  const field = (key, i, name, tip) => {
+    const g = el('g', { transform: `translate(${pad + i * (col + 6)} ${y})` }, body);
+    el('title', null, g).textContent = tip + ' — tap to type a number (or a sum like 120+15); Tab goes to the next field';
+    el('text', { x: 0, y: 17, 'font-size': 12, 'font-weight': 'bold', fill: 'var(--panel-text)', 'pointer-events': 'none' }, g).textContent = name;
+    el('rect', { x: 13, y: 0, width: col - 13, height: 25, rx: 5, fill: 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, g);
+    const t = el('text', { x: 18, y: 17, 'font-size': 12, fill: '#1b1b1b', 'pointer-events': 'none' }, g);
+    t.textContent = fmtGeo(key, G0[key]);
+    geoFields.set(key, t);
+    ui(g, { tap: () => editGeo(key) });
+  };
+  field('x', 0, 'X', 'Left edge (px)');
+  field('y', 1, 'Y', 'Top edge (px; grows downward)');
+  field('rot', 2, '∠', objs.length > 1 && !selRot(objs) && units > 1 ? 'Rotate the selection by this angle (degrees)' : 'Angle (degrees, clockwise)');
+  y += 31;
+  if (G0.line) field('w', 0, 'L', 'Length of the line (px)');
+  else { field('w', 0, 'W', 'Width (px)'); field('h', 1, 'H', 'Height (px)'); }
+  y += 25 + 8;
+  if (units < 2) return y;
+  // alinhar e distribuir (várias peças; um grupo conta como uma)
+  y += 10;
+  label(body, pad, y, units > 2 ? 'Align and distribute' : 'Align');
+  y += 7;
+  const S6 = (inner - 5 * 4) / 6;
+  const tile = (x, w, ic, tip, tap) => {
+    const g = el('g', { transform: `translate(${x} ${y})`, color: '#1b1b1b' }, body);
+    el('title', null, g).textContent = tip;
+    el('rect', { width: w, height: 30, rx: 6, fill: 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, g);
+    const i = icon(ic, { width: 2 });
+    i.setAttribute('transform', `translate(${(w - 24) / 2} 3)`);
+    g.appendChild(i);
+    ui(g, { tap });
+  };
+  ALIGNS.forEach(([ic, how, tip], i) => tile(pad + i * (S6 + 4), S6, ic, tip, () => alignSelection(how)));
+  y += 30;
+  if (units > 2) {
+    y += 6;
+    const half = (inner - 4) / 2;
+    tile(pad, half, 'distH', 'Distribute horizontally: the same gap between neighbours (the leftmost and rightmost stay)', () => distributeSelection('x'));
+    tile(pad + half + 4, half, 'distV', 'Distribute vertically: the same gap between neighbours (the top and bottom ones stay)', () => distributeSelection('y'));
+    y += 30;
+  }
+  return y + 8;
+}
+
+function buildInfoKind(body, width) {
   const kindNow = infoKind();
   if (kindNow === 'star') return buildStarPanel(body, width);
   if (kindNow === 'poly') return buildPolyPanel(body, width);
@@ -6721,6 +7000,131 @@ if (LOCAL) {
   if (!focus) getDrawing(room).then((r) => { if (r?.title && r.title !== room) document.title = `${r.title} — zibzo`; }).catch(() => {});
 }
 
+// ------------------------------------------------------- travar objetos
+// Travado (`lock`), o objeto continua no desenho e sai nas exportações, mas não dá para
+// selecionar, mover nem apagar com a borracha: o toque passa direto para o que está embaixo
+// (bom para um fundo ou um contorno em que se desenha por cima). O botão do cadeado trava a
+// seleção; com nada selecionado, destrava tudo o que está à vista e seleciona o que destravou.
+function lockSelection() {
+  const objs = selected();
+  if (objs.length) {
+    exec(objs.map((o) => ({ k: 'set', id: o.id, p: { lock: true } })));
+    select([]);
+    return toast(`${objs.length === 1 ? 'Locked' : objs.length + ' objects locked'}: to unlock, tap the padlock with nothing selected`);
+  }
+  const locked = Object.values(S.doc.objects).filter((o) => o.lock && inFocus(o) && usable(layerOf(o.layer)));
+  if (!locked.length) return toast('Nothing is locked. Select objects and tap the padlock to lock them');
+  exec(locked.map((o) => ({ k: 'set', id: o.id, p: { lock: false } })));
+  setTool('select');
+  select(locked.map((o) => o.id));
+  toast(locked.length === 1 ? '1 object unlocked' : `${locked.length} objects unlocked`);
+}
+
+// ------------------------------------------------- nomes dos botões e ajuda
+// Nome curto de cada botão, para mostrar embaixo do ícone (opção no menu do tema e na ajuda).
+const SHORT = {
+  select: 'Select', pan: 'Pan', pen: 'Pen', eraser: 'Eraser', line: 'Line', arrow: 'Arrow', rect: 'Rectangle', ellipse: 'Ellipse',
+  polygon: 'Polygon', star: 'Star', polyline: 'Polyline', bezier: 'Curve', text: 'Text', tex: 'Formula',
+  undo: 'Undo', redo: 'Redo', duplicate: 'Duplicate', copystyle: 'Copy style', group: 'Group', ungroup: 'Ungroup',
+  flipH: 'Flip H', flipV: 'Flip V', unite: 'Unite', intersect: 'Intersect', subtract: 'Subtract', trash: 'Delete',
+  front: 'To front', back: 'To back', lockobj: 'Lock', isolate: 'Open alone', fit: 'Fit', grid: 'Grid', background: 'Background',
+  snap: 'Snap', align: 'Guides', finger: 'Finger', theme: 'Theme', library: 'Library', import: 'Import', github: 'Cloud',
+  export: 'Export', help: 'Help',
+};
+
+function setLabels(on) {
+  S.labels = !!on;
+  store.set('labels', S.labels);
+  for (const [name, b] of Object.entries(buttons)) b.setLabel?.(S.labels ? SHORT[name] || '' : '');
+  const box = document.getElementById('helpLabels');
+  if (box) box.checked = S.labels;
+}
+
+const HELP_KEYS = [
+  ['V H P E', 'Select, pan, pen, eraser'],
+  ['L A R O', 'Line, arrow, rectangle, ellipse'],
+  ['G S Y B', 'Polygon, star, polyline, Bézier curve'],
+  ['T M', 'Text, LaTeX formula'],
+  ['Ctrl+Z / Ctrl+Shift+Z', 'Undo / redo (also Ctrl+Y)'],
+  ['Ctrl+C / Ctrl+V / Ctrl+D', 'Copy / paste / duplicate'],
+  ['Ctrl+A', 'Select everything on the levels you can edit'],
+  ['Ctrl+G / Ctrl+Shift+G', 'Group / ungroup'],
+  ['Ctrl+Shift+L', 'Lock the selection (with nothing selected: unlock all)'],
+  ['Delete, Backspace', 'Delete the selection'],
+  ['Arrow keys', 'Move the selection 1 px (Shift: 10 px; with snap on: one grid square)'],
+  ['[ / ]', 'Send back / bring to front'],
+  ['Page Up / Page Down', 'Move the selection one level forward / back'],
+  ['Shift+H / Shift+V', 'Flip horizontally / vertically'],
+  ['Shift+U / Shift+I / Shift+S', 'Unite / intersect / subtract shapes'],
+  ['+ / − / 0', 'Zoom in / out / fit the drawing'],
+  ['Space + drag', 'Pan the canvas'],
+  ['Esc', 'Deselect, cancel'],
+  ['Enter', 'Finish a curve or polyline'],
+  ['Ctrl+B / Ctrl+I', 'Bold / italic while typing a text'],
+  ['Tab', 'Next number field in the Info panel'],
+  ['?', 'This help'],
+];
+const HELP_GESTURES = [
+  ['Two fingers', 'Pinch to zoom and drag to pan (tablet)'],
+  ['Pen and finger', 'With a pen, the finger only pans; the Finger button changes that'],
+  ['Double tap', 'On a text or formula: edit it. On a curve, polyline or pen stroke: edit its points'],
+  ['Drag a shape button', 'Drop that shape (or a sample) right where you let go'],
+  ['Hold a button', 'Lift it and drag it to another palette, or to an empty spot for a new palette'],
+  ['Hold a palette end', 'Create or delete palettes, name its tab, restore the default ones'],
+  ['Push a palette to an edge', 'Drag a palette or panel against a screen edge and wait: it becomes a tab'],
+  ['Tap a tab', 'Open or close its palette, like a drawer'],
+  ['Hold a tab', 'Turn it back into a floating palette and drag it where you want'],
+  ['Shift while dragging', 'Keep proportions, move on one axis, rotate in 15° steps'],
+  ['Padlock on the frame', 'Lock the proportions of the selection (resizing keeps the shape)'],
+  ['Info panel', 'Type position, size and angle; align and distribute several objects'],
+];
+
+function openHelp() {
+  const dlg = document.getElementById('helpDialog');
+  if (!dlg) return;
+  store.set('helpSeen', true);
+  const list = document.getElementById('helpButtons');
+  list.textContent = '';
+  // os botões que existem nesta página, com o ícone, o nome e o que fazem (o mesmo texto da dica)
+  for (const [name, b] of Object.entries(buttons)) {
+    if (!SHORT[name]) continue; // botões de estilo copiado: não são fixos
+    const row = document.createElement('div');
+    row.className = 'hbtn';
+    const ic = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    ic.setAttribute('viewBox', '0 0 50 50');
+    ic.appendChild(icon(name));
+    const tx = document.createElement('div');
+    const strong = document.createElement('b');
+    strong.textContent = SHORT[name];
+    tx.append(strong, ' ' + (b.g.querySelector('title')?.textContent || ''));
+    row.append(ic, tx);
+    list.appendChild(row);
+  }
+  const fill = (id, rows) => {
+    const t = document.getElementById(id);
+    t.textContent = '';
+    for (const [k, v] of rows) {
+      const tr = document.createElement('tr');
+      const a = document.createElement('td'), b = document.createElement('td');
+      a.textContent = k;
+      b.textContent = v;
+      tr.append(a, b);
+      t.appendChild(tr);
+    }
+  };
+  fill('helpKeys', HELP_KEYS);
+  fill('helpGestures', HELP_GESTURES);
+  document.getElementById('helpLabels').checked = S.labels;
+  closePopup();
+  dlg.showModal();
+}
+{
+  const dlg = document.getElementById('helpDialog');
+  dlg?.querySelector('[data-do="close"]')?.addEventListener('click', () => dlg.close());
+  dlg?.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // tocar fora fecha
+  document.getElementById('helpLabels')?.addEventListener('change', (e) => setLabels(e.target.checked));
+}
+
 // ----------------------------------------------------------------- teclado
 
 const KEY_TOOLS = { v: 'select', h: 'pan', p: 'pen', e: 'eraser', l: 'line', a: 'arrow', r: 'rect', o: 'ellipse', t: 'text', m: 'tex', b: 'bezier', y: 'polyline', g: 'polygon', s: 'star' };
@@ -6739,6 +7143,7 @@ window.addEventListener('keydown', (e) => {
   if (mod && k === 'y') { e.preventDefault(); return redo(); }
   if (mod && k === 'd') { e.preventDefault(); return duplicate(); }
   if (mod && k === 'g') { e.preventDefault(); return e.shiftKey ? ungroupSelection() : groupSelection(); }
+  if (mod && e.shiftKey && k === 'l') { e.preventDefault(); return lockSelection(); }
   if (mod && k === 'c') { clipboard = selected().map(clone); return; }
   if (mod && k === 'v') { return addCopies(clipboard, 20 / S.view.k, 20 / S.view.k); }
   if (mod && k === 'a') {
@@ -6758,6 +7163,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.key === 'PageUp') { e.preventDefault(); return shiftLevel(false); }
   if (e.key === 'PageDown') { e.preventDefault(); return shiftLevel(true); }
+  if (e.key === '?') return openHelp();
   if (k === ']') return reorder(true);
   if (k === '[') return reorder(false);
   if (k === '+' || k === '=') return zoomAt(window.innerWidth / 2, window.innerHeight / 2, 1.25);
@@ -6788,6 +7194,7 @@ setView(S.view);
 renderAll();
 updateChips();
 net.connect();
+if (!store.get('helpSeen', false) && !focus) setTimeout(() => toast('New here? Press ? or tap the Help button (?) to see what each button does'), 1500);
 
 // para depurar no console do navegador
 window.zibzo = { S, net, exec, undo, redo, select, toSVG: () => toSVG(S.doc), local: LOCAL, library: () => (LOCAL ? openLibrary() : null), openShapeTab };

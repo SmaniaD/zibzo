@@ -90,6 +90,7 @@
   .erase-hover { opacity: 0.25; }   /* o que a borracha vai apagar (ver setEraseHover) */
   .layer.hidden { display: none; }
   .layer.locked, .layer.locked * { pointer-events: none !important; }
+  .olock, .olock * { pointer-events: none !important; }   /* objeto travado: o toque passa direto */
   .layer.dim, .layer.dim * { pointer-events: none !important; }   /* níveis fora do destaque */
   #Drafts, #Drafts *, .nohit, .nohit * { pointer-events: none !important; }
 
@@ -131,6 +132,18 @@
   dialog .kinds { margin-top: 0; gap: 18px; }
   dialog .kinds label.check { font-weight: bold; align-items: center; }
   #ghStatus { min-height: 1.4em; font-weight: bold; color: #1f2933; }
+  /* ajuda (tecla ?): botões, atalhos e gestos */
+  #helpDialog { width: min(820px, calc(100vw - 32px)); max-height: calc(100vh - 40px); }
+  #helpDialog h3 { margin: 16px 0 6px; font-size: 14.5px; }
+  #helpDialog .manual { margin: 4px 0 10px; font-size: 13px; color: #3e4c59; }
+  #helpDialog .manual a { color: #0667C2; font-weight: bold; }
+  .hbtns { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 6px 16px; }
+  .hbtn { display: flex; gap: 9px; align-items: flex-start; font-size: 12.5px; line-height: 1.35; color: #3e4c59; }
+  .hbtn b { color: #1f2933; }
+  .hbtn svg { flex: none; width: 34px; height: 34px; color: #1f2933; background: #e4e7eb; border-radius: 7px; }
+  #helpDialog table { border-collapse: collapse; font-size: 12.5px; width: 100%; }
+  #helpDialog td { padding: 3px 8px 3px 0; vertical-align: top; color: #3e4c59; }
+  #helpDialog td:first-child { white-space: nowrap; font-weight: bold; color: #1f2933; width: 1%; }
   #ghStatus.bad { color: #c92a2a; }
 
   /* caixa de digitação (texto no canvas, renomear camada) */
@@ -267,6 +280,21 @@
     </div>
   </form>
   <input type="file" id="libPick" accept=".zibzo,.mexendo,.json,application/json" multiple hidden>
+</dialog>
+
+<dialog id="helpDialog">
+  <form method="dialog" autocomplete="off">
+    <h2>zibzo help</h2>
+    <p class="manual"><a href="zibzo-manual.pdf" target="_blank" rel="noopener">User manual (PDF)</a> — every feature in detail, with pictures, a table of contents and an index. It works offline too.</p>
+    <label class="check"><input type="checkbox" id="helpLabels"> Show the name under each button (useful on a tablet, where hovering shows nothing)</label>
+    <h3>Buttons</h3>
+    <div id="helpButtons" class="hbtns"></div>
+    <h3>Keyboard</h3>
+    <table><tbody id="helpKeys"></tbody></table>
+    <h3>Mouse, pen and touch</h3>
+    <table><tbody id="helpGestures"></tbody></table>
+    <div class="row"><span class="gap"></span><button type="button" data-do="close" class="main">Close</button></div>
+  </form>
 </dialog>
 
 <script type="module" src="app.js"></script>

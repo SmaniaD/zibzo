@@ -128,6 +128,19 @@ const ICONS = {
   bin: ['M4 7 H20', 'M9 7 V4 H15 V7', 'M6.5 7 L8 21 H16 L17.5 7'],
   into: ['M4 12 H15 M10 7 L15 12 L10 17', 'M19 4 V20'],
   minus: ['M5 12 H19'],
+  // travar objeto: o cadeado fechado, grande (botão da paleta)
+  lockobj: [{ tag: 'rect', x: 14, y: 23, width: 22, height: 16, rx: 3, fill: true }, 'M18 23 V18 a7 7 0 0 1 14 0 V23'],
+  // ajuda: o ponto de interrogação num círculo
+  help: [{ tag: 'circle', cx: 25, cy: 25, r: 15 }, 'M20 21 a5 5 0 1 1 7.2 4.5 c-1.4 0.7 -2.2 1.6 -2.2 3.2 V30', { tag: 'circle', cx: 25, cy: 35, r: 1.3, fill: true }],
+  // alinhar e distribuir (painel Info), numa caixa 24×24: a guia e as duas peças encostadas nela
+  alLeft: ['M4 3 V21', { tag: 'rect', x: 7, y: 6, width: 13, height: 4, fill: true }, { tag: 'rect', x: 7, y: 14, width: 8, height: 4, fill: true }],
+  alCenter: ['M12 3 V21', { tag: 'rect', x: 5, y: 6, width: 14, height: 4, fill: true }, { tag: 'rect', x: 8, y: 14, width: 8, height: 4, fill: true }],
+  alRight: ['M20 3 V21', { tag: 'rect', x: 4, y: 6, width: 13, height: 4, fill: true }, { tag: 'rect', x: 9, y: 14, width: 8, height: 4, fill: true }],
+  alTop: ['M3 4 H21', { tag: 'rect', x: 6, y: 7, width: 4, height: 13, fill: true }, { tag: 'rect', x: 14, y: 7, width: 4, height: 8, fill: true }],
+  alMiddle: ['M3 12 H21', { tag: 'rect', x: 6, y: 5, width: 4, height: 14, fill: true }, { tag: 'rect', x: 14, y: 8, width: 4, height: 8, fill: true }],
+  alBottom: ['M3 20 H21', { tag: 'rect', x: 6, y: 4, width: 4, height: 13, fill: true }, { tag: 'rect', x: 14, y: 9, width: 4, height: 8, fill: true }],
+  distH: [{ tag: 'rect', x: 2, y: 7, width: 4, height: 10, fill: true }, { tag: 'rect', x: 10, y: 4, width: 4, height: 16, fill: true }, { tag: 'rect', x: 18, y: 8, width: 4, height: 8, fill: true }],
+  distV: [{ tag: 'rect', x: 7, y: 2, width: 10, height: 4, fill: true }, { tag: 'rect', x: 4, y: 10, width: 16, height: 4, fill: true }, { tag: 'rect', x: 8, y: 18, width: 8, height: 4, fill: true }],
 };
 
 export function icon(name, { width = 3 } = {}) {
@@ -154,15 +167,29 @@ export function button({ icon: iconName, title, tap, dragOut, hold, w = 50, h = 
     x: 0, y: 0, width: w, height: h, rx: small ? 7 : 10,
     fill: 'url(#gradOff)', 'fill-opacity': 0.88, stroke: 'var(--off-edge)', 'stroke-width': 'var(--off-edge-w)',
   }, g);
-  let ic = null;
+  let ic = null, lab = null;
+  // com o nome embaixo (opção "mostrar o nome dos botões"), o ícone encolhe e sobe
+  const place = () => {
+    const s = small ? 24 : 50;
+    if (ic) ic.setAttribute('transform', lab ? `translate(${(w - s * 0.7) / 2} 1) scale(0.7)` : `translate(${(w - s) / 2} ${(h - s) / 2})`);
+  };
   const api = {
     g, w, h, active: false,
     setIcon(name) {
       if (ic) ic.remove();
       ic = icon(name, { width: small ? 2 : 3 });
-      const s = small ? 24 : 50;
-      ic.setAttribute('transform', `translate(${(w - s) / 2} ${(h - s) / 2})`);
       g.appendChild(ic);
+      place();
+    },
+    // nome curto embaixo do ícone ('' tira)
+    setLabel(text) {
+      if (lab) { lab.remove(); lab = null; }
+      if (text && !small) {
+        lab = el('text', { x: w / 2, y: h - 5, 'text-anchor': 'middle', 'font-size': 9.5, fill: 'currentColor', 'pointer-events': 'none', 'font-family': 'Helvetica, Arial, sans-serif' }, g);
+        lab.textContent = text;
+        if (text.length > 9) setAttrs(lab, { textLength: w - 5, lengthAdjust: 'spacingAndGlyphs' });
+      }
+      place();
     },
     setActive(on) {
       api.active = !!on;
@@ -235,6 +262,28 @@ export function animate(ms, step, done) {
 
 let clipSeq = 0;
 
+// ---- aletas: uma paleta (ou painel) empurrada contra a borda da tela e segurada ali por um
+// instante vira uma aleta, uma abinha presa na borda. Tocar na aleta abre e fecha a paleta como
+// uma gaveta; segurar a aleta descola a paleta, que volta a flutuar e segue o dedo.
+//   dock = { s: 'l' | 'r' | 't' | 'b' (borda), p: posição ao longo da borda, o: gaveta aberta }
+const TAB_T = 26; // espessura da aleta
+const DOCK_MS = 700; // tempo parado contra a borda para virar aleta
+const movables = new Set(); // todas as paletas e painéis (para as aletas não se encavalarem)
+let edgeHint = null, hintSeq = 0;
+
+export function validDock(d) {
+  if (!d || typeof d !== 'object' || !'lrtb'.includes(d.s) || d.s.length !== 1 || !Number.isFinite(d.p)) return null;
+  return { s: d.s, p: d.p, o: !!d.o };
+}
+
+function tabPath(s, w, h, r = 7) {
+  // a aleta é reta do lado da borda e arredondada do lado de dentro da tela
+  if (s === 'l') return `M0 0 H${w - r} Q${w} 0 ${w} ${r} V${h - r} Q${w} ${h} ${w - r} ${h} H0 Z`;
+  if (s === 'r') return `M${w} 0 H${r} Q0 0 0 ${r} V${h - r} Q0 ${h} ${r} ${h} H${w} Z`;
+  if (s === 't') return `M0 0 V${h - r} Q0 ${h} ${r} ${h} H${w - r} Q${w} ${h} ${w} ${h - r} V0 Z`;
+  return `M0 ${h} V${r} Q0 0 ${r} 0 H${w - r} Q${w} 0 ${w} ${r} V${h} Z`;
+}
+
 class Movable {
   constructor(parent, { x, y, horizontal = false, open = true }) {
     this.x = x;
@@ -243,25 +292,224 @@ class Movable {
     this.open = !!open;
     this.t = this.open ? 1 : 0; // fração aberta (animação de recolher)
     this.g = el('g', null, parent);
+    this.dock = null; // aleta (ver acima)
+    this.k = 0; // quanto a gaveta da aleta está aberta (animação)
+    this.tab = null;
+    movables.add(this);
   }
   save() { this.persist(); }
-  place() { this.g.setAttribute('transform', `translate(${Math.round(this.x)} ${Math.round(this.y)})`); }
+  place() {
+    if (this.dock) this.placeDock();
+    this.g.setAttribute('transform', `translate(${Math.round(this.x)} ${Math.round(this.y)})`);
+  }
   // nunca deixa a tampa sair da tela
   clampToView() {
+    if (this.dock) { this.place(); return; }
     const [w, h] = this.capSize();
     this.x = clamp(this.x, 0, Math.max(0, window.innerWidth - w));
     this.y = clamp(this.y, 0, Math.max(0, window.innerHeight - h));
     this.place();
   }
+  front() {
+    const p = this.g.parentNode;
+    if (!p) return;
+    p.appendChild(this.g);
+    if (this.tab) p.appendChild(this.tab.g);
+  }
   dragHandler(tap, hold) {
     let x0 = 0, y0 = 0;
     return {
-      down: () => { x0 = this.x; y0 = this.y; this.g.parentNode.appendChild(this.g); /* traz para a frente */ },
-      move: (e, dx, dy, moved) => { if (moved) { this.x = x0 + dx; this.y = y0 + dy; this.clampToView(); } },
-      up: (e, moved) => { if (moved) { this.save(); this.onMoved?.(); } },
+      down: () => { x0 = this.x; y0 = this.y; this.front(); },
+      move: (e, dx, dy, moved) => {
+        if (!moved || this.docking) return;
+        if (this.dock) { this.undock(); this.calm = { x: e.clientX, y: e.clientY }; } // puxou a paleta de dentro da gaveta: volta a flutuar
+        this.dragTo(e, x0 + dx, y0 + dy);
+      },
+      up: (e, moved) => {
+        const docked = this.docking;
+        this.endDrag();
+        if (moved || docked) { this.save(); this.onMoved?.(); }
+      },
+      cancel: () => this.endDrag(),
       tap,
       hold,
     };
+  }
+  // move a paleta para (x, y) e, se ela está sendo empurrada contra uma borda, começa a contar
+  // o tempo para virar aleta
+  dragTo(e, x, y) {
+    this.x = x;
+    this.y = y;
+    this.clampToView();
+    const [w, h] = this.capSize(), W = window.innerWidth, H = window.innerHeight;
+    const over = { l: -x, r: x + w - W, t: -y, b: y + h - H };
+    let side = null;
+    for (const s in over) if (over[s] > 2 && (!side || over[s] > over[side])) side = s;
+    // acabou de sair de uma aleta: só arma de novo depois que o dedo se afastar um pouco
+    if (this.calm) {
+      if (Math.hypot(e.clientX - this.calm.x, e.clientY - this.calm.y) < 40) side = null;
+      else this.calm = null;
+    }
+    if (!side) return this.armDock(null);
+    const a = this.arm;
+    if (a && a.side === side && Math.hypot(e.clientX - a.cx, e.clientY - a.cy) < 14) return;
+    this.armDock(side, e);
+  }
+  armDock(side, e) {
+    if (this.arm) clearTimeout(this.arm.timer);
+    this.arm = null;
+    hideEdgeHint();
+    if (!side) return;
+    this.arm = {
+      side, cx: e.clientX, cy: e.clientY,
+      timer: setTimeout(() => {
+        this.arm = null;
+        hideEdgeHint();
+        this.docking = true; // o resto do gesto não move mais nada
+        this.dockTo(side);
+      }, DOCK_MS),
+    };
+    showEdgeHint(this, side);
+  }
+  endDrag() {
+    this.armDock(null);
+    this.docking = false;
+    this.calm = null;
+  }
+  fullSize() { return this.capSize(); }
+  dockTo(side) {
+    const along = side === 'l' || side === 'r' ? this.y : this.x;
+    this.dock = { s: side, p: along, o: false };
+    this.k = 0;
+    this.fitTab();
+    this.sync();
+    this.place();
+    this.save();
+    // pulso: a aleta acabou de nascer
+    const g = this.tab.g;
+    animate(400, (k) => g.setAttribute('opacity', 0.35 + 0.65 * k));
+  }
+  // aleta na mesma borda que outra: escorrega para não ficar uma em cima da outra
+  fitTab() {
+    const d = this.dock, L = this.tabLen();
+    const max = (d.s === 'l' || d.s === 'r' ? window.innerHeight : window.innerWidth) - L;
+    const others = [...movables].filter((m) => m !== this && m.dock && m.dock.s === d.s && m.shown !== false)
+      .map((m) => [m.dock.p, m.dock.p + m.tabLen()]).sort((a, b) => a[0] - b[0]);
+    let p = clamp(d.p, 0, Math.max(0, max));
+    for (let i = 0; i < 30; i++) {
+      const hit = others.find(([a, b]) => p < b + 4 && p + L > a - 4);
+      if (!hit) break;
+      p = hit[1] + 4;
+      if (p > max) { p = clamp(d.p, 0, Math.max(0, max)); break; } // não coube: aceita encostar
+    }
+    d.p = p;
+  }
+  undock(quiet = false) {
+    if (!this.dock) return;
+    this.dock = null;
+    this.k = 0;
+    this.open = true; // a paleta sai da aleta aberta
+    this.t = 1;
+    this.sync();
+    this.layout();
+    if (!quiet) this.save();
+  }
+  // mostra a paleta, a aleta, ou as duas (gaveta aberta)
+  sync() {
+    const vis = this.shown !== false;
+    this.g.style.display = vis && (!this.dock || this.k > 0.01 || this.dock.o) ? '' : 'none';
+    if (this.dock) this.makeTab();
+    if (this.tab) this.tab.g.style.display = vis && this.dock ? '' : 'none';
+  }
+  setDrawer(on) {
+    const d = this.dock;
+    if (!d) return;
+    d.o = !!on;
+    this.save();
+    if (on) { this.t = 1; this.front(); }
+    this.sync();
+    this.layout();
+    const from = this.k, to = on ? 1 : 0, seq = (this.drawerSeq = (this.drawerSeq || 0) + 1);
+    animate(180, (k) => {
+      if (seq !== this.drawerSeq || !this.dock) return;
+      this.k = from + (to - from) * k;
+      this.place();
+    }, () => { if (seq === this.drawerSeq) this.sync(); });
+  }
+  makeTab() {
+    if (this.tab) return;
+    const g = el('g', { color: DARK, 'data-tab': '' }, this.g.parentNode);
+    el('title', null, g).textContent = 'Tab: tap to open or close; hold to turn it back into a floating palette';
+    const shape = el('path', { fill: 'url(#gradOff)', 'fill-opacity': 0.95, stroke: 'var(--cap-edge)', 'stroke-width': 1 }, g);
+    const face = el('g', { 'pointer-events': 'none' }, g);
+    this.tab = { g, shape, face, key: null };
+    let sx = 0, sy = 0, base = null;
+    ui(g, {
+      down: (e) => { sx = e.clientX; sy = e.clientY; base = null; shape.setAttribute('fill-opacity', 0.6); },
+      tap: () => this.setDrawer(!this.dock?.o),
+      // segurou: a paleta descola e segue o dedo
+      hold: (e) => {
+        shape.setAttribute('fill-opacity', 0.95);
+        this.undock();
+        this.front();
+        const [w, h] = this.capSize();
+        base = { x: sx - w / 2, y: sy - h / 2 };
+        this.calm = { x: e.clientX, y: e.clientY };
+        this.dragTo(e, base.x + e.clientX - sx, base.y + e.clientY - sy);
+        return 'drag';
+      },
+      move: (e, dx, dy) => { if (base && !this.docking) this.dragTo(e, base.x + dx, base.y + dy); },
+      up: () => {
+        shape.setAttribute('fill-opacity', 0.95);
+        if (!base) return;
+        base = null;
+        this.endDrag();
+        this.save();
+        this.onMoved?.();
+      },
+      cancel: () => { shape.setAttribute('fill-opacity', 0.95); base = null; this.endDrag(); },
+    });
+  }
+  // o que aparece na aleta: o nome (título do painel ou nome dado à paleta) ou o ícone do primeiro botão
+  tabFace(face, w, h, s) { this.tabText(face, w, h, s, this.label()); }
+  label() { return ''; }
+  tabKey() { return this.label(); }
+  tabLen() { const t = this.label(); return t ? Math.max(56, Math.round(t.length * 7 + 24)) : 56; }
+  tabText(face, w, h, s, text) {
+    const rot = s === 'l' ? -90 : s === 'r' ? 90 : 0;
+    el('text', {
+      'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 11.5, 'font-weight': 'bold',
+      'font-family': 'Helvetica, Arial, sans-serif', fill: 'currentColor',
+      transform: `translate(${w / 2} ${h / 2}) rotate(${rot})`,
+    }, face).textContent = text;
+  }
+  placeDock() {
+    const d = this.dock, W = window.innerWidth, H = window.innerHeight;
+    this.makeTab();
+    const [fw, fh] = this.fullSize(), L = this.tabLen(), k = this.k;
+    const side = d.s === 'l' || d.s === 'r';
+    d.p = clamp(d.p, 0, Math.max(0, (side ? H : W) - L));
+    let tx, ty;
+    if (side) {
+      this.y = clamp(d.p, 0, Math.max(0, H - fh));
+      this.x = d.s === 'l' ? -fw + k * fw : W - k * fw;
+      tx = d.s === 'l' ? k * fw : W - TAB_T - k * fw;
+      ty = d.p;
+    } else {
+      this.x = clamp(d.p, 0, Math.max(0, W - fw));
+      this.y = d.s === 't' ? -fh + k * fh : H - k * fh;
+      ty = d.s === 't' ? k * fh : H - TAB_T - k * fh;
+      tx = d.p;
+    }
+    const t = this.tab, tw = side ? TAB_T : L, th = side ? L : TAB_T;
+    const key = d.s + '|' + L + '|' + this.tabKey();
+    if (t.key !== key) {
+      t.key = key;
+      t.shape.setAttribute('d', tabPath(d.s, tw, th));
+      t.face.textContent = '';
+      this.tabFace(t.face, tw, th, d.s);
+    }
+    t.g.setAttribute('transform', `translate(${Math.round(tx)} ${Math.round(ty)})`);
   }
   toggle() {
     this.open = !this.open;
@@ -271,12 +519,40 @@ class Movable {
   }
 }
 
+function showEdgeHint(m, side) {
+  const parent = m.g.parentNode;
+  if (!parent) return;
+  if (!edgeHint) edgeHint = el('rect', { fill: 'var(--accent)', rx: 3, 'pointer-events': 'none' });
+  parent.appendChild(edgeHint);
+  const W = window.innerWidth, H = window.innerHeight, [fw, fh] = m.fullSize();
+  const along = side === 'l' || side === 'r';
+  const a = along ? clamp(m.y, 0, H) : clamp(m.x, 0, W);
+  const len = Math.max(40, Math.min(along ? fh : fw, (along ? H : W) - a));
+  const seq = ++hintSeq;
+  edgeHint.style.display = '';
+  animate(DOCK_MS, (k) => {
+    if (seq !== hintSeq) return;
+    const th = 3 + 7 * k; // engrossa enquanto o tempo corre
+    setAttrs(edgeHint, {
+      opacity: 0.25 + 0.65 * k,
+      x: side === 'l' ? 0 : side === 'r' ? W - th : a, y: side === 't' ? 0 : side === 'b' ? H - th : a,
+      width: along ? th : len, height: along ? len : th,
+    });
+  });
+}
+
+function hideEdgeHint() {
+  hintSeq++;
+  if (edgeHint) edgeHint.style.display = 'none';
+}
+
 // Paleta de botões: uma tira vertical ou horizontal, com tampa nas duas pontas.
 // Os botões podem entrar e sair (insert/remove), então qualquer botão pode morar em qualquer paleta.
 export class Strip extends Movable {
-  constructor(parent, { id, x, y, horizontal, open, onChange, onHold }) {
+  constructor(parent, { id, x, y, horizontal, open, dock, name, onChange, onHold }) {
     super(parent, { x, y, horizontal, open });
     this.id = id;
+    this.name = typeof name === 'string' ? name.slice(0, 40) : ''; // nome da aleta (opcional)
     this.onChange = onChange;
     this.buttons = [];
     this.gap = null; // posição do espaço aberto enquanto um botão é arrastado por cima
@@ -288,16 +564,38 @@ export class Strip extends Movable {
     this.slot = el('rect', {
       width: 50, height: 50, rx: 10, fill: 'rgba(128,128,128,0.18)', stroke: 'var(--accent)', 'stroke-width': 1.5, 'stroke-dasharray': '5 4', 'pointer-events': 'none',
     }, this.body);
-    const more = '; hold to create or delete palettes';
+    const more = '; hold to create or delete palettes; push against a screen edge and wait to make it a tab';
     this.a = cap(this.g, 'Palette: drag to move, tap to collapse' + more);
     this.b = cap(this.g, 'Palette: drag to move, tap to flip' + more);
     this.a.g.setAttribute('data-cap', 'a');
     this.b.g.setAttribute('data-cap', 'b');
     const hold = onHold && ((e) => onHold(this, e));
-    ui(this.a.g, this.dragHandler(() => this.toggle(), hold));
+    ui(this.a.g, this.dragHandler(() => (this.dock ? this.setDrawer(false) : this.toggle()), hold));
     ui(this.b.g, this.dragHandler(() => this.flip(), hold));
+    this.dock = validDock(dock);
+    if (this.dock) { this.k = this.dock.o ? 1 : 0; this.t = 1; this.sync(); }
   }
   persist() { this.onChange?.(); }
+  fullSize() { return [+this.back.getAttribute('width') || this.span || 50, +this.back.getAttribute('height') || 50]; }
+  label() { return this.name; }
+  tabKey() { return this.name || '#' + (this.buttons[0]?.name || ''); }
+  // muda o nome mostrado na aleta ('' volta ao ícone)
+  setName(name) {
+    this.name = String(name || '').trim().slice(0, 40);
+    this.save();
+    if (this.dock) { this.fitTab(); this.place(); }
+  }
+  tabFace(face, w, h, s) {
+    if (this.name) return this.tabText(face, w, h, s, this.name);
+    const ic = this.buttons[0]?.g.querySelector(':scope > g');
+    if (ic) {
+      const c = ic.cloneNode(true);
+      c.setAttribute('transform', `translate(${w / 2 - 11} ${h / 2 - 11}) scale(0.44)`);
+      face.appendChild(c);
+    } else {
+      el('path', { d: `M${w / 2 - 6} ${h / 2 - 4} h12 M${w / 2 - 6} ${h / 2} h12 M${w / 2 - 6} ${h / 2 + 4} h12`, stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linecap': 'round' }, face);
+    }
+  }
   insert(btn, index = this.buttons.length) {
     this.buttons.splice(clamp(index, 0, this.buttons.length), 0, btn);
     this.body.appendChild(btn.g);
@@ -320,6 +618,7 @@ export class Strip extends Movable {
   }
   // o ponteiro está em cima (ou bem perto) desta paleta?
   near(cx, cy, margin = 18) {
+    if (this.g.style.display === 'none') return false; // guardada numa aleta fechada
     const r = this.back.getBoundingClientRect();
     return cx >= r.left - margin && cx <= r.right + margin && cy >= r.top - margin && cy <= r.bottom + margin;
   }
@@ -331,7 +630,7 @@ export class Strip extends Movable {
     const row = Math.max(0, Math.floor(along / 55)), col = clamp(Math.floor(across / 55), 0, this.per - 1);
     return clamp(row * this.per + col, 0, this.buttons.length);
   }
-  destroy() { this.g.remove(); }
+  destroy() { this.g.remove(); this.tab?.g.remove(); movables.delete(this); hideEdgeHint(); }
   flip() { this.horizontal = !this.horizontal; this.save(); this.layout(); this.clampToView(); }
   capSize() { return this.horizontal ? [25, this.span] : [this.span, 25]; }
   layout() {
@@ -379,6 +678,7 @@ export class Panel extends Movable {
     const saved = store.get('pal.' + id, null) || {};
     super(parent, { x: saved.x ?? x, y: saved.y ?? y, open: saved.o ?? open ?? true });
     this.id = id;
+    this.title = title;
     this.home = { x, y, open: open ?? true }; // posição de fábrica (para "restaurar")
     this.g.setAttribute('data-panel', id);
     this.width = width;
@@ -394,11 +694,15 @@ export class Panel extends Movable {
     el('text', {
       x: 10, y: 17, 'font-size': 12, 'font-weight': 'bold', 'font-family': 'Helvetica, Arial, sans-serif', fill: DARK, 'pointer-events': 'none',
     }, this.a.g).textContent = title;
-    ui(this.a.g, this.dragHandler(() => this.toggle()));
+    ui(this.a.g, this.dragHandler(() => (this.dock ? this.setDrawer(false) : this.toggle())));
     this.height = 0;
     this.shown = true;
+    this.dock = validDock(saved.d);
+    if (this.dock) { this.k = this.dock.o ? 1 : 0; this.t = 1; this.sync(); }
   }
   capSize() { return [this.width, 25]; }
+  fullSize() { return [this.width, this.height + 32]; }
+  label() { return this.title; }
   // muda a largura (painel que se redimensiona, como o Result)
   setWidth(w) {
     this.width = w;
@@ -411,11 +715,12 @@ export class Panel extends Movable {
   setShown(on) {
     if (this.shown === on) return false;
     this.shown = on;
-    this.g.style.display = on ? '' : 'none';
+    this.sync();
     return true;
   }
-  persist() { store.set('pal.' + this.id, { x: this.x, y: this.y, o: this.open }); }
+  persist() { store.set('pal.' + this.id, { x: this.x, y: this.y, o: this.open, d: this.dock || undefined }); }
   reset() {
+    this.undock(true);
     Object.assign(this, this.home);
     this.t = this.open ? 1 : 0;
     store.set('pal.' + this.id, null);

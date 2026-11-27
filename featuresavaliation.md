@@ -36,12 +36,12 @@ O app é bom. No nicho de **figuras científicas com LaTeX** não existe um conc
 
 ## Pontos fracos (usabilidade)
 
-1. **Botões só com ícone.** O nome aparece só passando o mouse, o que não existe no tablet. Vários ícones são difíceis de adivinhar: unir, subtrair e intersectar, abrir em outra aba, alinhar, encaixe na grade e fundo.
-2. **Sem ajuda dentro do app**: nenhuma tela de boas-vindas, nenhuma lista de atalhos (algo como a tecla `?`).
-3. **A ferramenta de texto fica ativa depois de usada.** Tocar fora para terminar um texto abre outro texto ali, e a próxima tecla digitada vai parar nele (no teste, apertar `V` para voltar à seleção escreveu "v" num texto novo). O Excalidraw volta para a seleção depois de cada texto, a não ser que a ferramenta esteja travada.
+1. ~~**Botões só com ícone.**~~ **Resolvido em 27/11:** a opção "Show button names" (menu do tema, ou a caixa no alto da ajuda) escreve um nome curto embaixo de cada ícone; fica guardada no navegador. Antes, o nome aparecia só passando o mouse, o que não existe no tablet.
+2. ~~**Sem ajuda dentro do app**~~ **Resolvido em 27/11:** botão **?** e tecla `?` abrem a ajuda com todos os botões (ícone, nome e o que faz), os atalhos de teclado e os gestos; na primeira vez que o app abre num navegador, um aviso mostra onde ela está.
+3. ~~**A ferramenta de texto fica ativa depois de usada.**~~ **Resolvido em 27/11:** depois de criar um texto ou fórmula a ferramenta volta para a seleção, e tocar fora de um texto que está sendo escrito só termina esse texto. Tocar fora para terminar um texto abre outro texto ali, e a próxima tecla digitada vai parar nele (no teste, apertar `V` para voltar à seleção escreveu "v" num texto novo). O Excalidraw volta para a seleção depois de cada texto, a não ser que a ferramenta esteja travada.
 4. **Botão direito bloqueado** e sem menu de contexto, o que no computador é o caminho natural para agrupar, ordenar e copiar estilo.
 5. **Copiar e colar só funciona dentro do app**: não dá para colar uma imagem, um SVG ou um texto vindo de outro programa, nem copiar a seleção para colar no Word ou no PowerPoint.
-6. **Nenhum campo numérico**: não dá para digitar posição, largura, altura ou ângulo, o que é comum em figura técnica.
+6. ~~**Nenhum campo numérico**~~ **Resolvido em 27/11:** o painel Info mostra X, Y, ângulo, largura e altura (comprimento numa linha) da seleção, para digitar.
 7. **Muitos painéis abertos ao mesmo tempo** (Styles, Levels, Info) ocupam boa parte da tela num notebook. Ajudaria se Info e Styles se juntassem, ou se os painéis se recolhessem sozinhos.
 8. **O nome "Mexendo" e a interface em inglês** podem confundir o público (o README e o código misturam inglês e português).
 
@@ -51,14 +51,14 @@ O app é bom. No nicho de **figuras científicas com LaTeX** não existe um conc
 1. **Setas presas às formas (conectores).** Hoje a ponta da seta fica num ponto fixo da tela: se você move o retângulo, a seta fica para trás e precisa ser arrumada à mão. Com conectores, a ponta da seta "gruda" na forma (num lado, num canto ou no centro) e, quando a forma se move, gira ou muda de tamanho, a seta acompanha sozinha e se redesenha. É o que faz draw.io, Mathcha, Excalidraw, tldraw, Ipe e TikZiT servirem para diagramas, fluxogramas, grafos e esquemas. No TikZ isso vira `\draw (A) -- (B)` entre nós com nome, o que deixaria a exportação ainda melhor. Esforço médio a grande.
 2. **Imagens**: colar ou arrastar PNG, JPG ou PDF para o desenho (por exemplo um gráfico do matplotlib para anotar por cima). Esforço médio, o trabalho maior é guardar o arquivo e exportar.
 3. **Área de transferência do sistema e menu do botão direito**: colar imagem, SVG e texto; copiar a seleção como SVG/PNG. Esforço pequeno a médio.
-4. **Campos numéricos e alinhar/distribuir**: x, y, largura, altura e ângulo digitáveis; botões de alinhar à esquerda, centro, topo e distribuir com espaço igual (as guias já existem, faltam os botões para vários objetos de uma vez). Esforço pequeno.
+4. ~~**Campos numéricos e alinhar/distribuir**~~ **Resolvido em 27/11:** com algo selecionado, o painel Info começa com X, Y, ângulo, largura e altura (numa linha, o comprimento), que se digitam (aceita contas como `120+15`, Tab passa ao próximo campo). Com duas ou mais peças (um grupo conta como uma), seis botões alinham pelas bordas e centros; com três ou mais, dois botões distribuem com o mesmo vão na horizontal ou na vertical.
 5. **Texto mais completo**: alinhamento (esquerda, centro, direita), quebra automática dentro de uma largura, texto dentro de formas e **fórmula no meio do texto** (`a área é $\pi r^2$`). Este último é o que Ipe e Mathcha fazem e que mais pesa para quem escreve artigo. Esforço médio.
-6. **Ajuda e nomes nos botões**: opção de mostrar o nome embaixo do ícone, tela de atalhos, e corrigir a ferramenta de texto que fica ativa. Esforço pequeno.
+6. ~~**Ajuda e nomes nos botões**~~ **Resolvido em 27/11:** opção "Show button names" (nome curto embaixo de cada ícone) e tela de ajuda pelo botão **?** ou pela tecla `?`, com todos os botões, atalhos e gestos. (A ferramenta de texto que ficava ativa já tinha sido corrigida.)
 
 ### Média
 7. **Eixos e gráficos de funções**: eixos com marcas e números, curva `y = f(x)` ou a partir de dados (CSV), exportando para TikZ/pgfplots. Muito usado em artigos; Mathcha e GeoGebra têm. Esforço médio a grande.
 8. **Importar SVG e PDF** (abrir figuras feitas no Inkscape ou no matplotlib como objetos editáveis). Esforço médio.
-9. **Travar um objeto** sozinho (hoje só o nível inteiro). Esforço pequeno.
+9. ~~**Travar um objeto** sozinho~~ **Resolvido em 27/11:** botão do cadeado (Ctrl+Shift+L) trava a seleção: o objeto não se seleciona, não se move e a borracha não o apaga; o toque passa para o que está embaixo. Com nada selecionado, o mesmo botão destrava tudo e seleciona o que destravou. Vale para todos na sala.
 10. **Grupos dentro de grupos** (hoje agrupar um grupo com outro gera um grupo só). Esforço médio.
 11. **Pontos de construção**: ponto médio, interseção, perpendicular, tangente, cotas com medida. Útil em geometria e física. Esforço médio.
 12. **Versão standalone (PWA)**, já planejada em `plans.md`.
@@ -73,7 +73,7 @@ O app é bom. No nicho de **figuras científicas com LaTeX** não existe um conc
 
 ## Outras observações
 
-- **Ordem sugerida**: começar pelos itens 4, 6 e 9 (rápidos, todo usuário sente), depois 1 e 2, que são os que mais pesam frente ao draw.io e ao Mathcha, e então 5.
+- **Ordem sugerida**: os itens 4, 6 e 9 já foram feitos (27/11); agora 1 e 2, que são os que mais pesam frente ao draw.io e ao Mathcha, e então 5.
 - **Pendências técnicas já conhecidas**: as exportações pelo servidor (`/api/room/...`) estimam a largura do texto e podem gerar página larga demais; a caixa exportada pode variar 1 px com o zoom; o EPS não tem transparência.
 - **Segurança**: hoje qualquer pessoa na rede local edita qualquer sala. Tudo bem para uso doméstico, mas é a primeira coisa a resolver antes de publicar o servidor.
 - **README**: a seção de exportação ainda diz que o texto do PDF/EPS é sempre Helvetica; depois das 11 fontes isso mudou e vale atualizar.

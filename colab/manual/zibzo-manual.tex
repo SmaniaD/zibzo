@@ -1,0 +1,1185 @@
+% zibzo User Manual
+% Compile: pdflatex zibzo-manual && pdflatex zibzo-manual && pdflatex zibzo-manual
+\documentclass[a4paper,11pt,oneside,numbers=noendperiod,headings=standardclasses,parskip=half-,toc=index,bibliography=totoc]{scrbook}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{tgpagella}
+\usepackage[scale=0.92]{tgheros}
+\renewcommand\ttdefault{lmtt}
+\usepackage[final]{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage[english]{babel}
+\usepackage[table]{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{calc,shadows.blur,positioning}
+\usepackage{booktabs,tabularx,longtable,array}
+\usepackage{enumitem}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{wrapfig}
+\usepackage{pifont}
+\usepackage{multicol}
+\usepackage[headsepline,footsepline]{scrlayer-scrpage}
+\usepackage{imakeidx}
+\usepackage{geometry}
+\geometry{a4paper,left=27mm,right=27mm,top=28mm,bottom=30mm,headsep=9mm,footskip=13mm}
+
+% ---------------------------------------------------------------- colors
+\definecolor{zorange}{HTML}{FF6600}
+\definecolor{zyellow}{HTML}{FFCC33}
+\definecolor{zblue}{HTML}{0667C2}
+\definecolor{zlightblue}{HTML}{99C4EC}
+\definecolor{zdark}{HTML}{1F2933}
+\definecolor{zgrey}{HTML}{52606D}
+\definecolor{zpaper}{HTML}{F5F7FA}
+\definecolor{keybg}{HTML}{F1F3F5}
+\definecolor{keyedge}{HTML}{ADB5BD}
+\definecolor{tipbg}{HTML}{EAF3FC}
+\definecolor{notebg}{HTML}{FFF4E6}
+\definecolor{codebg}{HTML}{F8F9FA}
+
+\makeindex[columns=2,title=Index,intoc,options={-s zibzo.ist}]
+
+\usepackage[hidelinks,bookmarksnumbered,pdfusetitle]{hyperref}
+\hypersetup{
+  pdftitle={zibzo User Manual},
+  pdfauthor={zibzo},
+  pdfsubject={Vector drawing editor for scientific figures with LaTeX},
+  pdfkeywords={zibzo, vector drawing, LaTeX, TikZ, PSfrag, SVG, PDF, EPS}
+}
+
+% ---------------------------------------------------------------- headings
+\addtokomafont{disposition}{\sffamily\color{zdark}}
+\addtokomafont{chapter}{\Huge\bfseries}
+\addtokomafont{section}{\Large\bfseries}
+\addtokomafont{subsection}{\large\bfseries\color{zblue}}
+\addtokomafont{subsubsection}{\normalsize\bfseries}
+\addtokomafont{chapterentry}{\sffamily}
+\renewcommand*{\chapterformat}{%
+  \begin{tikzpicture}[baseline=(n.base)]
+    \node[fill=zorange,text=white,rounded corners=5pt,inner sep=7pt,font=\sffamily\bfseries\Huge] (n) {\thechapter};
+  \end{tikzpicture}\enskip}
+\renewcommand*{\chapterlinesformat}[3]{%
+  \ifstr{#1}{chapter}{%
+    #2#3\par\nobreak\vspace{-4pt}%
+    {\color{zorange}\rule{\linewidth}{1.4pt}}\par}%
+  {#2#3}}
+\RedeclareSectionCommand[beforeskip=-1.2\baselineskip,afterskip=0.5\baselineskip]{section}
+\RedeclareSectionCommand[beforeskip=-1\baselineskip,afterskip=0.3\baselineskip]{subsection}
+\RedeclareSectionCommand[beforeskip=-0.8\baselineskip,afterskip=0.2\baselineskip]{subsubsection}
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{1}
+
+% ---------------------------------------------------------------- header and footer
+\pagestyle{scrheadings}
+\clearpairofpagestyles
+\automark[section]{chapter}
+\ihead{\sffamily\small\color{zgrey}\textbf{zibzo} User Manual}
+\ohead{\sffamily\small\color{zgrey}\leftmark}
+\ofoot*{\sffamily\small\pagemark}
+\ifoot*{\sffamily\small\color{zgrey}smaniad.github.io/zibzo}
+\setkomafont{pageheadfoot}{\normalfont}
+\renewcommand*{\chaptermarkformat}{\thechapter\enskip}
+\renewcommand*{\sectionmarkformat}{}
+\addtokomafont{headsepline}{\color{zlightblue}}
+\addtokomafont{footsepline}{\color{zlightblue}}
+
+% ---------------------------------------------------------------- captions, lists
+\captionsetup{font={small,sf},labelfont={bf,color=zblue},labelsep=period,margin=6mm}
+\setlist{itemsep=2pt,topsep=3pt}
+\setlist[itemize]{label=\textcolor{zorange}{\raisebox{0.15ex}{\tiny$\blacksquare$}}}
+\setlist[description]{font=\sffamily\bfseries\color{zdark}}
+
+% ---------------------------------------------------------------- small helpers
+% a key on the keyboard
+\DeclareRobustCommand{\keys}[1]{\tikz[baseline=(k.base)]\node[draw=keyedge,fill=keybg,rounded corners=1.6pt,inner xsep=2.2pt,inner ysep=1.4pt,font=\sffamily\footnotesize](k){\vphantom{Ag}#1};}
+% a button of zibzo: icon + name; \btn{icon-file}{Name}
+\DeclareRobustCommand{\btn}[2]{\raisebox{-0.28em}{\includegraphics[height=1.25em]{icons/#1}}\,\textsf{\textbf{#2}}\index{#2 button@\textsf{#2} button}}
+% a label, menu item or option in the interface
+\newcommand{\ui}[1]{\textsf{\bfseries #1}}
+% an index term in the text
+\newcommand{\term}[1]{\emph{#1}\index{#1}}
+\newcommand{\file}[1]{\texttt{#1}}
+\newcommand{\zibzo}{\textsf{\textbf{zibzo}}}
+
+% tip and note boxes
+\newtcolorbox{tip}[1][Tip]{enhanced,breakable,colback=tipbg,colframe=zblue,boxrule=0pt,leftrule=3pt,arc=2pt,
+  left=8pt,right=8pt,top=5pt,bottom=5pt,fonttitle=\sffamily\bfseries\small,coltitle=zblue,
+  title={#1},attach title to upper={\enskip},before skip=8pt,after skip=8pt}
+\newtcolorbox{note}[1][Note]{enhanced,breakable,colback=notebg,colframe=zorange,boxrule=0pt,leftrule=3pt,arc=2pt,
+  left=8pt,right=8pt,top=5pt,bottom=5pt,fonttitle=\sffamily\bfseries\small,coltitle=zorange!80!black,
+  title={#1},attach title to upper={\enskip},before skip=8pt,after skip=8pt}
+
+% screenshots with a thin frame and a soft shadow
+\newcommand{\framed}[2]{\tikz\node[inner sep=0pt,draw=black!25,line width=0.4pt,blur shadow={shadow blur steps=6,shadow xshift=0.8pt,shadow yshift=-0.8pt,shadow opacity=25}]{\includegraphics[#1]{img/#2}};}
+% \shot[width]{file}{caption}{label}
+\newcommand{\shot}[4][\linewidth]{%
+  \begin{figure}[!htbp]\centering\framed{width=#1}{#2}\caption{#3}\label{#4}\end{figure}}
+
+% the reference list of buttons
+\newenvironment{btnlist}{\par\small\begin{longtable}{@{}m{9mm}@{\hspace{3mm}}>{\sffamily\bfseries}m{24mm}@{\hspace{3mm}}m{\dimexpr\linewidth-39mm\relax}@{}}}{\end{longtable}}
+\newcommand{\btnrow}[3]{\includegraphics[height=8.5mm]{icons/#1} & #2\index{#2 button@\textsf{#2} button} & #3\\[2pt]}
+
+% code listings
+\lstset{basicstyle=\ttfamily\small,backgroundcolor=\color{codebg},frame=single,rulecolor=\color{black!15},
+  framesep=4pt,xleftmargin=6pt,xrightmargin=6pt,columns=fullflexible,keepspaces=true,
+  keywordstyle=\color{zblue}\bfseries,commentstyle=\color{zgrey}\itshape,showstringspaces=false,
+  aboveskip=8pt,belowskip=8pt,breaklines=true}
+\lstdefinelanguage{shell}{morecomment=[l]{\#}}
+
+% tables
+\renewcommand{\arraystretch}{1.25}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{5}
+\widowpenalty=10000
+\clubpenalty=10000
+
+\begin{document}
+
+% ================================================================ cover
+\begin{titlepage}
+\newgeometry{margin=0pt}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[zdark] (current page.north west) rectangle ([yshift=-13.2cm]current page.north east);
+  \shade[left color=zorange,right color=zyellow] ([yshift=-13.2cm]current page.north west) rectangle ([yshift=-13.75cm]current page.north east);
+  \node[anchor=north west,text=white,font=\sffamily\bfseries\fontsize{78}{80}\selectfont] at ([xshift=2.6cm,yshift=-3.2cm]current page.north west) {zibzo};
+  \node[anchor=north west,text=zyellow,font=\sffamily\LARGE] at ([xshift=2.7cm,yshift=-6.4cm]current page.north west) {User Manual};
+  \node[anchor=north west,text=white!85!zdark,font=\sffamily\large,text width=14cm] at ([xshift=2.7cm,yshift=-7.8cm]current page.north west)
+    {Vector drawings for science, with \LaTeX\ inside.\\[3pt]
+     In the browser, on the tablet, offline, and together.};
+  \node[anchor=north,inner sep=0pt,blur shadow={shadow blur steps=10,shadow xshift=2pt,shadow yshift=-3pt,shadow opacity=40}]
+     at ([yshift=-15.3cm]current page.north) {\includegraphics[width=16.5cm]{img/overview}};
+  \node[anchor=south west,text=zgrey,font=\sffamily\small] at ([xshift=2.6cm,yshift=1.8cm]current page.south west)
+    {smaniad.github.io/zibzo \quad$\cdot$\quad November 2026};
+\end{tikzpicture}
+\restoregeometry
+\end{titlepage}
+
+\frontmatter
+\pagestyle{plain.scrheadings}
+\tableofcontents
+
+% ================================================================ preface
+\chapter*{About this manual}
+\addcontentsline{toc}{chapter}{About this manual}
+\zibzo\ is a vector drawing editor made for the figures of scientific papers, theses, lecture notes
+and slides. It runs in a web browser, on a computer or on a tablet with a pen, it works offline once it
+has been opened, and it writes its drawings in the formats that \LaTeX\ users need: PDF, EPS, SVG,
+TikZ, a standalone \LaTeX\ file and a PSfrag package, besides PNG and JPG.
+
+This manual describes every part of the program. Chapter~\ref{ch:start} is a short tour that takes you
+from an empty page to an exported figure; the chapters after it can be read in any order and are meant
+to be looked up. Appendix~\ref{app:buttons} lists every button with its icon, and
+Appendix~\ref{app:keys} every keyboard shortcut and gesture. The index at the end points to each
+term, button and option.
+
+\subsection*{Conventions}
+\begin{itemize}
+  \item Buttons are shown with their icon and their short name, for example \btn{Select}{Select} or
+        \btn{Export}{Export}. The same names appear under the icons when \ui{Show button names} is on
+        (Section~\ref{sec:help}).
+  \item Names of panels, menu items and options are set in \ui{bold sans serif}.
+  \item Keys are drawn as \keys{Ctrl+Z}. On a Mac, \keys{Ctrl} and \keys{Cmd} both work.
+  \item \emph{Tap} means a click with the mouse, a touch with a finger or a touch with the pen;
+        \emph{drag} means pressing, moving and releasing; \emph{hold} means pressing for about half
+        a second without moving.
+  \item Sizes and positions are in \emph{px}, the unit of the drawing. One px is 0.75\,pt in the exported
+        PDF, EPS and TikZ, so a drawing has the same physical size everywhere.
+\end{itemize}
+
+All screenshots in this manual were taken from the program itself, in the default \ui{Dark} theme on
+a $1440\times900$ window.
+
+\mainmatter
+\pagestyle{scrheadings}
+
+% ================================================================ 1
+\chapter{Introduction}\label{ch:intro}
+
+\section{What zibzo is}
+\zibzo\ draws \term{vector graphics}: every object is a shape with exact geometry that can be moved,
+resized and restyled at any time, and that stays sharp at every size. What makes it different from a
+general drawing program is the attention to the way scientific figures are made and used:
+
+\begin{itemize}
+  \item \textbf{\LaTeX\ formulas are objects of the drawing.} Type \verb|\frac{q}{4\pi\varepsilon_0 r^2}| and
+        the formula appears, typeset, where you tapped (Chapter~\ref{ch:text}).
+  \item \textbf{Exports for \LaTeX.} Besides PDF and EPS, a drawing can be exported as a TikZ picture or a
+        PSfrag package, in which text and formulas are typeset by \LaTeX\ in the fonts of your document
+        (Chapter~\ref{ch:export}).
+  \item \textbf{Built for the tablet as much as for the mouse.} All the interface is made of large buttons
+        that can be tapped; a pen draws while the fingers zoom and pan; and the button palettes can be
+        rearranged to fit the screen (Chapter~\ref{ch:workspace}).
+  \item \textbf{It works offline and keeps a library of drawings} on the device, and it can save each
+        figure to a GitHub repository or to Dropbox, with its history (Chapter~\ref{ch:files}).
+  \item \textbf{Several people can draw together} on the same figure, each seeing the others' changes at once
+        (Chapter~\ref{ch:collab}).
+\end{itemize}
+
+\section{Two ways to run it}\label{sec:modes}
+The same program runs in two \emph{modes}\index{mode!local}\index{mode!server}:
+
+\begin{description}
+  \item[The app (no server).] Open \url{https://smaniad.github.io/zibzo/}. Nothing has to be installed,
+        but zibzo can be installed as an app (Section~\ref{sec:install}). The drawings are kept on the
+        device, in the browser's storage, and several tabs or windows of the same drawing stay in sync.
+        This is the mode most people use.
+  \item[The collaborative server.] On a computer with Node.js, the command \verb|node server.mjs| in the
+        \file{colab} folder starts a small server. Everyone on the same network who opens its address edits
+        the same drawing at the same time (Chapter~\ref{ch:collab}).
+\end{description}
+Everything in this manual works in both modes, except where a section says otherwise.
+
+\section{What you need}
+\begin{itemize}
+  \item A current version of Chrome, Edge, Firefox or Safari, on macOS, Windows, Linux, iPadOS, iOS or Android.
+  \item A mouse and keyboard, a touch screen, or a tablet with a pen. A pen with pressure is not needed.
+  \item An internet connection only for the first visit, for cloud saving and for collaboration.
+\end{itemize}
+
+% ================================================================ 2
+\chapter{Getting started}\label{ch:start}
+
+\section{Opening zibzo}\label{sec:open}
+Open \url{https://smaniad.github.io/zibzo/} in the browser. The window fills with the
+\term{canvas}, a sheet with a light grid, and with \emph{palettes}\index{palette} of buttons around it
+(Figure~\ref{fig:screen}). The first time, a message at the bottom points to the help button
+\btn{Help}{Help}.
+
+\begin{figure}[!htbp]\centering
+\framed{width=\linewidth}{labels}
+\caption{The zibzo window with the button names turned on. Left: the tools. Top: actions on the selection.
+Bottom: view, files and settings. Right: the \ui{Levels} and \ui{Styles} panels. Bottom left: the room and who
+is online; bottom right: the zoom.}\label{fig:screen}
+\end{figure}
+
+The parts of the window are:
+\begin{description}
+  \item[Tools palette] (left) --- what a tap or a drag on the canvas does: select, draw a shape, write text, and so on (Chapter~\ref{ch:tools}).
+  \item[Actions palette] (top) --- undo and redo, duplicate, delete, group, flip, combine, order, lock (Chapter~\ref{ch:select}).
+  \item[View palette] (bottom) --- fit, grid, snap, guides, background, finger mode, library, cloud, open, export, theme and help.
+  \item[Levels panel] --- the levels (layers) of the drawing (Chapter~\ref{ch:levels}).
+  \item[Styles panel] --- stroke, fill, line type and opacity of what you draw or select (Chapter~\ref{ch:styles}).
+  \item[Info panel] --- appears when it has something to show: the position and size of the selection, and the options of the current tool or object.
+  \item[Room chip] (bottom left) --- the name of the drawing and a dot for each person or tab connected.
+  \item[Zoom] (bottom right) --- zoom out, the current zoom, zoom in.
+\end{description}
+
+\section{Installing it as an app}\label{sec:install}\index{install|textbf}\index{PWA}
+zibzo is a \term{progressive web app}: after the first visit the browser keeps all of it, code, fonts and
+the \LaTeX\ engine, so it opens and works without internet. Installing it adds an icon to the dock,
+the start menu or the home screen, opens it in its own window, and protects its storage
+(Section~\ref{sec:storage}).
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Browser} & \textbf{How to install} \\
+\midrule
+Chrome, Edge (Mac, Windows, Linux, Android) & The install icon in the address bar, or \btn{Library}{Library} $\to$ \ui{Install zibzo as an app}. \\
+Safari on Mac & \ui{File} $\to$ \ui{Add to Dock}. \\
+Safari on iPad, iPhone & \ui{Share} $\to$ \ui{Add to Home Screen}. \\
+Firefox (desktop) & Cannot install apps; zibzo works in a normal tab, offline too. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+When a new version of zibzo is published, the next visit with internet picks it up by itself.
+
+\section{Your first figure in five minutes}\label{sec:tour}
+\begin{enumerate}[leftmargin=*,label=\textbf{\arabic*.}]
+  \item \textbf{Draw a circle.} Tap \btn{Ellipse}{Ellipse} (or press \keys{O}) and drag on the canvas.
+        Hold \keys{Shift} to get a circle instead of an ellipse.
+  \item \textbf{Give it a gradient.} With the circle still selected, open \ui{Fill} in the \ui{Styles}
+        panel and tap the radial gradient tile. Pick the two colors with the \ui{Start} and \ui{End} tabs.
+        Drag the two dots that appear on the circle to move the light spot.
+  \item \textbf{Add an arrow.} Tap \btn{Arrow}{Arrow} (\keys{A}) and drag from where it starts to where it points.
+        In the \ui{Info} panel choose a curved path, and drag the round handle in the middle of the arrow to bend it.
+  \item \textbf{Write a formula.} Tap \btn{Formula}{Formula} (\keys{M}), tap the canvas and type
+        \verb|E = mc^2|. Press \keys{Ctrl+Enter}, or tap outside, to finish.
+  \item \textbf{Add a label.} Tap \btn{Text}{Text} (\keys{T}), tap the canvas and type. Choose a font in the \ui{Info} panel.
+  \item \textbf{Export.} Tap \btn{Export}{Export} and choose \ui{PDF}, or \ui{TikZ} to \verb|\input| it in your paper.
+\end{enumerate}
+Everything you do is saved as you go: there is no \emph{Save} button for the drawing itself. Undo
+(\keys{Ctrl+Z}) and redo (\keys{Ctrl+Shift+Z}) work on all of it.
+
+\section{Help and button names}\label{sec:help}\index{help}\index{button names}
+The \btn{Help}{Help} button, or the \keys{?} key, opens a page with every button (icon, name and what
+it does), every keyboard shortcut and every touch and pen gesture (Figure~\ref{fig:help}). The link
+\ui{User manual (PDF)} at its top opens this document.
+
+On a tablet there is no mouse pointer, so the tooltips that a computer shows when hovering over a button
+never appear. Tick \ui{Show the name under each button} at the top of the help, or \ui{Show button names} in the
+\btn{Theme}{Theme} menu, and a short name is written under every icon, as in Figure~\ref{fig:screen}. The
+choice is kept in the browser.
+
+\shot{help}{The help page, opened with the \keys{?} key.}{fig:help}
+
+% ================================================================ 3
+\chapter{The workspace}\label{ch:workspace}
+
+\section{Moving around the canvas}\label{sec:nav}\index{zoom}\index{pan}
+The canvas has no edges: a drawing can grow in any direction.
+\begin{itemize}
+  \item \textbf{Pan:} drag with \btn{Pan}{Pan} (\keys{H}); or hold \keys{Space} and drag with any tool; or drag with two fingers.
+  \item \textbf{Zoom:} \keys{Ctrl} + mouse wheel, pinch with two fingers, the $-$ and $+$ buttons at the bottom right, or the keys \keys{+} and \keys{-}.
+  \item \textbf{Fit:} \btn{Fit}{Fit} or \keys{0} zooms so that the whole drawing fills the window.
+\end{itemize}
+
+\section{Grid, snap and smart guides}\label{sec:grid}
+\btn{Grid}{Grid} shows or hides the \term{grid}. The grid is a help for the eye only and never goes into an export.
+
+\btn{Snap}{Snap} turns on \emph{snap to grid}\index{snap to grid}\index{snap|see{snap to grid}}. Each tap switches
+\emph{off} $\to$ \emph{small squares} (8\,px) $\to$ \emph{large squares} (80\,px) $\to$ \emph{off}; the
+button is blue while it is on. With snap on, vertices stop only on grid crossings: the corners of a new
+rectangle or ellipse, both ends of a line or arrow, the anchor points of a curve, the side you pull when
+resizing and an end you drag. Moving a selection snaps its first vertex, and the arrow keys move it one
+square at a time. \keys{Shift} on a line keeps the 15° angle instead of the grid. A rotated object, the
+arrow frame and the pen are not snapped. Hiding the grid does not turn snapping off.
+
+\btn{Guides}{Guides} turns on the \term{smart guides}\index{guides|see{smart guides}}\index{align!to other objects}.
+While you move an object, create a shape or drop one from a palette, zibzo looks at the objects around
+it and pulls the one you are moving into line with their edges and centers. Pink lines show what is
+aligned; teal dashed lines and a number show the distance to the neighbours and snap to an \emph{equal
+spacing} --- the object centred between two others, or at the same gap as two objects that already exist
+(Figure~\ref{fig:guides}). A group counts as one box, and a rotated object uses its straight bounding
+box. The guides are drawn on your screen only.
+
+\begin{figure}[!htbp]\centering
+\framed{width=0.78\linewidth}{guides-crop}
+\caption{Smart guides while dragging the green box: its bottom edge lines up with the centre of the sphere
+(pink), and the teal guide shows a gap of 30\,px equal to one that already exists.}\label{fig:guides}
+\end{figure}
+
+\section{Palettes}\label{sec:palettes}\index{palette|textbf}
+The buttons live in \emph{palettes}: strips with a \term{cap} at each end. By default there are three:
+the tools on the left, the actions at the top and the view and file buttons at the bottom. On a short screen
+the tools are split in two columns, and on a narrow one the top palette has more rows.
+
+\begin{itemize}
+  \item \textbf{Move} a palette by dragging either cap.
+  \item \textbf{Collapse} it with a tap on the cap with the chevron; tap again to open it.
+  \item \textbf{Flip} it between vertical and horizontal with a tap on the cap with the two arrows.
+  \item \textbf{Move a button:} hold it for half a second, then drag it to another palette or to another
+        place in the same one. Dropped on an empty part of the screen, it starts a new palette. A palette
+        left with no buttons disappears.
+  \item \textbf{Hold a cap} for the palette menu (Figure~\ref{fig:palmenu}): \ui{New palette},
+        \ui{Delete this palette} (its buttons go to another one), \ui{Name the tab} (see below) and
+        \ui{Restore the default palettes}.
+\end{itemize}
+
+\paragraph{Tabs.}\index{tab}\index{palette!tab}
+A palette you are not using can be kept at the border of the screen as a \emph{tab}. Drag it by a cap against
+an edge of the screen (left, right, top or bottom) and keep the mouse button or the finger still there: a
+coloured bar grows along the edge, and after a moment the palette slides away and only a small tab stays on
+the edge. The tab shows the icon of the first button of the palette, or a name you give it with
+\ui{Name the tab} in the palette menu.
+\begin{itemize}
+  \item \textbf{Tap the tab} to open the palette like a drawer, next to the edge; tap the tab again (or the
+        chevron cap of the palette) to close it.
+  \item \textbf{Hold the tab} for half a second: the palette comes back out as a floating palette and follows
+        the mouse or the finger; let go where you want it. Dragging an open drawer by one of its caps also
+        takes the palette out.
+\end{itemize}
+Panels (Section~\ref{sec:panels}) become tabs in the same way, by their title bar; their tab shows the title.
+Tabs on the same edge slide so that they do not cover each other.
+
+The arrangement, tabs included, is stored in the browser and comes back the same next time. \ui{Restore the default palettes}
+is also in the \btn{Theme}{Theme} menu.
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[b]{0.46\linewidth}\centering\framed{width=\linewidth}{menu-palette-crop}\caption{The menu of a palette cap.}\label{fig:palmenu}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.46\linewidth}\centering\framed{width=0.62\linewidth}{menu-theme-crop}\caption{The \btn{Theme}{Theme} menu.}\label{fig:thememenu}\end{subfigure}
+\caption{Two menus of the workspace.}
+\end{figure}
+
+\section{Panels}\label{sec:panels}\index{panel}
+\ui{Levels}, \ui{Styles} and \ui{Info} are \emph{panels}. Like palettes, they move by their title bar and
+collapse with a tap on the chevron. \ui{Info} appears only when it has something to show:
+\begin{itemize}
+  \item with something selected, its \emph{position and size} fields (Section~\ref{sec:geo}) and, for two or
+        more objects, the align and distribute buttons (Section~\ref{sec:align});
+  \item the options of the current tool or of the selected object: arrowheads, corner radius, number of
+        sides, font, points of a curve, and so on.
+\end{itemize}
+
+\section{Themes}\label{sec:themes}\index{theme|textbf}
+\btn{Theme}{Theme} opens the list of interface themes: \ui{Dark} (the default), \ui{Professional} (white and
+grey buttons, navy when active), \ui{Pastel} and \ui{Ocean} (Figure~\ref{fig:themes}). \textbf{A theme
+never changes the drawing}: the paper, the grid and the colors of the objects look the same in all of
+them; only the buttons, panels and the selection frame change. The choice is yours alone and is stored in
+the browser.
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}{0.49\linewidth}\framed{width=\linewidth}{theme-dark}\caption{Dark}\end{subfigure}\hfill
+\begin{subfigure}{0.49\linewidth}\framed{width=\linewidth}{theme-pro}\caption{Professional}\end{subfigure}\\[6pt]
+\begin{subfigure}{0.49\linewidth}\framed{width=\linewidth}{theme-pastel}\caption{Pastel}\end{subfigure}\hfill
+\begin{subfigure}{0.49\linewidth}\framed{width=\linewidth}{theme-ocean}\caption{Ocean}\end{subfigure}
+\caption{The four interface themes. The drawing is the same in all of them.}\label{fig:themes}
+\end{figure}
+
+\section{Background of the drawing}\label{sec:background}\index{background color}
+\btn{Background}{Background} opens the background colors of the drawing: \emph{transparent} (shown as a
+checkerboard), eight colors, and the rainbow tile for any other color (Figure~\ref{fig:bg}). Unlike the theme,
+the background \emph{belongs to the drawing}: everyone in the room sees it, it is one undo step, and it goes
+into every export as a rectangle behind everything (see Section~\ref{sec:exportbg}). On a dark background
+the grid switches to lighter lines so it stays visible.
+
+\begin{figure}[!htbp]\centering\framed{width=0.38\linewidth}{menu-bg-crop}
+\caption{The background menu: transparent, eight colors and any other color.}\label{fig:bg}\end{figure}
+
+\section{Pen, finger and touch}\label{sec:touch}\index{tablet}\index{pen!and finger}\index{finger}
+On a tablet, two fingers always zoom and pan. Once a pen has touched the screen, zibzo assumes you draw with
+the pen, and a single finger only pans; \btn{Finger}{Finger} turns that off and on (blue = the finger draws). The
+eraser end of a pen erases. Shift-like modifiers are available without a keyboard where they matter: the Info
+panel has buttons for finishing curves and for every point operation.
+
+% ================================================================ 4
+\chapter{Drawing tools}\label{ch:tools}
+
+The tools are on the left palette. A tool stays active until you choose another one; \keys{Esc} cancels what you are
+drawing and \btn{Select}{Select} (\keys{V}) goes back to selecting.
+
+\begin{tip}[Drag a shape button]\index{drag a button onto the drawing}
+Every shape button can also be \emph{dragged out of the palette} and dropped on the drawing: the shape
+appears where you let go, with a standard size, already selected. For a polyline, a curve or a formula,
+the drop gives a sample to edit.
+\end{tip}
+
+\section{Select and pan}
+\btn{Select}{Select} (\keys{V}) selects and moves objects; it is described in Chapter~\ref{ch:select}.
+\btn{Pan}{Pan} (\keys{H}) moves the canvas without touching the drawing.
+
+\section{Pen and eraser}\label{sec:pen}
+\btn{Pen}{Pen} (\keys{P}) draws freehand strokes with the current stroke color, thickness and line type.
+A stroke can later be edited point by point (Section~\ref{sec:points}): the first time, it is turned into a
+smooth curve with a few points that follows it within about 1.5\,px on screen.
+
+\btn{Eraser}{Eraser} (\keys{E}) deletes whole objects: drag over them. It takes a whole group at once, and it does not
+touch locked objects or levels.
+
+\section{Lines and arrows}\label{sec:arrows}\index{arrow|textbf}\index{line}
+\btn{Line}{Line} (\keys{L}) and \btn{Arrow}{Arrow} (\keys{A}) draw a straight segment from where you press to where
+you release; \keys{Shift} keeps the angle at multiples of 15°. A line and an arrow are the same kind of object:
+a line is an arrow without heads, and can get heads later.
+
+While the arrow tool is active, or a line or arrow is selected, the \ui{Info} panel shows the arrow options
+(Figure~\ref{fig:arrow}):
+\begin{description}
+  \item[Arrowheads] at the end, at the start, at both ends or none.
+  \item[Head shape]\index{arrowhead} open, filled triangle, diamond, dot or bar.
+  \item[Body] thin (a stroke) or \emph{thick}\index{arrow!thick}: a closed outline whose stroke, fill, gradient and
+        pattern come from the \ui{Styles} panel, with a \ui{Body width} slider.
+  \item[Head size] from 40\% to 300\% of the normal size for the stroke (or for the body of a thick arrow), without changing the line.
+  \item[Path] straight, curved, or circular (an arc through the two ends).
+\end{description}
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[b]{0.30\linewidth}\centering\framed{width=\linewidth}{info-arrow}\caption{Arrow options.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.66\linewidth}\centering\framed{width=\linewidth}{arrow-crop}\caption{A thick curved arrow with a gradient, selected.}\end{subfigure}
+\caption{Arrows: the options in the \ui{Info} panel and the handles on the canvas.}\label{fig:arrow}
+\end{figure}
+
+With one line or arrow selected, drag the \textbf{round handle in the middle} to bend it by hand\index{arrow!curved}; near the straight
+line it snaps back to straight. The two blue dots are the ends, which drag freely. A selected line or arrow also
+gets the usual frame, lying along it: the round handle on the stalk rotates it (\keys{Shift} = 15° steps), the side
+handles along it stretch its length, the side handles across it widen a thick body or deepen a curve, and a corner
+does both.
+
+\section{Rectangles and ellipses}\label{sec:rect}\index{rectangle}\index{ellipse}\index{circle}\index{square}
+\btn{Rectangle}{Rectangle} (\keys{R}) and \btn{Ellipse}{Ellipse} (\keys{O}) draw a box from corner to corner;
+\keys{Shift} makes a square or a circle. A rectangle has a \ui{Corner radius}\index{rounded corners} slider in
+the \ui{Info} panel, with the presets \ui{Square}, 8, 16 and 32\,px (Figure~\ref{fig:rectpanel}). The radius is
+limited to half the width or height, so a large value gives a pill shape.
+
+\section{Regular polygons and stars}\label{sec:polygon}\index{polygon!regular}\index{star}
+\btn{Polygon}{Polygon} (\keys{G}) draws a regular polygon, and \btn{Star}{Star} (\keys{S}) a star, inside the box you
+drag. In the \ui{Info} panel (Figure~\ref{fig:star}), \ui{Sides} goes from 3 to 100 for a polygon, with presets
+3 to 8; a star has \ui{Points} (presets 4, 5, 6, 8 and 12) and \ui{Inner radius}, from 10\% to 90\% of the
+outer radius: the lower, the sharper. The values apply to the selected polygon or star and to the next one you draw.
+\ui{Convert to shape} turns it into an ordinary curve whose points can be edited one by one.
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[b]{0.3\linewidth}\centering\framed{width=\linewidth}{info-rect}\caption{Rectangle.}\label{fig:rectpanel}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.3\linewidth}\centering\framed{width=\linewidth}{info-star}\caption{Star.}\label{fig:star}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.3\linewidth}\centering\framed{width=\linewidth}{star-canvas}\caption{A five-pointed star.}\end{subfigure}
+\caption{Options of the shape tools in the \ui{Info} panel.}
+\end{figure}
+
+\section{Polylines and polygons}\label{sec:polyline}\index{polyline}\index{polygon!free}
+\btn{Polyline}{Polyline} (\keys{Y}) places corners one tap at a time; dragging while placing a corner only adjusts where it goes.
+\begin{itemize}
+  \item Tap the last point again, or press \keys{Enter}, to finish an \emph{open} polyline.
+  \item Tap the first point to \emph{close} it into a polygon, which can be filled.
+  \item \keys{Shift} keeps each segment at a multiple of 15°; \keys{Backspace} removes the last point; \keys{Esc} cancels.
+\end{itemize}
+While you place points, the \ui{Info} panel shows \ui{Finish}, \ui{Close shape}, \ui{Undo point} and
+\ui{Cancel}, so none of this needs a keyboard.
+
+\section{Bézier curves}\label{sec:bezier}\index{Bézier curve}\index{curve|see{Bézier curve}}
+\btn{Curve}{Curve} (\keys{B}) works like the polyline, but each point can be a \emph{corner} (a tap) or
+\emph{smooth} (tap and drag, which pulls its handles out). Finishing, closing and cancelling work as for the
+polyline, and a closed curve can be filled.
+
+\section{Editing points}\label{sec:points}\index{edit points|textbf}\index{points!editing}
+Polylines, polygons, curves and pen strokes can be reshaped point by point. Select the shape and tap
+\ui{Edit points} in the \ui{Info} panel, or double-tap it with \btn{Select}{Select}
+(Figure~\ref{fig:nodes}). Then:
+\begin{itemize}
+  \item drag a point to move it; drag a round handle to bend the curve (the opposite handle follows; \keys{Alt} frees it);
+  \item \ui{Add point} adds one in the middle of the segment after the highlighted point (or double-tap the line exactly where you want it);
+  \item \ui{Remove point} removes the highlighted one (also \keys{Delete}, or the small red circle beside it);
+  \item \ui{Corner $\leftrightarrow$ smooth} switches the point type (or double-tap the point);
+  \item \ui{Close shape} / \ui{Open shape}, and \ui{Done} (or \keys{Esc}, or a tap outside) to finish.
+\end{itemize}
+A polyline is simply a curve whose points are all corners, so any corner can be made smooth later.
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[b]{0.58\linewidth}\centering\framed{width=\linewidth}{nodes-canvas}\caption{A curve in point editing.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.36\linewidth}\centering\framed{width=\linewidth}{info-nodes}\caption{The point commands.}\end{subfigure}
+\caption{Editing the points of a Bézier curve.}\label{fig:nodes}
+\end{figure}
+
+\section{Text and formulas}
+\btn{Text}{Text} (\keys{T}) and \btn{Formula}{Formula} (\keys{M}) are described in Chapter~\ref{ch:text}.
+
+% ================================================================ 5
+\chapter{Selecting and arranging}\label{ch:select}
+
+\section{Selecting}\label{sec:selecting}\index{selection|textbf}
+With \btn{Select}{Select} (\keys{V}):
+\begin{itemize}
+  \item tap an object to select it; \keys{Shift}+tap adds or removes objects;
+  \item drag on an empty part of the canvas to select everything inside a rectangle;
+  \item \keys{Ctrl+A} selects everything on the levels you can edit;
+  \item \keys{Esc} deselects.
+\end{itemize}
+Selecting an object also makes its level the active level (Chapter~\ref{ch:levels}).
+
+\section{Moving, resizing and rotating}\label{sec:frame}\index{resize}\index{rotate}\index{move}
+A selection gets a \term{frame} (Figure~\ref{fig:select}):
+\begin{itemize}
+  \item drag inside it to move; the arrow keys move 1\,px (with \keys{Shift}, 10\,px; with snap on, one grid square);
+  \item the square \textbf{handles} resize; \keys{Shift} keeps the proportions;
+  \item the \textbf{round handle} on the stalk rotates; \keys{Shift} rotates in 15° steps;
+  \item the \textbf{padlock} at the top right corner of the frame locks the proportions\index{proportions lock}:
+        while it is closed, the handles scale width and height together. In a group the padlock is shared by
+        all members.
+\end{itemize}
+Groups and several objects rotate together around the centre of their frame, and the frame stays tilted afterwards.
+
+\begin{figure}[!htbp]\centering
+\framed{width=0.9\linewidth}{select-sphere}
+\caption{A selected sphere: the frame with its handles, the rotation handle, the proportions padlock, the two gradient
+dots, and the \ui{Info} panel with its position and size.}\label{fig:select}
+\end{figure}
+
+\section{Exact position, size and angle}\label{sec:geo}\index{position and size|textbf}\index{number fields}
+With something selected, the \ui{Info} panel starts with number fields (Figure~\ref{fig:geo}):
+\begin{description}
+  \item[X, Y] the top-left corner of the straight box around the selection, in px. Y grows downward.
+  \item[$\angle$] the angle in degrees.
+  \item[W, H] width and height of the object's own box, before rotation. For several objects or a group, the frame around them.
+  \item[L] for a line or arrow, its length, instead of W and H.
+\end{description}
+Tap a field and type a number or a small sum, like \verb|120+15| or \verb|1,5*40|. \keys{Enter} applies,
+\keys{Tab} goes to the next field, \keys{Esc} cancels. Each change is one undo step and is seen by everyone in
+the room. Width and height follow the same rules as the handles: text, the closed padlock and a selection with
+something rotated change both together, and the top-left corner stays where it was. On a loose selection of several
+objects, the angle typed rotates all of them by that much.
+
+\section{Align and distribute}\label{sec:align}\index{align|textbf}\index{distribute}
+With two or more objects selected (a group counts as one), the \ui{Info} panel shows six buttons: align the left
+edges, the centers, the right edges, the top edges, the middles or the bottom edges, all against the box around the
+selection. With three or more, two more buttons \emph{distribute} them evenly, horizontally or vertically: the first
+and last stay, and the ones in between get the same gap.
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[b]{0.38\linewidth}\centering\framed{width=\linewidth}{info-geo-one}\caption{One object.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.38\linewidth}\centering\framed{width=\linewidth}{info-geo-align}\caption{Three objects.}\end{subfigure}
+\caption{Position and size fields, with align and distribute for several objects.}\label{fig:geo}
+\end{figure}
+
+\section{Copy, duplicate and delete}\index{duplicate}\index{copy and paste}\index{delete}
+\btn{Duplicate}{Duplicate} (\keys{Ctrl+D}) makes a copy next to the original. \keys{Ctrl+C} and \keys{Ctrl+V} copy and
+paste, also between tabs of zibzo. \btn{Delete}{Delete} (\keys{Delete} or \keys{Backspace}) deletes the selection.
+\btn{Undo}{Undo} and \btn{Redo}{Redo} (\keys{Ctrl+Z}, \keys{Ctrl+Shift+Z} or \keys{Ctrl+Y}) undo your own actions;
+in a shared drawing they never undo what other people did.
+
+\section{Groups}\label{sec:groups}\index{group|textbf}
+\btn{Group}{Group} (\keys{Ctrl+G}) joins two or more objects into a group; \btn{Ungroup}{Ungroup}
+(\keys{Ctrl+Shift+G}) separates them. Tapping any member selects the whole group, and the group moves, resizes,
+rotates, duplicates and deletes as one; the eraser takes all of it. Grouping a group with other objects gives one
+single group. In an exported SVG, each group is a \verb|<g>| element.
+
+\section{Order, flip}\index{stacking order}\index{flip}
+\btn{To_front}{To front} (\keys{]}) and \btn{To_back}{To back} (\keys{[}) change the stacking order inside the level.
+\btn{Flip_H}{Flip H} (\keys{Shift+H}) and \btn{Flip_V}{Flip V} (\keys{Shift+V}) mirror the selection horizontally or
+vertically, text and formulas included.
+
+\section{Locking objects}\label{sec:lock}\index{lock!an object|textbf}
+\btn{Lock}{Lock} (\keys{Ctrl+Shift+L}) locks the selection. A locked object stays in the drawing and in the exports,
+but it can no longer be selected, moved, resized or erased, and taps and drags \emph{go through it} to what is
+underneath. This is useful for a background picture or a sketch you draw over. \keys{Ctrl+A} and selecting by area
+skip locked objects.
+
+To unlock, tap \btn{Lock}{Lock} \emph{with nothing selected}: everything locked on the levels you can edit is
+unlocked and selected. Locking is saved with the drawing, so everyone in the room sees it. To lock a whole level,
+use the padlock of the level instead (Chapter~\ref{ch:levels}).
+
+\section{Opening an object alone}\label{sec:isolate}\index{open alone}
+\btn{Open_alone}{Open alone} opens the selected object or group \emph{alone} in another browser tab, in the
+same drawing. What you change there appears at once in the whole drawing, and for everyone else. Everything drawn in
+that tab joins the object's group; \ui{To front} and \ui{To back} act inside the group; and \btn{Export}{Export}
+exports only what is open there. The blue notice at the bottom goes back to the whole drawing.
+
+% ================================================================ 6
+\chapter{Styles}\label{ch:styles}
+
+The \ui{Styles} panel sets the look of what you draw next and, when something is selected, of the selection.
+It has five sections; a tap on a section title collapses or expands it, and a collapsed section still shows a
+summary of its value (Figure~\ref{fig:styles}). Which sections are collapsed is remembered in the browser.
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[b]{0.31\linewidth}\centering\framed{width=\linewidth}{styles-gradient}\caption{Radial gradient of the sphere.}\end{subfigure}\hspace{8mm}
+\begin{subfigure}[b]{0.31\linewidth}\centering\framed{width=\linewidth}{styles-pattern}\caption{Hatch pattern on a grey background.}\end{subfigure}
+\caption{The \ui{Styles} panel.}\label{fig:styles}
+\end{figure}
+
+\section{Stroke and thickness}\index{stroke}\index{thickness}\index{color}
+\ui{Stroke} is the color of lines and outlines: \emph{none} (the tile with a red bar), black, white, seven
+colors, and the rainbow tile with a \textbf{+} for any other color. \ui{Thickness} is the width of the stroke,
+with a sample line beside it. For text and formulas, the thickness is the width of the \emph{outline} of the letters
+(Section~\ref{sec:textstyle}).
+
+\section{Fill: color and gradients}\label{sec:fill}\index{fill|textbf}\index{gradient|textbf}
+Closed shapes --- rectangles, ellipses, polygons, stars, closed curves, thick arrows --- and also text and formulas
+have a fill in two layers: a \emph{background} and, on top of it, a \emph{pattern}.
+
+The background is one of three tiles: a solid color, a \term{linear gradient} or a \term{radial gradient}.
+For a gradient, the tabs \ui{Start} and \ui{End} choose which of the two colors the color grid changes, and
+the button with two arrows swaps them. On the selected object, \textbf{two dots} set the gradient: for a linear one,
+where it starts and where it ends; for a radial one, the centre and a point on the edge. Drag them to place the
+light where you want it (Figure~\ref{fig:select}).
+
+\section{Patterns}\label{sec:patterns}\index{pattern|textbf}\index{hatching|see{pattern}}
+\ui{Pattern on top} adds lines or dots over the background: hatching leaning either way, horizontal, vertical,
+cross hatch, grid, checkerboard, dots or zigzag. The pattern has its own color (the \ui{Pattern} tab of the color
+grid) and a \ui{Pattern spacing} slider from 3 to 60\,px. It moves and rotates with the object, and it is exported as
+a real pattern in SVG and PDF.
+
+\section{Line types and opacity}\index{line type}\index{dashes}\index{opacity}
+\ui{Line type} offers solid; dashed normal, long, short and spaced; dotted normal and spaced; dash-dot;
+dash-dot-dot; and long-short dashes. \ui{Opacity} goes from 2\% to 100\%; an object with opacity is drawn as a
+whole, so its fill does not show through its own stroke.
+
+\section{Style buttons (copy style)}\label{sec:copystyle}\index{copy style|textbf}\index{style buttons}
+\btn{Copy_style}{Copy style} turns the look of an object into a button. Tap it, then tap a figure (or drag the
+eyedropper onto the figure): a new button appears next to it, painted with that style (Figure~\ref{fig:copystyle}).
+\begin{itemize}
+  \item \textbf{tap} a style button to apply the style to the selection;
+  \item \textbf{drag} it onto a figure to apply it to that figure (to the whole group);
+  \item \textbf{hold} it to choose which aspects it carries --- stroke color, thickness, line type, opacity, fill, gradient,
+        pattern, arrowheads, font --- to move it to another palette, or to remove it.
+\end{itemize}
+Style buttons are stored in the browser, like the palettes, not in the drawing, so they are there for every drawing.
+
+\begin{figure}[!htbp]\centering\framed{width=0.5\linewidth}{copystyle}
+\caption{Two style buttons taken from the sphere and from the green box, to the right of the actions palette.}\label{fig:copystyle}\end{figure}
+
+% ================================================================ 7
+\chapter{Text and formulas}\label{ch:text}
+
+\section{Text}\label{sec:text}\index{text|textbf}
+\btn{Text}{Text} (\keys{T}): tap the canvas and type. \keys{Enter} starts a new line; \keys{Ctrl+Enter}, or a tap
+outside, finishes; \keys{Esc} cancels. Double-tap a text with \btn{Select}{Select} to edit it. The size of a text is set
+with the handles of its frame or with \ui{W} and \ui{H} in the \ui{Info} panel; new texts take the size of the last
+text selected.
+
+\subsection{Fonts}\label{sec:fonts}\index{font|textbf}
+The \ui{Info} panel of a text has eleven font families, each drawn in its own letters, and \ui{Bold} and
+\ui{Italic} (also \keys{Ctrl+B} and \keys{Ctrl+I} while typing) --- Figure~\ref{fig:textpanel}.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}l l Y@{}}
+\toprule
+\textbf{Font} & \textbf{Kind} & \textbf{Notes} \\
+\midrule
+Helvetica\index{Helvetica}, Times\index{Times}, Courier\index{Courier} & sans, serif, mono & The standard PDF fonts; nothing is embedded. \\
+Palatino\index{Palatino}, Bookman\index{Bookman} & serif & TeX Gyre Pagella and Bonum, bundled. \\
+New Century Schoolbook\index{New Century Schoolbook} & serif & TeX Gyre Schola, bundled. \\
+Avant Garde\index{Avant Garde} & sans & TeX Gyre Adventor, bundled. \\
+Zapf Chancery\index{Zapf Chancery} & script & One style only (no bold or italic). \\
+Latin Modern\index{Latin Modern} & serif & The default font of \LaTeX. \\
+Symbol\index{Symbol font} & symbols & Each letter is a symbol: \texttt{a} is $\alpha$, \texttt{b} is $\beta$\ldots \\
+Zapf Dingbats\index{Zapf Dingbats} & symbols & Each letter is a dingbat: \texttt{4} is \ding{52}\ldots \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The bundled fonts come with zibzo, so the screen, the PNG, the SVG, the PDF and the EPS show exactly the same
+letters, and the fonts are embedded in PDF and EPS (only the characters used). Figure~\ref{fig:fonts} shows them all.
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[b]{0.34\linewidth}\centering\framed{width=\linewidth}{info-text}\caption{Font and style.}\label{fig:textpanel}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.62\linewidth}\centering\framed{width=\linewidth}{fonts}\caption{The eleven families, and two styled texts.}\label{fig:fonts}\end{subfigure}
+\caption{Text in zibzo.}
+\end{figure}
+
+\subsection{Styled text}\label{sec:textstyle}\index{text!styled}\index{outline of letters}
+A text takes the \ui{Styles} panel like a shape. A plain text is painted in the stroke color. Give it a fill, a
+gradient or a pattern and the letters are painted with it; the \ui{Thickness} slider then draws an \emph{outline}
+around the letters, in the stroke color and line type. The outline grows with the text when it is resized. The two
+large words at the bottom of Figure~\ref{fig:fonts} are a linear gradient with an outline, and a hatch pattern.
+
+\subsection{Converting text to shapes}\index{convert to shapes}
+\ui{Convert to shapes} in the \ui{Info} panel turns a text into curves, with the same fill, gradient, pattern and
+outline: \ui{One shape} gives a single shape, \ui{Each letter} one shape per letter, grouped. The result can be
+edited point by point, but no longer as text.
+
+\section{\LaTeX\ formulas}\label{sec:formulas}\index{formula|textbf}\index{LaTeX@\LaTeX!formulas}\index{MathJax}
+\btn{Formula}{Formula} (\keys{M}): tap the canvas and type \LaTeX\ math, without dollar signs. The formula appears
+below the box as you type, and errors show in red (Figure~\ref{fig:formula}). \keys{Ctrl+Enter}, or a tap outside,
+confirms; \keys{Esc} cancels. Double-tap a formula to edit its code.
+
+\begin{figure}[!htbp]\centering\framed{width=0.62\linewidth}{formula-edit}
+\caption{Typing a formula: the code above, the typeset result below.}\label{fig:formula}\end{figure}
+
+Formulas are typeset by MathJax~3, which comes with zibzo and works offline. Everything of \verb|amsmath| and
+\verb|amssymb| is available, and extra packages --- \verb|\cancel|, \verb|\color|, \verb|mhchem| (\verb|\ce{H2O}|),
+\verb|physics|, \verb|braket| and others --- load by themselves the first time they are used.
+
+A formula is stored twice: as its \LaTeX\ code, to be edited and exported to TikZ and PSfrag, and as the typeset
+drawing, so that people who only look at the drawing do not need MathJax. Its color is the stroke color and its size is
+set by the handles. Like text, a formula can take a fill, gradient, pattern and outline, and can be converted to shapes
+(\ui{One shape} or \ui{Each symbol}).
+
+\begin{note}[When the formula goes to \LaTeX]
+In the TikZ, \LaTeX\ and PSfrag exports, the formula is typeset again by your \LaTeX, in the fonts of your
+document. Its width can differ a little from the screen, and a macro from a MathJax extension needs the matching
+package in your preamble (for example \verb|\usepackage{mhchem}|).
+\end{note}
+
+% ================================================================ 8
+\chapter{Combining shapes}\label{ch:boolean}\index{boolean operations|textbf}
+
+\section{Unite, intersect, subtract}
+Select two or more closed shapes --- rectangles (rounded too), ellipses, polygons, stars, closed curves and thick
+arrows, rotated or not --- and tap one of the three buttons:
+\begin{description}
+  \item[\btn{Unite}{Unite}] (\keys{Shift+U}) merges them into one shape\index{unite};
+  \item[\btn{Intersect}{Intersect}] (\keys{Shift+I}) keeps only the part where they all overlap\index{intersect};
+  \item[\btn{Subtract}{Subtract}] (\keys{Shift+S}) cuts the shapes in front out of the one at the back\index{subtract}.
+\end{description}
+The result is one closed curve, which may have holes and separate pieces, with the stroke and fill of the back
+shape, in the stacking place of the front one (Figure~\ref{fig:bool}). Each operation is one undo step. Text,
+formulas, pen strokes and open curves are not combined (convert a text to shapes first).
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[b]{0.48\linewidth}\centering\framed{width=\linewidth}{bool-before}\caption{A rounded rectangle and two circles.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.48\linewidth}\centering\framed{width=\linewidth}{bool-result}\caption{The big circle united, the small one subtracted.}\end{subfigure}
+\caption{Combining shapes. The result keeps the dotted pattern of the back shape.}\label{fig:bool}
+\end{figure}
+
+\section{A live result}\index{combined shape}
+\textbf{The shapes used are kept inside the result}, hidden. Moving, rotating, resizing, flipping, copying or deleting the
+result takes them along, and they can be changed at any time: the result is redone at once, for everyone.
+With a combined shape selected, the \ui{Info} panel shows:
+\begin{description}
+  \item[Edit shapes] opens the shapes it is made of (or double-tap the result);
+  \item[Separate] gives the shapes back as ordinary objects;
+  \item[Make plain curve] keeps only the result, as an ordinary curve.
+\end{description}
+
+\section{Editing the shapes: the construction tree}\label{sec:shapestab}\index{Shapes panel}\index{construction tree}
+\ui{Edit shapes} opens the combined shape in another tab (Figure~\ref{fig:booltab}). The shapes are drawn as blue
+outlines over the faint result, and can be moved, resized, rotated or edited point by point like any object; new
+shapes drawn there go to the top of the open level.
+
+The \ui{Shapes} panel lists them from front to back. Each row has an eye (leave that shape out of the result for
+now) and a dotted handle; up and down change the order, the bin removes one, and \ui{Highlight selected shape} fades
+the others. Between each shape and the ones below it, a blue symbol shows the operation: $\cup$ unite, $-$ subtract,
+$\cap$ intersect, $\oplus$ exclude. Each shape acts on the result of everything below it, so with shapes $A$, $B$, $C$ the
+result is $A \mathbin{op} (B \mathbin{op} C)$, and the panel draws it as a binary tree. Tap a symbol to choose another operation.
+
+Combined shapes can be combined again. The triangle on a row opens it to show the shapes inside, and tapping a row at
+any depth opens that level for editing (its row gets an orange edge; \ui{Result} goes back to the top).
+\textbf{Drag a shape by its dotted handle onto another one} to pair them in a new branch. The \ui{Result} panel shows the
+whole result in miniature; both panels resize from their edges and corner.
+
+\shot{bool-tab}{Editing a combined shape in its own tab: the \ui{Shapes} panel with the tree (a circle subtracted from a
+combined shape), and the \ui{Result} panel.}{fig:booltab}
+
+% ================================================================ 9
+\chapter{Levels}\label{ch:levels}\index{level|textbf}\index{layer|see{level}}
+
+Every object is on a \emph{level}. \textbf{Level 1 is the front; the larger the number, the further back}, and the drawing is
+painted from the back to the front. Inside one level, the order is the one set by \ui{To front} and \ui{To back}.
+
+The \ui{Levels} panel (Figure~\ref{fig:levels}) lists the levels. The active level, in blue, is where new objects go; it
+follows what you select.
+\begin{itemize}
+  \item the \textbf{eye} hides a level (a hidden level is left out of the exports too); the \textbf{padlock} locks it\index{lock!a level};
+  \item \textbf{+} creates a new level at the back;
+  \item the \textbf{up} and \textbf{down} arrows move the selection one level forward or back (\keys{Page Up}, \keys{Page Down});
+        past the last level a new one is created. With nothing selected, they move the whole active level;
+  \item the arrow with a bar moves the selection to the active level; the bin deletes the level.
+\end{itemize}
+
+\section{Highlighting a level}\index{level!highlight}
+\ui{Highlight this level} keeps the active level normal and dims the others, which stop responding to taps, the eraser
+and selection. The slider sets how much they dim, from 0\% (fully visible, just locked) to 100\% (invisible). Tapping another
+level moves the highlight. It only changes your own screen.
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[b]{0.3\linewidth}\centering\framed{width=\linewidth}{levels-panel}\caption{The \ui{Levels} panel.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.66\linewidth}\centering\framed{width=\linewidth}{levels-highlight}\caption{Level 2 highlighted; levels 1 and 3 dimmed.}\end{subfigure}
+\caption{Levels: the field lines are on level 2, the labels on level 1 and the plate on level 3.}\label{fig:levels}
+\end{figure}
+
+% ================================================================ 10
+\chapter{Files, library and cloud}\label{ch:files}
+
+\section{Saving happens by itself}\index{saving}
+There is no \emph{Save} command for the drawing: every change is kept as you make it. In the app, the drawing is
+kept in the browser's storage on this device; with the server, in the server's \file{data} folder. What this
+chapter adds are ways to keep \emph{copies} elsewhere and to move drawings around.
+
+\section{The zibzo file}\label{sec:zibzofile}\index{zibzo file@\file{.zibzo} file|textbf}
+A \file{.zibzo} file is the drawing itself, complete and editable: every object, level, group and formula. It is the
+format for keeping a copy or sending a drawing to another zibzo user. Get one with \btn{Export}{Export} $\to$
+\ui{zibzo file}.
+
+To open one, use \btn{Import}{Import} or drag the file onto the canvas. Opening \emph{adds} the file's drawing to the
+current one, so in an empty drawing you get exactly the drawing of the file. Everything gets new identifiers (opening
+twice gives two copies), groups stay groups, and level $N$ of the file goes to level $N$ here. Old \file{.mexendo}
+files open the same way.
+
+\section{The library of drawings}\label{sec:library}\index{library|textbf}\index{drawings on this device}
+In the app, \btn{Library}{Library} opens the drawings kept on this device, each with a preview (Figure~\ref{fig:library}):
+\begin{itemize}
+  \item type a name and tap \ui{New drawing};
+  \item \ui{Open} (in this tab) or \ui{New tab}; \ui{Rename}; \ui{Duplicate}; \ui{Download} (a \file{.zibzo} file);
+  \item \ui{Delete} moves a drawing to a trash that is kept for 30 days;
+  \item \ui{Open files as new drawings} imports \file{.zibzo} files, each as a drawing of its own;
+  \item \ui{Back up all} downloads a \file{.zip} with all the drawings as \file{.zibzo} files.
+\end{itemize}
+Each drawing has an address, \verb|?room=<name>|, that can be bookmarked.
+
+\shot[0.8\linewidth]{library-crop}{The library: the drawings on this device.}{fig:library}
+
+\section{Keep copies elsewhere}\label{sec:storage}\index{storage}\index{backup}
+\begin{note}[Browsers can erase site data]
+A browser may erase the data of a site when it runs short of space, and Safari erases the data of sites that were not
+installed after seven days without a visit. zibzo asks the browser to keep the drawings and says in the library
+whether it agreed. \textbf{Installing the app, saving to the cloud, or \ui{Back up all} keeps you safe.}
+\end{note}
+
+\section{Saving to GitHub}\label{sec:github}\index{GitHub|textbf}\index{cloud saving}
+\btn{Cloud}{Cloud} keeps your figures in a GitHub repository of yours, straight from the browser. Each save is a commit,
+so every figure has its history.
+
+\paragraph{Set it up once.}
+\begin{enumerate}
+  \item Create a repository for the figures (it can be private and empty).
+  \item On GitHub: \ui{Settings} $\to$ \ui{Developer settings} $\to$ \ui{Personal access tokens} $\to$
+        \ui{Fine-grained tokens}. Create one for \emph{only that repository}, with the permission
+        \ui{Contents: Read and write}, and an expiry date.
+  \item Tap \btn{Cloud}{Cloud}, choose \ui{GitHub} and fill in the repository (\verb|user/name|), the folder
+        (default \verb|figures|), the branch (empty = the default one) and the token (Figure~\ref{fig:cloud}).
+        \ui{Test} checks them; \ui{Save settings} keeps them.
+\end{enumerate}
+
+\begin{figure}[!htbp]\centering\framed{width=0.62\linewidth}{menu-cloud}
+\caption{The cloud settings, for GitHub. The \ui{Dropbox} choice at the top switches to Dropbox.}\label{fig:cloud}\end{figure}
+
+\paragraph{The cloud menu.}
+Once set up, \btn{Cloud}{Cloud} opens a menu:
+\begin{description}
+  \item[Save to GitHub now] writes \verb|<folder>/<drawing>.zibzo| (one object per line, so that git diffs are readable)
+        and, if the option is on, an SVG copy next to it. Nothing is committed if the drawing did not change.
+  \item[Auto-save every 5 min]\index{auto-save} does the same by itself, only when the drawing changed. The button is blue while it is on.
+        With several tabs open, only one of them saves.
+  \item[Versions of this figure]\index{versions} lists the last ten commits; tapping one opens that version in another tab,
+        without touching the current drawing.
+  \item[Open a figure from GitHub] lists the figures in the folder and opens one.
+\end{description}
+
+\paragraph{The status dot.} A small dot on the cloud button tells where the figure stands: \textcolor{green!55!black}{\textbf{green}},
+saved; \textcolor{red!75!black}{\textbf{red}}, changes not saved yet; \textcolor{orange}{\textbf{orange}}, saving now; grey, not checked yet.
+
+\begin{note}[About the token]
+The token is stored only in this browser and is sent only to GitHub --- never to a zibzo server, never into an exported file.
+Anyone who can use this browser profile can use it: hence a token limited to one repository and with an expiry date.
+\ui{Disconnect} removes it. If the figure on GitHub was changed elsewhere since this browser saved it, \ui{Save now} asks before
+replacing it, and auto-save does not replace it.
+\end{note}
+
+\section{Saving to Dropbox}\label{sec:dropbox}\index{Dropbox|textbf}
+The same button can save to Dropbox instead: choose \ui{Dropbox} at the top of the settings. The menu, auto-save and
+status dot work the same way.
+
+\paragraph{Set it up once.}
+\begin{enumerate}
+  \item At \url{https://www.dropbox.com/developers/apps}, \ui{Create app}: \ui{Scoped access}, \ui{App folder}, any name.
+        In \ui{Permissions} tick \verb|files.content.write| and \verb|files.content.read|. In \ui{Settings}, add the address
+        of zibzo as a \emph{redirect URI} (for the app: \url{https://smaniad.github.io/zibzo/}) and copy the \ui{App key}.
+  \item In zibzo: \btn{Cloud}{Cloud} $\to$ \ui{Dropbox}, paste the App key, choose a folder if you like.
+  \item \ui{Connect to Dropbox} takes you to Dropbox and back. Where that is not possible (a plain \verb|http| address), use
+        \ui{Connect with a code}.
+\end{enumerate}
+The figures go to \file{Apps/<name of the app>/<folder>} in the Dropbox of whoever connects. There is no token to paste and none
+that expires; \ui{Disconnect} cancels the connection. \ui{Versions of this figure} lists the file's revisions, which
+Dropbox keeps for 30 days or more, depending on the plan.
+
+% ================================================================ 11
+\chapter{Working together}\label{ch:collab}\index{collaboration|textbf}
+
+\section{Several tabs of the same drawing}\index{tabs}
+In the app, two tabs or windows that show the same drawing edit it together: what you do in one appears at once in the
+other. One tab is the \emph{leader} and keeps the drawing; if it closes, another takes over. This needs an
+\verb|https| or \verb|localhost| address; elsewhere each tab works on its own, and zibzo says so.
+
+\section{Drawing with other people}\label{sec:server}\index{server}\index{room}
+To draw with other people, run the collaborative server on a computer (it needs only Node.js 18 or newer, with no
+installation of packages):
+\begin{lstlisting}[language=shell]
+cd colab
+node --watch server.mjs          # or: PORT=8080 node --watch server.mjs
+\end{lstlisting}
+It prints two addresses: \verb|http://localhost:3000| for this computer and \verb|http://192.168.x.x:3000| for tablets and
+other computers on the same network. Each drawing is a \emph{room}: everyone who opens \verb|?room=class-1| edits the same drawing.
+
+\begin{figure}[!htbp]\centering
+\framed{width=0.62\linewidth}{collab-crop}\\[6pt]
+\framed{width=0.4\linewidth}{collab-chip}
+\caption{Top: the cursor of another person, Bruno, and the rectangle being drawn, seen while it is drawn. Bottom: the room chip with two
+people online. Tap the room name to copy the link; tap your own dot to change your name.}\label{fig:collab}
+\end{figure}
+
+\section{How it works}
+Every change is a small operation --- create, change a property, delete --- applied on your screen at once and sent to the
+server, which relays it to the others (Figure~\ref{fig:collab}).
+\begin{itemize}
+  \item \textbf{The last write wins, per property}: one person can move an object while another changes its color, and both changes stay.
+  \item If the connection drops, you keep drawing; when it comes back, what was pending is sent.
+  \item Cursors and the drafts of what each person is drawing are shown but not saved.
+  \item \textbf{Undo is per person}: it undoes your actions, not other people's.
+\end{itemize}
+
+\begin{note}[A server for trusted networks]
+The server accepts anyone on the local network, with no password. Use it at home, in a lab or in a classroom, not on the open internet.
+\end{note}
+
+% ================================================================ 12
+\chapter{Exporting}\label{ch:export}\index{export|textbf}
+
+\btn{Export}{Export} opens the list of formats (Figure~\ref{fig:exportmenu}). Every format has the same box, the drawing
+plus a 20\,px margin, so all of them overlay exactly. Hidden levels are left out.
+
+\begin{figure}[!htbp]\centering
+\begin{minipage}[c]{0.34\linewidth}\centering\framed{width=\linewidth}{menu-export-crop}\end{minipage}\hfill
+\begin{minipage}[c]{0.62\linewidth}\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Format} & \textbf{Use it for} \\
+\midrule
+zibzo file & Keeping or sending the editable drawing. \\
+SVG & The web, Inkscape, Illustrator. \\
+PDF & pdf\LaTeX, Word, slides, printing. \\
+EPS & \LaTeX\ with \verb|dvips|, journals that ask for EPS. \\
+TikZ & \verb|\input| in a \LaTeX\ document. \\
+\LaTeX & A standalone document that compiles alone. \\
+\LaTeX\ + PSfrag & EPS with labels set by \LaTeX. \\
+PNG, JPG & Images; 3$\times$ for high resolution. \\
+\bottomrule
+\end{tabularx}
+\end{minipage}
+\caption{The export menu and what each format is for.}\label{fig:exportmenu}
+\end{figure}
+
+\section{SVG}\index{SVG}
+The drawing as plain SVG. Each level becomes a \verb|<g>|, which Inkscape reads as a layer, and each group another
+\verb|<g>|. Gradients and patterns are native SVG, the bundled fonts are embedded, and formulas are drawn as outlines.
+
+\section{PDF}\index{PDF}
+A vector PDF written directly by zibzo. The page is exactly the size of the drawing (1\,px $=$ 0.75\,pt). Shapes,
+arrows, dashes, gradients (PDF shadings), patterns (real tiling patterns), rotation, opacity and formulas are as on
+screen. Text is real text, selectable and searchable, with the bundled fonts embedded.
+
+\section{EPS}\index{EPS}
+Encapsulated PostScript with the same shapes and bounding box. Gradients use PostScript level 3. PostScript has no
+transparency: an object with opacity is drawn in its color mixed with the background color (white if none was chosen).
+
+\section{TikZ and standalone \LaTeX}\label{sec:tikz}\index{TikZ|textbf}\index{LaTeX@\LaTeX!standalone}
+\textbf{TikZ} (\file{.tikz}) is the drawing as a \verb|tikzpicture|. \textbf{\LaTeX} (\file{.tex}) is the same picture inside a
+complete \verb|standalone| document, tested with pdf\LaTeX\ and Xe\LaTeX, that compiles into a PDF of exactly the size of the
+drawing. In both, \textbf{formulas go as their \LaTeX\ code and text as text}, so they are typeset by \LaTeX\ in the fonts of
+your document. Coordinates are the px of the drawing (\verb|x=0.75bp, y=-0.75bp|).
+
+\begin{lstlisting}[language={[LaTeX]TeX},morekeywords={input,usepackage,includegraphics}]
+\documentclass{article}
+\usepackage{tikz}
+\usepackage{amsmath,amssymb}   % if the figure has formulas
+\begin{document}
+\begin{figure}
+  \centering
+  \resizebox{0.8\linewidth}{!}{\input{sphere.tikz}}
+  \caption{Field of a charged sphere.}
+\end{figure}
+\end{document}
+\end{lstlisting}
+
+Shapes, arrows, dashes, rotation and opacity are exact. Patterns are drawn line by line inside the shape, so nothing
+beyond plain TikZ is needed. Gradients become TikZ shadings fitted to the shape's box, and styled text is approximated by
+one color. The fonts of the drawing are mapped to their \LaTeX\ equivalents (Palatino to \verb|qpl|, Latin Modern to \verb|lmr|, \ldots).
+
+\section{\LaTeX\ + PSfrag}\label{sec:psfrag}\index{PSfrag|textbf}
+A \file{.zip} with an \file{.eps} and a \file{.tex}. In the EPS each line of text and each formula is a short tag
+(\verb|tx1|, \verb|eq2|, \ldots); the \file{.tex} is a \verb|standalone| document with one \verb|\psfrag| line per tag (color,
+size and the \LaTeX\ code) and the \verb|\includegraphics| of the EPS. Edit the \verb|\psfrag| lines to tune font, size or
+position. PSfrag needs the classic \verb|latex| $\to$ \verb|dvips| $\to$ \verb|ps2pdf| chain, not pdf\LaTeX:
+\begin{lstlisting}[language=shell]
+latex figure.tex && dvips figure.dvi && ps2pdf figure.ps    # avoid dvips -E
+\end{lstlisting}
+Texts with a fill, gradient, pattern or outline stay drawn in the EPS, exactly as on screen; only plain ones become tags.
+
+\section{PNG and JPG}\index{PNG}\index{JPG}
+The drawing painted by the browser at 1 or 3 pixels per px, on the background of the drawing. The last item,
+\ui{PNG 3$\times$, transparent background}, always gives a transparent PNG, for placing the figure over something else.
+Very large drawings are reduced automatically to what the browser can paint.
+
+\section{Background in the exports}\label{sec:exportbg}\index{background color!in exports}\index{transparent background}
+When a background color was chosen (Section~\ref{sec:background}), every format gets it as a page-size rectangle behind everything.
+With \emph{transparent}, nothing is painted behind the drawing: SVG, PDF, EPS, TikZ and PNG come out transparent and JPG
+white. A drawing where no background was ever chosen exports as before: SVG, PDF, EPS and TikZ without background, PNG and
+JPG on white.
+
+\section{Limits to know}
+\begin{itemize}
+  \item PDF and EPS text supports Latin characters (accents included) and Greek through the Symbol font; anything else comes out as
+        ``?''. Formulas have no such limit.
+  \item In TikZ, gradients and styled text are approximations (see above); in PDF, EPS, SVG and PNG they are exact.
+  \item With the server, the drawing is also at \verb|/api/room/<room>.svg|, \verb|.pdf|, \verb|.eps|, \verb|.tikz|, \verb|.tex|
+        and \verb|.json|, handy for scripts and Makefiles.
+\end{itemize}
+
+% ================================================================ appendices
+\appendix
+
+\chapter{Button reference}\label{app:buttons}
+Every button of zibzo with its icon, its short name and what it does, in the order of the default palettes.
+The same list is in the help page of the program (\keys{?}).
+\input{buttons}
+
+\chapter{Keyboard shortcuts and gestures}\label{app:keys}\index{keyboard shortcuts|textbf}\index{gestures|textbf}
+
+\section*{Keyboard}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{52mm} Y@{}}
+\toprule
+\textbf{Keys} & \textbf{Action} \\
+\midrule
+\keys{V} \keys{H} \keys{P} \keys{E} & Select, pan, pen, eraser \\
+\keys{L} \keys{A} \keys{R} \keys{O} & Line, arrow, rectangle, ellipse \\
+\keys{G} \keys{S} \keys{Y} \keys{B} & Polygon, star, polyline, Bézier curve \\
+\keys{T} \keys{M} & Text, \LaTeX\ formula \\
+\keys{Ctrl+Z} / \keys{Ctrl+Shift+Z} & Undo / redo (also \keys{Ctrl+Y}) \\
+\keys{Ctrl+C} / \keys{Ctrl+V} / \keys{Ctrl+D} & Copy / paste / duplicate \\
+\keys{Ctrl+A} & Select everything on the levels you can edit \\
+\keys{Ctrl+G} / \keys{Ctrl+Shift+G} & Group / ungroup \\
+\keys{Ctrl+Shift+L} & Lock the selection (with nothing selected: unlock all) \\
+\keys{Delete}, \keys{Backspace} & Delete the selection \\
+Arrow keys & Move the selection 1\,px (\keys{Shift}: 10\,px; with snap on: one grid square) \\
+\keys{[} / \keys{]} & Send back / bring to front \\
+\keys{Page Up} / \keys{Page Down} & Move the selection one level forward / back \\
+\keys{Shift+H} / \keys{Shift+V} & Flip horizontally / vertically \\
+\keys{Shift+U} / \keys{Shift+I} / \keys{Shift+S} & Unite / intersect / subtract shapes \\
+\keys{+} / \keys{-} / \keys{0} & Zoom in / out / fit the drawing \\
+\keys{Ctrl} + wheel & Zoom \\
+\keys{Space} + drag & Pan the canvas \\
+\keys{Esc} & Deselect, cancel \\
+\keys{Enter} & Finish a curve or polyline \\
+\keys{Ctrl+Enter} & Finish a text or formula \\
+\keys{Ctrl+B} / \keys{Ctrl+I} & Bold / italic while typing a text \\
+\keys{Tab} & Next number field in the \ui{Info} panel \\
+\keys{?} & Help \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section*{Mouse, pen and touch}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{52mm} Y@{}}
+\toprule
+\textbf{Gesture} & \textbf{Action} \\
+\midrule
+Two fingers & Pinch to zoom and drag to pan \\
+Pen and finger & With a pen, the finger only pans; \btn{Finger}{Finger} changes that \\
+Double tap & On a text or formula: edit it. On a curve, polyline or pen stroke: edit its points \\
+Drag a shape button & Drop that shape (or a sample) where you let go \\
+Hold a button & Lift it and drag it to another palette, or to an empty spot for a new palette \\
+Hold a palette cap & Create or delete palettes, name its tab, restore the default ones \\
+Push a palette to an edge & Drag a palette or panel against a screen edge and wait: it becomes a tab \\
+Tap a tab & Open or close its palette, like a drawer \\
+Hold a tab & Turn it back into a floating palette and drag it where you want \\
+\keys{Shift} while dragging & Keep proportions, move on one axis, rotate in 15° steps \\
+Padlock on the frame & Lock the proportions of the selection \\
+Round handle of a line & Bend it into a curve \\
+Gradient dots & Move the start, end or centre of a gradient \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\chapter{For administrators}\label{app:admin}
+
+\section{Running your own copy}\index{publishing}\index{GitHub Pages}
+The app is a set of static files, the folder \file{colab/public}. Any static web server on \verb|https| or \verb|localhost|
+can serve it; for a quick local test, \verb|python3 -m http.server| inside that folder is enough. The repository has a
+GitHub Actions workflow that publishes \file{colab/public} to GitHub Pages on every push that touches it; before
+publishing, it runs \verb|node colab/tools/build-sw.mjs|, which writes the file list and version of the offline copy.
+
+\section{Choosing the mode}\index{mode!forcing}
+The address parameter \verb|?mode=local| forces the app mode on the server's address, and \verb|?mode=server| the other one.
+
+\section{Files of the program}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily}l Y@{}}
+\toprule
+\textrm{\textbf{File}} & \textbf{Role} \\
+\midrule
+server.mjs & the collaborative server: files, WebSocket, rooms, saving, \verb|/api/room| exports \\
+public/index.html & the page \\
+public/app.js & the editor: tools, selection, undo, network, pen and touch, library \\
+public/shared.js & drawing model, validation, operations, object to SVG \\
+public/export.js & PDF, EPS, TikZ, \LaTeX\ and PSfrag \\
+public/ui.js & palettes, panels, buttons and icons \\
+public/localhub.js & sync between tabs without a server \\
+public/library.js & the drawings on this device (IndexedDB) \\
+public/github.js, dropbox.js & cloud saving \\
+public/tex.js, boolean.js, fit.js & formulas (MathJax), shape combining (Paper.js), curve fitting \\
+public/sw.js & the offline copy (service worker) \\
+public/fonts/, vendor/ & bundled fonts, MathJax 3, Paper.js, opentype.js \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Licenses of bundled components}
+MathJax 3 (Apache 2.0), Paper.js (MIT), opentype.js (MIT), the TeX Gyre and Latin Modern fonts (GUST Font License)
+and the URW base fonts (AGPL with font exception). The license files are in \file{colab/public/vendor} and \file{colab/public/fonts}.
+
+\backmatter
+\printindex
+
+\end{document}
