@@ -326,7 +326,6 @@ function drawObject(o, g) {
     setAttrs(hit, { x: b.x, y: b.y, width: b.w, height: b.h });
   });
   setAttrs(g, { opacity: s.opacity, transform: s.transform });
-  g.classList.toggle('olock', !!o.lock); // travado: o toque passa direto (index.html)
 }
 
 // ---- aba de isolamento: quem aparece
@@ -541,7 +540,7 @@ function reflect(op) {
         if (focus && o.id === focus.id) syncFocus();
         else if (!showHide(o, g) && !inFocus(o)) S.sel.delete(o.id);
       }
-      if (o.lock && S.sel.has(o.id)) { S.sel.delete(o.id); showInfo(); }
+      if ('lock' in op.p && S.sel.has(o.id)) showInfo(); // o cadeado do painel Info acompanha
       drawObject(o, g);
       break;
     }
@@ -636,7 +635,15 @@ function pushUndo(entry) {
 }
 
 // uma ação do usuário: aplica aqui, manda ao servidor, guarda como desfazer
+// objeto travado: só a trava pode mudar; qualquer outra mudança nele cancela a ação inteira
+const touchesLocked = (ops) => ops.some((op) => {
+  const o = (op.k === 'set' || op.k === 'del') && S.doc.objects[op.id];
+  return o && o.lock && (op.k === 'del' || Object.keys(op.p).some((k) => k !== 'lock'));
+});
+const lockedSel = () => S.sel.size > 0 && selected().every((o) => o.lock);
+
 function exec(ops, { undoable = true, members = true } = {}) {
+  if (touchesLocked(ops)) { toast('Locked: tap the padlock to unlock it first'); return false; }
   if (members) ops = withMembers(ops);
   let inv = [];
   const done = [], d = derived(ops);
@@ -652,6 +659,7 @@ function exec(ops, { undoable = true, members = true } = {}) {
 
 // mudança contínua (arrastar): aplica e manda, sem entrar no histórico
 function transient(ops) {
+  if (touchesLocked(ops)) return;
   const d = derived(ops), done = ops.filter(d.apply);
   net.send([...done, ...d.finish()], false);
 }
@@ -1186,7 +1194,7 @@ function dropPeer(p) {
 
 // Quem é de um grupo traz o grupo inteiro: tocar em um seleciona todos.
 function withGroups(ids) {
-  const out = new Set([...ids].filter((id) => !S.doc.objects[id]?.lock)), groups = new Set(); // travado não entra
+  const out = new Set(ids), groups = new Set();
   for (const id of out) {
     const g = S.doc.objects[id]?.group;
     if (g && g !== focus?.gid) groups.add(g); // na aba de isolamento, os membros do grupo aberto se editam um a um
@@ -1194,7 +1202,7 @@ function withGroups(ids) {
   if (!groups.size) return out;
   for (const id in S.doc.objects) {
     const o = S.doc.objects[id];
-    if (!o.group || !groups.has(o.group) || o.lock) continue;
+    if (!o.group || !groups.has(o.group)) continue;
     const l = layerOf(o.layer);
     if (usable(l)) out.add(id);
   }
@@ -1204,6 +1212,9 @@ function withGroups(ids) {
 function select(ids, adopt = true) {
   nodeEdit = null;
   S.sel = withGroups(ids);
+  // a seleção é toda travada ou toda livre: misturando, os travados ficam de fora
+  const objs = selected();
+  if (objs.some((o) => o.lock) && objs.some((o) => !o.lock)) for (const o of objs) if (o.lock) S.sel.delete(o.id);
   selectionChanged(adopt);
 }
 
@@ -1456,7 +1467,18 @@ function renderOverlay() {
   ov.sel.textContent = '';
   drawBezierMarks();
   const objs = nodeEdit ? [] : selected();
-  if (objs.length === 1 && !editing) {
+  if (objs.length && objs.every((o) => o.lock)) {
+    // travado: só a moldura, sem alças, e o cadeado fechado no canto (tocar destrava)
+    const F = objs.length === 1 && objs[0].type !== 'line' ? { c: boxCenter(localBox(objs[0])), w: localBox(objs[0]).w, h: localBox(objs[0]).h, rot: objs[0].rot || 0 } : selFrame(objs);
+    const cs = frameCorners(F);
+    frame(cs, F.rot, { handles: false });
+    const ne = toScreen(cs[1]);
+    const g = el('g', { transform: `translate(${r2(ne.x + 16)} ${r2(ne.y - 16)})`, 'data-h': 'unlock' }, ov.sel);
+    el('title', null, g).textContent = 'Locked: tap to unlock';
+    el('circle', { r: 13, fill: '#e8590c', stroke: 'white', 'stroke-width': 1.5 }, g);
+    el('rect', { x: -5, y: -1.5, width: 10, height: 8, rx: 1.5, fill: 'white' }, g);
+    el('path', { d: 'M-3.2 -1.5 V-4 A3.2 3.2 0 0 1 3.2 -4 V-1.5', fill: 'none', stroke: 'white', 'stroke-width': 1.8 }, g);
+  } else if (objs.length === 1 && !editing) {
     const o = objs[0];
     if (o.type === 'line') {
       // Linha/seta: a moldura de sempre (esticar, ampliar, girar), deitada ao longo dela e um
@@ -1808,7 +1830,7 @@ function infoKind() {
 function geoKey() {
   const objs = !bez && !nodeEdit ? selected() : [];
   if (!objs.length) return '';
-  return (objs.length === 1 && objs[0].type === 'line' ? 'L' : 'B') + Math.min(selUnits().length, 3);
+  return (objs.every((o) => o.lock) ? 'K' : '') + (objs.length === 1 && objs[0].type === 'line' ? 'L' : 'B') + Math.min(selUnits().length, 3);
 }
 
 let infoShown = null; // o que o painel está mostrando agora
@@ -1923,8 +1945,7 @@ const nextZ = () => ++S.zmax;
 function deleteSelection() {
   if (nodeEdit) return deleteNode();
   if (!S.sel.size) return;
-  exec([...S.sel].map((id) => ({ k: 'del', id })));
-  select([]);
+  if (exec([...S.sel].map((id) => ({ k: 'del', id })))) select([]);
 }
 
 function addCopies(objs, dx, dy) {
@@ -1935,6 +1956,7 @@ function addCopies(objs, dx, dy) {
   const list = objs.slice().sort((a, b) => a.z - b.z).map((src, i) => {
     const o = clone(src);
     o.id = uid();
+    delete o.lock; // a cópia de um objeto travado nasce livre
     if (slot) Object.assign(o, { layer: slot.layer, z: slot.zs[i], group });
     else {
       o.z = nextZ();
@@ -2628,7 +2650,7 @@ function eraserAction(e) {
   const hitIds = new Set();
   const sweep = (ev) => {
     const id = objectAt(document.elementFromPoint(ev.clientX, ev.clientY));
-    if (!id || hitIds.has(id)) return;
+    if (!id || hitIds.has(id) || S.doc.objects[id]?.lock) return; // travado: a borracha passa por cima
     for (const m of withGroups([id])) { hitIds.add(m); nodes.get(m)?.setAttribute('opacity', 0.2); } // grupo sai inteiro
   };
   sweep(e);
@@ -2669,6 +2691,7 @@ function objectUnder(ev) {
 function tapSelect(ev) {
   const id = objectUnder(ev);
   const now = performance.now();
+  if (id && S.doc.objects[id]?.lock) { lastTap = { t: 0, id: null }; return select([id]); }
   if (id && lastTap.id === id && now - lastTap.t < 450 && isTexty(S.doc.objects[id])) {
     lastTap = { t: 0, id: null };
     return S.doc.objects[id].type === 'tex' ? editTex(S.doc.objects[id]) : editText(S.doc.objects[id]);
@@ -3031,6 +3054,9 @@ function selectAction(e) {
   if (nodeEdit && objectAt(t) === nodeEdit.id) return curveTapAction(e);
   const h = t?.closest?.('[data-h]')?.getAttribute('data-h');
   if (h === 'rot') return rotateAction(e);
+  if (h === 'unlock') {
+    return { move() {}, up(ev) { if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 12) lockSelection(); }, cancel() {} };
+  }
   if (h === 'lock') {
     return { move() {}, up(ev) { if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 12) toggleScaleLock(); }, cancel() {} };
   }
@@ -3046,7 +3072,7 @@ function selectAction(e) {
   }
   if (h) return resizeAction(h, e);
   const id = objectAt(t);
-  if (!id) return marqueeAction(e);
+  if (!id || S.doc.objects[id]?.lock) return marqueeAction(e); // travado: o toque seleciona (tapSelect), o arrasto faz a caixa
   if (e.shiftKey) { tapSelect(e); return null; }
   if (!S.sel.has(id)) select([id]);
   return moveAction(e);
@@ -3963,7 +3989,12 @@ function makeButtons() {
   });
   act('theme', 'Interface theme (and restore the default palettes)', themeMenu);
   act('isolate', 'Open the selected object or group alone in another tab', openIsolated);
-  act('lockobj', 'Lock the selection (Ctrl+Shift+L): it can no longer be selected, moved or erased, and taps go through it. With nothing selected: unlock everything', lockSelection);
+  // o cadeado também pode ser arrastado até um objeto: trava esse (ou destrava, se já estava travado)
+  actionButtons.lockobj = add('lockobj', {
+    title: 'Lock / unlock the selection (Ctrl+Shift+L): a locked object can still be selected, but not moved, resized, restyled or erased. With nothing selected: unlock everything. Or drag this onto an object to lock it, or onto a locked one to unlock it',
+    tap: lockSelection,
+    dragOut: (e) => handOff(e, () => lockDropAction(e)),
+  });
   if (LOCAL) act('library', 'Drawings on this device: new, open, rename, duplicate, delete, backup', openLibrary);
   act('import', 'Open a drawing file (.zibzo) and add it to this drawing', () => { filepick.value = ''; filepick.click(); });
   act('github', 'Save to the cloud (GitHub or Dropbox): versions, auto-save, open a saved figure', ghMenu);
@@ -5097,12 +5128,35 @@ function buildTexPanel(body, width) {
 function buildInfoPanel(body, width) {
   geoFields = new Map();
   const objs = !bez && !nodeEdit ? selected() : [];
+  if (objs.length && objs.every((o) => o.lock)) return buildLockedInfo(body, width, objs);
   const top = objs.length ? buildGeoSection(body, width, objs) : 0;
   const kind = infoKind();
   if (kind === null) return top;
   if (!top) return buildInfoKind(body, width);
   el('line', { x1: 8, x2: width - 8, y1: top + 2, y2: top + 2, stroke: 'var(--tile-edge)', 'stroke-width': 1 }, body);
   return top + buildInfoKind(el('g', { transform: `translate(0 ${top})` }, body), width);
+}
+
+// seleção travada: os números só para ver, e o cadeado fechado que destrava
+function buildLockedInfo(body, width, objs) {
+  const pad = 8, inner = width - 2 * pad;
+  const g = el('g', { transform: `translate(${pad} 8)`, color: 'white' }, body);
+  el('title', null, g).textContent = 'Locked: nothing can be changed. Tap to unlock';
+  el('rect', { width: inner, height: 40, rx: 8, fill: '#e8590c' }, g);
+  const ic = icon('lockobj', { width: 3 });
+  ic.setAttribute('transform', 'translate(4 1) scale(0.76)');
+  g.appendChild(ic);
+  el('text', { x: 46, y: 17, 'font-size': 12.5, 'font-weight': 'bold', fill: 'white', 'pointer-events': 'none' }, g).textContent = objs.length === 1 ? 'Locked' : `${objs.length} objects locked`;
+  el('text', { x: 46, y: 32, 'font-size': 11, fill: 'white', 'pointer-events': 'none' }, g).textContent = 'Tap to unlock';
+  ui(g, { tap: lockSelection });
+  const G0 = geoOf(objs);
+  const row = (y, items) => items.forEach(([k, name], i) => {
+    const t = label(body, pad + i * (inner / 3), y, `${name} ${fmtGeo(k, G0[k])}`, { opacity: 0.75 });
+    geoFields.set(k, { set textContent(v) { t.textContent = `${name} ${v}`; }, get textContent() { return t.textContent.slice(name.length + 1); } });
+  });
+  row(66, [['x', 'X'], ['y', 'Y'], ['rot', '∠']]);
+  row(84, G0.line ? [['w', 'L'], ['lvl', 'Lv']] : [['w', 'W'], ['h', 'H'], ['lvl', 'Lv']]);
+  return 94;
 }
 
 // ---- posição, tamanho e ângulo digitados
@@ -7095,10 +7149,15 @@ if (LOCAL) {
 // seleção; com nada selecionado, destrava tudo o que está à vista e seleciona o que destravou.
 function lockSelection() {
   const objs = selected();
+  if (objs.length && objs.every((o) => o.lock)) {
+    exec(objs.map((o) => ({ k: 'set', id: o.id, p: { lock: false } })));
+    select(objs.map((o) => o.id));
+    return toast(objs.length === 1 ? 'Unlocked' : `${objs.length} objects unlocked`);
+  }
   if (objs.length) {
     exec(objs.map((o) => ({ k: 'set', id: o.id, p: { lock: true } })));
-    select([]);
-    return toast(`${objs.length === 1 ? 'Locked' : objs.length + ' objects locked'}: to unlock, tap the padlock with nothing selected`);
+    select(objs.map((o) => o.id));
+    return toast(`${objs.length === 1 ? 'Locked' : objs.length + ' objects locked'}: it can be selected but not changed; tap the padlock to unlock`);
   }
   const locked = Object.values(S.doc.objects).filter((o) => o.lock && inFocus(o) && usable(layerOf(o.layer)));
   if (!locked.length) return toast('Nothing is locked. Select objects and tap the padlock to lock them');
@@ -7106,6 +7165,70 @@ function lockSelection() {
   setTool('select');
   select(locked.map((o) => o.id));
   toast(locked.length === 1 ? '1 object unlocked' : `${locked.length} objects unlocked`);
+}
+
+// o grupo inteiro trava e destrava junto
+function lockMates(o) {
+  if (!o.group || o.group === focus?.gid) return [o];
+  return Object.values(S.doc.objects).filter((m) => m.group === o.group && inFocus(m) && usable(layerOf(m.layer)));
+}
+
+// o objeto travado debaixo do ponteiro (o toque atravessa os travados, então vai pela caixa: a menor que contém o ponto)
+function lockedAt(ev) {
+  const p = toWorld(ev.clientX, ev.clientY);
+  let best = null, area = Infinity;
+  for (const o of Object.values(S.doc.objects)) {
+    if (!o.lock || !inFocus(o) || !usable(layerOf(o.layer))) continue;
+    const b = aabb(o), a = b.w * b.h;
+    if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h && a < area) { best = o.id; area = a; }
+  }
+  return best;
+}
+
+// figureAt pula os travados; aqui vale qualquer objeto debaixo do ponteiro (fora das paletas)
+function objectUnderDrag(ev) {
+  const top = document.elementFromPoint(ev.clientX, ev.clientY);
+  if (top && (G.menu.contains(top) || G.top.contains(top))) return null;
+  const id = objectUnder(ev);
+  return id && S.doc.objects[id]?.lock ? id : null;
+}
+
+// arrastar o cadeado da paleta até um objeto: solto num objeto livre, trava; num travado, destrava
+function lockDropAction(e) {
+  const ghost = el('g', { class: 'nohit', color: 'var(--ink)' }, G.top);
+  el('rect', { x: 0, y: 0, width: 50, height: 50, rx: 10, fill: 'url(#gradOff)', 'fill-opacity': 0.9 }, ghost);
+  ghost.appendChild(icon('lockobj'));
+  const hi = el('polygon', { fill: 'rgba(6,103,194,0.08)', stroke: BLUE, 'stroke-width': 2, 'stroke-dasharray': '6 4' }, ov.marquee);
+  let id = null, unlock = false;
+  const track = (ev) => {
+    ghost.setAttribute('transform', `translate(${ev.clientX - 25} ${ev.clientY - 40})`);
+    id = dragFigure(ev) || objectUnderDrag(ev);
+    unlock = !!(id && S.doc.objects[id]?.lock);
+    if (!id) {
+      const top = document.elementFromPoint(ev.clientX, ev.clientY);
+      if (!(top && (G.menu.contains(top) || G.top.contains(top)))) { id = lockedAt(ev); unlock = !!id; }
+    }
+    // travar: contorno azul tracejado; destravar: laranja
+    hi.setAttribute('stroke', unlock ? '#e8590c' : BLUE);
+    outlineOn(hi, id && S.doc.objects[id] ? lockMates(S.doc.objects[id]) : []);
+  };
+  const done = () => { ghost.remove(); hi.remove(); };
+  track(e);
+  return {
+    move: track,
+    up(ev) {
+      track(ev);
+      done();
+      const o = id && S.doc.objects[id];
+      if (!o) return toast('Drop the padlock on an object to lock it, or on a locked one to unlock it');
+      const mates = lockMates(o), ids = new Set(mates.map((m) => m.id));
+      exec(mates.map((m) => ({ k: 'set', id: m.id, p: { lock: !unlock } })));
+      if (unlock) { setTool('select'); select([...ids]); }
+      else { setTool('select'); select([...ids]); }
+      toast(unlock ? 'Unlocked' : 'Locked: it can be selected but not changed');
+    },
+    cancel: done,
+  };
 }
 
 // ------------------------------------------------- nomes dos botões e ajuda
@@ -7157,6 +7280,8 @@ const HELP_GESTURES = [
   ['Pen and finger', 'With a pen, the finger only pans; the Finger button changes that'],
   ['Double tap', 'On a text or formula: edit it. On a curve, polyline or pen stroke: edit its points'],
   ['Drag a shape button', 'Drop that shape (or a sample) right where you let go'],
+  ['Drag the padlock button', 'Onto an object: lock it. Onto a locked object: unlock it'],
+  ['Locked object', 'Tap it to select it (it shows a closed padlock); tap the padlock, here or in the Info panel, to unlock it'],
   ['Hold a button', 'Lift it and drag it to another palette, or to an empty spot for a new palette'],
   ['Hold a palette end', 'Create or delete palettes, name its tab, restore the default ones'],
   ['Push a palette to an edge', 'Drag a palette or panel against a screen edge and wait: it becomes a tab'],

@@ -635,14 +635,19 @@ gira, é duplicado e apagado como um só; a borracha leva tudo. Agrupar um grupo
 vertical, incluindo textos e fórmulas.
 
 \section{Travar objetos}\label{sec:lock}\index{travar!um objeto|textbf}
-\btn{Lock}{Lock} (\keys{Ctrl+Shift+L}) trava a seleção. Um objeto travado continua no desenho e nas exportações,
-mas não pode mais ser selecionado, movido, redimensionado ou apagado, e toques e arrastos \emph{passam através dele} para o que está
-embaixo. Isso é útil para uma imagem de fundo ou um rascunho sobre o qual você desenha. \keys{Ctrl+A} e a seleção por área
-ignoram objetos travados.
+\btn{Lock}{Lock} (\keys{Ctrl+Shift+L}) trava a seleção. Um objeto travado continua no desenho e nas exportações, e
+ainda pode ser \emph{selecionado} com um toque, mas nada nele muda: não pode ser movido, redimensionado, girado, ter o
+estilo trocado, ser excluído ou apagado com a borracha. A moldura dele não tem alças e mostra um cadeado laranja fechado
+no canto, e o painel \ui{Info} mostra uma faixa laranja \emph{Locked} com a posição e o tamanho, só para ler. Arrastar
+sobre um objeto travado faz a caixa de seleção em vez de movê-lo, o que é útil para uma imagem de fundo ou um rascunho
+sobre o qual você desenha. \keys{Ctrl+A} e a seleção por área ignoram objetos travados; a cópia de um objeto travado
+nasce destravada.
 
-Para destravar, toque em \btn{Lock}{Lock} \emph{sem nada selecionado}: tudo o que estiver travado nos níveis que você pode editar é
-destravado e selecionado. A trava é salva com o desenho, então todos na sala a veem. Para travar um nível inteiro,
-use o cadeado do nível (Capítulo~\ref{ch:levels}).
+Para destravar, toque no cadeado (na moldura, no painel \ui{Info} ou em \btn{Lock}{Lock} na paleta). Sem nada selecionado,
+\btn{Lock}{Lock} destrava tudo nos níveis que você pode editar. Você também pode \emph{arrastar} \btn{Lock}{Lock} para fora
+da paleta e soltá-lo sobre um objeto: um objeto livre é travado (com o grupo inteiro), e um travado é destravado. A trava
+é salva com o desenho, então todos na sala a veem. Para travar um nível inteiro, use o cadeado do nível
+(Capítulo~\ref{ch:levels}).
 
 \section{Abrir um objeto sozinho}\label{sec:isolate}\index{abrir sozinho}
 \btn{Open_alone}{Open alone} abre o objeto ou grupo selecionado \emph{sozinho} em outra aba do navegador, no

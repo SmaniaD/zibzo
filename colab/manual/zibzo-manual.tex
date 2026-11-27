@@ -637,13 +637,17 @@ vertically, text and formulas included.
 
 \section{Locking objects}\label{sec:lock}\index{lock!an object|textbf}
 \btn{Lock}{Lock} (\keys{Ctrl+Shift+L}) locks the selection. A locked object stays in the drawing and in the exports,
-but it can no longer be selected, moved, resized or erased, and taps and drags \emph{go through it} to what is
-underneath. This is useful for a background picture or a sketch you draw over. \keys{Ctrl+A} and selecting by area
-skip locked objects.
+and you can still \emph{select} it with a tap, but nothing about it can change: it cannot be moved, resized, rotated,
+restyled, deleted or erased. Its frame has no handles and shows an orange closed padlock in the corner, and the
+\ui{Info} panel shows an orange \emph{Locked} bar with its position and size, for reading only. Dragging on a locked
+object draws a selection box instead of moving it, which is handy for a background picture or a sketch you draw over.
+\keys{Ctrl+A} and selecting by area skip locked objects; a copy of a locked object comes out unlocked.
 
-To unlock, tap \btn{Lock}{Lock} \emph{with nothing selected}: everything locked on the levels you can edit is
-unlocked and selected. Locking is saved with the drawing, so everyone in the room sees it. To lock a whole level,
-use the padlock of the level instead (Chapter~\ref{ch:levels}).
+To unlock, tap the padlock (on the frame, in the \ui{Info} panel, or \btn{Lock}{Lock} in the palette). With nothing
+selected, \btn{Lock}{Lock} unlocks everything on the levels you can edit. You can also \emph{drag} \btn{Lock}{Lock} out of
+its palette and drop it on an object: a free object gets locked (with its whole group), and a locked one gets unlocked.
+Locking is saved with the drawing, so everyone in the room sees it. To lock a whole level, use the padlock of the level
+instead (Chapter~\ref{ch:levels}).
 
 \section{Opening an object alone}\label{sec:isolate}\index{open alone}
 \btn{Open_alone}{Open alone} opens the selected object or group \emph{alone} in another browser tab, in the
