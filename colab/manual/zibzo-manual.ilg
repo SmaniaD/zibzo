@@ -1,7 +1,7 @@
 This is makeindex, version 2.15 [TeX Live 2022/dev] (kpathsea + Thai support).
 Scanning style file ./zibzo.ist......done (6 attributes redefined, 0 ignored).
-Scanning input file zibzo-manual.idx....done (250 entries accepted, 0 rejected).
-Sorting entries.....done (2012 comparisons).
-Generating output file zibzo-manual.ind....done (324 lines written, 0 warnings).
+Scanning input file zibzo-manual.idx....done (251 entries accepted, 0 rejected).
+Sorting entries.....done (2062 comparisons).
+Generating output file zibzo-manual.ind....done (325 lines written, 0 warnings).
 Output written in zibzo-manual.ind.
 Transcript written in zibzo-manual.ilg.

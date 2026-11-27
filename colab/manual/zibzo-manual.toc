@@ -13,11 +13,11 @@
 \contentsline {section}{\numberline {3.1}Moving around the canvas}{6}{section.3.1}%
 \contentsline {section}{\numberline {3.2}Grid, snap and smart guides}{6}{section.3.2}%
 \contentsline {section}{\numberline {3.3}Palettes}{7}{section.3.3}%
-\contentsline {paragraph}{\nonumberline Tabs.}{7}{paragraph*.8}%
+\contentsline {paragraph}{\nonumberline Tabs.}{7}{paragraph*.9}%
 \contentsline {section}{\numberline {3.4}Panels}{8}{section.3.4}%
 \contentsline {section}{\numberline {3.5}Themes}{8}{section.3.5}%
 \contentsline {section}{\numberline {3.6}Background of the drawing}{9}{section.3.6}%
-\contentsline {section}{\numberline {3.7}Pen, finger and touch}{9}{section.3.7}%
+\contentsline {section}{\numberline {3.7}Pen, finger and touch}{10}{section.3.7}%
 \contentsline {chapter}{\numberline {4}Drawing tools}{11}{chapter.4}%
 \contentsline {section}{\numberline {4.1}Select and pan}{11}{section.4.1}%
 \contentsline {section}{\numberline {4.2}Pen and eraser}{11}{section.4.2}%
@@ -43,7 +43,7 @@
 \contentsline {section}{\numberline {6.2}Fill: color and gradients}{19}{section.6.2}%
 \contentsline {section}{\numberline {6.3}Patterns}{19}{section.6.3}%
 \contentsline {section}{\numberline {6.4}Line types and opacity}{20}{section.6.4}%
-\contentsline {section}{\numberline {6.5}Style buttons (copy style)}{20}{section.6.5}%
+\contentsline {section}{\numberline {6.5}Style buttons (copy style)}{21}{section.6.5}%
 \contentsline {chapter}{\numberline {7}Text and formulas}{22}{chapter.7}%
 \contentsline {section}{\numberline {7.1}Text}{22}{section.7.1}%
 \contentsline {subsection}{\numberline {7.1.1}Fonts}{22}{subsection.7.1.1}%
@@ -62,11 +62,11 @@
 \contentsline {section}{\numberline {10.3}The library of drawings}{29}{section.10.3}%
 \contentsline {section}{\numberline {10.4}Keep copies elsewhere}{30}{section.10.4}%
 \contentsline {section}{\numberline {10.5}Saving to GitHub}{30}{section.10.5}%
-\contentsline {paragraph}{\nonumberline Set it up once.}{30}{paragraph*.26}%
-\contentsline {paragraph}{\nonumberline The cloud menu.}{30}{paragraph*.29}%
-\contentsline {paragraph}{\nonumberline The status dot.}{31}{paragraph*.31}%
+\contentsline {paragraph}{\nonumberline Set it up once.}{30}{paragraph*.27}%
+\contentsline {paragraph}{\nonumberline The cloud menu.}{30}{paragraph*.30}%
+\contentsline {paragraph}{\nonumberline The status dot.}{31}{paragraph*.32}%
 \contentsline {section}{\numberline {10.6}Saving to Dropbox}{31}{section.10.6}%
-\contentsline {paragraph}{\nonumberline Set it up once.}{32}{paragraph*.33}%
+\contentsline {paragraph}{\nonumberline Set it up once.}{32}{paragraph*.34}%
 \contentsline {chapter}{\numberline {11}Working together}{33}{chapter.11}%
 \contentsline {section}{\numberline {11.1}Several tabs of the same drawing}{33}{section.11.1}%
 \contentsline {section}{\numberline {11.2}Drawing with other people}{33}{section.11.2}%
@@ -88,5 +88,5 @@
 \contentsline {section}{\numberline {C.3}Files of the program}{43}{section.C.3}%
 \contentsline {section}{\numberline {C.4}License}{44}{section.C.4}%
 \contentsline {section}{\numberline {C.5}Licenses of bundled components}{44}{section.C.5}%
-\contentsline {chapter}{Index}{45}{section*.41}%
+\contentsline {chapter}{Index}{45}{section*.42}%
 \providecommand \tocbasic@end@toc@file {}\tocbasic@end@toc@file 

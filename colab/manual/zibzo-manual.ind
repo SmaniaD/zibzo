@@ -43,8 +43,8 @@
   \item construction tree\dotfill \hyperpage{26}
   \item convert to shapes\dotfill \hyperpage{23}
   \item copy and paste\dotfill \hyperpage{17}
-  \item copy style\dotfill \hyperindexformat{\textbf}{20}
-  \item \textsf  {Copy style} button\dotfill \hyperpage{20}, 
+  \item copy style\dotfill \hyperindexformat{\textbf}{21}
+  \item \textsf  {Copy style} button\dotfill \hyperpage{21}, 
 		\hyperpage{39}
   \item Courier\dotfill \hyperpage{22}
   \item curve\dotfill \hyperindexformat{\see{Bézier curve}}{13}
@@ -55,6 +55,7 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large D}\par\nopagebreak
 
   \item dashes\dotfill \hyperpage{20}
+    \subitem spacing\dotfill \hyperpage{20}
   \item delete\dotfill \hyperpage{17}
   \item \textsf  {Delete} button\dotfill \hyperpage{17}, \hyperpage{39}
   \item distribute\dotfill \hyperpage{16}
@@ -85,8 +86,8 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large F}\par\nopagebreak
 
   \item fill\dotfill \hyperindexformat{\textbf}{19}
-  \item finger\dotfill \hyperpage{9}
-  \item \textsf  {Finger} button\dotfill \hyperpage{9}, \hyperpage{40}, 
+  \item finger\dotfill \hyperpage{10}
+  \item \textsf  {Finger} button\dotfill \hyperpage{10}, \hyperpage{40}, 
 		\hyperpage{42}
   \item \textsf  {Fit} button\dotfill \hyperpage{6}, \hyperpage{39}
   \item flip\dotfill \hyperpage{17}
@@ -210,7 +211,7 @@
   \item pattern\dotfill \hyperindexformat{\textbf}{19}
   \item PDF\dotfill \hyperpage{36}
   \item pen
-    \subitem and finger\dotfill \hyperpage{9}
+    \subitem and finger\dotfill \hyperpage{10}
   \item \textsf  {Pen} button\dotfill \hyperpage{11}, \hyperpage{38}
   \item PNG\dotfill \hyperpage{37}
   \item points
@@ -265,7 +266,7 @@
   \item \textsf  {Star} button\dotfill \hyperpage{12}, \hyperpage{38}
   \item storage\dotfill \hyperpage{30}
   \item stroke\dotfill \hyperpage{19}
-  \item style buttons\dotfill \hyperpage{20}
+  \item style buttons\dotfill \hyperpage{21}
   \item subtract\dotfill \hyperpage{25}
   \item \textsf  {Subtract} button\dotfill \hyperpage{25}, 
 		\hyperpage{39}
@@ -277,7 +278,7 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large T}\par\nopagebreak
 
   \item tab\dotfill \hyperpage{7}
-  \item tablet\dotfill \hyperpage{9}
+  \item tablet\dotfill \hyperpage{10}
   \item tabs\dotfill \hyperpage{33}
   \item text\dotfill \hyperindexformat{\textbf}{22}
     \subitem styled\dotfill \hyperpage{22}

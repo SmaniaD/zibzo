@@ -202,6 +202,10 @@ const COMMON = {
   fill: paint,
   sw: num(0.1, 500),
   dash: (v) => v === 'solid' || Object.hasOwn(DASHES, v),
+  // Espaçamento da linha interrompida: `dl` multiplica o comprimento visível de cada traço, `dg` o
+  // do vão entre eles (1 = o desenho do tipo de linha; ausente = 1). Os pontos continuam pontos.
+  dl: num(0.2, 5),
+  dg: num(0.2, 5),
   op: num(0.02, 1),
 };
 const BOX = { x: num(), y: num(), w: num(0), h: num(0), rot: num(-360, 360) };
@@ -975,7 +979,14 @@ export function gradGeom(o, kind) {
 
 export function dashArray(o) {
   const d = Object.hasOwn(DASHES, o.dash) ? DASHES[o.dash] : null;
-  return d ? d.map((v) => (v ? r2(v * o.sw) : 0.01)).join(' ') : 'none';
+  if (!d) return 'none';
+  // as pontas redondas somam uma espessura a cada traço e tiram uma de cada vão: os fatores valem
+  // para o que se vê (traço = v + 1 espessuras, vão = v - 1)
+  const dl = o.dl > 0 ? o.dl : 1, dg = o.dg > 0 ? o.dg : 1;
+  return d.map((v, i) => {
+    const u = i % 2 ? (v - 1) * dg + 1 : v ? Math.max(0, (v + 1) * dl - 1) : 0;
+    return u ? r2(u * o.sw) : 0.01;
+  }).join(' ');
 }
 
 // pontos do traço na posição/tamanho atuais do objeto
@@ -1114,7 +1125,7 @@ export function spec(o) {
           'font-size': r2(o.size), 'font-family': FONT_FAMILIES[f.family], 'font-weight': f.bold ? 'bold' : 'normal', 'font-style': f.italic ? 'italic' : 'normal',
           fill: tp.legacy ? tp.color : paintA.fill, style: 'white-space:pre',
           stroke: tp.outline ? o.stroke : null, 'stroke-width': tp.outline ? r2(ow) : null,
-          'stroke-dasharray': tp.outline && dashArray({ dash: o.dash, sw: ow }) !== 'none' ? dashArray({ dash: o.dash, sw: ow }) : null,
+          'stroke-dasharray': tp.outline && dashArray({ dash: o.dash, dl: o.dl, dg: o.dg, sw: ow }) !== 'none' ? dashArray({ dash: o.dash, dl: o.dl, dg: o.dg, sw: ow }) : null,
           'stroke-linejoin': tp.outline ? 'round' : null, 'stroke-linecap': tp.outline ? 'round' : null,
         },
         geo: [],
@@ -1136,7 +1147,7 @@ export function spec(o) {
         under = null;
         break;
       }
-      const ow = tp.ow * 1000, dash = tp.outline ? dashArray({ dash: o.dash, sw: ow }) : 'none';
+      const ow = tp.ow * 1000, dash = tp.outline ? dashArray({ dash: o.dash, dl: o.dl, dg: o.dg, sw: ow }) : 'none';
       els.push({
         tag: 'path',
         a: {

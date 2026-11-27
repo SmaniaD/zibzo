@@ -690,7 +690,12 @@ a real pattern in SVG and PDF.
 
 \section{Line types and opacity}\index{line type}\index{dashes}\index{opacity}
 \ui{Line type} offers solid; dashed normal, long, short and spaced; dotted normal and spaced; dash-dot;
-dash-dot-dot; and long-short dashes. \ui{Opacity} goes from 2\% to 100\%; an object with opacity is drawn as a
+dash-dot-dot; and long-short dashes. When the line is not solid, two sliders set its spacing\index{dashes!spacing}:
+\ui{Dash length} stretches or shortens each dash (it is absent for dotted lines, whose dots stay round) and
+\ui{Gap} the empty space between them. Both go from $\times0.2$ to $\times5$ of the line type's own pattern,
+with $\times1$ in the middle of the slider; the section title shows the values that are not $\times1$. The
+pattern is measured in multiples of the thickness, so it keeps its proportions when the line gets thicker, and
+every export (SVG, PNG, PDF, EPS, TikZ, PSfrag) uses the same dashes. \ui{Opacity} goes from 2\% to 100\%; an object with opacity is drawn as a
 whole, so its fill does not show through its own stroke.
 
 \section{Style buttons (copy style)}\label{sec:copystyle}\index{copy style|textbf}\index{style buttons}
@@ -699,8 +704,8 @@ eyedropper onto the figure): a new button appears next to it, painted with that 
 \begin{itemize}
   \item \textbf{tap} a style button to apply the style to the selection;
   \item \textbf{drag} it onto a figure to apply it to that figure (to the whole group);
-  \item \textbf{hold} it to choose which aspects it carries --- stroke color, thickness, line type, opacity, fill, gradient,
-        pattern, arrowheads, font --- to move it to another palette, or to remove it.
+  \item \textbf{hold} it to choose which aspects it carries --- stroke color, thickness, line type (with its dash spacing), opacity, fill, gradient,
+        pattern, arrowheads, thick arrow body width, rounded corners, font --- to move it to another palette, or to remove it.
 \end{itemize}
 Style buttons are stored in the browser, like the palettes, not in the drawing, so they are there for every drawing.
 

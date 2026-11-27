@@ -43,10 +43,10 @@
 \indexentry{Theme button@\textsf  {Theme} button|hyperpage}{8}
 \indexentry{background color|hyperpage}{9}
 \indexentry{Background button@\textsf  {Background} button|hyperpage}{9}
-\indexentry{tablet|hyperpage}{9}
-\indexentry{pen!and finger|hyperpage}{9}
-\indexentry{finger|hyperpage}{9}
-\indexentry{Finger button@\textsf  {Finger} button|hyperpage}{9}
+\indexentry{tablet|hyperpage}{10}
+\indexentry{pen!and finger|hyperpage}{10}
+\indexentry{finger|hyperpage}{10}
+\indexentry{Finger button@\textsf  {Finger} button|hyperpage}{10}
 \indexentry{Select button@\textsf  {Select} button|hyperpage}{11}
 \indexentry{drag a button onto the drawing|hyperpage}{11}
 \indexentry{Select button@\textsf  {Select} button|hyperpage}{11}
@@ -127,9 +127,10 @@
 \indexentry{line type|hyperpage}{20}
 \indexentry{dashes|hyperpage}{20}
 \indexentry{opacity|hyperpage}{20}
-\indexentry{copy style|hyperindexformat{\textbf}}{20}
-\indexentry{style buttons|hyperpage}{20}
-\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{20}
+\indexentry{dashes!spacing|hyperpage}{20}
+\indexentry{copy style|hyperindexformat{\textbf}}{21}
+\indexentry{style buttons|hyperpage}{21}
+\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{21}
 \indexentry{text|hyperindexformat{\textbf}}{22}
 \indexentry{Text button@\textsf  {Text} button|hyperpage}{22}
 \indexentry{Select button@\textsf  {Select} button|hyperpage}{22}
