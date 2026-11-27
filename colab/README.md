@@ -17,6 +17,29 @@ images, exported to SVG, PDF, EPS, TikZ, LaTeX, PNG and JPG.
   <sub>Nothing to install, no account, no server. Works offline after the first visit.</sub>
 </p>
 
+<p align="center">
+  📖 User manual (PDF):
+  <a href="https://smaniad.github.io/zibzo/zibzo-manual.pdf"><b>English</b></a> ·
+  <a href="https://smaniad.github.io/zibzo/zibzo-manual-pt.pdf"><b>português</b></a>
+</p>
+
+<p align="center">
+  <img src="../docs/screenshots/overview.jpg" alt="zibzo with a drawing: a charged sphere with gradient fill, field lines, a hatched plate and a LaTeX formula" width="800">
+</p>
+
+<table>
+  <tr>
+    <td width="33%"><img src="../docs/screenshots/selection.jpg" alt="Selected circle with gradient handles, the Info panel and the Styles panel"></td>
+    <td width="33%"><img src="../docs/screenshots/pen-tips.jpg" alt="Pen tips: round, fountain pen, brush, marker, pencil and highlighter"></td>
+    <td width="33%"><img src="../docs/screenshots/images.jpg" alt="Images pasted into a drawing, one rotated with a dashed frame, and a PDF page"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Styles, gradients, exact position fields</sub></td>
+    <td align="center"><sub>Pen tips</sub></td>
+    <td align="center"><sub>Images and PDF pages</sub></td>
+  </tr>
+</table>
+
 ## The standalone app (no server)
 
 The easiest way to use zibzo is the static site, <https://smaniad.github.io/zibzo/>. It
@@ -44,7 +67,7 @@ Android):
   smart guides, snap to grid, exact position and size fields.
 - **Touch and pen** friendly (two-finger zoom, pen eraser), movable palettes that dock as
   edge tabs, themes, a help page and a user manual
-  ([English](public/zibzo-manual.pdf), [português](public/zibzo-manual-pt.pdf)).
+  ([English](https://smaniad.github.io/zibzo/zibzo-manual.pdf), [português](https://smaniad.github.io/zibzo/zibzo-manual-pt.pdf)).
 
 What it does not do: real-time collaboration between devices or people. For that, run the
 server below. Details of the standalone mode are in
