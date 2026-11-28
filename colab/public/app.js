@@ -1903,15 +1903,32 @@ function showInfo(refresh = true) {
   const toggled = panels.info.setShown(on) || key !== infoShown;
   infoShown = key;
   if (toggled || (on && refresh)) { panels.info.refresh(); panels.info.clampToView(); }
-  if (!on) { infoBack(); infoSel = ''; return; }
-  // abriu, ou a seleção mudou: o Info sai de cima do que está selecionado
+  if (!on) panelBack(panels.info);
+  // o Info abriu, ou a seleção mudou: Info, Shapes e Result saem de cima do que está selecionado
   const sk = [...S.sel].sort().join();
-  if (sk !== infoSel) { infoSel = sk; infoKeepAway(); }
+  if (sk !== infoSel || (on && toggled)) { infoSel = sk; keepAllAway(); }
 }
 
-// ---- o Info não abre por cima do que está selecionado
-// Flutuando, ele vai para o lugar livre mais perto de onde a pessoa o deixou (P.user); esse desvio
-// não é guardado e some quando o Info fecha. Na aleta, a gaveta escorrega ao longo da borda.
+// ---- Info, Shapes e Result não ficam por cima do que está selecionado
+// Flutuando, o painel vai para o lugar livre mais perto de onde a pessoa o deixou (P.user); esse
+// desvio não é guardado e some quando a seleção acaba (ou o Info fecha). Na aleta, a gaveta
+// escorrega ao longo da borda.
+const awayPanels = () => [panels.info, panels.shapes, panels.result].filter(Boolean);
+function keepAllAway(drag = null) { for (const P of awayPanels()) keepAway(P, drag); }
+// liga um painel a esse comportamento: o lugar guardado é sempre o da pessoa, não o do desvio
+function awayHooks(P) {
+  const persist = P.persist.bind(P), reset = P.reset.bind(P), moved = P.onMoved;
+  P.persist = () => {
+    if (!P.user || P.dock) return persist();
+    const { x, y } = P;
+    Object.assign(P, P.user);
+    persist();
+    Object.assign(P, { x, y });
+  };
+  P.onMoved = () => { if (P.user) { P.user = null; P.save(); } moved?.(); }; // arrastou: o lugar novo é dele
+  P.reset = () => { P.user = null; P.slide = null; reset(); };
+  P.onDrawer = () => keepAway(P);
+}
 function selScreenBox() {
   const objs = selected();
   if (!objs.length) return null;
@@ -1931,11 +1948,10 @@ function otherRects(P) {
   }
   return out;
 }
-// drag = {x, y}: o ponteiro de um arrasto em andamento (objeto, ponto, alça...). Aí o Info também
+// drag = {x, y}: o ponteiro de um arrasto em andamento (objeto, ponto, alça...). Aí o painel também
 // foge do ponteiro, e só se mexe se estiver no caminho (não volta para o lugar dele no meio do gesto).
-const DRAG_R = 70; // raio em volta do ponteiro que o Info deixa livre durante o arrasto
-function infoKeepAway(drag = null) {
-  const P = panels.info;
+const DRAG_R = 70; // raio em volta do ponteiro que o painel deixa livre durante o arrasto
+function keepAway(P, drag = null) {
   if (!P?.shown) return;
   let box = selScreenBox();
   if (drag) {
@@ -1945,11 +1961,14 @@ function infoKeepAway(drag = null) {
       box = { x, y, w: Math.max(box.x + box.w, pb.x + pb.w) - x, h: Math.max(box.y + box.h, pb.y + pb.h) - y };
     } else box = pb;
   }
-  if (!box) return;
+  if (!box) { if (!drag) panelBack(P); return; } // nada selecionado: volta para o lugar dele
   // no arrasto ele pula com folga, para não ficar sendo empurrado a cada passo do ponteiro
   const W = window.innerWidth, H = window.innerHeight, gap = drag ? 60 : 10;
   const others = otherRects(P);
-  const cost = (r, x0, y0) => overlap(r, box) * 100 + others.reduce((n, o) => n + overlap(r, o), 0) * 2 + Math.hypot(r.x - x0, r.y - y0);
+  // no arrasto, o lugar novo fica com folga em volta (hit continua sendo o que conta como "no caminho")
+  const hit = box;
+  if (drag) box = { x: box.x - gap, y: box.y - gap, w: box.w + 2 * gap, h: box.h + 2 * gap };
+  const cost = (r, x0, y0) => overlap(r, box) * 100 + others.reduce((n, o) => n + overlap(r, o), 0) * 4 + Math.hypot(r.x - x0, r.y - y0);
   if (P.dock) {
     const d = P.dock;
     if (!d.o) return;
@@ -1958,7 +1977,7 @@ function infoKeepAway(drag = null) {
     const lo = along ? box.y : box.x, hi = lo + (along ? box.h : box.w);
     const rect = (q) => along ? { x: d.s === 'l' ? 0 : W - fw, y: q, w: fw, h: fh } : { x: q, y: d.s === 't' ? 0 : H - fh, w: fw, h: fh };
     const p0 = clamp(drag ? P.slide ?? d.p : d.p, 0, max);
-    if (drag && !overlap(rect(p0), box)) return; // não está no caminho: fica onde está
+    if (drag && !overlap(rect(p0), hit)) return; // não está no caminho: fica onde está
     let best = p0, bc = Infinity;
     for (const q of [p0, lo - len - gap, hi + gap, 0, max].map((v) => clamp(v, 0, max))) {
       const r = rect(q), c = along ? cost(r, r.x, p0) : cost(r, p0, r.y);
@@ -1972,7 +1991,7 @@ function infoKeepAway(drag = null) {
   const u = P.user || { x: P.x, y: P.y };
   const w = P.width, h = P.t > 0.5 ? P.height + 32 : 25;
   const fit = (x, y) => ({ x: clamp(x, 0, Math.max(0, W - w)), y: clamp(y, 0, Math.max(0, H - h)), w, h });
-  if (drag && !overlap(fit(P.x, P.y), box)) return; // não está no caminho: fica onde está
+  if (drag && !overlap(fit(P.x, P.y), hit)) return; // não está no caminho: fica onde está
   const ref = drag ? { x: P.x, y: P.y } : u; // no arrasto, o menor pulo a partir de onde ele está
   const cands = [
     fit(ref.x, ref.y),
@@ -1980,21 +1999,22 @@ function infoKeepAway(drag = null) {
     fit(box.x - w - gap, box.y), fit(box.x + box.w + gap, box.y),
     fit(8, 8), fit(W - w - 8, 8), fit(8, H - h - 8), fit(W - w - 8, H - h - 8),
   ];
+  // e uma grade pela tela toda, para achar o vão livre entre a seleção e as outras paletas
+  for (let y = 8; y < H - h; y += 32) for (let x = 8; x < W - w; x += 32) cands.push(fit(x, y));
   let best = cands[0];
   if (overlap(best, box) > 0) {
     let bc = Infinity;
     for (const r of cands) { const c = cost(r, ref.x, ref.y); if (c < bc) { bc = c; best = r; } }
     if (overlap(best, box) >= overlap(cands[0], box)) best = cands[0]; // não tem lugar melhor: fica
   }
-  if (best === cands[0]) { if (!drag) infoBack(); return; }
+  if (best === cands[0]) { if (!drag) panelBack(P); return; }
   P.user = u;
   P.x = best.x;
   P.y = best.y;
   P.place();
 }
-// o Info volta para onde a pessoa o deixou
-function infoBack() {
-  const P = panels.info;
+// o painel volta para onde a pessoa o deixou
+function panelBack(P) {
   if (!P) return;
   P.slide = null;
   if (P.dock) { P.place(); return; }
@@ -4264,7 +4284,7 @@ svg.addEventListener('pointermove', (e) => {
   if (bez && !action && e.pointerType !== 'touch') { bez.hover = toWorld(e.clientX, e.clientY); drawBezier(); } // elástico até o ponteiro
   if (action && e.pointerId === actionPointer) {
     action.move(e);
-    infoKeepAway({ x: e.clientX, y: e.clientY }); // o Info sai do caminho do arrasto (objeto, ponto, alça, desenho)
+    keepAllAway({ x: e.clientX, y: e.clientY }); // Info, Shapes e Result saem do caminho do arrasto (objeto, ponto, alça, desenho)
   } else if (!uiDrag) updateEraseHover(e);
   refreshCursor(e);
 });
@@ -4811,25 +4831,14 @@ function buildPalettes() {
   // painel de contexto (opções da seta): embaixo à esquerda, fora do caminho de quem desenha
   panels.info = new Panel(G.menu, { id: 'info', title: 'Info', width: PW, ...h.info, build: buildInfoPanel });
   panels.info.setShown(false);
-  {
-    // o desvio para não cobrir a seleção não é guardado: guarda o lugar onde a pessoa o deixou
-    const P = panels.info, persist = P.persist.bind(P), reset = P.reset.bind(P);
-    P.persist = () => {
-      if (!P.user || P.dock) return persist();
-      const { x, y } = P;
-      Object.assign(P, P.user);
-      persist();
-      Object.assign(P, { x, y });
-    };
-    P.onMoved = () => { if (P.user) { P.user = null; P.save(); } }; // arrastou: o lugar novo é dele
-    P.reset = () => { P.user = null; P.slide = null; reset(); };
-    P.onDrawer = () => infoKeepAway();
-  }
+  awayHooks(panels.info); // o desvio para não cobrir a seleção não é guardado
   if (focus?.shape) {
     panels.shapes = new Panel(G.menu, { id: 'shapes', title: 'Shapes', width: shapesSize.w, ...h.shapes, build: buildShapesPanel });
     shapesGrip();
     panels.result = new Panel(G.menu, { id: 'result', title: 'Result', width: resultSize.w, ...h.result, build: buildResultPanel });
     resultGrip();
+    awayHooks(panels.shapes);
+    awayHooks(panels.result);
     loadPaper().catch(() => toast('Could not load the shape tools'));
   }
 
