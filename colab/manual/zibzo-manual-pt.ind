@@ -9,6 +9,7 @@
   \item ajuda\dotfill \hyperpage{5}
   \item alinhar\dotfill \hyperindexformat{\textbf}{21}
     \subitem com outros objetos\dotfill \hyperpage{8}
+  \item alça PDF\dotfill \hyperpage{23}
   \item apagar\dotfill \hyperpage{22}
   \item aplicativo web progressivo\dotfill \hyperpage{4}
   \item área de transferência\dotfill \hyperpage{22}
@@ -189,8 +190,7 @@
   \item licença\dotfill \hyperpage{50}
   \item \textsf  {Line} (botão)\dotfill \hyperpage{14}, \hyperpage{44}
   \item linha\dotfill \hyperpage{14}
-  \item \textsf  {Lock} (botão)\dotfill \hyperpage{23, 24}, 
-		\hyperpage{45}
+  \item \textsf  {Lock} (botão)\dotfill \hyperpage{24}, \hyperpage{45}
   \item lápis\dotfill \hyperpage{12}
 
   \indexspace
@@ -344,7 +344,7 @@
   \item trava de proporções\dotfill \hyperpage{20}
   \item travar
     \subitem um nível\dotfill \hyperpage{33}
-    \subitem um objeto\dotfill \hyperindexformat{\textbf}{23}
+    \subitem um objeto\dotfill \hyperindexformat{\textbf}{24}
   \item traço\dotfill \hyperpage{25}
   \item traço livre\dotfill \hyperpage{12}
 

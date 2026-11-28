@@ -183,9 +183,8 @@
   \item linear gradient\dotfill \hyperpage{24}
   \item lock
     \subitem a level\dotfill \hyperpage{32}
-    \subitem an object\dotfill \hyperindexformat{\textbf}{22}
-  \item \textsf  {Lock} button\dotfill \hyperpage{22, 23}, 
-		\hyperpage{44}
+    \subitem an object\dotfill \hyperindexformat{\textbf}{23}
+  \item \textsf  {Lock} button\dotfill \hyperpage{23}, \hyperpage{44}
   \item long press\dotfill \hyperpage{22}
 
   \indexspace
@@ -239,6 +238,7 @@
     \subitem as image\dotfill \hyperpage{16}
     \subitem drag to another program\dotfill \hyperpage{22}
     \subitem of the selection\dotfill \hyperpage{22}
+  \item PDF handle\dotfill \hyperpage{22}
   \item pen
     \subitem and finger\dotfill \hyperpage{10}
     \subitem tips\dotfill \hyperindexformat{\textbf}{11}

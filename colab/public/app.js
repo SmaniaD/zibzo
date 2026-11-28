@@ -1376,6 +1376,7 @@ function frame(cs, rot, { handles, rotate, movable, noNS, lock }) {
     const right = wpx > 0.5 ? { x: (ne.x - nw.x) / wpx, y: (ne.y - nw.y) / wpx } : rotatePoint({ x: 1, y: 0 }, { x: 0, y: 0 }, rot);
     const up = hpx > 0.5 ? { x: (nw.x - sw.x) / hpx, y: (nw.y - sw.y) / hpx } : rotatePoint({ x: 0, y: -1 }, { x: 0, y: 0 }, rot);
     lockHandle({ x: ne.x + right.x * 28 + up.x * 20, y: ne.y + right.y * 28 + up.y * 20 }, lock);
+    pdfSpot = { x: ne.x + right.x * 56 + up.x * 20, y: ne.y + right.y * 56 + up.y * 20 }; // a alça "PDF", ao lado do cadeado
   }
   if (wpx > 44 && !noNS) { handle(ov.sel, mid(nw, ne), 'n', rot); handle(ov.sel, mid(sw, se), 's', rot); }
   if (hpx > 44) { handle(ov.sel, mid(nw, sw), 'w', rot); handle(ov.sel, mid(ne, se), 'e', rot); }
@@ -1383,6 +1384,64 @@ function frame(cs, rot, { handles, rotate, movable, noNS, lock }) {
   handle(ov.sel, ne, 'ne', rot);
   handle(ov.sel, se, 'se', rot);
   handle(ov.sel, sw, 'sw', rot);
+}
+
+// ---- alça "PDF" da moldura: arrastar a seleção como um arquivo PDF para outro programa (Pages,
+// Keynote, Word, Finder), como no LaTeXiT. É um elemento HTML (só ele pode começar um arrasto para
+// fora do navegador), posto por cima da moldura. O PDF só é feito quando o ponteiro passa por cima
+// dela e fica guardado até a seleção ou o desenho mudarem; o arrasto não pode esperar, então se
+// ainda não ficou pronto o arrasto é recusado e pede para tentar de novo. Chrome e Edge entregam
+// o arquivo (DownloadURL); no Safari e no Firefox, clicar na alça baixa o PDF.
+let pdfSpot = null, pdfHandle = null, pdfCache = { key: '', url: '', name: '' }, pdfBuilding = '';
+const pdfKey = () => [...S.sel].sort().join(',') + '@' + S.rev;
+async function buildSelectionPDF() {
+  const key = pdfKey();
+  if (pdfCache.key === key || pdfBuilding === key) return;
+  pdfBuilding = key;
+  try {
+    const objs = selectionObjects();
+    if (!objs.length) return;
+    await fontsReady();
+    const doc = selectionDoc(objs);
+    const blob = new Blob([toPDF(doc, { title: room, fonts: await loadFonts(fontFiles(doc, '.otf')) })], { type: 'application/pdf' });
+    if (pdfKey() !== key) return; // mudou enquanto fazia
+    const old = pdfCache.url;
+    pdfCache = { key, url: URL.createObjectURL(blob), name: ((room || 'drawing').replace(/[^A-Za-z0-9_-]/g, '_') || 'drawing') + '-selection.pdf' };
+    if (old) setTimeout(() => URL.revokeObjectURL(old), 60000);
+    if (pdfHandle) { pdfHandle.href = pdfCache.url; pdfHandle.download = pdfCache.name; pdfHandle.style.opacity = '1'; }
+  } catch (e) { toast('Could not make the PDF: ' + (e && e.message ? e.message : e)); } finally { if (pdfBuilding === key) pdfBuilding = ''; }
+}
+function placePdfHandle() {
+  if (!pdfHandle) {
+    const a = (pdfHandle = document.createElement('a'));
+    a.draggable = true;
+    a.title = 'Drag the selection as a PDF into Pages, Keynote, Word, the Finder… (Chrome, Edge). Click: download the PDF';
+    a.style.cssText = 'position:fixed;z-index:5;width:30px;height:22px;margin:-11px 0 0 -15px;display:none;align-items:center;justify-content:center;border-radius:6px;background:#fff;border:1.5px solid #1b1b1b;color:#c00;font:bold 10px system-ui,sans-serif;text-decoration:none;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none';
+    a.textContent = 'PDF';
+    a.href = '#';
+    a.addEventListener('pointerenter', buildSelectionPDF);
+    a.addEventListener('pointerdown', (e) => { e.stopPropagation(); buildSelectionPDF(); });
+    a.addEventListener('dragstart', (e) => {
+      if (pdfCache.key !== pdfKey()) { e.preventDefault(); toast('Preparing the PDF… drag again in a moment'); return; }
+      e.dataTransfer.effectAllowed = 'copy';
+      e.dataTransfer.setData('DownloadURL', `application/pdf:${pdfCache.name}:${pdfCache.url}`);
+      e.dataTransfer.setData('text/uri-list', pdfCache.url);
+    });
+    a.addEventListener('click', (e) => {
+      if (pdfCache.key === pdfKey()) return; // o link já baixa o PDF
+      e.preventDefault();
+      buildSelectionPDF().then(() => { if (pdfCache.key === pdfKey()) pdfHandle.click(); });
+    });
+    document.body.appendChild(a);
+  }
+  const show = pdfSpot && !action && !editing && !focus?.shape;
+  pdfHandle.style.display = show ? 'flex' : 'none';
+  if (!show) return;
+  pdfHandle.style.left = r2(pdfSpot.x) + 'px';
+  pdfHandle.style.top = r2(pdfSpot.y) + 'px';
+  const ready = pdfCache.key === pdfKey();
+  pdfHandle.style.opacity = ready ? '1' : '0.85';
+  if (!ready) { pdfHandle.href = '#'; pdfHandle.removeAttribute('download'); }
 }
 
 // Cadeado de escala da moldura. Aberto: as alças esticam largura e altura à vontade.
@@ -1522,6 +1581,7 @@ function renderOverlay() {
   updateFocusChip();
   updateGeoFields();
   ov.sel.textContent = '';
+  pdfSpot = null;
   drawBezierMarks();
   const objs = nodeEdit ? [] : selected();
   if (objs.length && objs.every((o) => o.lock)) {
@@ -1560,6 +1620,7 @@ function renderOverlay() {
     const F = liveFrame || selFrame(objs);
     frame(frameCorners(F), F.rot, { handles: true, rotate: true, movable: true, lock: scaleLocked(objs) });
   }
+  placePdfHandle();
   // cursores das outras pessoas
   for (const p of S.peers.values()) {
     if (p.x === undefined) continue;
@@ -4308,6 +4369,7 @@ function pointerEnd(e, cancelled) {
     actionPointer = null;
     actionType = null;
     if (cancelled) a.cancel(); else a.up(e);
+    placePdfHandle(); // a alça "PDF" some durante o gesto
   }
   if (pinch && ![...pointers.values()].some((p) => p.type === 'touch')) pinch = null;
   updateEraseHover(cancelled ? null : e); // o que ficou debaixo da borracha depois de apagar
@@ -7683,14 +7745,15 @@ function closeDragChip() {
   div.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
-async function dragOutPDF(x, y) {
-  const objs = selectionObjects();
-  if (!objs.length) return;
+// whole: o desenho inteiro (como Download → PDF, com o fundo); senão só a seleção
+async function dragOutPDF(x, y, whole = false) {
+  const objs = whole ? null : selectionObjects();
+  if (whole ? !Object.values(exportDoc().objects).some((o) => !o.cmp) : !objs.length) return toast('The drawing is empty');
   closeDragChip();
   await fontsReady();
-  const doc = selectionDoc(objs);
+  const doc = whole ? exportDoc() : selectionDoc(objs);
   const blob = new Blob([toPDF(doc, { title: room, fonts: await loadFonts(fontFiles(doc, '.otf')) })], { type: 'application/pdf' });
-  const name = ((room || 'drawing').replace(/[^A-Za-z0-9_-]/g, '_') || 'drawing') + '-selection.pdf';
+  const name = ((room || 'drawing').replace(/[^A-Za-z0-9_-]/g, '_') || 'drawing') + (whole ? (focus ? '-object' : '') : '-selection') + '.pdf';
   const url = URL.createObjectURL(blob);
   const div = document.createElement('div');
   div.style.cssText = `position:fixed;z-index:50;left:${clamp(x, 8, window.innerWidth - 300)}px;top:${clamp(y, 8, window.innerHeight - 80)}px;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--popup);color:var(--popup-text);font:14px system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.3);user-select:none;-webkit-user-select:none`;
@@ -7734,13 +7797,14 @@ function contextMenu(x, y) {
   const items = [];
   if (n) items.push(['Cut  (Ctrl+X)', cutSelection], ['Copy  (Ctrl+C)', copySelection]);
   items.push(['Paste  (Ctrl+V)', () => pasteMenu(at)]);
+  if (Object.values(S.doc.objects).length) items.push(['Drag whole drawing as PDF…', () => dragOutPDF(x, y, true)]);
   if (n) {
     items.push(['Duplicate  (Ctrl+D)', duplicate], ['Delete', deleteSelection], ['Bring to front', () => reorder(true)], ['Send to back', () => reorder(false)]);
     if (objs[0].group && objs.every((q) => q.group === objs[0].group)) items.push(['Ungroup  (Ctrl+Shift+G)', ungroupSelection]);
     else if (n > 1) items.push(['Group  (Ctrl+G)', groupSelection]);
     items.push([objs.every((q) => q.lock) ? 'Unlock' : 'Lock  (Ctrl+Shift+L)', lockSelection]);
     if (o || n === 1) items.push(['Copy style', () => copyStyleFrom(o && S.sel.has(o.id) ? o : objs[0])]);
-    items.push(['Drag out as PDF…', () => dragOutPDF(x, y)], ['Save selection as PDF', exportSelectionPDF]);
+    items.push(['Drag selection as PDF…', () => dragOutPDF(x, y)], ['Save selection as PDF', exportSelectionPDF]);
   }
   openPopup(x + 4, y + 4, items, 250);
 }

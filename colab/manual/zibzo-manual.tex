@@ -783,13 +783,17 @@ clipboard carries only the image and the text, which is enough for the objects t
 \paragraph{Right-click menu.}\index{right-click menu}\index{context menu}\index{long press} A right click on the drawing
 (on a tablet: hold the finger still for a moment) opens a menu with \ui{Cut}, \ui{Copy}, \ui{Paste}, \ui{Duplicate},
 \ui{Delete}, \ui{Bring to front}, \ui{Send to back}, \ui{Group} or \ui{Ungroup}, \ui{Lock} or \ui{Unlock},
-\ui{Copy style} (Section~\ref{sec:copystyle}), \ui{Drag out as PDF\ldots} and \ui{Save selection as PDF}. Clicking an object that is not selected
+\ui{Copy style} (Section~\ref{sec:copystyle}), \ui{Drag selection as PDF\ldots}, \ui{Drag whole drawing as PDF\ldots} (also with nothing selected) and \ui{Save selection as PDF}. Clicking an object that is not selected
 selects it first. \ui{Paste} puts what is on the clipboard where you clicked; the first time, the browser asks permission to
 read the clipboard (Safari shows a \ui{Paste} button to tap).
 
-\paragraph{Drag out as PDF.}\index{drag out as PDF}\index{PDF!drag to another program} Like \LaTeX iT, the selection can be
-dragged into another program as a PDF file: \ui{Drag out as PDF\ldots} in the right-click menu shows a label with the
-file name; drag it to Pages, Keynote, Word, the Finder or the desktop and it arrives as a vector PDF. This works in Chrome
+\paragraph{Drag out as PDF.}\index{PDF handle} As in \LaTeX iT, a drawing can go to another program as a PDF file. Quickest: the small \textbf{PDF} label on the selection frame, next to the
+proportions padlock. Drag it straight into Pages, Keynote, Word, the Finder or the desktop. The PDF is made only when the pointer
+reaches the label and is kept until the selection or the drawing changes, so it costs nothing while you work; if you grab it
+very fast the first time, drag again a moment later. Clicking the label downloads the PDF.\index{drag out as PDF}\index{PDF!drag to another program}
+From the right-click menu, the selection or the whole
+drawing can also be dragged into another program as a PDF file: \ui{Drag selection as PDF\ldots} or \ui{Drag whole drawing as PDF\ldots}
+in the right-click menu shows a label with the file name (the whole drawing is the same PDF as \ui{Download} $\to$ \ui{PDF}); drag it to Pages, Keynote, Word, the Finder or the desktop and it arrives as a vector PDF. This works in Chrome
 and Edge; Safari and Firefox do not let a page drag a file out, so there a click on the label downloads the PDF.
 
 \btn{Undo}{Undo} and \btn{Redo}{Redo} (\keys{Ctrl+Z}, \keys{Ctrl+Shift+Z} or \keys{Ctrl+Y}) undo your own actions;
