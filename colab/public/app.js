@@ -1392,6 +1392,21 @@ function frame(cs, rot, { handles, rotate, movable, noNS, lock }) {
 // dela e fica guardado até a seleção ou o desenho mudarem; o arrasto não pode esperar, então se
 // ainda não ficou pronto o arrasto é recusado e pede para tentar de novo. Chrome e Edge entregam
 // o arquivo (DownloadURL); no Safari e no Firefox, clicar na alça baixa o PDF.
+// O arrasto para fora (DownloadURL) é baixado pelo próprio Chrome, fora da página: um endereço
+// blob: ou data: não chega lá (o arquivo não aparece ao soltar). Por isso o PDF vai para um
+// cache e o service worker (sw.js) o serve num endereço https deste site, drag-out/…; sem
+// service worker (modo com servidor), fica o blob: mesmo.
+const DRAG_CACHE = 'zibzo-drag';
+async function dragFileURL(blob, name) {
+  if (!navigator.serviceWorker?.controller || !window.caches) return '';
+  try {
+    const c = await caches.open(DRAG_CACHE);
+    for (const k of await c.keys()) await c.delete(k); // só o último
+    const url = new URL(`drag-out/${uid()}/${encodeURIComponent(name)}`, location.href).href;
+    await c.put(url, new Response(blob, { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${name}"` } }));
+    return url;
+  } catch { return ''; }
+}
 let pdfSpot = null, pdfHandle = null, pdfCache = { key: '', url: '', name: '' }, pdfBuilding = '';
 const pdfKey = () => [...S.sel].sort().join(',') + '@' + S.rev;
 async function buildSelectionPDF() {
@@ -1406,7 +1421,10 @@ async function buildSelectionPDF() {
     const blob = new Blob([toPDF(doc, { title: room, fonts: await loadFonts(fontFiles(doc, '.otf')) })], { type: 'application/pdf' });
     if (pdfKey() !== key) return; // mudou enquanto fazia
     const old = pdfCache.url;
-    pdfCache = { key, url: URL.createObjectURL(blob), name: ((room || 'drawing').replace(/[^A-Za-z0-9_-]/g, '_') || 'drawing') + '-selection.pdf' };
+    const name = ((room || 'drawing').replace(/[^A-Za-z0-9_-]/g, '_') || 'drawing') + '-selection.pdf';
+    const drag = await dragFileURL(blob, name);
+    if (pdfKey() !== key) return;
+    pdfCache = { key, url: URL.createObjectURL(blob), drag, name };
     if (old) setTimeout(() => URL.revokeObjectURL(old), 60000);
     if (pdfHandle) { pdfHandle.href = pdfCache.url; pdfHandle.download = pdfCache.name; pdfHandle.style.opacity = '1'; }
   } catch (e) { toast('Could not make the PDF: ' + (e && e.message ? e.message : e)); } finally { if (pdfBuilding === key) pdfBuilding = ''; }
@@ -1424,8 +1442,7 @@ function placePdfHandle() {
     a.addEventListener('dragstart', (e) => {
       if (pdfCache.key !== pdfKey()) { e.preventDefault(); toast('Preparing the PDF… drag again in a moment'); return; }
       e.dataTransfer.effectAllowed = 'copy';
-      e.dataTransfer.setData('DownloadURL', `application/pdf:${pdfCache.name}:${pdfCache.url}`);
-      e.dataTransfer.setData('text/uri-list', pdfCache.url);
+      e.dataTransfer.setData('DownloadURL', `application/pdf:${pdfCache.name}:${pdfCache.drag || pdfCache.url}`);
     });
     a.addEventListener('click', (e) => {
       if (pdfCache.key === pdfKey()) return; // o link já baixa o PDF
@@ -7757,7 +7774,7 @@ async function dragOutPDF(x, y, whole = false) {
   const doc = whole ? exportDoc() : selectionDoc(objs);
   const blob = new Blob([toPDF(doc, { title: room, fonts: await loadFonts(fontFiles(doc, '.otf')) })], { type: 'application/pdf' });
   const name = ((room || 'drawing').replace(/[^A-Za-z0-9_-]/g, '_') || 'drawing') + (whole ? (focus ? '-object' : '') : '-selection') + '.pdf';
-  const url = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(blob), drag = await dragFileURL(blob, name);
   const div = document.createElement('div');
   div.style.cssText = `position:fixed;z-index:50;left:${clamp(x, 8, window.innerWidth - 300)}px;top:${clamp(y, 8, window.innerHeight - 80)}px;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--popup);color:var(--popup-text);font:14px system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.3);user-select:none;-webkit-user-select:none`;
   const a = document.createElement('a');
@@ -7770,8 +7787,7 @@ async function dragOutPDF(x, y, whole = false) {
   a.appendChild(document.createTextNode(name));
   a.addEventListener('dragstart', (e) => {
     e.dataTransfer.effectAllowed = 'copy';
-    e.dataTransfer.setData('DownloadURL', `application/pdf:${name}:${url}`);
-    e.dataTransfer.setData('text/uri-list', url);
+    e.dataTransfer.setData('DownloadURL', `application/pdf:${name}:${drag || url}`);
   });
   a.addEventListener('dragend', (e) => { if (e.dataTransfer && e.dataTransfer.dropEffect !== 'none') toast('PDF handed over'); });
   a.addEventListener('click', () => setTimeout(closeDragChip, 500));
