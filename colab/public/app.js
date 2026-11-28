@@ -7827,10 +7827,14 @@ function contextMenu(x, y) {
 let lastTouch = 0, longPress = null;
 // o menu só sobre o desenho: nas paletas, aletas e painéis, nada. O alvo do evento não serve (a
 // paleta captura o ponteiro e o evento chega como se fosse do svg): vale o que está debaixo do ponto.
+const overUI = (t) => !t || !svg.contains(t) || !!findUI(t) || G.menu.contains(t) || G.top.contains(t);
 function onCanvas(x, y) {
-  const t = document.elementFromPoint(x, y);
-  return !!t && svg.contains(t) && !findUI(t) && !G.menu.contains(t) && !G.top.contains(t);
+  if (Date.now() - uiDownAt < 1500) return false; // o botão foi apertado numa paleta (ela pode ter se redesenhado)
+  return !overUI(document.elementFromPoint(x, y));
 }
+// onde o botão (direito) desceu, antes de a paleta capturar o ponteiro
+let uiDownAt = 0;
+window.addEventListener('pointerdown', (e) => { uiDownAt = overUI(e.target) || overUI(document.elementFromPoint(e.clientX, e.clientY)) ? Date.now() : 0; }, true);
 svg.addEventListener('contextmenu', (e) => {
   e.preventDefault();
   if (Date.now() - lastTouch < 900 || !onCanvas(e.clientX, e.clientY)) return; // o dedo: ver abaixo
