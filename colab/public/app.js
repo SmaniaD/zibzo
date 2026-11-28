@@ -15,7 +15,7 @@ import { fontFiles, formulaPieces, imageFile, textGlyphs, toEPS, toPDF, toPSfrag
 import { dataURLBlob, isImageFile, readImage } from './images.js';
 import { strokeToNodes } from './fit.js';
 import { canCombine, combineSeq, compoundShape, loadPaper, membersOf } from './boolean.js';
-import { canHold, connectorPatch, holdFor, isConnector, objectAtPoint, outlineOf } from './connect.js';
+import { canHold, connectorPatch, holdFor, holdPoint, isConnector, objectAtPoint, outlineOf } from './connect.js';
 import { canonical, cleanDir, github, parseRepo, repoFile } from './github.js';
 import { DROPBOX_APP_KEY, dropbox, dropboxCanRedirect, dropboxLogin, dropboxLoginUrl } from './dropbox.js';
 import { renderTex } from './tex.js';
@@ -1872,14 +1872,16 @@ function infoKind() {
   // um grupo selecionado não é uma seta: as opções só aparecem para linhas/setas soltas
   // (ou uma única linha escolhida sozinha, mesmo que faça parte de um grupo)
   const loose = sel.length === 1 || !sel.some((o) => o.group);
-  if (S.tool === 'arrow' || (loose && sel.some((o) => o.type === 'line'))) return 'arrow';
-  if (S.tool === 'star' || (loose && sel.some(isStar))) return 'star';
-  if (S.tool === 'polygon' || (loose && sel.some(isPoly))) return 'poly';
+  // só com o objeto já criado (selecionado): escolher a ferramenta não abre o Info
+  if (loose && sel.some((o) => o.type === 'line')) return 'arrow';
+  if (loose && sel.some(isStar)) return 'star';
+  if (loose && sel.some(isPoly)) return 'poly';
   if (sel.length === 1 && hasPoints(sel[0])) return 'points';
-  if (S.tool === 'text' || (loose && sel.length && sel.every((o) => o.type === 'text'))) return 'text';
+  // texto novo: a letra aparece enquanto se digita (a caixa já aberta), não ao escolher a ferramenta
+  if ((S.tool === 'text' && editing) || (loose && sel.length && sel.every((o) => o.type === 'text'))) return 'text';
   if (loose && sel.length && sel.every((o) => o.type === 'tex')) return 'tex';
   if (loose && sel.length && sel.every((o) => o.type === 'image')) return 'image';
-  if (S.tool === 'rect' || (loose && sel.some((o) => o.type === 'rect'))) return 'rect';
+  if (loose && sel.some((o) => o.type === 'rect')) return 'rect';
   if (loose && sel.some(convertible)) return 'shape';
   return null;
 }
@@ -3427,17 +3429,29 @@ function drawLinkHint(o) {
 }
 
 // onde fica o ímã de uma ponta (na tela): um pouco além dela, na direção em que a linha sai
+// Solta: além da ponta, na direção em que a linha sai, virado para fora. Ligada: no caminho da
+// ponta até o ponto da borda a que ela está ligada, virado para o objeto; `to` = esse ponto.
 function magnetSpot(o, which) {
   const a = toScreen(which === 'm1' ? { x: o.x1, y: o.y1 } : { x: o.x2, y: o.y2 });
   const cv = lineCurve(o), e = Math.min(cv.len / 4, 8 / S.view.k);
   const b = toScreen(cv.len > 1e-6 ? cv.at(which === 'm1' ? e : cv.len - e) : { x: o.x1 - 1, y: o.y1 });
   const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
-  return { x: a.x + ((a.x - b.x) / d) * 50, y: a.y + ((a.y - b.y) / d) * 50, end: a }; // além da moldura da linha
+  let ux = (a.x - b.x) / d, uy = (a.y - b.y) / d, dist = 50; // além da moldura da linha
+  const c = o[which === 'm1' ? 'c1' : 'c2'], t = Array.isArray(c) && S.doc.objects[c[0]];
+  let to = null;
+  if (canHold(t)) {
+    to = toScreen(holdPoint(t, c));
+    const g = Math.hypot(to.x - a.x, to.y - a.y);
+    if (g > 1) { ux = (to.x - a.x) / g; uy = (to.y - a.y) / g; dist = Math.max(g / 2, 46); } // no meio do caminho (ou além da borda, se o vão é curto)
+  }
+  return { x: a.x + ux * dist, y: a.y + uy * dist, end: a, to, ang: (Math.atan2(uy, ux) * 180) / Math.PI };
 }
 
-function magnetIcon(parent, p, on) {
+// `ang` = para onde apontam as pernas do ímã (graus, na tela)
+function magnetIcon(parent, ang, on) {
   el('circle', { r: 16, fill: 'transparent' }, parent); // área de toque
   el('circle', { r: 11, fill: on ? LINK_COLOR : 'white', stroke: on ? 'white' : '#1b1b1b', 'stroke-width': 1.5 }, parent);
+  parent = el('g', { transform: `rotate(${r2((ang ?? -90) + 90)})` }, parent);
   // ferradura: o arco embaixo, as duas pernas para cima, com as pontas claras
   el('path', { d: 'M-4.5 -5.5V0.5A4.5 4.5 0 0 0 4.5 0.5V-5.5', fill: 'none', stroke: on ? 'white' : '#e03131', 'stroke-width': 3 }, parent);
   el('path', { d: 'M-4.5 -6V-3.5M4.5 -6V-3.5', fill: 'none', stroke: on ? '#d3f9d8' : '#adb5bd', 'stroke-width': 3 }, parent);
@@ -3451,10 +3465,15 @@ function magnets(o) {
   for (const [m, c] of [['m1', 'c1'], ['m2', 'c2']]) {
     const on = Array.isArray(o[c]) && canHold(S.doc.objects[o[c][0]]);
     const s = magnetSpot(o, m);
-    if (on) el('line', { x1: r2(s.end.x), y1: r2(s.end.y), x2: r2(s.x), y2: r2(s.y), stroke: LINK_COLOR, 'stroke-width': 1.5, 'stroke-dasharray': '3 3', class: 'nohit' }, ov.sel);
+    // ligada: um tracejado discreto da ponta, passando pelo ímã, até o ponto do objeto
+    if (on) {
+      const far = Math.hypot(s.to.x - s.end.x, s.to.y - s.end.y) >= Math.hypot(s.x - s.end.x, s.y - s.end.y) ? s.to : s;
+      el('line', { x1: r2(s.end.x), y1: r2(s.end.y), x2: r2(far.x), y2: r2(far.y), stroke: LINK_COLOR, 'stroke-width': 1.2, 'stroke-dasharray': '3 3', opacity: 0.8, class: 'nohit' }, ov.sel);
+      el('circle', { cx: r2(s.to.x), cy: r2(s.to.y), r: 2.5, fill: LINK_COLOR, class: 'nohit' }, ov.sel);
+    }
     const g = el('g', { transform: `translate(${r2(s.x)} ${r2(s.y)})`, 'data-h': m }, ov.sel);
     el('title', null, g).textContent = on ? 'Linked: click to cut the link, or drag to another object' : 'Drag onto an object to link this end to it';
-    magnetIcon(g, s, on);
+    magnetIcon(g, s.ang, on);
   }
 }
 
@@ -3471,7 +3490,7 @@ function magnetAction(which, e) {
     g.textContent = '';
     const a = toScreen(end);
     el('line', { x1: r2(a.x), y1: r2(a.y), x2: ev.clientX, y2: ev.clientY, stroke: LINK_COLOR, 'stroke-width': 2, 'stroke-dasharray': '5 4' }, g);
-    magnetIcon(el('g', { transform: `translate(${ev.clientX} ${ev.clientY})` }, g), null, !!target);
+    magnetIcon(el('g', { transform: `translate(${ev.clientX} ${ev.clientY})` }, g), (Math.atan2(ev.clientY - a.y, ev.clientX - a.x) * 180) / Math.PI, !!target);
   };
   const done = () => { g.remove(); drawLinkHint(null); };
   return {
@@ -4278,6 +4297,7 @@ let editing = null;
 function openEditor({ x, y = 0, size, color = '#1e1e1e', value = '', single = false, width = null, mono = false, font = null, placeholder = '', anchorBottom = null, onInput = null, onTab = null, done }) {
   if (editing) closeEditor(true);
   editing = { done, single, width, anchorBottom, onInput, onTab, font: font && { ...font } };
+  if (S.tool === 'text') showInfo(false); // texto novo: o Info mostra a letra enquanto se digita
   Object.assign(editor.style, {
     display: 'block', left: x + 'px', top: y + 'px', fontSize: size + 'px',
     color: color === '#ffffff' ? '#888' : color,
@@ -4307,6 +4327,7 @@ function closeEditor(commit) {
   if (!editing) return;
   const e = editing;
   editing = null;
+  if (S.tool === 'text') showInfo(false);
   editor.style.display = 'none';
   editor.blur();
   e.done(commit ? editor.value : null, e.font);

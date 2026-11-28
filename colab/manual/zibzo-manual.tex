@@ -269,7 +269,7 @@ The parts of the window are:
   \item[Config palette] (bottom) --- fit, grid, snap, guides, background, finger mode, library, cloud, open, export, help and theme.
   \item[Levels panel] --- the levels (layers) of the drawing (Chapter~\ref{ch:levels}).
   \item[Styles panel] --- stroke, fill, line type and opacity of what you draw or select (Chapter~\ref{ch:styles}).
-  \item[Info panel] --- appears when it has something to show: the position and size of the selection, and the options of the current tool or object.
+  \item[Info panel] --- appears when it has something to show: the position and size of the selection, and the options of the selected object (or of the text being typed).
   \item[Room chip] (bottom left) --- the name of the drawing and a dot for each person or tab connected.
   \item[Zoom] (bottom right) --- zoom out, the current zoom, zoom in.
 \end{description}
@@ -443,8 +443,9 @@ collapse with a tap on the chevron. \ui{Info} appears only when it has something
 \begin{itemize}
   \item with something selected, its \emph{position and size} fields (Section~\ref{sec:geo}) and, for two or
         more objects, the align and distribute buttons (Section~\ref{sec:align});
-  \item the options of the current tool or of the selected object: arrowheads, corner radius, number of
-        sides, font, points of a curve, and so on.
+  \item the options of the selected object: arrowheads, corner radius, number of sides, font, points of a
+        curve, and so on. Choosing a tool does not open it: it appears when the object is created (it comes out
+        selected), and the values you set there also go to the next objects you draw.
 \end{itemize}
 \ui{Info} does not open on top of the selection: when the place where you left it would cover the selected
 objects, it moves to the nearest free spot (beside, above or below them, or a corner of the screen), and goes back
@@ -549,7 +550,7 @@ touch locked objects or levels.
 you release; \keys{Shift} keeps the angle at multiples of 15°. A line and an arrow are the same kind of object:
 a line is an arrow without heads, and can get heads later.
 
-While the arrow tool is active, or a line or arrow is selected, the \ui{Info} panel shows the arrow options
+When a line or arrow is selected (also right after you draw one), the \ui{Info} panel shows the arrow options
 (Figure~\ref{fig:arrow}):
 \begin{description}
   \item[Arrowheads] at the end, at the start, at both ends or none.
@@ -577,7 +578,7 @@ Nothing links by itself: you can draw an arrow on top of a shape, or end it near
 arrow. To link an end, select the line or arrow: a small \textbf{magnet} appears a little beyond each end. Drag a
 magnet onto any object (rectangle, ellipse, polygon, star, curve, pen stroke, text, formula, image; not another
 line), which lights up in green, and let go (Figure~\ref{fig:connectors}). The arrow does \emph{not} move: that
-end is now linked, and its magnet turns green. From then on, when the object moves, turns or changes size (by
+end is now linked, and its magnet turns green, turns toward the object and sits on a faint dashed line that runs from the tip to the point of the object it is linked to. From then on, when the object moves, turns or changes size (by
 you, by Undo, or by someone drawing with you), the end follows it and keeps the same distance from it, so a gap
 between the arrow tip and the border stays a gap.
 \begin{itemize}

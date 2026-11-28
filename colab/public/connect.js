@@ -145,6 +145,9 @@ export function connectorPatch(doc, l) {
   return Object.keys(p).length ? p : null;
 }
 
+// o ponto da borda a que a ponta está ligada (flutuante: o meio do objeto)
+export const holdPoint = (o, c) => (c.length >= 3 ? fixedPoint(o, c[1], c[2]) : boxCenter(localBox(o)));
+
 // ---- ímã: ligar a ponta que está em `p` ao objeto o, sem mover a ponta
 export function holdFor(o, p) {
   const b = localBox(o), ol = outlineOf(o), n = nearestOnOutline(ol, p);

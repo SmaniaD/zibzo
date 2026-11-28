@@ -271,7 +271,7 @@ As partes da janela são:
   \item[Paleta Config] (embaixo) --- enquadrar, grade, encaixe, guias, fundo, modo do dedo, biblioteca, nuvem, abrir, exportar, ajuda e tema.
   \item[Painel Levels] (níveis) --- os níveis (camadas) do desenho (Capítulo~\ref{ch:levels}).
   \item[Painel Styles] (estilos) --- traço, preenchimento, tipo de linha e opacidade do que você desenha ou seleciona (Capítulo~\ref{ch:styles}).
-  \item[Painel Info] --- aparece quando tem algo a mostrar: a posição e o tamanho da seleção e as opções da ferramenta ou do objeto atual.
+  \item[Painel Info] --- aparece quando tem algo a mostrar: a posição e o tamanho da seleção e as opções do objeto selecionado (ou do texto sendo digitado).
   \item[Etiqueta da sala] (embaixo à esquerda) --- o nome do desenho e uma bolinha para cada pessoa ou aba conectada.
   \item[Zoom] (embaixo à direita) --- diminuir, o zoom atual, aumentar.
 \end{description}
@@ -443,8 +443,9 @@ recolhem com um toque na setinha. \ui{Info} só aparece quando tem algo a mostra
 \begin{itemize}
   \item com algo selecionado, os campos de \emph{posição e tamanho} (Seção~\ref{sec:geo}) e, para dois ou
         mais objetos, os botões de alinhar e distribuir (Seção~\ref{sec:align});
-  \item as opções da ferramenta atual ou do objeto selecionado: pontas de seta, raio dos cantos, número de
-        lados, fonte, pontos de uma curva e assim por diante.
+  \item as opções do objeto selecionado: pontas de seta, raio dos cantos, número de lados, fonte, pontos de
+        uma curva e assim por diante. Escolher uma ferramenta não abre o painel: ele aparece quando o objeto é
+        criado (já sai selecionado), e os valores que você ajusta ali valem também para os próximos que desenhar.
 \end{itemize}
 \ui{Info} não abre por cima da seleção: quando o lugar onde você o deixou cobriria os objetos selecionados, ele
 vai para o lugar livre mais próximo (ao lado, acima ou abaixo deles, ou um canto da tela) e volta ao seu lugar quando
@@ -550,7 +551,7 @@ mexe em objetos ou níveis travados.
 solta; \keys{Shift} mantém o ângulo em múltiplos de 15°. Linha e seta são o mesmo tipo de objeto:
 uma linha é uma seta sem pontas, e pode ganhar pontas depois.
 
-Com a ferramenta de seta ativa, ou com uma linha ou seta selecionada, o painel \ui{Info} mostra as opções de seta
+Com uma linha ou seta selecionada (também logo depois de desenhá-la), o painel \ui{Info} mostra as opções de seta
 (Figura~\ref{fig:arrow}):
 \begin{description}
   \item[Pontas] no fim, no início, nas duas extremidades ou nenhuma.
@@ -579,7 +580,7 @@ continua uma seta comum. Para ligar uma ponta, selecione a linha ou seta: aparec
 pouco além de cada ponta. Arraste o ímã até qualquer objeto (retângulo, elipse, polígono, estrela, curva, traço
 da caneta, texto, fórmula, imagem; menos outra linha), que acende em verde, e solte
 (Figura~\ref{fig:connectors}). A seta \emph{não} se move: aquela ponta agora está ligada, e o ímã dela fica
-verde. Daí em diante, quando o objeto anda, gira ou muda de tamanho (por você, pelo Desfazer ou por alguém
+verde, vira para o objeto e fica sobre um tracejado discreto que vai da ponta até o ponto do objeto a que ela está ligada. Daí em diante, quando o objeto anda, gira ou muda de tamanho (por você, pelo Desfazer ou por alguém
 desenhando junto), a ponta vai atrás e mantém a mesma distância dele; um espaço entre a ponta da seta e a borda
 continua lá.
 \begin{itemize}
