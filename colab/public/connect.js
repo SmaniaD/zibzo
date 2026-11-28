@@ -6,6 +6,9 @@
 //                 passa a linha que vem do meio dele em direção à outra ponta
 //   [id, u, v]    presa a um ponto fixo do objeto: u, v = frações da caixa dele, antes da
 //                 rotação (0 a 1 = de uma borda à outra); gira e estica junto com ele
+//   [id, u, v, dx, dy]  ligada pelo ímã (o jeito de ligar na tela): o ponto (u, v) da borda mais
+//                 perto da ponta e a distância até ela (dx, dy, no referencial girado do objeto).
+//                 A ponta fica onde estava; depois acompanha o objeto mantendo essa distância.
 // x1, y1, x2, y2 continuam guardados de verdade (as exportações e quem não conhece conectores
 // veem uma linha comum); quem muda um objeto recalcula as linhas presas a ele (app.js, derived).
 
@@ -102,6 +105,7 @@ export function connectorEnds(doc, l) {
   const anchor = (o, c, x, y) => {
     if (!o) return { p: { x, y }, float: false };
     if (c.length === 3) return { p: fixedPoint(o, c[1], c[2]), float: false };
+    if (c.length === 5) { const q = fixedPoint(o, c[1], c[2]), d = rotatePoint({ x: c[3], y: c[4] }, { x: 0, y: 0 }, o.rot || 0); return { p: { x: q.x + d.x, y: q.y + d.y }, float: false }; }
     return { p: boxCenter(localBox(o)), float: true, o };
   };
   const A = anchor(o1, l.c1, l.x1, l.y1), B = anchor(o2, l.c2, l.x2, l.y2);
@@ -139,6 +143,25 @@ export function connectorPatch(doc, l) {
   const p = {};
   for (const k in e) if (Math.abs(e[k] - l[k]) > 0.005) p[k] = e[k];
   return Object.keys(p).length ? p : null;
+}
+
+// ---- ímã: ligar a ponta que está em `p` ao objeto o, sem mover a ponta
+export function holdFor(o, p) {
+  const b = localBox(o), ol = outlineOf(o), n = nearestOnOutline(ol, p);
+  const q = n.q || boxCenter(b), l = rotatePoint(q, ol.c, -ol.rot);
+  const u = b.w > 0 ? r4((l.x - b.x) / b.w) : 0.5, v = b.h > 0 ? r4((l.y - b.y) / b.h) : 0.5;
+  const a = fixedPoint(o, u, v), d = rotatePoint({ x: p.x - a.x, y: p.y - a.y }, { x: 0, y: 0 }, -(o.rot || 0));
+  return [o.id, u, v, r2(d.x), r2(d.y)];
+}
+
+// o objeto que recebe o ímã solto em `p`: o de cima que tem `p` dentro ou a menos de tol da borda
+export function objectAtPoint(objs, p, tol) {
+  for (const o of objs) {
+    if (!canHold(o)) continue;
+    const ol = outlineOf(o), n = nearestOnOutline(ol, p);
+    if ((n.q && n.d <= tol) || inside(o, ol, p)) return o;
+  }
+  return null;
 }
 
 // ---- prender: onde a ponta arrastada para `p` se prenderia

@@ -485,7 +485,9 @@ ponta de borracha da caneta apaga. Onde faz diferença, o que o \keys{Shift} faz
 \chapter{Ferramentas de desenho}\label{ch:tools}
 
 As ferramentas ficam na paleta \ui{Objects}, à esquerda. Uma ferramenta continua ativa até você escolher outra; \keys{Esc} cancela o que você está
-desenhando e \btn{Select}{Select} (\keys{V}) volta à seleção.
+desenhando e \btn{Select}{Select} (\keys{V}) volta à seleção. Cada objeto que você desenha já sai
+\emph{selecionado}, com os dados no painel \ui{Info}, pronto para ajustar, e a ferramenta continua ativa para o
+próximo (a caneta é a exceção: escrever à mão não seleciona cada traço).
 
 \begin{tip}[Arraste um botão de forma]\index{arrastar um botão para o desenho}
 Todo botão de forma também pode ser \emph{arrastado para fora da paleta} e solto no desenho: a forma
@@ -566,40 +568,36 @@ Com a ferramenta de seta ativa, ou com uma linha ou seta selecionada, o painel \
 \end{figure}
 
 Com uma linha ou seta selecionada, arraste a \textbf{alça redonda do meio} para curvá-la à mão\index{seta!curva}; perto da linha
-reta, ela volta a ficar reta. Os dois pontos azuis são as extremidades, que se arrastam livremente e podem se prender a outros objetos (seção~\ref{sec:connectors}). Uma linha ou seta selecionada também
+reta, ela volta a ficar reta. Os dois pontos azuis são as extremidades, que se arrastam livremente; os ímãs além delas ligam as pontas a outros objetos (seção~\ref{sec:connectors}). Uma linha ou seta selecionada também
 ganha a moldura de sempre, deitada ao longo dela: a alça redonda na haste gira (\keys{Shift} = passos de 15°), as alças
 laterais ao longo dela esticam o comprimento, as alças laterais atravessadas alargam um corpo grosso ou aprofundam uma curva, e um canto
 faz as duas coisas.
 
-\subsection{Setas presas às formas (conectores)}\label{sec:connectors}\index{conector|textbf}\index{seta!presa a formas}\index{prender uma seta}
-Uma linha ou seta que começa ou termina em outro objeto fica \emph{presa} a ele: quando esse objeto anda, gira
-ou muda de tamanho (por você, pelo Desfazer ou por alguém desenhando junto), a ponta vai junto e a linha
-estica para acompanhar. Qualquer objeto pode segurar uma ponta (retângulo, elipse, polígono, estrela, curva,
-traço da caneta, texto, fórmula, imagem), menos outra linha. Enquanto você desenha a seta, ou arrasta uma das
-pontas azuis, o objeto debaixo do ponteiro acende em verde, com bolinhas nos cantos, nos meios dos lados e nos
-pontos (Figura~\ref{fig:connectors}):
-\begin{description}
-  \item[Na borda] (ou numa das bolinhas, que puxam a ponta para elas): a ponta segura \emph{aquele ponto} do
-        objeto, marcado com um ponto verde. O ponto gira e estica junto com o objeto.
-  \item[Dentro do objeto] o objeto inteiro acende: a ponta fica \emph{flutuante}. Ela fica na borda, do lado
-        virado para a outra ponta, e escorrega pela borda conforme as coisas se movem. Uma seta curva sai da borda
-        na direção da curva.
-\end{description}
-Uma linha ou seta selecionada mostra um anel verde em volta de cada ponta presa. Para \textbf{soltar} uma ponta,
-arraste-a para longe do objeto e solte num lugar vazio (ou solte em outro objeto para prendê-la nele). Mover,
-girar ou esticar a seta \emph{sozinha}, sem os objetos que ela segura, solta as pontas que saem do lugar; movê-la
-junto com um objeto que ela segura (os dois selecionados, ou no mesmo grupo) mantém a ligação.
-Segure \keys{Alt} ao desenhar ou ao arrastar uma ponta para colocá-la sem prender.
-
-As cópias continuam presas só ao que foi copiado junto: duplique duas formas e a seta entre elas, e a seta nova
-liga as formas novas; copie só a seta e ela sai solta. Apagar um objeto deixa a seta onde estava. As
-\textbf{exportações} veem uma linha comum no lugar em que ela está, então SVG, PDF, EPS, TikZ, PSfrag e PNG não
-precisam de nada especial; os estilos copiados com os botões de estilo não levam as ligações.
+\subsection{Ligar setas às formas (ímãs)}\label{sec:connectors}\index{conector|textbf}\index{seta!ligada a formas}\index{ima@ímã}
+Nada se liga sozinho: você pode desenhar uma seta por cima de uma forma, ou terminá-la perto de uma, e ela
+continua uma seta comum. Para ligar uma ponta, selecione a linha ou seta: aparece um pequeno \textbf{ímã} um
+pouco além de cada ponta. Arraste o ímã até qualquer objeto (retângulo, elipse, polígono, estrela, curva, traço
+da caneta, texto, fórmula, imagem; menos outra linha), que acende em verde, e solte
+(Figura~\ref{fig:connectors}). A seta \emph{não} se move: aquela ponta agora está ligada, e o ímã dela fica
+verde. Daí em diante, quando o objeto anda, gira ou muda de tamanho (por você, pelo Desfazer ou por alguém
+desenhando junto), a ponta vai atrás e mantém a mesma distância dele; um espaço entre a ponta da seta e a borda
+continua lá.
+\begin{itemize}
+  \item \textbf{Desligar:} passe o ponteiro sobre um ímã verde: aparece um risco vermelho na diagonal; um clique
+        corta a ligação. Soltar o ímã num lugar vazio também desliga; soltá-lo em outro objeto liga a esse.
+  \item \textbf{Ajustar:} arrastar uma ponta ligada, ou mover a seta sozinha, mantém a ligação e só guarda a
+        distância nova. Mover a seta junto com o objeto ligado a ela não muda nada.
+  \item \textbf{Cópias} continuam ligadas só ao que foi copiado junto: duplique duas formas e a seta entre elas, e
+        a seta nova fica ligada às formas novas; copie só a seta e ela sai solta. Apagar um objeto deixa a seta
+        onde estava.
+  \item \textbf{Exportações} veem uma linha comum no lugar em que ela está, então SVG, PDF, EPS, TikZ, PSfrag e
+        PNG não precisam de nada especial; os botões de estilo não copiam ligações.
+\end{itemize}
 
 \begin{figure}[!htbp]\centering
-\begin{subfigure}[b]{0.48\linewidth}\centering\framed{width=\linewidth}{connect-drag}\caption{Desenhando uma seta: o começo segura um ponto do retângulo (ponto verde); o fim, dentro da elipse, fica flutuante.}\end{subfigure}\hfill
-\begin{subfigure}[b]{0.48\linewidth}\centering\framed{width=\linewidth}{connect-follow}\caption{Depois de mover a elipse, as setas acompanharam. Anéis verdes: pontas presas.}\end{subfigure}
-\caption{Setas presas às formas.}\label{fig:connectors}
+\begin{subfigure}[b]{0.48\linewidth}\centering\framed{width=\linewidth}{connect-drag}\caption{Arrastando o ímã da ponta até a elipse, que acende. A seta não se move.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.48\linewidth}\centering\framed{width=\linewidth}{connect-follow}\caption{As duas pontas ligadas (ímãs verdes); a elipse foi movida e a ponta acompanhou. O ponteiro sobre um ímã mostra o corte vermelho.}\end{subfigure}
+\caption{Ligando uma seta às formas com os ímãs.}\label{fig:connectors}
 \end{figure}
 
 \section{Retângulos e elipses}\label{sec:rect}\index{retângulo}\index{elipse}\index{círculo}\index{quadrado}

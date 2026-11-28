@@ -80,15 +80,15 @@
 \indexentry{seta!grossa|hyperpage}{14}
 \indexentry{seta!curva|hyperpage}{14}
 \indexentry{conector|hyperindexformat{\textbf}}{15}
-\indexentry{seta!presa a formas|hyperpage}{15}
-\indexentry{prender uma seta|hyperpage}{15}
-\indexentry{retângulo|hyperpage}{16}
-\indexentry{elipse|hyperpage}{16}
-\indexentry{círculo|hyperpage}{16}
-\indexentry{quadrado|hyperpage}{16}
-\indexentry{Rectangle (botao)@\textsf  {Rectangle} (botão)|hyperpage}{16}
-\indexentry{Ellipse (botao)@\textsf  {Ellipse} (botão)|hyperpage}{16}
-\indexentry{cantos arredondados|hyperpage}{16}
+\indexentry{seta!ligada a formas|hyperpage}{15}
+\indexentry{ima@ímã|hyperpage}{15}
+\indexentry{retângulo|hyperpage}{15}
+\indexentry{elipse|hyperpage}{15}
+\indexentry{círculo|hyperpage}{15}
+\indexentry{quadrado|hyperpage}{15}
+\indexentry{Rectangle (botao)@\textsf  {Rectangle} (botão)|hyperpage}{15}
+\indexentry{Ellipse (botao)@\textsf  {Ellipse} (botão)|hyperpage}{15}
+\indexentry{cantos arredondados|hyperpage}{15}
 \indexentry{polígono!regular|hyperpage}{16}
 \indexentry{estrela|hyperpage}{16}
 \indexentry{Polygon (botao)@\textsf  {Polygon} (botão)|hyperpage}{16}
@@ -96,21 +96,21 @@
 \indexentry{polilinha|hyperpage}{16}
 \indexentry{polígono!livre|hyperpage}{16}
 \indexentry{Polyline (botao)@\textsf  {Polyline} (botão)|hyperpage}{16}
-\indexentry{curva de Bézier|hyperpage}{17}
-\indexentry{Bézier|hyperindexformat{\see{curva de Bézier}}}{17}
-\indexentry{Curve (botao)@\textsf  {Curve} (botão)|hyperpage}{17}
+\indexentry{curva de Bézier|hyperpage}{16}
+\indexentry{Bézier|hyperindexformat{\see{curva de Bézier}}}{16}
+\indexentry{Curve (botao)@\textsf  {Curve} (botão)|hyperpage}{16}
 \indexentry{editar pontos|hyperindexformat{\textbf}}{17}
 \indexentry{pontos!edição|hyperpage}{17}
 \indexentry{Select (botao)@\textsf  {Select} (botão)|hyperpage}{17}
 \indexentry{Text (botao)@\textsf  {Text} (botão)|hyperpage}{17}
 \indexentry{Formula (botao)@\textsf  {Formula} (botão)|hyperpage}{17}
-\indexentry{imagem|hyperindexformat{\textbf}}{18}
-\indexentry{PNG!como imagem|hyperpage}{18}
-\indexentry{JPG!como imagem|hyperpage}{18}
-\indexentry{PDF!como imagem|hyperpage}{18}
-\indexentry{colar uma imagem|hyperpage}{18}
-\indexentry{imagem|hyperpage}{18}
-\indexentry{SVG!como imagem|hyperpage}{18}
+\indexentry{imagem|hyperindexformat{\textbf}}{17}
+\indexentry{PNG!como imagem|hyperpage}{17}
+\indexentry{JPG!como imagem|hyperpage}{17}
+\indexentry{PDF!como imagem|hyperpage}{17}
+\indexentry{colar uma imagem|hyperpage}{17}
+\indexentry{imagem|hyperpage}{17}
+\indexentry{SVG!como imagem|hyperpage}{17}
 \indexentry{Image (botao)@\textsf  {Image} (botão)|hyperpage}{18}
 \indexentry{imagem!moldura|hyperpage}{18}
 \indexentry{moldura de uma imagem|hyperpage}{18}

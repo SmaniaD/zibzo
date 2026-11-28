@@ -486,7 +486,9 @@ panel has buttons for finishing curves and for every point operation.
 \chapter{Drawing tools}\label{ch:tools}
 
 The tools are on the \ui{Objects} palette, on the left. A tool stays active until you choose another one; \keys{Esc} cancels what you are
-drawing and \btn{Select}{Select} (\keys{V}) goes back to selecting.
+drawing and \btn{Select}{Select} (\keys{V}) goes back to selecting. Each object you draw comes out
+\emph{selected}, with its data in the \ui{Info} panel, ready to adjust, while the tool stays active for the
+next one (pen strokes are the exception: writing by hand does not select each stroke).
 
 \begin{tip}[Drag a shape button]\index{drag a button onto the drawing}
 Every shape button can also be \emph{dragged out of the palette} and dropped on the drawing: the shape
@@ -565,40 +567,35 @@ While the arrow tool is active, or a line or arrow is selected, the \ui{Info} pa
 \end{figure}
 
 With one line or arrow selected, drag the \textbf{round handle in the middle} to bend it by hand\index{arrow!curved}; near the straight
-line it snaps back to straight. The two blue dots are the ends, which drag freely and can attach to other objects (section~\ref{sec:connectors}). A selected line or arrow also
+line it snaps back to straight. The two blue dots are the ends, which drag freely; the magnets beyond them link the ends to other objects (section~\ref{sec:connectors}). A selected line or arrow also
 gets the usual frame, lying along it: the round handle on the stalk rotates it (\keys{Shift} = 15° steps), the side
 handles along it stretch its length, the side handles across it widen a thick body or deepen a curve, and a corner
 does both.
 
-\subsection{Arrows attached to shapes (connectors)}\label{sec:connectors}\index{connector|textbf}\index{arrow!attached to shapes}\index{attach an arrow}
-A line or arrow that starts or ends on another object stays \emph{attached} to it: when that object moves, turns
-or changes size (by you, by Undo, or by someone else drawing with you), the end goes along and the line
-stretches to follow. Any object can hold an end (rectangle, ellipse, polygon, star, curve, pen stroke, text,
-formula, image), except another line. While you draw the arrow, or drag one of its blue ends, the object under
-the pointer lights up in green, with small circles on its corners, side midpoints and points
-(Figure~\ref{fig:connectors}):
-\begin{description}
-  \item[On the border] (or on one of the small circles, which pull the end to them): the end holds
-        \emph{that point} of the object, marked with a green dot. The point turns and stretches with the object.
-  \item[Inside the object] the whole object lights up: the end \emph{floats}. It stays on the border, on the side
-        that faces the other end, and slides around the border as things move. A curved arrow leaves the border
-        in the direction of its curve.
-\end{description}
-A selected line or arrow shows a green ring around each end that is attached. To \textbf{detach} an end, drag it
-away from the object and let go on empty space (or drop it on another object to attach it there). Moving,
-rotating or stretching the arrow \emph{alone}, without the objects it holds, detaches the ends that leave their
-place; moving it together with an object it holds (both selected, or in the same group) keeps it attached.
-Hold \keys{Alt} while drawing or dragging an end to place it without attaching.
-
-Copies keep attachments only to what was copied with them: duplicate two shapes and the arrow between them, and
-the new arrow joins the new shapes; copy the arrow alone and it comes out free. Deleting an object leaves the
-arrow where it was. The \textbf{exports} see an ordinary line at its current place, so SVG, PDF, EPS, TikZ, PSfrag
-and PNG need nothing special; styles copied with style buttons do not carry attachments.
+\subsection{Linking arrows to shapes (magnets)}\label{sec:connectors}\index{connector|textbf}\index{arrow!linked to shapes}\index{magnet}
+Nothing links by itself: you can draw an arrow on top of a shape, or end it near one, and it stays an ordinary
+arrow. To link an end, select the line or arrow: a small \textbf{magnet} appears a little beyond each end. Drag a
+magnet onto any object (rectangle, ellipse, polygon, star, curve, pen stroke, text, formula, image; not another
+line), which lights up in green, and let go (Figure~\ref{fig:connectors}). The arrow does \emph{not} move: that
+end is now linked, and its magnet turns green. From then on, when the object moves, turns or changes size (by
+you, by Undo, or by someone drawing with you), the end follows it and keeps the same distance from it, so a gap
+between the arrow tip and the border stays a gap.
+\begin{itemize}
+  \item \textbf{Unlink:} move the pointer over a green magnet: a red diagonal stroke appears; a click cuts the
+        link. Dropping the magnet on empty space also unlinks; dropping it on another object links to that one.
+  \item \textbf{Adjust:} dragging a linked end, or moving the arrow alone, keeps the link and just remembers the
+        new distance. Moving the arrow together with the object it is linked to changes nothing.
+  \item \textbf{Copies} keep links only to what was copied with them: duplicate two shapes and the arrow between
+        them, and the new arrow is linked to the new shapes; copy the arrow alone and it comes out unlinked.
+        Deleting an object leaves the arrow where it was.
+  \item \textbf{Exports} see an ordinary line at its current place, so SVG, PDF, EPS, TikZ, PSfrag and PNG need
+        nothing special; style buttons do not copy links.
+\end{itemize}
 
 \begin{figure}[!htbp]\centering
-\begin{subfigure}[b]{0.48\linewidth}\centering\framed{width=\linewidth}{connect-drag}\caption{Drawing an arrow: the start holds a point of the rectangle (green dot); the end, inside the ellipse, floats.}\end{subfigure}\hfill
-\begin{subfigure}[b]{0.48\linewidth}\centering\framed{width=\linewidth}{connect-follow}\caption{After moving the ellipse, the arrows followed. Green rings: attached ends.}\end{subfigure}
-\caption{Arrows attached to shapes.}\label{fig:connectors}
+\begin{subfigure}[b]{0.48\linewidth}\centering\framed{width=\linewidth}{connect-drag}\caption{Dragging the magnet of the tip onto the ellipse, which lights up. The arrow does not move.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.48\linewidth}\centering\framed{width=\linewidth}{connect-follow}\caption{Both ends linked (green magnets); the ellipse was moved and the tip followed. The pointer over a magnet shows the red cut.}\end{subfigure}
+\caption{Linking an arrow to shapes with the magnets.}\label{fig:connectors}
 \end{figure}
 
 \section{Rectangles and ellipses}\label{sec:rect}\index{rectangle}\index{ellipse}\index{circle}\index{square}

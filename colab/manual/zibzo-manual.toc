@@ -26,7 +26,7 @@
 \contentsline {paragraph}{\nonumberline Smoothing.}{12}{paragraph*.16}%
 \contentsline {paragraph}{\nonumberline Perfect shapes.}{12}{paragraph*.18}%
 \contentsline {section}{\numberline {4.3}Lines and arrows}{13}{section.4.3}%
-\contentsline {subsection}{\numberline {4.3.1}Arrows attached to shapes (connectors)}{14}{subsection.4.3.1}%
+\contentsline {subsection}{\numberline {4.3.1}Linking arrows to shapes (magnets)}{14}{subsection.4.3.1}%
 \contentsline {section}{\numberline {4.4}Rectangles and ellipses}{14}{section.4.4}%
 \contentsline {section}{\numberline {4.5}Regular polygons and stars}{15}{section.4.5}%
 \contentsline {section}{\numberline {4.6}Polylines and polygons}{15}{section.4.6}%

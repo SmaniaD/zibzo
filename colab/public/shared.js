@@ -210,7 +210,8 @@ const COMMON = {
 };
 const BOX = { x: num(), y: num(), w: num(0), h: num(0), rot: num(-360, 360) };
 // ponta de conector: '' (solta), [id] (flutuante) ou [id, u, v] (ponto fixo, em frações da caixa)
-const isHold = (v) => v === '' || (Array.isArray(v) && (v.length === 1 || v.length === 3) && isId(v[0]) && v.slice(1).every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 50));
+// ou [id, u, v, dx, dy]: o ponto (u, v) da borda mais a distância (dx, dy) até a ponta, no referencial do objeto
+const isHold = (v) => v === '' || (Array.isArray(v) && [1, 3, 5].includes(v.length) && isId(v[0]) && v.slice(1).every((n, i) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= (i < 2 ? 50 : 1e6)));
 const PROPS = {
   // rr: raio dos cantos arredondados (0 = cantos vivos). Fica limitado a meia largura/altura.
   rect: { ...COMMON, ...BOX, rr: num(0, 1e5) },

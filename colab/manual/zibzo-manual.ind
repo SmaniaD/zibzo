@@ -5,13 +5,12 @@
   \item align\dotfill \hyperindexformat{\textbf}{20}
     \subitem to other objects\dotfill \hyperpage{7}
   \item arrow\dotfill \hyperindexformat{\textbf}{13}
-    \subitem attached to shapes\dotfill \hyperpage{14}
     \subitem curved\dotfill \hyperpage{13}
+    \subitem linked to shapes\dotfill \hyperpage{14}
     \subitem thick\dotfill \hyperpage{13}
   \item \textsf  {Arrow} button\dotfill \hyperpage{4}, \hyperpage{13}, 
 		\hyperpage{43}
   \item arrowhead\dotfill \hyperpage{13}
-  \item attach an arrow\dotfill \hyperpage{14}
   \item auto-save\dotfill \hyperpage{36}
   \item Avant Garde\dotfill \hyperpage{27}
 
@@ -193,6 +192,7 @@
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large M}\par\nopagebreak
 
+  \item magnet\dotfill \hyperpage{14}
   \item marker\dotfill \hyperpage{11}
   \item MathJax\dotfill \hyperpage{28}
   \item mode

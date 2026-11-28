@@ -15,7 +15,7 @@ import { fontFiles, formulaPieces, imageFile, textGlyphs, toEPS, toPDF, toPSfrag
 import { dataURLBlob, isImageFile, readImage } from './images.js';
 import { strokeToNodes } from './fit.js';
 import { canCombine, combineSeq, compoundShape, loadPaper, membersOf } from './boolean.js';
-import { canHold, connectorEnds, connectorPatch, findHold, isConnector, outlineOf, sitesOf } from './connect.js';
+import { canHold, connectorPatch, holdFor, isConnector, objectAtPoint, outlineOf } from './connect.js';
 import { canonical, cleanDir, github, parseRepo, repoFile } from './github.js';
 import { DROPBOX_APP_KEY, dropbox, dropboxCanRedirect, dropboxLogin, dropboxLoginUrl } from './dropbox.js';
 import { renderTex } from './tex.js';
@@ -691,7 +691,7 @@ const lockedSel = () => S.sel.size > 0 && selected().every((o) => o.lock);
 
 function exec(ops, { undoable = true, members = true } = {}) {
   if (touchesLocked(ops)) { toast('Locked: tap the padlock to unlock it first'); return false; }
-  ops = detachMoved(ops);
+  ops = relinkMoved(ops);
   if (members) ops = withMembers(ops);
   let inv = [];
   const done = [], d = derived(ops);
@@ -708,7 +708,7 @@ function exec(ops, { undoable = true, members = true } = {}) {
 // mudança contínua (arrastar): aplica e manda, sem entrar no histórico
 function transient(ops) {
   if (touchesLocked(ops)) return;
-  ops = detachMoved(ops);
+  ops = relinkMoved(ops);
   const d = derived(ops), done = ops.filter(d.apply);
   net.send([...done, ...d.finish()], false);
 }
@@ -1547,7 +1547,7 @@ function renderOverlay() {
       handle(ov.sel, toScreen(lineCurve(o).apex), 'pm', 0, true); // alça do meio: puxar curva a seta
       handle(ov.sel, toScreen({ x: o.x1, y: o.y1 }), 'p1', 0, 'dot');
       handle(ov.sel, toScreen({ x: o.x2, y: o.y2 }), 'p2', 0, 'dot');
-      linkMarks(o);
+      magnets(o);
       gradHandles(o, [...cs, { x: o.x1, y: o.y1 }, { x: o.x2, y: o.y2 }, lineCurve(o).apex].map(toScreen));
     } else {
       frame(corners(o), o.rot || 0, { handles: true, rotate: true, movable: true, lock: !!o.slock });
@@ -2692,9 +2692,6 @@ function shapeAction(tool, e, start) {
   if (targets) { const a = alignPoint(raw0, targets); start = { x: a.sx ? a.x : start.x, y: a.sy ? a.y : start.y }; }
   const type = tool === 'arrow' ? 'line' : tool === 'polygon' || tool === 'star' ? 'bezier' : tool;
   const o = { id: uid(), type, ...newProps(), ...lineStyle(tool, type) };
-  // linha/seta que começa numa forma: o começo fica preso nela (Alt: não prende)
-  const h0 = type === 'line' && !e.altKey ? findLink(raw0, null) : null;
-  if (h0) { start = h0.p; o.c1 = h0.c; }
   if (type === 'line') Object.assign(o, { x1: r2(start.x), y1: r2(start.y), x2: r2(start.x), y2: r2(start.y) });
   else Object.assign(o, { x: r2(start.x), y: r2(start.y), w: 0, h: 0 });
   // polígono: a caixa segue as proporções do polígono regular (com Shift, estica livre)
@@ -2708,14 +2705,8 @@ function shapeAction(tool, e, start) {
     if (targets && !(type === 'line' && ev.shiftKey)) { const a = alignPoint(raw, targets); p = { x: a.sx ? a.x : p.x, y: a.sy ? a.y : p.y }; }
     if (type === 'line') {
       if (ev.shiftKey) p = snapAngle(start, p); // o ângulo certo vale mais que a grade
-      // o fim solto em cima de outra forma fica preso nela
-      const h = ev.altKey ? null : findLink(raw, null, o.c1);
-      if (h) { p = h.p; o.c2 = h.c; } else delete o.c2;
       o.x2 = r2(p.x);
       o.y2 = r2(p.y);
-      const ends = connectorEnds(S.doc, o);
-      if (ends) Object.assign(o, ends);
-      drawLinkHint(h, h0);
     } else {
       let w = p.x - start.x, h = p.y - start.y;
       if (pb && !ev.shiftKey) { const m = Math.max(Math.abs(w) / pb.w, Math.abs(h) / pb.h); w = Math.sign(w || 1) * pb.w * m; h = Math.sign(h || 1) * pb.h * m; }
@@ -2733,11 +2724,11 @@ function shapeAction(tool, e, start) {
       update(ev);
       g.remove();
       clearGuides();
-      drawLinkHint(null);
-      if (big) addNew([o]);
+      // a figura nova fica selecionada (o Info mostra os dados dela); a ferramenta continua ativa
+      if (big && addNew([o])) select([o.id]);
       net.draft(null);
     },
-    cancel() { g.remove(); clearGuides(); drawLinkHint(null); net.draft(null); },
+    cancel() { g.remove(); clearGuides(); net.draft(null); },
   };
 }
 
@@ -3391,30 +3382,27 @@ function endpointAction(which) {
       if (!cur) return;
       let p = toWorld(ev.clientX, ev.clientY);
       const other = which === 'p1' ? { x: cur.x2, y: cur.y2 } : { x: cur.x1, y: cur.y1 };
-      // em cima de uma forma, a ponta prende nela; longe de tudo, fica solta (Alt: nunca prende)
-      const h = ev.altKey ? null : findLink(p, o.id, cur[which === 'p1' ? 'c2' : 'c1']);
-      if (h) p = h.p;
-      else p = ev.shiftKey ? snapAngle(other, p) : snapPt(p);
-      drawLinkHint(h);
-      transient([{ k: 'set', id: o.id, p: which === 'p1' ? { x1: r2(p.x), y1: r2(p.y), [c]: h ? h.c : '' } : { x2: r2(p.x), y2: r2(p.y), [c]: h ? h.c : '' } }]);
+      p = ev.shiftKey ? snapAngle(other, p) : snapPt(p);
+      // ponta ligada: continua ligada ao mesmo objeto, com a distância nova (relinkMoved)
+      transient([{ k: 'set', id: o.id, p: which === 'p1' ? { x1: r2(p.x), y1: r2(p.y) } : { x2: r2(p.x), y2: r2(p.y) } }]);
     },
-    up() { drawLinkHint(null); tx.commit(); },
-    cancel() { drawLinkHint(null); tx.revert(); },
+    up() { tx.commit(); },
+    cancel() { tx.revert(); },
   };
 }
 
 // ---------------------------------------------------------------- conectores
-// As pontas de uma linha/seta podem ficar presas a outro objeto (`c1`, `c2`; ver connect.js).
-// Soltar a ponta perto da borda prende num ponto dela (que gira e estica junto); soltar dentro
-// da forma prende "flutuante" (a ponta escorrega pela borda, sempre do lado da outra ponta).
-// Quem muda um objeto recalcula as linhas presas a ele (em derived, como as formas
-// combinadas): isso não entra no desfazer, que só repete a mudança e deriva o resto de novo.
-// Mover a linha sozinha (sem nada do que ela prende) solta as pontas que saem do lugar.
+// As pontas de uma linha/seta podem ficar ligadas a outro objeto (`c1`, `c2`; ver connect.js).
+// Nada liga sozinho: a linha selecionada mostra um ímã além de cada ponta, e arrastar o ímã
+// até um objeto liga aquela ponta a ele sem mover a linha. Daí em diante a ponta acompanha o
+// objeto (mover, girar, esticar) mantendo a distância até a borda. Soltar o ímã no vazio, ou
+// tocar nele, desliga. Quem muda um objeto recalcula as linhas ligadas a ele (em derived, como
+// as formas combinadas): isso não entra no desfazer, que só repete a mudança e deriva o resto.
 
 const LINK_COLOR = '#2f9e44';
 const linkG = el('g', { class: 'nohit' }, G.overlay);
 
-// os objetos onde uma ponta pode prender, os de cima primeiro
+// os objetos que podem receber uma ponta, os de cima primeiro
 function linkCandidates(skip) {
   const out = [];
   for (const [lid, list] of sortedObjects(S.doc, !!focus?.shape)) {
@@ -3425,44 +3413,91 @@ function linkCandidates(skip) {
   return out.reverse();
 }
 
-// onde a ponta em `p` prenderia (null = em nenhum lugar). `otherHold` = a outra ponta: as duas
-// flutuantes no mesmo objeto não dá, então aí vale o ponto da borda mais perto
-function findLink(p, skip, otherHold) {
-  const h = findHold(linkCandidates(skip), p, 10 / S.view.k);
-  if (h?.float && Array.isArray(otherHold) && otherHold.length === 1 && otherHold[0] === h.o.id) return null;
-  return h;
-}
-
-// a marca enquanto se arrasta a ponta: o contorno de quem a recebe e o ponto onde ela fica
-function drawLinkHint(...hs) {
+// contorno de um objeto em verde (o alvo do ímã)
+function drawLinkHint(o) {
   linkG.textContent = '';
-  for (const h of hs) {
-    if (!h) continue;
-    let d = '';
-    for (const [ax, ay, bx, by] of outlineOf(h.o).segs) {
-      const a = toScreen({ x: ax, y: ay }), b = toScreen({ x: bx, y: by });
-      d += `M${r2(a.x)} ${r2(a.y)}L${r2(b.x)} ${r2(b.y)}`;
-    }
-    el('path', { d, fill: 'none', stroke: 'rgba(255,255,255,0.85)', 'stroke-width': 5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, linkG);
-    el('path', { d, fill: h.float ? 'rgba(47,158,68,0.08)' : 'none', stroke: LINK_COLOR, 'stroke-width': h.float ? 3 : 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, linkG);
-    for (const s of sitesOf(h.o)) {
-      const q = toScreen(s);
-      el('circle', { cx: r2(q.x), cy: r2(q.y), r: 3.5, fill: 'white', stroke: LINK_COLOR, 'stroke-width': 1.5 }, linkG);
-    }
-    if (!h.float) { const q = toScreen(h.p); el('circle', { cx: r2(q.x), cy: r2(q.y), r: 7, fill: LINK_COLOR, stroke: 'white', 'stroke-width': 2 }, linkG); }
+  if (!o) return;
+  let d = '';
+  for (const [ax, ay, bx, by] of outlineOf(o).segs) {
+    const a = toScreen({ x: ax, y: ay }), b = toScreen({ x: bx, y: by });
+    d += `M${r2(a.x)} ${r2(a.y)}L${r2(b.x)} ${r2(b.y)}`;
+  }
+  el('path', { d, fill: 'none', stroke: 'rgba(255,255,255,0.85)', 'stroke-width': 5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, linkG);
+  el('path', { d, fill: 'rgba(47,158,68,0.08)', stroke: LINK_COLOR, 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, linkG);
+}
+
+// onde fica o ímã de uma ponta (na tela): um pouco além dela, na direção em que a linha sai
+function magnetSpot(o, which) {
+  const a = toScreen(which === 'm1' ? { x: o.x1, y: o.y1 } : { x: o.x2, y: o.y2 });
+  const cv = lineCurve(o), e = Math.min(cv.len / 4, 8 / S.view.k);
+  const b = toScreen(cv.len > 1e-6 ? cv.at(which === 'm1' ? e : cv.len - e) : { x: o.x1 - 1, y: o.y1 });
+  const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+  return { x: a.x + ((a.x - b.x) / d) * 50, y: a.y + ((a.y - b.y) / d) * 50, end: a }; // além da moldura da linha
+}
+
+function magnetIcon(parent, p, on) {
+  el('circle', { r: 16, fill: 'transparent' }, parent); // área de toque
+  el('circle', { r: 11, fill: on ? LINK_COLOR : 'white', stroke: on ? 'white' : '#1b1b1b', 'stroke-width': 1.5 }, parent);
+  // ferradura: o arco embaixo, as duas pernas para cima, com as pontas claras
+  el('path', { d: 'M-4.5 -5.5V0.5A4.5 4.5 0 0 0 4.5 0.5V-5.5', fill: 'none', stroke: on ? 'white' : '#e03131', 'stroke-width': 3 }, parent);
+  el('path', { d: 'M-4.5 -6V-3.5M4.5 -6V-3.5', fill: 'none', stroke: on ? '#d3f9d8' : '#adb5bd', 'stroke-width': 3 }, parent);
+  // ligado: com o mouse em cima, um risco na diagonal diz que um clique corta a ligação
+  if (on) el('path', { class: 'magcut', d: 'M-9 9L9 -9', stroke: '#e03131', 'stroke-width': 3, 'stroke-linecap': 'round' }, parent);
+}
+document.head.appendChild(Object.assign(document.createElement('style'), { textContent: '.magcut{display:none}[data-h="m1"]:hover .magcut,[data-h="m2"]:hover .magcut{display:inline}' }));
+
+// os dois ímãs da linha selecionada (verde = aquela ponta está ligada)
+function magnets(o) {
+  for (const [m, c] of [['m1', 'c1'], ['m2', 'c2']]) {
+    const on = Array.isArray(o[c]) && canHold(S.doc.objects[o[c][0]]);
+    const s = magnetSpot(o, m);
+    if (on) el('line', { x1: r2(s.end.x), y1: r2(s.end.y), x2: r2(s.x), y2: r2(s.y), stroke: LINK_COLOR, 'stroke-width': 1.5, 'stroke-dasharray': '3 3', class: 'nohit' }, ov.sel);
+    const g = el('g', { transform: `translate(${r2(s.x)} ${r2(s.y)})`, 'data-h': m }, ov.sel);
+    el('title', null, g).textContent = on ? 'Linked: click to cut the link, or drag to another object' : 'Drag onto an object to link this end to it';
+    magnetIcon(g, s, on);
   }
 }
 
-// na linha selecionada, um anel verde em volta de cada ponta presa
-function linkMarks(o) {
-  for (const [c, x, y] of [['c1', o.x1, o.y1], ['c2', o.x2, o.y2]]) {
-    if (!Array.isArray(o[c]) || !canHold(S.doc.objects[o[c][0]])) continue;
-    const q = toScreen({ x, y });
-    el('circle', { cx: r2(q.x), cy: r2(q.y), r: 10, fill: 'none', stroke: LINK_COLOR, 'stroke-width': 2.5, class: 'nohit' }, ov.sel);
-  }
+// Arrastar o ímã: o fantasma vai com o dedo; solto em cima de um objeto, liga a ponta a ele
+// (a linha não se move); solto no vazio, ou só tocado, desliga.
+function magnetAction(which, e) {
+  const o = selected()[0];
+  if (!o || o.type !== 'line') return null;
+  const c = which === 'm1' ? 'c1' : 'c2';
+  const end = which === 'm1' ? { x: o.x1, y: o.y1 } : { x: o.x2, y: o.y2 };
+  const g = el('g', { class: 'nohit' }, linkG.parentNode);
+  let moved = false, target = null;
+  const show = (ev) => {
+    g.textContent = '';
+    const a = toScreen(end);
+    el('line', { x1: r2(a.x), y1: r2(a.y), x2: ev.clientX, y2: ev.clientY, stroke: LINK_COLOR, 'stroke-width': 2, 'stroke-dasharray': '5 4' }, g);
+    magnetIcon(el('g', { transform: `translate(${ev.clientX} ${ev.clientY})` }, g), null, !!target);
+  };
+  const done = () => { g.remove(); drawLinkHint(null); };
+  return {
+    move(ev) {
+      if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 6) return;
+      moved = true;
+      target = objectAtPoint(linkCandidates(o.id), toWorld(ev.clientX, ev.clientY), 8 / S.view.k);
+      drawLinkHint(target);
+      show(ev);
+    },
+    up() {
+      done();
+      const cur = S.doc.objects[o.id];
+      if (!cur) return;
+      if (target && S.doc.objects[target.id]) {
+        if (exec([{ k: 'set', id: o.id, p: { [c]: holdFor(S.doc.objects[target.id], end) } }])) toast('Linked: this end now follows the object');
+      } else if (Array.isArray(cur[c])) {
+        if (exec([{ k: 'set', id: o.id, p: { [c]: '' } }])) toast('Unlinked');
+      } else if (!moved) toast('Drag the magnet onto an object to link this end to it');
+      queueOverlay();
+    },
+    cancel() { done(); },
+  };
 }
 
-// as linhas que precisam acompanhar: as que mudaram e as presas a algo que mudou
+// as linhas que precisam acompanhar: as que mudaram e as ligadas a algo que mudou
 function linkOps(touched) {
   if (!touched.size) return [];
   const out = [];
@@ -3476,20 +3511,24 @@ function linkOps(touched) {
   return out;
 }
 
-// Mover/girar/esticar a linha sem nada do que ela prende solta as pontas que saem do lugar.
-// Se algo que ela prende vai junto (arrastar a forma e a seta juntas), ela continua presa.
-function detachMoved(ops) {
+// Mover/girar/esticar a linha (ou arrastar uma ponta) sem o objeto ligado a ela: a ponta
+// continua ligada, com a distância nova até ele. Se o objeto vai junto, nada muda na ligação.
+function relinkMoved(ops) {
   const ids = new Set(ops.map((op) => op.id ?? op.o?.id));
   let changed = false;
   const out = ops.map((op) => {
     if (op.k !== 'set') return op;
     const o = S.doc.objects[op.id];
-    if (!isConnector(o) || 'c1' in op.p || 'c2' in op.p) return op;
-    if ((Array.isArray(o.c1) && ids.has(o.c1[0])) || (Array.isArray(o.c2) && ids.has(o.c2[0]))) return op;
+    if (!isConnector(o)) return op;
     let p = null;
     for (const [c, x, y] of [['c1', 'x1', 'y1'], ['c2', 'x2', 'y2']]) {
-      if (!Array.isArray(o[c])) continue;
-      if ((x in op.p && Math.abs(op.p[x] - o[x]) > 0.01) || (y in op.p && Math.abs(op.p[y] - o[y]) > 0.01)) { p = p || { ...op.p }; p[c] = ''; }
+      if (!Array.isArray(o[c]) || c in op.p || ids.has(o[c][0])) continue;
+      const t = S.doc.objects[o[c][0]];
+      if (!canHold(t)) continue;
+      const nx = x in op.p ? op.p[x] : o[x], ny = y in op.p ? op.p[y] : o[y];
+      if (Math.abs(nx - o[x]) <= 0.01 && Math.abs(ny - o[y]) <= 0.01) continue;
+      p = p || { ...op.p };
+      p[c] = holdFor(t, { x: nx, y: ny });
     }
     if (!p) return op;
     changed = true;
@@ -3557,6 +3596,7 @@ function selectAction(e) {
     return { move() {}, up(ev) { if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 12) toggleScaleLock(); }, cancel() {} };
   }
   if (h === 'p1' || h === 'p2') return endpointAction(h);
+  if (h === 'm1' || h === 'm2') return magnetAction(h, e);
   if (h === 'g1' || h === 'g2') return gradAction(h, e);
   if (h === 'pm') return bendAction();
   if (h === 'move') {
@@ -3827,7 +3867,7 @@ function finishBezier(closed) {
   if (nodes.length < 12) return; // um ponto só não é curva
   const st = styleFor(closed ? 'rect' : 'path');
   const o = { id: uid(), type: 'bezier', ...newProps(), ...st, nodes, closed, ...bezBox(nodes, closed) };
-  addNew([o]);
+  if (addNew([o])) select([o.id]); // a curva nova fica selecionada, com os dados no Info
 }
 
 // ---- edição dos pontos (dois toques numa curva, com a seta)
@@ -8512,7 +8552,7 @@ const HELP_GESTURES = [
   ['Pen tips', 'Styles > Pen: round pen, fountain pen (with nib angle), brush (tapers; thicker with more pen pressure), marker, pencil, highlighter (wide, see-through, behind the other objects); Smoothing: faithful to the hand or smoother with fewer points'],
   ['Hold still at the end of a pen stroke', 'A line, circle, ellipse, rectangle or triangle drawn by hand becomes the perfect, editable shape; move on to keep the stroke (switch it off in Styles > Pen)'],
   ['Drag a shape button', 'Drop that shape (or a sample) right where you let go'],
-  ['Line or arrow on a shape', 'Start or end it on a shape and it stays attached (green ring): it follows when the shape moves, turns or changes size. Near the border it holds that point; inside the shape it slides along the border. Drag the end away, or move the arrow alone, to detach it; hold Alt to place an end without attaching'],
+  ['Magnets of a line or arrow', 'A selected line or arrow shows a small magnet beyond each end. Drag a magnet onto an object to link that end to it (the line does not move); from then on the end follows the object, keeping its distance, when the object moves, turns or changes size. A linked magnet is green: drag it to another object, or tap it (or drop it on empty space) to unlink'],
   ['Drop image files', 'PNG, JPG or PDF files dropped on the drawing become images there (a PDF gives its first page)'],
   ['Drag the padlock button', 'Onto an object: lock it. Onto a locked object: unlock it'],
   ['Locked object', 'Tap it to select it (it shows a closed padlock); tap the padlock, here or in the Info panel, to unlock it'],

@@ -84,7 +84,7 @@ Fixed since the first evaluation: icon-only buttons (button names and help), no 
 - Pen tips, smoothing, shape recognition and highlighter.
 - Palette edge tabs, resizable palettes, named tabs.
 - MIT license, third-party notices, logo and splash; English and Portuguese manuals; new README.
-- Arrows attached to shapes (connectors), 28 Nov 2026 (old item 1): an end holds a point of the border or floats on the border toward the other end; follows move, resize and rotate, with undo, collaboration and copies; drag away (or move the arrow alone) to detach; Alt places without attaching. Exports draw the line where it is; TikZ does not yet name nodes.
+- Arrows linked to shapes (connectors), 28 Nov 2026 (old item 1): nothing links by itself; a selected arrow shows a magnet beyond each end, and dragging it onto an object links that end without moving it; the end then follows move, resize and rotate keeping its distance, with undo, collaboration and copies; hover a green magnet to see the cut, click to unlink. Exports draw the line where it is; TikZ does not yet name nodes.
 
 ## Other notes
 

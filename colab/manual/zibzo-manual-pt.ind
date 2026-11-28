@@ -31,7 +31,7 @@
   \item Bookman\dotfill \hyperpage{28}
   \item borracha\dotfill \hyperpage{12}
   \item botões de estilo\dotfill \hyperpage{27}
-  \item Bézier\dotfill \hyperindexformat{\see{curva de Bézier}}{17}
+  \item Bézier\dotfill \hyperindexformat{\see{curva de Bézier}}{16}
 
   \indexspace
 
@@ -43,11 +43,11 @@
     \subitem e dedo\dotfill \hyperpage{11}
     \subitem pontas\dotfill \hyperindexformat{\textbf}{12}
   \item caneta tinteiro\dotfill \hyperpage{12}
-  \item cantos arredondados\dotfill \hyperpage{16}
+  \item cantos arredondados\dotfill \hyperpage{15}
   \item \textsf  {Cloud} (botão)\dotfill \hyperpage{36--38}, 
 		\hyperpage{46}
   \item colaboração\dotfill \hyperindexformat{\textbf}{39}
-  \item colar uma imagem\dotfill \hyperpage{18}
+  \item colar uma imagem\dotfill \hyperpage{17}
   \item conector\dotfill \hyperindexformat{\textbf}{15}
   \item contorno das letras\dotfill \hyperpage{28}
   \item converter em formas\dotfill \hyperpage{29}
@@ -60,10 +60,10 @@
     \subitem nas exportações\dotfill \hyperpage{43}
   \item Courier\dotfill \hyperpage{28}
   \item cursor do mouse\dotfill \hyperindexformat{\textbf}{7}
-  \item curva de Bézier\dotfill \hyperpage{17}
-  \item \textsf  {Curve} (botão)\dotfill \hyperpage{17}, 
+  \item curva de Bézier\dotfill \hyperpage{16}
+  \item \textsf  {Curve} (botão)\dotfill \hyperpage{16}, 
 		\hyperpage{44}
-  \item círculo\dotfill \hyperpage{16}
+  \item círculo\dotfill \hyperpage{15}
   \item cópia de segurança\dotfill \hyperpage{36}
 
   \indexspace
@@ -91,9 +91,9 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large E}\par\nopagebreak
 
   \item editar pontos\dotfill \hyperindexformat{\textbf}{17}
-  \item elipse\dotfill \hyperpage{16}
+  \item elipse\dotfill \hyperpage{15}
   \item \textsf  {Ellipse} (botão)\dotfill \hyperpage{4}, 
-		\hyperpage{16}, \hyperpage{44}
+		\hyperpage{15}, \hyperpage{44}
   \item encaixe na grade\dotfill \hyperpage{8}
   \item EPS\dotfill \hyperpage{42}
   \item \textsf  {Eraser} (botão)\dotfill \hyperpage{7}, 
@@ -157,9 +157,10 @@
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large I}\par\nopagebreak
 
+  \item ímã\dotfill \hyperpage{15}
   \item \textsf  {Image} (botão)\dotfill \hyperpage{18}, 
 		\hyperpage{45}
-  \item imagem\dotfill \hyperindexformat{\textbf}{18}, \hyperpage{18}
+  \item imagem\dotfill \hyperindexformat{\textbf}{17}, \hyperpage{17}
     \subitem moldura\dotfill \hyperpage{18}
     \subitem no TikZ\dotfill \hyperpage{42}
     \subitem tamanho\dotfill \hyperpage{18}
@@ -173,7 +174,7 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large J}\par\nopagebreak
 
   \item JPG\dotfill \hyperpage{43}
-    \subitem como imagem\dotfill \hyperpage{18}
+    \subitem como imagem\dotfill \hyperpage{17}
 
   \indexspace
 
@@ -244,13 +245,13 @@
 		\hyperpage{12}, \hyperpage{44}
   \item PDF\dotfill \hyperpage{42}
     \subitem arrastar para outro programa\dotfill \hyperpage{23}
-    \subitem como imagem\dotfill \hyperpage{18}
+    \subitem como imagem\dotfill \hyperpage{17}
     \subitem da seleção\dotfill \hyperpage{23}
   \item \textsf  {Pen} (botão)\dotfill \hyperpage{7}, \hyperpage{12}, 
 		\hyperpage{44}
   \item pincel\dotfill \hyperpage{12}
   \item PNG\dotfill \hyperpage{43}
-    \subitem como imagem\dotfill \hyperpage{18}
+    \subitem como imagem\dotfill \hyperpage{17}
     \subitem copiar para outro programa\dotfill \hyperpage{22}
   \item polilinha\dotfill \hyperpage{16}
   \item \textsf  {Polygon} (botão)\dotfill \hyperpage{16}, 
@@ -265,7 +266,6 @@
     \subitem edição\dotfill \hyperpage{17}
   \item posição e tamanho\dotfill \hyperindexformat{\textbf}{21}
   \item preenchimento\dotfill \hyperindexformat{\textbf}{25}
-  \item prender uma seta\dotfill \hyperpage{15}
   \item PSfrag\dotfill \hyperindexformat{\textbf}{42}
   \item publicar\dotfill \hyperpage{49}
   \item PWA\dotfill \hyperpage{4}
@@ -274,7 +274,7 @@
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large Q}\par\nopagebreak
 
-  \item quadrado\dotfill \hyperpage{16}
+  \item quadrado\dotfill \hyperpage{15}
 
   \indexspace
 
@@ -282,11 +282,11 @@
 
   \item reconhecimento de formas\dotfill \hyperpage{13}
   \item recortar\dotfill \hyperpage{22}
-  \item \textsf  {Rectangle} (botão)\dotfill \hyperpage{16}, 
+  \item \textsf  {Rectangle} (botão)\dotfill \hyperpage{15}, 
 		\hyperpage{44}
   \item redimensionar\dotfill \hyperpage{20}
   \item \textsf  {Redo} (botão)\dotfill \hyperpage{23}, \hyperpage{45}
-  \item retângulo\dotfill \hyperpage{16}
+  \item retângulo\dotfill \hyperpage{15}
 
   \indexspace
 
@@ -304,7 +304,7 @@
   \item seta\dotfill \hyperindexformat{\textbf}{14}
     \subitem curva\dotfill \hyperpage{14}
     \subitem grossa\dotfill \hyperpage{14}
-    \subitem presa a formas\dotfill \hyperpage{15}
+    \subitem ligada a formas\dotfill \hyperpage{15}
   \item Shapes (painel)\dotfill \hyperpage{32}
   \item snap\dotfill \hyperindexformat{\see{encaixe na grade}}{8}
   \item \textsf  {Snap} (botão)\dotfill \hyperpage{8}, \hyperpage{46}
@@ -314,7 +314,7 @@
 		\hyperpage{45}
   \item subtrair\dotfill \hyperpage{31}
   \item SVG\dotfill \hyperpage{41}
-    \subitem como imagem\dotfill \hyperpage{18}
+    \subitem como imagem\dotfill \hyperpage{17}
     \subitem copiar para outro programa\dotfill \hyperpage{22}
   \item Symbol (fonte)\dotfill \hyperpage{28}
 
