@@ -1931,10 +1931,23 @@ function otherRects(P) {
   }
   return out;
 }
-function infoKeepAway() {
-  const P = panels.info, box = P?.shown ? selScreenBox() : null;
+// drag = {x, y}: o ponteiro de um arrasto em andamento (objeto, ponto, alça...). Aí o Info também
+// foge do ponteiro, e só se mexe se estiver no caminho (não volta para o lugar dele no meio do gesto).
+const DRAG_R = 70; // raio em volta do ponteiro que o Info deixa livre durante o arrasto
+function infoKeepAway(drag = null) {
+  const P = panels.info;
+  if (!P?.shown) return;
+  let box = selScreenBox();
+  if (drag) {
+    const pb = { x: drag.x - DRAG_R, y: drag.y - DRAG_R, w: 2 * DRAG_R, h: 2 * DRAG_R };
+    if (box && Math.hypot(box.w, box.h) < 2.5 * Math.max(window.innerWidth, window.innerHeight)) {
+      const x = Math.min(box.x, pb.x), y = Math.min(box.y, pb.y);
+      box = { x, y, w: Math.max(box.x + box.w, pb.x + pb.w) - x, h: Math.max(box.y + box.h, pb.y + pb.h) - y };
+    } else box = pb;
+  }
   if (!box) return;
-  const W = window.innerWidth, H = window.innerHeight, gap = 10;
+  // no arrasto ele pula com folga, para não ficar sendo empurrado a cada passo do ponteiro
+  const W = window.innerWidth, H = window.innerHeight, gap = drag ? 60 : 10;
   const others = otherRects(P);
   const cost = (r, x0, y0) => overlap(r, box) * 100 + others.reduce((n, o) => n + overlap(r, o), 0) * 2 + Math.hypot(r.x - x0, r.y - y0);
   if (P.dock) {
@@ -1944,32 +1957,36 @@ function infoKeepAway() {
     const len = along ? fh : fw, max = Math.max(0, (along ? H : W) - len);
     const lo = along ? box.y : box.x, hi = lo + (along ? box.h : box.w);
     const rect = (q) => along ? { x: d.s === 'l' ? 0 : W - fw, y: q, w: fw, h: fh } : { x: q, y: d.s === 't' ? 0 : H - fh, w: fw, h: fh };
-    const p0 = clamp(d.p, 0, max);
+    const p0 = clamp(drag ? P.slide ?? d.p : d.p, 0, max);
+    if (drag && !overlap(rect(p0), box)) return; // não está no caminho: fica onde está
     let best = p0, bc = Infinity;
     for (const q of [p0, lo - len - gap, hi + gap, 0, max].map((v) => clamp(v, 0, max))) {
       const r = rect(q), c = along ? cost(r, r.x, p0) : cost(r, p0, r.y);
       if (c < bc) { bc = c; best = q; }
     }
-    P.slide = overlap(rect(best), box) < overlap(rect(p0), box) ? best : null;
+    if (overlap(rect(best), box) < overlap(rect(p0), box)) P.slide = best;
+    else if (!drag) P.slide = null;
     P.place();
     return;
   }
   const u = P.user || { x: P.x, y: P.y };
   const w = P.width, h = P.t > 0.5 ? P.height + 32 : 25;
   const fit = (x, y) => ({ x: clamp(x, 0, Math.max(0, W - w)), y: clamp(y, 0, Math.max(0, H - h)), w, h });
+  if (drag && !overlap(fit(P.x, P.y), box)) return; // não está no caminho: fica onde está
+  const ref = drag ? { x: P.x, y: P.y } : u; // no arrasto, o menor pulo a partir de onde ele está
   const cands = [
-    fit(u.x, u.y),
-    fit(box.x - w - gap, u.y), fit(box.x + box.w + gap, u.y), fit(u.x, box.y - h - gap), fit(u.x, box.y + box.h + gap),
+    fit(ref.x, ref.y),
+    fit(box.x - w - gap, ref.y), fit(box.x + box.w + gap, ref.y), fit(ref.x, box.y - h - gap), fit(ref.x, box.y + box.h + gap),
     fit(box.x - w - gap, box.y), fit(box.x + box.w + gap, box.y),
     fit(8, 8), fit(W - w - 8, 8), fit(8, H - h - 8), fit(W - w - 8, H - h - 8),
   ];
   let best = cands[0];
   if (overlap(best, box) > 0) {
     let bc = Infinity;
-    for (const r of cands) { const c = cost(r, u.x, u.y); if (c < bc) { bc = c; best = r; } }
+    for (const r of cands) { const c = cost(r, ref.x, ref.y); if (c < bc) { bc = c; best = r; } }
     if (overlap(best, box) >= overlap(cands[0], box)) best = cands[0]; // não tem lugar melhor: fica
   }
-  if (best === cands[0]) { infoBack(); return; }
+  if (best === cands[0]) { if (!drag) infoBack(); return; }
   P.user = u;
   P.x = best.x;
   P.y = best.y;
@@ -4245,8 +4262,10 @@ svg.addEventListener('pointermove', (e) => {
   }
   if (e.pointerType !== 'touch' || action) net.cursor(toWorld(e.clientX, e.clientY));
   if (bez && !action && e.pointerType !== 'touch') { bez.hover = toWorld(e.clientX, e.clientY); drawBezier(); } // elástico até o ponteiro
-  if (action && e.pointerId === actionPointer) action.move(e);
-  else if (!uiDrag) updateEraseHover(e);
+  if (action && e.pointerId === actionPointer) {
+    action.move(e);
+    infoKeepAway({ x: e.clientX, y: e.clientY }); // o Info sai do caminho do arrasto (objeto, ponto, alça, desenho)
+  } else if (!uiDrag) updateEraseHover(e);
   refreshCursor(e);
 });
 
