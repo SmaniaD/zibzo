@@ -99,9 +99,9 @@
   \item \textsf  {Finger} button\dotfill \hyperpage{10}, \hyperpage{45}, 
 		\hyperpage{47}
   \item \textsf  {Fit} button\dotfill \hyperpage{6}, \hyperpage{44}
-  \item flip\dotfill \hyperpage{22}
-  \item \textsf  {Flip H} button\dotfill \hyperpage{22}, \hyperpage{44}
-  \item \textsf  {Flip V} button\dotfill \hyperpage{22}, \hyperpage{44}
+  \item flip\dotfill \hyperpage{23}
+  \item \textsf  {Flip H} button\dotfill \hyperpage{23}, \hyperpage{44}
+  \item \textsf  {Flip V} button\dotfill \hyperpage{23}, \hyperpage{44}
   \item font\dotfill \hyperindexformat{\textbf}{27}
   \item formula\dotfill \hyperindexformat{\textbf}{28}
   \item \textsf  {Formula} button\dotfill \hyperpage{4}, \hyperpage{7}, 
@@ -120,8 +120,8 @@
   \item gradient\dotfill \hyperindexformat{\textbf}{24}
   \item grid\dotfill \hyperpage{7}
   \item \textsf  {Grid} button\dotfill \hyperpage{7}, \hyperpage{44}
-  \item group\dotfill \hyperindexformat{\textbf}{22}
-  \item \textsf  {Group} button\dotfill \hyperpage{22}, \hyperpage{44}
+  \item group\dotfill \hyperindexformat{\textbf}{23}
+  \item \textsf  {Group} button\dotfill \hyperpage{23}, \hyperpage{44}
   \item guides\dotfill \hyperindexformat{\see{smart guides}}{7}
   \item \textsf  {Guides} button\dotfill \hyperpage{7}, \hyperpage{45}
 
@@ -300,7 +300,7 @@
   \item \textsf  {Snap} button\dotfill \hyperpage{7}, \hyperpage{45}
   \item snap to grid\dotfill \hyperpage{7}
   \item square\dotfill \hyperpage{14}
-  \item stacking order\dotfill \hyperpage{22}
+  \item stacking order\dotfill \hyperpage{23}
   \item star\dotfill \hyperpage{15}
   \item \textsf  {Star} button\dotfill \hyperpage{15}, \hyperpage{43}
   \item storage\dotfill \hyperpage{35}
@@ -331,9 +331,9 @@
   \item thickness\dotfill \hyperpage{24}
   \item TikZ\dotfill \hyperindexformat{\textbf}{41}
   \item Times\dotfill \hyperpage{27}
-  \item \textsf  {To back} button\dotfill \hyperpage{22}, 
+  \item \textsf  {To back} button\dotfill \hyperpage{23}, 
 		\hyperpage{44}
-  \item \textsf  {To front} button\dotfill \hyperpage{22}, 
+  \item \textsf  {To front} button\dotfill \hyperpage{23}, 
 		\hyperpage{44}
   \item transparent background\dotfill \hyperpage{42}
 
@@ -342,7 +342,7 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large U}\par\nopagebreak
 
   \item \textsf  {Undo} button\dotfill \hyperpage{22}, \hyperpage{44}
-  \item \textsf  {Ungroup} button\dotfill \hyperpage{22}, 
+  \item \textsf  {Ungroup} button\dotfill \hyperpage{23}, 
 		\hyperpage{44}
   \item unite\dotfill \hyperpage{30}
   \item \textsf  {Unite} button\dotfill \hyperpage{30}, \hyperpage{44}

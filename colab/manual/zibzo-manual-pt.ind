@@ -137,9 +137,9 @@
   \item GitHub Pages\dotfill \hyperpage{49}
   \item grade\dotfill \hyperpage{8}
   \item \textsf  {Grid} (botão)\dotfill \hyperpage{8}, \hyperpage{45}
-  \item \textsf  {Group} (botão)\dotfill \hyperpage{23}, 
+  \item \textsf  {Group} (botão)\dotfill \hyperpage{24}, 
 		\hyperpage{45}
-  \item grupo\dotfill \hyperindexformat{\textbf}{23}
+  \item grupo\dotfill \hyperindexformat{\textbf}{24}
   \item guias\dotfill \hyperindexformat{\see{guias inteligentes}}{8}
   \item guias inteligentes\dotfill \hyperpage{8}
   \item \textsf  {Guides} (botão)\dotfill \hyperpage{8}, 
@@ -354,7 +354,7 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large U}\par\nopagebreak
 
   \item \textsf  {Undo} (botão)\dotfill \hyperpage{23}, \hyperpage{45}
-  \item \textsf  {Ungroup} (botão)\dotfill \hyperpage{23}, 
+  \item \textsf  {Ungroup} (botão)\dotfill \hyperpage{24}, 
 		\hyperpage{45}
   \item unir\dotfill \hyperpage{31}
   \item \textsf  {Unite} (botão)\dotfill \hyperpage{31}, 

@@ -793,17 +793,32 @@ botão direito no desenho (no tablet: segure o dedo parado por um instante) abre
 objeto que não está selecionado primeiro o seleciona. \ui{Paste} põe o que está na área de transferência onde você clicou; na
 primeira vez, o navegador pede licença para ler a área de transferência (o Safari mostra um botão \ui{Colar} para tocar).
 
-\paragraph{Arrastar como PDF.}\index{alça PDF} Como no \LaTeX iT, o desenho pode ir para outro programa como um arquivo PDF. O mais rápido: a etiqueta \textbf{PDF} logo fora do canto de cima à esquerda
-da moldura da seleção. Arraste-a direto para o Pages, o Keynote, o Word, o Finder ou a área de trabalho. O PDF só é feito quando o
-ponteiro chega na etiqueta e fica guardado até a seleção ou o desenho mudarem, então não pesa enquanto você trabalha; se você a
-pegar muito depressa na primeira vez, arraste de novo um instante depois. Clicar na etiqueta baixa o PDF.\index{arrastar como PDF}\index{PDF!arrastar para outro programa}
-Pelo menu do botão direito, a seleção ou o desenho
-inteiro também pode ser arrastado para outro programa como um arquivo PDF: \ui{Drag selection as PDF\ldots} ou \ui{Drag whole drawing as PDF\ldots}
-no menu do botão direito mostra uma etiqueta com o nome do arquivo (o desenho inteiro é o mesmo PDF de \ui{Download} $\to$ \ui{PDF}); arraste-a para o Pages, o Keynote, o Word, o Finder ou a área de trabalho e ela chega como um
-PDF vetorial. Funciona no Chrome e no Edge; o Safari e o Firefox não deixam uma página arrastar um arquivo para fora, então
-neles um clique na etiqueta baixa o PDF.
-No Safari, no Firefox e no zibzo \textbf{instalado como app} (onde o Chrome também não entrega o arquivo arrastado), a
-etiqueta não arrasta: um clique salva a seleção como PDF, e o menu oferece \ui{Save selection as PDF} e \ui{Save whole drawing as PDF}.
+\paragraph{Arrastar como PDF.}\index{alça PDF}\index{arrastar como PDF}\index{PDF!arrastar para outro programa} Como no
+\LaTeX iT, o desenho pode ir para outro programa como um arquivo PDF vetorial. A seleção mostra uma pequena etiqueta
+\textbf{PDF} logo fora do canto de cima à esquerda da moldura. O PDF só é feito quando o ponteiro chega na etiqueta e fica
+guardado até a seleção ou o desenho mudarem, então não pesa enquanto você trabalha. O menu do botão direito tem o mesmo para
+a seleção e para o desenho inteiro (o desenho inteiro é o mesmo PDF de \ui{Download} $\to$ \ui{PDF}).
+
+\begin{note}[Arrastar o PDF só funciona no Chrome e no Edge, em aba normal]
+Os navegadores diferem aqui, então a etiqueta e o menu mudam conforme onde o zibzo está rodando:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.3\linewidth} Y@{}}
+\toprule
+\textbf{Onde} & \textbf{Etiqueta PDF e menu} \\
+\midrule
+Chrome, Edge no computador, \textbf{aba normal} & \textbf{Arraste} a etiqueta para o Pages, o Keynote, o Word, o Finder ou a área
+  de trabalho e o PDF cai lá. Um clique o baixa. Menu: \ui{Drag selection as PDF\ldots}, \ui{Drag whole drawing as PDF\ldots} (uma
+  etiqueta para arrastar) e \ui{Save selection as PDF}. Se pegar a etiqueta muito depressa na primeira vez, arraste de novo um instante depois. \\
+zibzo \textbf{instalado como app} (Chrome, Edge) & \textbf{Sem arrastar}: o Chrome não entrega o arquivo a partir da janela de app.
+  Um \textbf{clique} na etiqueta salva a seleção como PDF. Menu: \ui{Save selection as PDF}, \ui{Save whole drawing as PDF}. \\
+\textbf{Safari}, \textbf{Firefox} (Mac, Windows, Linux) & Igual ao app instalado: eles não deixam uma página arrastar um arquivo para fora. \\
+iPad, iPhone, Android & Igual: toque para salvar; depois compartilhe ou abra o PDF pelo app Arquivos. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Sem arrastar, o PDF salvo vai para a pasta Downloads, de onde você o arrasta para o outro programa. Para colar uma figura na
+hora, \keys{Ctrl+C} funciona em todo lugar (copia um PNG).
+\end{note}
 
 \btn{Undo}{Undo} e \btn{Redo}{Redo} (\keys{Ctrl+Z}, \keys{Ctrl+Shift+Z} ou \keys{Ctrl+Y}) desfazem e refazem as suas próprias ações;
 num desenho compartilhado, eles nunca desfazem o que outras pessoas fizeram.\index{desfazer}

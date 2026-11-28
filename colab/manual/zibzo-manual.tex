@@ -788,16 +788,32 @@ clipboard carries only the image and the text, which is enough for the objects t
 selects it first. \ui{Paste} puts what is on the clipboard where you clicked; the first time, the browser asks permission to
 read the clipboard (Safari shows a \ui{Paste} button to tap).
 
-\paragraph{Drag out as PDF.}\index{PDF handle} As in \LaTeX iT, a drawing can go to another program as a PDF file. Quickest: the small \textbf{PDF} label just outside the top left corner of the
-selection frame. Drag it straight into Pages, Keynote, Word, the Finder or the desktop. The PDF is made only when the pointer
-reaches the label and is kept until the selection or the drawing changes, so it costs nothing while you work; if you grab it
-very fast the first time, drag again a moment later. Clicking the label downloads the PDF.\index{drag out as PDF}\index{PDF!drag to another program}
-From the right-click menu, the selection or the whole
-drawing can also be dragged into another program as a PDF file: \ui{Drag selection as PDF\ldots} or \ui{Drag whole drawing as PDF\ldots}
-in the right-click menu shows a label with the file name (the whole drawing is the same PDF as \ui{Download} $\to$ \ui{PDF}); drag it to Pages, Keynote, Word, the Finder or the desktop and it arrives as a vector PDF. This works in Chrome
-and Edge; Safari and Firefox do not let a page drag a file out, so there a click on the label downloads the PDF.
-In Safari, Firefox and zibzo \textbf{installed as an app} (where Chrome does not hand the dragged file over either), the
-label does not drag: a click saves the selection as a PDF, and the menu offers \ui{Save selection as PDF} and \ui{Save whole drawing as PDF}.
+\paragraph{Drag out as PDF.}\index{PDF handle}\index{drag out as PDF}\index{PDF!drag to another program} As in \LaTeX iT, a
+drawing can go to another program as a vector PDF file. A selection shows a small \textbf{PDF} label just outside the top
+left corner of its frame. The PDF is made only when the pointer reaches the label and is kept until the selection or the
+drawing changes, so it costs nothing while you work. The right-click menu has the same for the selection and for the whole
+drawing (the whole drawing is the same PDF as \ui{Download} $\to$ \ui{PDF}).
+
+\begin{note}[Dragging the PDF works only in Chrome and Edge, in a normal tab]
+Browsers differ here, so the label and the menu change with where zibzo is running:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.3\linewidth} Y@{}}
+\toprule
+\textbf{Where} & \textbf{PDF label and menu} \\
+\midrule
+Chrome, Edge on a computer, \textbf{normal tab} & \textbf{Drag} the label to Pages, Keynote, Word, the Finder or the desktop and the
+  PDF lands there. A click downloads it. Menu: \ui{Drag selection as PDF\ldots}, \ui{Drag whole drawing as PDF\ldots} (a label to drag)
+  and \ui{Save selection as PDF}. If you grab the label very fast the first time, drag again a moment later. \\
+zibzo \textbf{installed as an app} (Chrome, Edge) & \textbf{No drag}: Chrome does not hand the file over from an app window.
+  A \textbf{click} on the label saves the selection as a PDF. Menu: \ui{Save selection as PDF}, \ui{Save whole drawing as PDF}. \\
+\textbf{Safari}, \textbf{Firefox} (Mac, Windows, Linux) & The same as the installed app: they do not let a page drag a file out. \\
+iPad, iPhone, Android & The same: click (tap) to save; then share or open the PDF from the Files app. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Without dragging, the saved PDF goes to the Downloads folder, from where you drag it into the other program. To paste a
+picture straight away, \keys{Ctrl+C} works everywhere (it copies a PNG).
+\end{note}
 
 \btn{Undo}{Undo} and \btn{Redo}{Redo} (\keys{Ctrl+Z}, \keys{Ctrl+Shift+Z} or \keys{Ctrl+Y}) undo your own actions;
 in a shared drawing they never undo what other people did.
