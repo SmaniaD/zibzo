@@ -7825,9 +7825,15 @@ function contextMenu(x, y) {
   openPopup(x + 4, y + 4, items, 250);
 }
 let lastTouch = 0, longPress = null;
+// o menu só sobre o desenho: nas paletas, aletas e painéis, nada. O alvo do evento não serve (a
+// paleta captura o ponteiro e o evento chega como se fosse do svg): vale o que está debaixo do ponto.
+function onCanvas(x, y) {
+  const t = document.elementFromPoint(x, y);
+  return !!t && svg.contains(t) && !findUI(t) && !G.menu.contains(t) && !G.top.contains(t);
+}
 svg.addEventListener('contextmenu', (e) => {
   e.preventDefault();
-  if (Date.now() - lastTouch < 900 || findUI(e.target) || G.menu.contains(e.target) || G.top.contains(e.target)) return; // o dedo: ver abaixo
+  if (Date.now() - lastTouch < 900 || !onCanvas(e.clientX, e.clientY)) return; // o dedo: ver abaixo
   if (editing) return;
   contextMenu(e.clientX, e.clientY);
 });
@@ -7836,7 +7842,7 @@ window.addEventListener('pointerdown', (e) => {
   if (longPress) { clearTimeout(longPress.timer); longPress = null; }
   if (e.pointerType !== 'touch') return;
   lastTouch = Date.now();
-  if (!svg.contains(e.target) || findUI(e.target) || G.menu.contains(e.target) || G.top.contains(e.target) || popup || editing) return;
+  if (!svg.contains(e.target) || !onCanvas(e.clientX, e.clientY) || popup || editing) return;
   if (S.tool !== 'select' && S.fingerDraws) return;
   const lp = { id: e.pointerId, x: e.clientX, y: e.clientY };
   lp.timer = setTimeout(() => {
