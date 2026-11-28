@@ -6,7 +6,7 @@
 // A lista abaixo é refeita por tools/build-sw.mjs (o workflow do GitHub Pages roda ele antes de
 // publicar); com a versão nova, o navegador instala este arquivo de novo e guarda tudo outra vez.
 
-const VERSION = '5cef6aa9f827';
+const VERSION = 'ae891a6aacac';
 const FILES = [
   './',
   'app.js',
@@ -341,11 +341,6 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return; // GitHub, Dropbox: direto
-  // o PDF arrastado para fora da página (ver dragFileURL em app.js): só existe no cache
-  if (url.pathname.includes('/drag-out/')) {
-    e.respondWith(caches.open('zibzo-drag').then((c) => c.match(req.url)).then((r) => r || new Response('gone', { status: 404 })));
-    return;
-  }
   e.respondWith((async () => {
     const c = await caches.open(CACHE);
     // index.html?room=x é o mesmo arquivo para qualquer sala
