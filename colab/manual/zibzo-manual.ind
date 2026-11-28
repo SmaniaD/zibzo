@@ -184,7 +184,8 @@
   \item lock
     \subitem a level\dotfill \hyperpage{32}
     \subitem an object\dotfill \hyperindexformat{\textbf}{23}
-  \item \textsf  {Lock} button\dotfill \hyperpage{23}, \hyperpage{44}
+  \item \textsf  {Lock} button\dotfill \hyperpage{6}, \hyperpage{23}, 
+		\hyperpage{44}
   \item long press\dotfill \hyperpage{22}
 
   \indexspace

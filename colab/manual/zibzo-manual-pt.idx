@@ -27,6 +27,7 @@
 \indexentry{Pen (botao)@\textsf  {Pen} (botão)|hyperpage}{7}
 \indexentry{Eraser (botao)@\textsf  {Eraser} (botão)|hyperpage}{7}
 \indexentry{Select (botao)@\textsf  {Select} (botão)|hyperpage}{7}
+\indexentry{Lock (botao)@\textsf  {Lock} (botão)|hyperpage}{7}
 \indexentry{Text (botao)@\textsf  {Text} (botão)|hyperpage}{8}
 \indexentry{Formula (botao)@\textsf  {Formula} (botão)|hyperpage}{8}
 \indexentry{Pan (botao)@\textsf  {Pan} (botão)|hyperpage}{8}
@@ -149,12 +150,12 @@
 \indexentry{grupo|hyperindexformat{\textbf}}{23}
 \indexentry{Group (botao)@\textsf  {Group} (botão)|hyperpage}{23}
 \indexentry{Ungroup (botao)@\textsf  {Ungroup} (botão)|hyperpage}{23}
-\indexentry{ordem de empilhamento|hyperpage}{23}
-\indexentry{espelhar|hyperpage}{23}
-\indexentry{To front (botao)@\textsf  {To front} (botão)|hyperpage}{23}
-\indexentry{To back (botao)@\textsf  {To back} (botão)|hyperpage}{23}
-\indexentry{Flip H (botao)@\textsf  {Flip H} (botão)|hyperpage}{23}
-\indexentry{Flip V (botao)@\textsf  {Flip V} (botão)|hyperpage}{23}
+\indexentry{ordem de empilhamento|hyperpage}{24}
+\indexentry{espelhar|hyperpage}{24}
+\indexentry{To front (botao)@\textsf  {To front} (botão)|hyperpage}{24}
+\indexentry{To back (botao)@\textsf  {To back} (botão)|hyperpage}{24}
+\indexentry{Flip H (botao)@\textsf  {Flip H} (botão)|hyperpage}{24}
+\indexentry{Flip V (botao)@\textsf  {Flip V} (botão)|hyperpage}{24}
 \indexentry{travar!um objeto|hyperindexformat{\textbf}}{24}
 \indexentry{Lock (botao)@\textsf  {Lock} (botão)|hyperpage}{24}
 \indexentry{Lock (botao)@\textsf  {Lock} (botão)|hyperpage}{24}

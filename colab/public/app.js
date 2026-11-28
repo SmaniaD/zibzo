@@ -1392,14 +1392,11 @@ function frame(cs, rot, { handles, rotate, movable, noNS, lock }) {
 // dela e fica guardado até a seleção ou o desenho mudarem; o arrasto não pode esperar, então se
 // ainda não ficou pronto o arrasto é recusado e pede para tentar de novo. Chrome e Edge entregam
 // o arquivo (DownloadURL); no Safari e no Firefox, clicar na alça baixa o PDF.
-// O arrasto para fora (DownloadURL) é baixado pelo próprio Chrome, fora da página (não passa pelo
-// service worker). Numa aba, o endereço blob: do PDF funciona. Na janela de app instalado não
-// funciona; lá tentamos um data: com o PDF dentro (até ~1,5 MB). '' = usar o blob:.
-const inAppWindow = () => window.matchMedia?.('(display-mode: standalone)').matches || window.matchMedia?.('(display-mode: window-controls-overlay)').matches;
-async function dragFileURL(blob) {
-  if (!inAppWindow() || blob.size > 1.5e6) return '';
-  try { return await readDataURL(blob); } catch { return ''; }
-}
+// O arrasto para fora (DownloadURL) funciona numa aba do Chrome ou do Edge, com o endereço blob:
+// do PDF. Na janela de app instalado (PWA) o Chrome não entrega o arquivo ao soltar (nem com
+// blob:, nem data:, nem https pelo service worker): lá a etiqueta só salva o PDF ao clicar.
+const inAppWindow = () => !!(window.matchMedia?.('(display-mode: standalone)').matches || window.matchMedia?.('(display-mode: window-controls-overlay)').matches);
+async function dragFileURL() { return ''; }
 let pdfSpot = null, pdfHandle = null, pdfCache = { key: '', url: '', name: '' }, pdfBuilding = '';
 const pdfKey = () => [...S.sel].sort().join(',') + '@' + S.rev;
 async function buildSelectionPDF() {
@@ -1423,10 +1420,11 @@ async function buildSelectionPDF() {
   } catch (e) { toast('Could not make the PDF: ' + (e && e.message ? e.message : e)); } finally { if (pdfBuilding === key) pdfBuilding = ''; }
 }
 function placePdfHandle() {
+  if (pdfHandle) pdfHandle.draggable = !inAppWindow(); // o app pode ter sido aberto de novo como aba
   if (!pdfHandle) {
     const a = (pdfHandle = document.createElement('a'));
-    a.draggable = true;
-    a.title = 'Drag the selection as a PDF into Pages, Keynote, Word, the Finder… (Chrome, Edge). Click: download the PDF';
+    a.draggable = !inAppWindow();
+    a.title = inAppWindow() ? 'Save the selection as a PDF' : 'Drag the selection as a PDF into Pages, Keynote, Word, the Finder… (Chrome, Edge). Click: download the PDF';
     a.style.cssText = 'position:fixed;z-index:5;width:30px;height:22px;margin:-11px 0 0 -15px;display:none;align-items:center;justify-content:center;border-radius:6px;background:#fff;border:1.5px solid #1b1b1b;color:#c00;font:bold 10px system-ui,sans-serif;text-decoration:none;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none';
     a.textContent = 'PDF';
     a.href = '#';
@@ -7809,14 +7807,15 @@ function contextMenu(x, y) {
   const items = [];
   if (n) items.push(['Cut  (Ctrl+X)', cutSelection], ['Copy  (Ctrl+C)', copySelection]);
   items.push(['Paste  (Ctrl+V)', () => pasteMenu(at)]);
-  if (Object.values(S.doc.objects).length) items.push(['Drag whole drawing as PDF…', () => dragOutPDF(x, y, true)]);
+  if (Object.values(S.doc.objects).length) items.push(inAppWindow() ? ['Save whole drawing as PDF', exportPDF] : ['Drag whole drawing as PDF…', () => dragOutPDF(x, y, true)]);
   if (n) {
     items.push(['Duplicate  (Ctrl+D)', duplicate], ['Delete', deleteSelection], ['Bring to front', () => reorder(true)], ['Send to back', () => reorder(false)]);
     if (objs[0].group && objs.every((q) => q.group === objs[0].group)) items.push(['Ungroup  (Ctrl+Shift+G)', ungroupSelection]);
     else if (n > 1) items.push(['Group  (Ctrl+G)', groupSelection]);
     items.push([objs.every((q) => q.lock) ? 'Unlock' : 'Lock  (Ctrl+Shift+L)', lockSelection]);
     if (o || n === 1) items.push(['Copy style', () => copyStyleFrom(o && S.sel.has(o.id) ? o : objs[0])]);
-    items.push(['Drag selection as PDF…', () => dragOutPDF(x, y)], ['Save selection as PDF', exportSelectionPDF]);
+    if (!inAppWindow()) items.push(['Drag selection as PDF…', () => dragOutPDF(x, y)]);
+    items.push(['Save selection as PDF', exportSelectionPDF]);
   }
   openPopup(x + 4, y + 4, items, 250);
 }

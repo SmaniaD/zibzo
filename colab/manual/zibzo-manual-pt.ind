@@ -99,7 +99,7 @@
   \item EPS\dotfill \hyperpage{42}
   \item \textsf  {Eraser} (botão)\dotfill \hyperpage{7}, 
 		\hyperpage{13}, \hyperpage{44}
-  \item espelhar\dotfill \hyperpage{23}
+  \item espelhar\dotfill \hyperpage{24}
   \item espessura\dotfill \hyperpage{25}
   \item estrela\dotfill \hyperpage{16}
   \item \textsf  {Export} (botão)\dotfill \hyperpage{iv}, 
@@ -114,9 +114,9 @@
   \item \textsf  {Finger} (botão)\dotfill \hyperpage{11}, 
 		\hyperpage{46}, \hyperpage{48}
   \item \textsf  {Fit} (botão)\dotfill \hyperpage{7}, \hyperpage{45}
-  \item \textsf  {Flip H} (botão)\dotfill \hyperpage{23}, 
+  \item \textsf  {Flip H} (botão)\dotfill \hyperpage{24}, 
 		\hyperpage{45}
-  \item \textsf  {Flip V} (botão)\dotfill \hyperpage{23}, 
+  \item \textsf  {Flip V} (botão)\dotfill \hyperpage{24}, 
 		\hyperpage{45}
   \item fonte\dotfill \hyperindexformat{\textbf}{28}
   \item forma combinada\dotfill \hyperpage{31}
@@ -190,7 +190,8 @@
   \item licença\dotfill \hyperpage{50}
   \item \textsf  {Line} (botão)\dotfill \hyperpage{14}, \hyperpage{44}
   \item linha\dotfill \hyperpage{14}
-  \item \textsf  {Lock} (botão)\dotfill \hyperpage{24}, \hyperpage{45}
+  \item \textsf  {Lock} (botão)\dotfill \hyperpage{7}, \hyperpage{24}, 
+		\hyperpage{45}
   \item lápis\dotfill \hyperpage{12}
 
   \indexspace
@@ -230,7 +231,7 @@
   \item \textsf  {Open alone} (botão)\dotfill \hyperpage{24}, 
 		\hyperpage{45}
   \item operações booleanas\dotfill \hyperindexformat{\textbf}{31}
-  \item ordem de empilhamento\dotfill \hyperpage{23}
+  \item ordem de empilhamento\dotfill \hyperpage{24}
 
   \indexspace
 
@@ -335,9 +336,9 @@
   \item TikZ\dotfill \hyperindexformat{\textbf}{42}
   \item Times\dotfill \hyperpage{28}
   \item tipo de linha\dotfill \hyperpage{26}
-  \item \textsf  {To back} (botão)\dotfill \hyperpage{23}, 
+  \item \textsf  {To back} (botão)\dotfill \hyperpage{24}, 
 		\hyperpage{45}
-  \item \textsf  {To front} (botão)\dotfill \hyperpage{23}, 
+  \item \textsf  {To front} (botão)\dotfill \hyperpage{24}, 
 		\hyperpage{45}
   \item tracejado\dotfill \hyperpage{26}
     \subitem espaçamento\dotfill \hyperpage{26}
