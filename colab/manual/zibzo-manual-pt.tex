@@ -446,6 +446,10 @@ recolhem com um toque na setinha. \ui{Info} só aparece quando tem algo a mostra
   \item as opções da ferramenta atual ou do objeto selecionado: pontas de seta, raio dos cantos, número de
         lados, fonte, pontos de uma curva e assim por diante.
 \end{itemize}
+\ui{Info} não abre por cima da seleção: quando o lugar onde você o deixou cobriria os objetos selecionados, ele
+vai para o lugar livre mais próximo (ao lado, acima ou abaixo deles, ou um canto da tela) e volta ao seu lugar quando
+a seleção acaba. Na aleta, a gaveta escorrega ao longo da borda. Arrastar o \ui{Info} para outro lugar faz dele o
+lugar novo.
 
 \section{Temas}\label{sec:themes}\index{tema|textbf}
 \btn{Theme}{Theme} abre a lista de temas da interface: \ui{Dark} (escuro, o padrão), \ui{Professional} (botões brancos e
@@ -562,10 +566,41 @@ Com a ferramenta de seta ativa, ou com uma linha ou seta selecionada, o painel \
 \end{figure}
 
 Com uma linha ou seta selecionada, arraste a \textbf{alça redonda do meio} para curvá-la à mão\index{seta!curva}; perto da linha
-reta, ela volta a ficar reta. Os dois pontos azuis são as extremidades, que se arrastam livremente. Uma linha ou seta selecionada também
+reta, ela volta a ficar reta. Os dois pontos azuis são as extremidades, que se arrastam livremente e podem se prender a outros objetos (seção~\ref{sec:connectors}). Uma linha ou seta selecionada também
 ganha a moldura de sempre, deitada ao longo dela: a alça redonda na haste gira (\keys{Shift} = passos de 15°), as alças
 laterais ao longo dela esticam o comprimento, as alças laterais atravessadas alargam um corpo grosso ou aprofundam uma curva, e um canto
 faz as duas coisas.
+
+\subsection{Setas presas às formas (conectores)}\label{sec:connectors}\index{conector|textbf}\index{seta!presa a formas}\index{prender uma seta}
+Uma linha ou seta que começa ou termina em outro objeto fica \emph{presa} a ele: quando esse objeto anda, gira
+ou muda de tamanho (por você, pelo Desfazer ou por alguém desenhando junto), a ponta vai junto e a linha
+estica para acompanhar. Qualquer objeto pode segurar uma ponta (retângulo, elipse, polígono, estrela, curva,
+traço da caneta, texto, fórmula, imagem), menos outra linha. Enquanto você desenha a seta, ou arrasta uma das
+pontas azuis, o objeto debaixo do ponteiro acende em verde, com bolinhas nos cantos, nos meios dos lados e nos
+pontos (Figura~\ref{fig:connectors}):
+\begin{description}
+  \item[Na borda] (ou numa das bolinhas, que puxam a ponta para elas): a ponta segura \emph{aquele ponto} do
+        objeto, marcado com um ponto verde. O ponto gira e estica junto com o objeto.
+  \item[Dentro do objeto] o objeto inteiro acende: a ponta fica \emph{flutuante}. Ela fica na borda, do lado
+        virado para a outra ponta, e escorrega pela borda conforme as coisas se movem. Uma seta curva sai da borda
+        na direção da curva.
+\end{description}
+Uma linha ou seta selecionada mostra um anel verde em volta de cada ponta presa. Para \textbf{soltar} uma ponta,
+arraste-a para longe do objeto e solte num lugar vazio (ou solte em outro objeto para prendê-la nele). Mover,
+girar ou esticar a seta \emph{sozinha}, sem os objetos que ela segura, solta as pontas que saem do lugar; movê-la
+junto com um objeto que ela segura (os dois selecionados, ou no mesmo grupo) mantém a ligação.
+Segure \keys{Alt} ao desenhar ou ao arrastar uma ponta para colocá-la sem prender.
+
+As cópias continuam presas só ao que foi copiado junto: duplique duas formas e a seta entre elas, e a seta nova
+liga as formas novas; copie só a seta e ela sai solta. Apagar um objeto deixa a seta onde estava. As
+\textbf{exportações} veem uma linha comum no lugar em que ela está, então SVG, PDF, EPS, TikZ, PSfrag e PNG não
+precisam de nada especial; os estilos copiados com os botões de estilo não levam as ligações.
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[b]{0.48\linewidth}\centering\framed{width=\linewidth}{connect-drag}\caption{Desenhando uma seta: o começo segura um ponto do retângulo (ponto verde); o fim, dentro da elipse, fica flutuante.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.48\linewidth}\centering\framed{width=\linewidth}{connect-follow}\caption{Depois de mover a elipse, as setas acompanharam. Anéis verdes: pontas presas.}\end{subfigure}
+\caption{Setas presas às formas.}\label{fig:connectors}
+\end{figure}
 
 \section{Retângulos e elipses}\label{sec:rect}\index{retângulo}\index{elipse}\index{círculo}\index{quadrado}
 \btn{Rectangle}{Rectangle} (\keys{R}) e \btn{Ellipse}{Ellipse} (\keys{O}) desenham uma caixa de canto a canto;
@@ -625,7 +660,7 @@ Uma polilinha é simplesmente uma curva em que todos os pontos são cantos, ent�
 \btn{Text}{Text} (\keys{T}) e \btn{Formula}{Formula} (\keys{M}) são descritos no Capítulo~\ref{ch:text}.
 
 \section{Imagens}\label{sec:images}\index{imagem|textbf}\index{PNG!como imagem}\index{JPG!como imagem}\index{PDF!como imagem}\index{colar uma imagem}
-Um PNG, JPG ou PDF vira um objeto \term{imagem} do desenho de três jeitos:
+Um PNG, JPG, PDF ou SVG vira um objeto \term{imagem} do desenho de três jeitos:\index{SVG!como imagem}
 \begin{itemize}
   \item \textbf{cole} com \keys{Ctrl+V}: uma captura de tela, uma imagem copiada num navegador ou em outro programa, ou um arquivo
         de imagem ou PDF copiado no gerenciador de arquivos. Ela vai para o meio da tela;
@@ -636,6 +671,8 @@ Um PNG, JPG ou PDF vira um objeto \term{imagem} do desenho de três jeitos:
 Tudo acontece no navegador, também sem servidor. Um PDF dá a sua \textbf{primeira página}, pintada a cerca de 300\,dpi, com o
 fundo transparente e do tamanho da página (uma figura feita no \LaTeX, no Matplotlib ou no Inkscape mantém o tamanho). Ela vira
 pixels: os textos e linhas do PDF não ficam editáveis no zibzo. GIF e WebP também funcionam e viram PNG.
+Um \textbf{SVG} (um arquivo, ou um desenho copiado no Inkscape, no Illustrator ou numa página da web) também não vira formas
+editáveis: ele é pintado com até 4 vezes o seu tamanho, para ficar nítido, e entra como uma imagem PNG do seu tamanho natural.
 
 Uma imagem é um objeto como os outros (Figura~\ref{fig:images}): mova, redimensione, gire, espelhe, duplique, copie, agrupe,
 trave e mude de nível como sempre; os campos numéricos do painel \ui{Info} também valem. A imagem nova vem com o \textbf{cadeado das
@@ -723,9 +760,43 @@ e o último ficam onde estão, e os do meio ficam com o mesmo espaçamento.
 \caption{Campos de posição e tamanho, com alinhar e distribuir para vários objetos.}\label{fig:geo}
 \end{figure}
 
-\section{Copiar, duplicar e apagar}\index{duplicar}\index{copiar e colar}\index{apagar}
-\btn{Duplicate}{Duplicate} (\keys{Ctrl+D}) faz uma cópia ao lado do original. \keys{Ctrl+C} e \keys{Ctrl+V} copiam e
-colam, inclusive entre abas do zibzo. \btn{Delete}{Delete} (\keys{Delete} ou \keys{Backspace}) apaga a seleção.
+\section{Copiar, duplicar e apagar}\label{sec:clipboard}\index{duplicar}\index{copiar e colar}\index{apagar}\index{area de transferencia@área de transferência}\index{recortar}
+\btn{Duplicate}{Duplicate} (\keys{Ctrl+D}) faz uma cópia ao lado do original. \btn{Delete}{Delete} (\keys{Delete} ou
+\keys{Backspace}) apaga a seleção.
+
+\keys{Ctrl+C} (copiar), \keys{Ctrl+X} (recortar) e \keys{Ctrl+V} (colar) usam a área de transferência do computador,
+então funcionam entre abas, entre desenhos, entre computadores e com
+outros programas. Copiar põe a seleção na área de transferência de vários jeitos ao mesmo tempo, e cada programa pega o que entende:
+\begin{itemize}
+  \item para o zibzo, os \textbf{próprios objetos}: colados em outro desenho (neste navegador, em outra aba ou em outro
+        computador) eles voltam editáveis, com as imagens, os grupos e os estilos. No mesmo desenho a cópia fica um pouco ao lado;
+        vindo de outro desenho, vai para o meio da tela;
+  \item para outros programas (Word, Keynote, PowerPoint, e-mail, chat, editor de imagens), uma \textbf{imagem PNG} da seleção
+        com o dobro do tamanho e o fundo transparente;\index{PNG!copiar para outro programa}
+  \item no Chrome e no Edge, também um \textbf{SVG} da seleção, que programas vetoriais como o Inkscape sabem colar;\index{SVG!copiar para outro programa}
+  \item como texto puro, o texto dos objetos de texto selecionados.
+\end{itemize}
+Os navegadores não deixam uma página pôr um PDF na área de transferência. Para levar a seleção como \textbf{PDF}, use
+\ui{Save selection as PDF} no menu do botão direito (abaixo): ele baixa um PDF só com a seleção, vetorial, como
+\ui{Download} $\to$ \ui{PDF}.\index{PDF!da seleção}
+
+Colando de outro programa: uma imagem (PNG, JPG, captura de tela), um arquivo PDF ou um SVG vira um objeto imagem
+(Seção~\ref{sec:images}); um \textbf{texto} vira um objeto de texto, com o estilo de texto atual. No Safari e no Firefox a
+área de transferência leva só a imagem e o texto, o que basta para os objetos voltarem editáveis no zibzo.
+
+\paragraph{Menu do botão direito.}\index{menu do botão direito}\index{menu de contexto}\index{segurar o dedo} Um clique com o
+botão direito no desenho (no tablet: segure o dedo parado por um instante) abre um menu com \ui{Cut} (recortar), \ui{Copy}
+(copiar), \ui{Paste} (colar), \ui{Duplicate}, \ui{Delete}, \ui{Bring to front}, \ui{Send to back}, \ui{Group} ou
+\ui{Ungroup}, \ui{Lock} ou \ui{Unlock}, \ui{Copy style} (Seção~\ref{sec:copystyle}), \ui{Drag out as PDF\ldots} e \ui{Save selection as PDF}. Clicar num
+objeto que não está selecionado primeiro o seleciona. \ui{Paste} põe o que está na área de transferência onde você clicou; na
+primeira vez, o navegador pede licença para ler a área de transferência (o Safari mostra um botão \ui{Colar} para tocar).
+
+\paragraph{Arrastar como PDF.}\index{arrastar como PDF}\index{PDF!arrastar para outro programa} Como no \LaTeX iT, a seleção
+pode ser arrastada para outro programa como um arquivo PDF: \ui{Drag out as PDF\ldots} no menu do botão direito mostra uma
+etiqueta com o nome do arquivo; arraste-a para o Pages, o Keynote, o Word, o Finder ou a área de trabalho e ela chega como um
+PDF vetorial. Funciona no Chrome e no Edge; o Safari e o Firefox não deixam uma página arrastar um arquivo para fora, então
+neles um clique na etiqueta baixa o PDF.
+
 \btn{Undo}{Undo} e \btn{Redo}{Redo} (\keys{Ctrl+Z}, \keys{Ctrl+Shift+Z} ou \keys{Ctrl+Y}) desfazem e refazem as suas próprias ações;
 num desenho compartilhado, eles nunca desfazem o que outras pessoas fizeram.\index{desfazer}
 
@@ -984,10 +1055,23 @@ Um arquivo \file{.zibzo} é o próprio desenho, completo e editável: todos os o
 formato para guardar uma cópia ou mandar um desenho para outra pessoa que usa o zibzo. Gere um com \btn{Export}{Export} $\to$
 \ui{zibzo file}.
 
-Para abrir um, use \btn{Import}{Import} ou arraste o arquivo para a tela. Abrir \emph{acrescenta} o desenho do arquivo ao
-desenho atual, então num desenho vazio você obtém exatamente o desenho do arquivo. Tudo recebe identificadores novos (abrir
-duas vezes dá duas cópias), grupos continuam grupos, e o nível $N$ do arquivo vai para o nível $N$ aqui. Arquivos \file{.mexendo}
-antigos abrem do mesmo jeito.
+Para abrir um, toque em \btn{Open}{Open}\index{abrir um desenho} e escolha:
+\begin{itemize}
+  \item \ui{Open a file, closing this drawing}: o arquivo vira um desenho próprio e abre nesta aba, no lugar do atual.
+        Nada se perde: o desenho que você deixa continua guardado (na biblioteca, ou no servidor) e abre de novo pela
+        \btn{Library}{Library} ou pelo seu endereço;
+  \item \ui{Open a file in a new tab}: o mesmo, em outra aba do navegador, e os dois desenhos ficam abertos. Se o
+        navegador barrar a aba nova, o zibzo oferece mais um toque para abri-la;
+  \item \ui{Add a file into this drawing}: o desenho do arquivo é \emph{acrescentado} ao atual (veja abaixo);
+  \item \ui{Drawings on this device} (no aplicativo) abre a biblioteca, e \ui{Saved on GitHub/Dropbox} (com a nuvem
+        configurada) lista as figuras guardadas lá.
+\end{itemize}
+Um arquivo aberto como desenho próprio leva o nome do arquivo (\verb|?room=<nome>|); se o nome já estiver em uso, ganha
+\verb|-2|, \verb|-3|\ldots{} Arrastar um arquivo \file{.zibzo} para a tela também o acrescenta ao desenho atual.
+
+Acrescentar põe o desenho do arquivo por cima do atual, então num desenho vazio você obtém exatamente o desenho do
+arquivo. Tudo recebe identificadores novos (acrescentar duas vezes dá duas cópias), grupos continuam grupos, e o nível $N$
+do arquivo vai para o nível $N$ aqui. Arquivos \file{.mexendo} antigos abrem do mesmo jeito.
 
 \section{A biblioteca de desenhos}\label{sec:library}\index{biblioteca|textbf}\index{desenhos neste dispositivo}
 No aplicativo, \btn{Library}{Library} abre os desenhos guardados neste dispositivo, cada um com uma prévia (Figura~\ref{fig:library}):
@@ -1073,6 +1157,10 @@ Dropbox guarda por 30 dias ou mais, dependendo do plano.
 No aplicativo, duas abas ou janelas que mostram o mesmo desenho o editam juntas: o que você faz numa aparece na hora na
 outra. Uma aba é a \emph{líder} e guarda o desenho; se ela fechar, outra assume. Isso precisa de um endereço
 \verb|https| ou \verb|localhost|; nos outros casos cada aba trabalha sozinha, e o zibzo avisa.
+
+Desenhos diferentes podem ficar abertos em abas diferentes ao mesmo tempo, cada um editado por conta própria: cada
+desenho tem a sua aba líder, e as abas de um desenho não mexem nos outros. Abra outro desenho numa aba nova com
+\btn{Open}{Open} $\to$ \ui{Open a file in a new tab}, ou com \ui{New tab} na biblioteca.
 
 \section{Desenhar com outras pessoas}\label{sec:server}\index{servidor}\index{sala}
 Para desenhar com outras pessoas, rode o servidor colaborativo num computador (ele só precisa do Node.js 18 ou mais novo, sem
@@ -1223,8 +1311,9 @@ A mesma lista está na página de ajuda do programa (\keys{?}).
 \keys{G} \keys{S} \keys{Y} \keys{B} & Polígono, estrela, polilinha, curva de Bézier \\
 \keys{T} \keys{M} & Texto, fórmula \LaTeX \\
 \keys{Ctrl+Z} / \keys{Ctrl+Shift+Z} & Desfazer / refazer (também \keys{Ctrl+Y}) \\
-\keys{Ctrl+C} / \keys{Ctrl+V} / \keys{Ctrl+D} & Copiar / colar / duplicar \\
-\keys{Ctrl+V} com uma imagem copiada & Cola a imagem (captura de tela, imagem, ou arquivo PNG/JPG/PDF copiado em outro lugar) \\
+\keys{Ctrl+C} / \keys{Ctrl+X} / \keys{Ctrl+V} / \keys{Ctrl+D} & Copiar / recortar / colar / duplicar, também com outros programas \\
+\keys{Ctrl+V} com uma imagem copiada & Cola a imagem (captura de tela, imagem, ou arquivo PNG/JPG/PDF/SVG copiado em outro lugar) \\
+Botão direito (tablet: segurar) & Menu: recortar, copiar, colar, ordem, grupo, travar, copiar estilo, seleção em PDF \\
 \keys{Ctrl+A} & Selecionar tudo nos níveis que você pode editar \\
 \keys{Ctrl+G} / \keys{Ctrl+Shift+G} & Agrupar / desagrupar \\
 \keys{Ctrl+Shift+L} & Travar a seleção (sem nada selecionado: destravar tudo) \\
@@ -1299,7 +1388,7 @@ public/localhub.js & sincronização entre abas sem servidor \\
 public/library.js & os desenhos neste dispositivo (IndexedDB) \\
 public/github.js, dropbox.js & salvar na nuvem \\
 public/tex.js, boolean.js, fit.js & fórmulas (MathJax), combinação de formas (Paper.js), ajuste de curvas \\
-public/images.js & imagens coladas e soltas (PNG, JPG, primeira página de um PDF) \\
+public/images.js & imagens coladas e soltas (PNG, JPG, SVG, primeira página de um PDF) \\
 public/sw.js & a cópia offline (service worker) \\
 public/fonts/, vendor/ & fontes incluídas, MathJax 3, Paper.js, opentype.js, pdf.js, fflate \\
 \bottomrule

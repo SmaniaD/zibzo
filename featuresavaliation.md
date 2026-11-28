@@ -55,7 +55,7 @@ Fixed since the first evaluation: icon-only buttons (button names and help), no 
 ## What is missing, by priority
 
 ### High
-1. **Arrows attached to shapes (connectors).** The arrow end snaps to a side, corner or center of a shape and follows it when the shape moves, rotates or resizes. This is what makes draw.io, Mathcha, Excalidraw, tldraw, Ipe and TikZiT good for flowcharts, graphs and schematics. In TikZ it becomes named nodes and `\draw (A) -- (B)`. Medium to large effort.
+1. ~~**Arrows attached to shapes (connectors).**~~ **Done 28 Nov 2026** (see below). The arrow end snaps to a side, corner or center of a shape and follows it when the shape moves, rotates or resizes. This is what makes draw.io, Mathcha, Excalidraw, tldraw, Ipe and TikZiT good for flowcharts, graphs and schematics. In TikZ it becomes named nodes and `\draw (A) -- (B)`. Medium to large effort.
 2. **Two-way system clipboard and a right-click menu.** Paste SVG (as editable objects) and plain text (as a text object); copy the selection as SVG and PNG for other programs; a context menu with the common actions. Small to medium effort.
 3. **Richer text.** Alignment, wrapping inside a width, text inside shapes, and **inline math in text**. Inline math is what Ipe and Mathcha offer and what paper authors miss most. Medium effort.
 
@@ -84,6 +84,7 @@ Fixed since the first evaluation: icon-only buttons (button names and help), no 
 - Pen tips, smoothing, shape recognition and highlighter.
 - Palette edge tabs, resizable palettes, named tabs.
 - MIT license, third-party notices, logo and splash; English and Portuguese manuals; new README.
+- Arrows attached to shapes (connectors), 28 Nov 2026 (old item 1): an end holds a point of the border or floats on the border toward the other end; follows move, resize and rotate, with undo, collaboration and copies; drag away (or move the arrow alone) to detach; Alt places without attaching. Exports draw the line where it is; TikZ does not yet name nodes.
 
 ## Other notes
 

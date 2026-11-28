@@ -110,7 +110,8 @@ const ICONS = {
   export: ['M25 10 V30', 'M17 23 L25 31 L33 23', 'M12 35 V40 H38 V35'],
   // biblioteca: quatro desenhos guardados, um deles aberto
   library: [{ tag: 'rect', x: 10, y: 11, width: 13, height: 12, rx: 2, fill: true }, { tag: 'rect', x: 27, y: 11, width: 13, height: 12, rx: 2 }, { tag: 'rect', x: 10, y: 28, width: 13, height: 12, rx: 2 }, { tag: 'rect', x: 27, y: 28, width: 13, height: 12, rx: 2 }],
-  import: ['M25 31 V11', 'M17 18 L25 10 L33 18', 'M12 35 V40 H38 V35'],
+  // abrir: a pasta aberta
+  import: ['M10 37 V13 H20 L24 17 H37 V22', 'M10 37 L15 23 H42 L37 37 Z'],
   github: ['M17 33 H34 a6.5 6.5 0 0 0 0.6 -13 a9.5 9.5 0 0 0 -18.4 -1.2 a7.2 7.2 0 0 0 0.8 14.2', 'M25 41 V26', 'M20 30.5 L25 25.5 L30 30.5'],
   isolate: ['M27 12 H38 V23', 'M38 12 L23 27', 'M31 29 V38 H12 V19 H21'],
   finger: ['M21 29 V14 a3 3 0 0 1 6 0 V24', 'M27 24 a3 3 0 0 1 6 1.5 a3 3 0 0 1 5 2 V32 a9 9 0 0 1 -9 9 H26 a8 8 0 0 1 -7 -4 L14.5 30 a2.6 2.6 0 0 1 4.5 -2.5 L21 30'],
@@ -409,6 +410,7 @@ class Movable {
   undock(quiet = false) {
     if (!this.dock) return;
     this.dock = null;
+    this.slide = null;
     this.k = 0;
     this.open = true; // a paleta sai da aleta aberta
     this.t = 1;
@@ -428,7 +430,7 @@ class Movable {
     if (!d) return;
     d.o = !!on;
     this.save();
-    if (on) { this.t = 1; this.front(); }
+    if (on) { this.t = 1; this.front(); this.onDrawer?.(); }
     this.sync();
     this.layout();
     const from = this.k, to = on ? 1 : 0, seq = (this.drawerSeq = (this.drawerSeq || 0) + 1);
@@ -492,17 +494,20 @@ class Movable {
     const [fw, fh] = this.fullSize(), L = d.o ? 36 : this.tabLen(), k = this.k;
     const side = d.s === 'l' || d.s === 'r';
     d.p = clamp(d.p, 0, Math.max(0, (side ? H : W) - L));
+    // a gaveta pode abrir um pouco deslocada ao longo da borda (this.slide, para não cobrir o que
+    // está selecionado); a aleta acompanha a gaveta enquanto ela abre
+    const q = this.slide ?? d.p;
     let tx, ty;
     if (side) {
-      this.y = clamp(d.p, 0, Math.max(0, H - fh));
+      this.y = clamp(q, 0, Math.max(0, H - fh));
       this.x = d.s === 'l' ? -fw + k * fw : W - k * fw;
       tx = d.s === 'l' ? k * fw : W - TAB_T - k * fw;
-      ty = d.p;
+      ty = clamp(d.p + (this.y - clamp(d.p, 0, Math.max(0, H - fh))) * k, 0, Math.max(0, H - L));
     } else {
-      this.x = clamp(d.p, 0, Math.max(0, W - fw));
+      this.x = clamp(q, 0, Math.max(0, W - fw));
       this.y = d.s === 't' ? -fh + k * fh : H - k * fh;
       ty = d.s === 't' ? k * fh : H - TAB_T - k * fh;
-      tx = d.p;
+      tx = clamp(d.p + (this.x - clamp(d.p, 0, Math.max(0, W - fw))) * k, 0, Math.max(0, W - L));
     }
     const t = this.tab, tw = side ? TAB_T : L, th = side ? L : TAB_T;
     const key = d.s + '|' + L + '|' + (d.o ? '<' : this.tabKey());

@@ -15,6 +15,7 @@ import { fontFiles, formulaPieces, imageFile, textGlyphs, toEPS, toPDF, toPSfrag
 import { dataURLBlob, isImageFile, readImage } from './images.js';
 import { strokeToNodes } from './fit.js';
 import { canCombine, combineSeq, compoundShape, loadPaper, membersOf } from './boolean.js';
+import { canHold, connectorEnds, connectorPatch, findHold, isConnector, outlineOf, sitesOf } from './connect.js';
 import { canonical, cleanDir, github, parseRepo, repoFile } from './github.js';
 import { DROPBOX_APP_KEY, dropbox, dropboxCanRedirect, dropboxLogin, dropboxLoginUrl } from './dropbox.js';
 import { renderTex } from './tex.js';
@@ -625,7 +626,7 @@ function imgOps(objs) {
 }
 // valor atual de uma propriedade, com o padrão das opcionais (seta no formato antigo: ponta aberta no fim)
 const current = (o, k) => o[k] ?? (k === 'h2' && o.arrow ? 'open' : UNSET[k]);
-const UNSET = { flip: false, fo: 1, dl: 1, dg: 1, rot: 0, grot: 0, slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false, nib: 'round', nang: 45 }; // valor de uma propriedade opcional que o objeto ainda não tem
+const UNSET = { flip: false, fo: 1, dl: 1, dg: 1, rot: 0, grot: 0, slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', c1: '', c2: '', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false, nib: 'round', nang: 45 }; // valor de uma propriedade opcional que o objeto ainda não tem
 
 // a op que desfaz `op`, calculada ANTES de aplicá-la
 function inverse(op) {
@@ -690,6 +691,7 @@ const lockedSel = () => S.sel.size > 0 && selected().every((o) => o.lock);
 
 function exec(ops, { undoable = true, members = true } = {}) {
   if (touchesLocked(ops)) { toast('Locked: tap the padlock to unlock it first'); return false; }
+  ops = detachMoved(ops);
   if (members) ops = withMembers(ops);
   let inv = [];
   const done = [], d = derived(ops);
@@ -706,6 +708,7 @@ function exec(ops, { undoable = true, members = true } = {}) {
 // mudança contínua (arrastar): aplica e manda, sem entrar no histórico
 function transient(ops) {
   if (touchesLocked(ops)) return;
+  ops = detachMoved(ops);
   const d = derived(ops), done = ops.filter(d.apply);
   net.send([...done, ...d.finish()], false);
 }
@@ -890,7 +893,7 @@ function withMembers(ops) {
 
 // aplica as ops de uma mudança e junta o que deriva delas
 function derived(ops) {
-  const mine = new Set(ops.map((op) => op.id ?? op.o?.id)), dirty = new Set(), extra = [];
+  const mine = new Set(ops.map((op) => op.id ?? op.o?.id)), dirty = new Set(), extra = [], touched = new Set();
   return {
     apply(op) {
       const before = op.k === 'set' || op.k === 'del' || op.k === 'add' ? S.doc.objects[op.id ?? op.o.id] : null;
@@ -898,6 +901,7 @@ function derived(ops) {
       if (op.k === 'set' && isLive(before) && !('nodes' in op.p) && FRAME_KEYS.some((k) => k in op.p) && before.w > 0 && before.h > 0) F = frameMatrix(before);
       if (before?.cmp) dirty.add(before.cmp);
       if (!apply(op)) return false;
+      touched.add(op.id ?? op.o?.id);
       const o = S.doc.objects[op.id ?? op.o?.id];
       if (o?.cmp) dirty.add(o.cmp);
       if (F && o.w > 0 && o.h > 0) {
@@ -922,6 +926,9 @@ function derived(ops) {
         if (op === 'later') continue;
         if (op && apply(op)) { extra.push(op); if (R.cmp) { done.delete(R.cmp); queue.push(R.cmp); } } // quem a guarda refaz depois dela
       }
+      // conectores: as linhas presas ao que mudou vão atrás (ver connect.js)
+      for (const op of extra) touched.add(op.id ?? op.o?.id);
+      for (const op of linkOps(touched)) if (apply(op)) extra.push(op);
       return extra;
     },
   };
@@ -1500,7 +1507,7 @@ function gradAction(which, e) {
 // folga entre a seta e a moldura dela: as alças da moldura têm de ficar fora da área de toque
 // (17 px de raio) das alças das pontas e do meio
 const framePad = () => 22 / S.view.k;
-const LINE_KEYS = ['x1', 'y1', 'x2', 'y2', 'bend', 'thick'];
+const LINE_KEYS = ['x1', 'y1', 'x2', 'y2', 'bend', 'thick', 'c1', 'c2'];
 const geoKeys = (o) => (o.type === 'line' ? LINE_KEYS : GEO[o.type]);
 
 const boxCorners = (b) => [{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }, { x: b.x + b.w, y: b.y + b.h }, { x: b.x, y: b.y + b.h }];
@@ -1540,6 +1547,7 @@ function renderOverlay() {
       handle(ov.sel, toScreen(lineCurve(o).apex), 'pm', 0, true); // alça do meio: puxar curva a seta
       handle(ov.sel, toScreen({ x: o.x1, y: o.y1 }), 'p1', 0, 'dot');
       handle(ov.sel, toScreen({ x: o.x2, y: o.y2 }), 'p2', 0, 'dot');
+      linkMarks(o);
       gradHandles(o, [...cs, { x: o.x1, y: o.y1 }, { x: o.x2, y: o.y2 }, lineCurve(o).apex].map(toScreen));
     } else {
       frame(corners(o), o.rot || 0, { handles: true, rotate: true, movable: true, lock: !!o.slock });
@@ -1885,6 +1893,7 @@ function geoKey() {
 }
 
 let infoShown = null; // o que o painel está mostrando agora
+let infoSel = ''; // a seleção para a qual o Info já procurou lugar
 function showInfo(refresh = true) {
   if (!panels.info) return;
   const kind = infoKind(), geo = geoKey(), on = kind !== null || geo !== '';
@@ -1892,6 +1901,89 @@ function showInfo(refresh = true) {
   const toggled = panels.info.setShown(on) || key !== infoShown;
   infoShown = key;
   if (toggled || (on && refresh)) { panels.info.refresh(); panels.info.clampToView(); }
+  if (!on) { infoBack(); infoSel = ''; return; }
+  // abriu, ou a seleção mudou: o Info sai de cima do que está selecionado
+  const sk = [...S.sel].sort().join();
+  if (sk !== infoSel) { infoSel = sk; infoKeepAway(); }
+}
+
+// ---- o Info não abre por cima do que está selecionado
+// Flutuando, ele vai para o lugar livre mais perto de onde a pessoa o deixou (P.user); esse desvio
+// não é guardado e some quando o Info fecha. Na aleta, a gaveta escorrega ao longo da borda.
+function selScreenBox() {
+  const objs = selected();
+  if (!objs.length) return null;
+  let b = null;
+  for (const o of objs) b = unionBox(b, aabb(o));
+  const p = toScreen(b), pad = 34; // moldura, alças e o cadeado
+  return { x: p.x - pad, y: p.y - pad, w: b.w * S.view.k + 2 * pad, h: b.h * S.view.k + 2 * pad };
+}
+const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+// onde estão as outras paletas e painéis (para não trocar um tapa-vista por outro)
+function otherRects(P) {
+  const out = [];
+  for (const m of [...strips, ...Object.values(panels)]) {
+    if (m === P || !m?.g || m.g.style.display === 'none' || m.shown === false) continue;
+    const r = m.g.getBoundingClientRect();
+    if (r.width && r.height) out.push({ x: r.left, y: r.top, w: r.width, h: r.height });
+  }
+  return out;
+}
+function infoKeepAway() {
+  const P = panels.info, box = P?.shown ? selScreenBox() : null;
+  if (!box) return;
+  const W = window.innerWidth, H = window.innerHeight, gap = 10;
+  const others = otherRects(P);
+  const cost = (r, x0, y0) => overlap(r, box) * 100 + others.reduce((n, o) => n + overlap(r, o), 0) * 2 + Math.hypot(r.x - x0, r.y - y0);
+  if (P.dock) {
+    const d = P.dock;
+    if (!d.o) return;
+    const [fw, fh] = P.fullSize(), along = d.s === 'l' || d.s === 'r';
+    const len = along ? fh : fw, max = Math.max(0, (along ? H : W) - len);
+    const lo = along ? box.y : box.x, hi = lo + (along ? box.h : box.w);
+    const rect = (q) => along ? { x: d.s === 'l' ? 0 : W - fw, y: q, w: fw, h: fh } : { x: q, y: d.s === 't' ? 0 : H - fh, w: fw, h: fh };
+    const p0 = clamp(d.p, 0, max);
+    let best = p0, bc = Infinity;
+    for (const q of [p0, lo - len - gap, hi + gap, 0, max].map((v) => clamp(v, 0, max))) {
+      const r = rect(q), c = along ? cost(r, r.x, p0) : cost(r, p0, r.y);
+      if (c < bc) { bc = c; best = q; }
+    }
+    P.slide = overlap(rect(best), box) < overlap(rect(p0), box) ? best : null;
+    P.place();
+    return;
+  }
+  const u = P.user || { x: P.x, y: P.y };
+  const w = P.width, h = P.t > 0.5 ? P.height + 32 : 25;
+  const fit = (x, y) => ({ x: clamp(x, 0, Math.max(0, W - w)), y: clamp(y, 0, Math.max(0, H - h)), w, h });
+  const cands = [
+    fit(u.x, u.y),
+    fit(box.x - w - gap, u.y), fit(box.x + box.w + gap, u.y), fit(u.x, box.y - h - gap), fit(u.x, box.y + box.h + gap),
+    fit(box.x - w - gap, box.y), fit(box.x + box.w + gap, box.y),
+    fit(8, 8), fit(W - w - 8, 8), fit(8, H - h - 8), fit(W - w - 8, H - h - 8),
+  ];
+  let best = cands[0];
+  if (overlap(best, box) > 0) {
+    let bc = Infinity;
+    for (const r of cands) { const c = cost(r, u.x, u.y); if (c < bc) { bc = c; best = r; } }
+    if (overlap(best, box) >= overlap(cands[0], box)) best = cands[0]; // não tem lugar melhor: fica
+  }
+  if (best === cands[0]) { infoBack(); return; }
+  P.user = u;
+  P.x = best.x;
+  P.y = best.y;
+  P.place();
+}
+// o Info volta para onde a pessoa o deixou
+function infoBack() {
+  const P = panels.info;
+  if (!P) return;
+  P.slide = null;
+  if (P.dock) { P.place(); return; }
+  if (!P.user) return;
+  P.x = P.user.x;
+  P.y = P.user.y;
+  P.user = null;
+  P.clampToView();
 }
 
 function styleFor(type) {
@@ -2002,7 +2094,7 @@ function deleteSelection() {
   if (exec([...S.sel].map((id) => ({ k: 'del', id })))) select([]);
 }
 
-function addCopies(objs, dx, dy) {
+function addCopies(objs, dx, dy, pool = S.doc) { // pool: de onde vêm as formas guardadas nas combinadas (colar de outro desenho)
   if (!objs.length || !activeLayerOK()) return;
   const pre = imgOps(objs); // cópias de outro desenho (colar depois de abrir outro): a imagem vem junto
   const newGroup = new Map(); // a cópia de um grupo é um grupo novo
@@ -2025,10 +2117,11 @@ function addCopies(objs, dx, dy) {
     Object.assign(o, movePatch(o.type, o, dx, dy));
     return o;
   });
+  linkCopies(objs.slice().sort((a, b) => a.z - b.z), list);
   // uma forma combinada leva junto as formas guardadas nela (cópias, com ids novos)
   const extra = [];
   const copyMembers = (srcId, newId) => {
-    for (const m of membersOf(S.doc, srcId)) {
+    for (const m of membersOf(pool, srcId)) {
       const c = clone(m);
       c.id = uid(); c.cmp = newId;
       Object.assign(c, movePatch(c.type, c, dx, dy));
@@ -2038,7 +2131,7 @@ function addCopies(objs, dx, dy) {
   };
   objs.slice().sort((a, b) => a.z - b.z).forEach((src, i) => {
     if (!isLive(src)) return;
-    if (membersOf(S.doc, src.id).length) copyMembers(src.id, list[i].id);
+    if (membersOf(pool, src.id).length) copyMembers(src.id, list[i].id);
     else list[i].live = false; // o original já foi apagado: a cópia fica como curva comum
   });
   if (extra.length) {
@@ -2599,6 +2692,9 @@ function shapeAction(tool, e, start) {
   if (targets) { const a = alignPoint(raw0, targets); start = { x: a.sx ? a.x : start.x, y: a.sy ? a.y : start.y }; }
   const type = tool === 'arrow' ? 'line' : tool === 'polygon' || tool === 'star' ? 'bezier' : tool;
   const o = { id: uid(), type, ...newProps(), ...lineStyle(tool, type) };
+  // linha/seta que começa numa forma: o começo fica preso nela (Alt: não prende)
+  const h0 = type === 'line' && !e.altKey ? findLink(raw0, null) : null;
+  if (h0) { start = h0.p; o.c1 = h0.c; }
   if (type === 'line') Object.assign(o, { x1: r2(start.x), y1: r2(start.y), x2: r2(start.x), y2: r2(start.y) });
   else Object.assign(o, { x: r2(start.x), y: r2(start.y), w: 0, h: 0 });
   // polígono: a caixa segue as proporções do polígono regular (com Shift, estica livre)
@@ -2612,8 +2708,14 @@ function shapeAction(tool, e, start) {
     if (targets && !(type === 'line' && ev.shiftKey)) { const a = alignPoint(raw, targets); p = { x: a.sx ? a.x : p.x, y: a.sy ? a.y : p.y }; }
     if (type === 'line') {
       if (ev.shiftKey) p = snapAngle(start, p); // o ângulo certo vale mais que a grade
+      // o fim solto em cima de outra forma fica preso nela
+      const h = ev.altKey ? null : findLink(raw, null, o.c1);
+      if (h) { p = h.p; o.c2 = h.c; } else delete o.c2;
       o.x2 = r2(p.x);
       o.y2 = r2(p.y);
+      const ends = connectorEnds(S.doc, o);
+      if (ends) Object.assign(o, ends);
+      drawLinkHint(h, h0);
     } else {
       let w = p.x - start.x, h = p.y - start.y;
       if (pb && !ev.shiftKey) { const m = Math.max(Math.abs(w) / pb.w, Math.abs(h) / pb.h); w = Math.sign(w || 1) * pb.w * m; h = Math.sign(h || 1) * pb.h * m; }
@@ -2631,10 +2733,11 @@ function shapeAction(tool, e, start) {
       update(ev);
       g.remove();
       clearGuides();
+      drawLinkHint(null);
       if (big) addNew([o]);
       net.draft(null);
     },
-    cancel() { g.remove(); clearGuides(); net.draft(null); },
+    cancel() { g.remove(); clearGuides(); drawLinkHint(null); net.draft(null); },
   };
 }
 
@@ -3281,18 +3384,131 @@ function endpointAction(which) {
   const o = selected()[0];
   if (!o) return null;
   const tx = beginTx([o.id]);
+  const c = which === 'p1' ? 'c1' : 'c2';
   return {
     move(ev) {
       const cur = S.doc.objects[o.id];
       if (!cur) return;
       let p = toWorld(ev.clientX, ev.clientY);
       const other = which === 'p1' ? { x: cur.x2, y: cur.y2 } : { x: cur.x1, y: cur.y1 };
-      p = ev.shiftKey ? snapAngle(other, p) : snapPt(p);
-      transient([{ k: 'set', id: o.id, p: which === 'p1' ? { x1: r2(p.x), y1: r2(p.y) } : { x2: r2(p.x), y2: r2(p.y) } }]);
+      // em cima de uma forma, a ponta prende nela; longe de tudo, fica solta (Alt: nunca prende)
+      const h = ev.altKey ? null : findLink(p, o.id, cur[which === 'p1' ? 'c2' : 'c1']);
+      if (h) p = h.p;
+      else p = ev.shiftKey ? snapAngle(other, p) : snapPt(p);
+      drawLinkHint(h);
+      transient([{ k: 'set', id: o.id, p: which === 'p1' ? { x1: r2(p.x), y1: r2(p.y), [c]: h ? h.c : '' } : { x2: r2(p.x), y2: r2(p.y), [c]: h ? h.c : '' } }]);
     },
-    up() { tx.commit(); },
-    cancel() { tx.revert(); },
+    up() { drawLinkHint(null); tx.commit(); },
+    cancel() { drawLinkHint(null); tx.revert(); },
   };
+}
+
+// ---------------------------------------------------------------- conectores
+// As pontas de uma linha/seta podem ficar presas a outro objeto (`c1`, `c2`; ver connect.js).
+// Soltar a ponta perto da borda prende num ponto dela (que gira e estica junto); soltar dentro
+// da forma prende "flutuante" (a ponta escorrega pela borda, sempre do lado da outra ponta).
+// Quem muda um objeto recalcula as linhas presas a ele (em derived, como as formas
+// combinadas): isso não entra no desfazer, que só repete a mudança e deriva o resto de novo.
+// Mover a linha sozinha (sem nada do que ela prende) solta as pontas que saem do lugar.
+
+const LINK_COLOR = '#2f9e44';
+const linkG = el('g', { class: 'nohit' }, G.overlay);
+
+// os objetos onde uma ponta pode prender, os de cima primeiro
+function linkCandidates(skip) {
+  const out = [];
+  for (const [lid, list] of sortedObjects(S.doc, !!focus?.shape)) {
+    const l = layerOf(lid);
+    if (!l || !l.visible || dimmed(lid)) continue;
+    for (const o of list) if (o.id !== skip && canHold(o) && inFocus(o)) out.push(o);
+  }
+  return out.reverse();
+}
+
+// onde a ponta em `p` prenderia (null = em nenhum lugar). `otherHold` = a outra ponta: as duas
+// flutuantes no mesmo objeto não dá, então aí vale o ponto da borda mais perto
+function findLink(p, skip, otherHold) {
+  const h = findHold(linkCandidates(skip), p, 10 / S.view.k);
+  if (h?.float && Array.isArray(otherHold) && otherHold.length === 1 && otherHold[0] === h.o.id) return null;
+  return h;
+}
+
+// a marca enquanto se arrasta a ponta: o contorno de quem a recebe e o ponto onde ela fica
+function drawLinkHint(...hs) {
+  linkG.textContent = '';
+  for (const h of hs) {
+    if (!h) continue;
+    let d = '';
+    for (const [ax, ay, bx, by] of outlineOf(h.o).segs) {
+      const a = toScreen({ x: ax, y: ay }), b = toScreen({ x: bx, y: by });
+      d += `M${r2(a.x)} ${r2(a.y)}L${r2(b.x)} ${r2(b.y)}`;
+    }
+    el('path', { d, fill: 'none', stroke: 'rgba(255,255,255,0.85)', 'stroke-width': 5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, linkG);
+    el('path', { d, fill: h.float ? 'rgba(47,158,68,0.08)' : 'none', stroke: LINK_COLOR, 'stroke-width': h.float ? 3 : 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, linkG);
+    for (const s of sitesOf(h.o)) {
+      const q = toScreen(s);
+      el('circle', { cx: r2(q.x), cy: r2(q.y), r: 3.5, fill: 'white', stroke: LINK_COLOR, 'stroke-width': 1.5 }, linkG);
+    }
+    if (!h.float) { const q = toScreen(h.p); el('circle', { cx: r2(q.x), cy: r2(q.y), r: 7, fill: LINK_COLOR, stroke: 'white', 'stroke-width': 2 }, linkG); }
+  }
+}
+
+// na linha selecionada, um anel verde em volta de cada ponta presa
+function linkMarks(o) {
+  for (const [c, x, y] of [['c1', o.x1, o.y1], ['c2', o.x2, o.y2]]) {
+    if (!Array.isArray(o[c]) || !canHold(S.doc.objects[o[c][0]])) continue;
+    const q = toScreen({ x, y });
+    el('circle', { cx: r2(q.x), cy: r2(q.y), r: 10, fill: 'none', stroke: LINK_COLOR, 'stroke-width': 2.5, class: 'nohit' }, ov.sel);
+  }
+}
+
+// as linhas que precisam acompanhar: as que mudaram e as presas a algo que mudou
+function linkOps(touched) {
+  if (!touched.size) return [];
+  const out = [];
+  for (const id in S.doc.objects) {
+    const l = S.doc.objects[id];
+    if (!isConnector(l)) continue;
+    if (!touched.has(id) && !(Array.isArray(l.c1) && touched.has(l.c1[0])) && !(Array.isArray(l.c2) && touched.has(l.c2[0]))) continue;
+    const p = connectorPatch(S.doc, l);
+    if (p) out.push({ k: 'set', id, p });
+  }
+  return out;
+}
+
+// Mover/girar/esticar a linha sem nada do que ela prende solta as pontas que saem do lugar.
+// Se algo que ela prende vai junto (arrastar a forma e a seta juntas), ela continua presa.
+function detachMoved(ops) {
+  const ids = new Set(ops.map((op) => op.id ?? op.o?.id));
+  let changed = false;
+  const out = ops.map((op) => {
+    if (op.k !== 'set') return op;
+    const o = S.doc.objects[op.id];
+    if (!isConnector(o) || 'c1' in op.p || 'c2' in op.p) return op;
+    if ((Array.isArray(o.c1) && ids.has(o.c1[0])) || (Array.isArray(o.c2) && ids.has(o.c2[0]))) return op;
+    let p = null;
+    for (const [c, x, y] of [['c1', 'x1', 'y1'], ['c2', 'x2', 'y2']]) {
+      if (!Array.isArray(o[c])) continue;
+      if ((x in op.p && Math.abs(op.p[x] - o[x]) > 0.01) || (y in op.p && Math.abs(op.p[y] - o[y]) > 0.01)) { p = p || { ...op.p }; p[c] = ''; }
+    }
+    if (!p) return op;
+    changed = true;
+    return { ...op, p };
+  });
+  return changed ? out : ops;
+}
+
+// cópias: a linha copiada continua presa só ao que foi copiado junto com ela (à cópia dele)
+function linkCopies(srcs, list) {
+  const map = new Map(srcs.map((src, i) => [src.id, list[i].id]));
+  for (const o of list) {
+    for (const c of ['c1', 'c2']) {
+      if (!Array.isArray(o[c])) continue;
+      const n = map.get(o[c][0]);
+      if (n) o[c] = [n, ...o[c].slice(1)];
+      else delete o[c];
+    }
+  }
 }
 
 function marqueeAction(e) {
@@ -4002,7 +4218,6 @@ function pointerEnd(e, cancelled) {
 svg.addEventListener('pointerleave', () => setEraseHover(new Set()));
 svg.addEventListener('pointerup', (e) => pointerEnd(e, false));
 svg.addEventListener('pointercancel', (e) => pointerEnd(e, true));
-svg.addEventListener('contextmenu', (e) => e.preventDefault());
 for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, (e) => e.preventDefault());
 
 svg.addEventListener('wheel', (e) => {
@@ -4347,7 +4562,7 @@ function makeButtons() {
     dragOut: (e) => handOff(e, () => lockDropAction(e)),
   });
   if (LOCAL) act('library', 'Drawings on this device: new, open, rename, duplicate, delete, backup', openLibrary);
-  act('import', 'Open a drawing file (.zibzo) and add it to this drawing', () => { filepick.value = ''; filepick.click(); });
+  act('import', 'Open a drawing: a file instead of this one or in a new tab, add a file into this drawing, or one kept on this device or in the cloud', openMenu);
   act('image', 'Add an image (PNG, JPG or the first page of a PDF). You can also paste one (Ctrl+V) or drop image files on the drawing', () => { if (activeLayerOK()) imagepick.click(); });
   act('github', 'Save to the cloud (GitHub or Dropbox): versions, auto-save, open a saved figure', ghMenu);
   act('export', 'Download the drawing: SVG, PDF, EPS, PNG or JPG', exportMenu);
@@ -4516,6 +4731,20 @@ function buildPalettes() {
   // painel de contexto (opções da seta): embaixo à esquerda, fora do caminho de quem desenha
   panels.info = new Panel(G.menu, { id: 'info', title: 'Info', width: PW, ...h.info, build: buildInfoPanel });
   panels.info.setShown(false);
+  {
+    // o desvio para não cobrir a seleção não é guardado: guarda o lugar onde a pessoa o deixou
+    const P = panels.info, persist = P.persist.bind(P), reset = P.reset.bind(P);
+    P.persist = () => {
+      if (!P.user || P.dock) return persist();
+      const { x, y } = P;
+      Object.assign(P, P.user);
+      persist();
+      Object.assign(P, { x, y });
+    };
+    P.onMoved = () => { if (P.user) { P.user = null; P.save(); } }; // arrastou: o lugar novo é dele
+    P.reset = () => { P.user = null; P.slide = null; reset(); };
+    P.onDrawer = () => infoKeepAway();
+  }
   if (focus?.shape) {
     panels.shapes = new Panel(G.menu, { id: 'shapes', title: 'Shapes', width: shapesSize.w, ...h.shapes, build: buildShapesPanel });
     shapesGrip();
@@ -7038,6 +7267,67 @@ filepick.onchange = () => {
   if (file) file.text().then(importDrawing, () => toast('Could not read the file'));
   filepick.value = ''; // para o mesmo arquivo poder ser aberto de novo
 };
+
+// ---- Open (o botão "import"): um arquivo no lugar deste desenho (que continua guardado), numa
+// aba nova, ou acrescentado a este; e os desenhos deste aparelho ou da nuvem
+const openpick = Object.assign(document.createElement('input'), { id: 'openpick', type: 'file', accept: '.zibzo,.mexendo,.json,application/json' });
+openpick.style.display = 'none';
+document.body.appendChild(openpick);
+let openWhere = 'here';
+const openSpot = () => { const r = actionButtons.import.g.getBoundingClientRect(); return [r.left, r.bottom + 8]; };
+function openMenu() {
+  const pick = (where) => () => { openWhere = where; openpick.value = ''; openpick.click(); };
+  const items = [
+    ['Open a file, closing this drawing', pick('here')],
+    ['Open a file in a new tab', pick('tab')],
+    ['Add a file into this drawing', () => { filepick.value = ''; filepick.click(); }],
+  ];
+  if (LOCAL) items.push(['Drawings on this device…', openLibrary]);
+  if (ghReady()) items.push([`Saved on ${cloudName()}…  (new tab)`, ghList]);
+  openPopup(...openSpot(), items, 300);
+}
+// com servidor: uma sala vazia com o nome do arquivo (nome, nome-2, nome-3...)
+async function freeRoom(base) {
+  for (let i = 1; i < 40; i++) {
+    const name = i === 1 ? base : `${base.slice(0, 60)}-${i}`;
+    if (name === room) continue;
+    try {
+      const r = await fetch(`api/room/${name}.json`, { cache: 'no-store' });
+      const d = r.ok ? await r.json() : null;
+      if (!d || !Object.keys(d.objects || {}).length) return name;
+    } catch { return name; }
+  }
+  return roomName(`${base.slice(0, 50)}-${Date.now().toString(36)}`);
+}
+openpick.onchange = async () => {
+  const file = openpick.files && openpick.files[0], where = openWhere;
+  openpick.value = '';
+  if (!file) return;
+  let text = '', raw = null;
+  try { text = await file.text(); raw = JSON.parse(text); } catch { raw = null; }
+  const src = isDrawingFile(raw) ? raw.doc : raw;
+  if (!src || typeof src !== 'object' || !Array.isArray(src.layers) || !src.objects || typeof src.objects !== 'object') return toast(`${file.name} is not a zibzo drawing file`);
+  const base = file.name.replace(/\.(zibzo|mexendo|json)$/i, '');
+  const title = (isDrawingFile(raw) && raw.title) || base;
+  try {
+    let target, big = false;
+    // sem servidor: vira um desenho da biblioteca; com servidor: a sala nova pega o arquivo ao abrir (como no ghOpen)
+    if (LOCAL) target = await createDrawing(roomName(base), title, cleanDoc(src));
+    else {
+      target = await freeRoom(roomName(base));
+      const pend = { text, path: null };
+      store.set('pending.' + target, pend);
+      if (!store.get('pending.' + target, null)) { if (!handOver(target, pend)) throw new Error('The drawing is too large to hand over to another page'); big = true; }
+    }
+    const url = pageUrl(big ? { room: target, handoff: 1 } : { room: target });
+    net.flush();
+    // a entrega por mensagem precisa desta página viva: um desenho grande abre numa aba nova
+    if (where === 'here' && !big) { location.href = url; return; }
+    if (window.open(url, '_blank')) return toast(`"${title}" opened in a new tab`);
+    // o navegador barrou a aba nova (passou tempo desde o toque): mais um toque abre
+    openPopup(...openSpot(), [[`Open "${title.slice(0, 24)}" in a new tab`, () => { if (!window.open(url, '_blank')) location.href = url; }]], 300);
+  } catch (e) { toast(e && e.message ? e.message : String(e)); }
+};
 // também dá para arrastar o arquivo para cima do desenho
 window.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
 window.addEventListener('drop', (e) => {
@@ -7051,7 +7341,7 @@ window.addEventListener('drop', (e) => {
 });
 
 // ---- imagens: colar (Ctrl+V), arrastar arquivos para o desenho ou o botão Image
-const imagepick = Object.assign(document.createElement('input'), { id: 'imagepick', type: 'file', multiple: true, accept: 'image/png,image/jpeg,image/gif,image/webp,application/pdf,.png,.jpg,.jpeg,.pdf' });
+const imagepick = Object.assign(document.createElement('input'), { id: 'imagepick', type: 'file', multiple: true, accept: 'image/png,image/jpeg,image/gif,image/webp,application/pdf,image/svg+xml,.png,.jpg,.jpeg,.pdf,.svg' });
 imagepick.style.display = 'none';
 document.body.appendChild(imagepick);
 imagepick.onchange = () => {
@@ -7096,29 +7386,305 @@ async function insertImages(files, at) {
   }
 }
 
-// Colar: uma imagem da área de transferência (print de tela, imagem copiada de outro programa,
-// arquivo copiado) entra no meio da tela. Senão, Ctrl+V cola o que foi copiado aqui (Ctrl+C).
+// ---- copiar e colar com outros programas (a área de transferência do sistema)
+// Copiar (Ctrl+C, ou o menu do botão direito) põe na área de transferência, de uma vez:
+//   - os objetos no formato do zibzo (JSON, num comentário do text/html): colando em outro
+//     desenho, outra aba ou outro computador, eles voltam editáveis, com as imagens;
+//   - uma imagem PNG da seleção (2×, fundo transparente), para colar em qualquer programa;
+//   - o SVG da seleção, onde o navegador deixa (Chrome, Edge);
+//   - como texto: os textos selecionados, ou "zibzo: N objetos".
+// PDF na área de transferência nenhum navegador deixa pôr: o menu tem "Save selection as PDF".
+// Colar: objetos do zibzo > imagens (PNG, JPG, PDF, SVG: viram uma imagem) > SVG em texto >
+// texto (vira um objeto de texto). Sem nada disso, Ctrl+V cola o que foi copiado aqui.
+const CLIP_TAG = 'zibzo-clip';
+const b64utf8 = (s) => { const u = new TextEncoder().encode(s); let b = ''; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(b); };
+const utf8b64 = (s) => new TextDecoder().decode(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
+const readDataURL = (blob) => new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = fail; r.readAsDataURL(blob); });
+
+// a seleção e as formas guardadas nas combinadas que estão nela
+function selectionObjects() {
+  const out = [], seen = new Set();
+  const add = (o) => { if (seen.has(o.id)) return; seen.add(o.id); out.push(o); for (const m of membersOf(S.doc, o.id)) add(m); };
+  selected().forEach(add);
+  return out;
+}
+const selectionDoc = (objs) => ({ ...S.doc, bg: 'none', objects: Object.fromEntries(objs.map((o) => [o.id, o])) });
+
+// o SVG pintado numa tela -> PNG (Blob)
+async function selectionPNG(doc, scale = 2) {
+  await fontsReady();
+  const box = drawingBox(doc);
+  const k = Math.min(scale, 4096 / box.w, 4096 / box.h, Math.sqrt(8e6 / (box.w * box.h)));
+  const url = URL.createObjectURL(new Blob([toSVG(doc, { fontCSS: await embeddedFontCSS(doc) })], { type: 'image/svg+xml' }));
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    if (Object.values(doc.objects).some((o) => o.type === 'image')) await new Promise((r) => setTimeout(r, 250)); // o Safari ainda abrindo as imagens
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(box.w * k));
+    c.height = Math.max(1, Math.round(box.h * k));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error('could not create the image'))), 'image/png'));
+  } finally { URL.revokeObjectURL(url); }
+}
+
+// e: o evento 'copy' (Ctrl+C) ou null (recortar pelo teclado). Devolve false sem seleção.
+function copyToClipboard(e) {
+  const objs = selectionObjects();
+  if (!objs.length) return false;
+  clipboard = selected().map(clone);
+  const images = {};
+  for (const o of objs) if (o.type === 'image' && imageOf(S.doc, o.img)) images[o.img] = imageOf(S.doc, o.img);
+  const json = JSON.stringify({ format: CLIP_TAG, version: 1, room, objects: objs.map(clone), images });
+  const doc = selectionDoc(objs), box = drawingBox(doc);
+  const texts = objs.filter((o) => o.type === 'text' && !o.cmp).sort((a, b) => a.y - b.y || a.x - b.x).map((o) => o.text).join('\n');
+  const label = texts || `zibzo: ${S.sel.size} object${S.sel.size === 1 ? '' : 's'}`;
+  const html = (png) => `<meta charset="utf-8"><!--${CLIP_TAG}:${b64utf8(json)}-->` + (png ? `<img src="${png}" width="${Math.round(box.w)}" height="${Math.round(box.h)}" alt="zibzo drawing">` : '');
+  // já no evento (todo navegador): o texto e os objetos; a imagem vem logo depois, se der
+  if (e && e.clipboardData) {
+    e.clipboardData.setData('text/plain', label);
+    e.clipboardData.setData('text/html', html(''));
+    e.preventDefault();
+  }
+  if (!navigator.clipboard?.write || !window.ClipboardItem) return true;
+  const png = selectionPNG(doc);
+  const parts = {
+    'text/plain': new Blob([label], { type: 'text/plain' }),
+    'text/html': png.then(readDataURL, () => '').then((d) => new Blob([html(d)], { type: 'text/html' })),
+    'image/png': png,
+  };
+  if (ClipboardItem.supports?.('image/svg+xml')) parts['image/svg+xml'] = fontsReady().then(() => embeddedFontCSS(doc)).then((fontCSS) => new Blob([toSVG(doc, { fontCSS })], { type: 'image/svg+xml' }));
+  let item;
+  try { item = new ClipboardItem(parts); } catch { return true; }
+  navigator.clipboard.write([item]).catch(() => {
+    // sem a imagem (o navegador recusou): pelo menos o texto e os objetos
+    if (e) return;
+    navigator.clipboard.write([new ClipboardItem({ 'text/plain': parts['text/plain'], 'text/html': new Blob([html('')], { type: 'text/html' }) })]).catch(() => toast('The browser did not allow copying to the clipboard'));
+  });
+  return true;
+}
+function copySelection() {
+  if (!S.sel.size) return;
+  // pelo evento 'copy' (funciona em todo navegador, dentro do toque)
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  if (!ok) copyToClipboard(null);
+  toast(S.sel.size === 1 ? 'Copied: paste here, in another drawing or in another program' : `${S.sel.size} objects copied`);
+}
+function cutSelection() {
+  if (!S.sel.size || !copyToClipboard(null)) return;
+  deleteSelection();
+}
+
+// o que veio da área de transferência: { html, text, svg, files }; at = onde (null = meio da tela)
+function clipPayload(html) {
+  const m = html && new RegExp(`<!--${CLIP_TAG}:([A-Za-z0-9+/=]+)-->`).exec(html);
+  if (!m) return null;
+  try { const d = JSON.parse(utf8b64(m[1])); return d && d.format === CLIP_TAG && Array.isArray(d.objects) ? d : null; } catch { return null; }
+}
+const looksSvg = (t) => /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(t || '');
+function pasteZibzo(d, at) {
+  if (!activeLayerOK()) return;
+  for (const [id, im] of Object.entries(d.images || {})) if (im && typeof im.d === 'string' && !seenImages.has(id)) seenImages.set(id, { d: im.d, w: im.w, h: im.h });
+  const pool = { objects: {} };
+  for (const o of d.objects) if (o && typeof o.id === 'string' && !Object.hasOwn(pool.objects, o.id)) pool.objects[o.id] = o;
+  const tops = Object.values(pool.objects).filter((o) => !o.cmp || !pool.objects[o.cmp]);
+  if (!tops.length) return;
+  let dx = 20 / S.view.k, dy = 20 / S.view.k;
+  // de outro desenho (ou no menu, num ponto): o centro das cópias vai para o meio da tela / o ponto
+  if (at || d.room !== room) {
+    const b = drawingBox({ ...S.doc, objects: Object.fromEntries(tops.map((o) => [o.id, o])) }, 0);
+    const c = at || toWorld(window.innerWidth / 2, window.innerHeight / 2);
+    dx = r2(c.x - (b.x + b.w / 2));
+    dy = r2(c.y - (b.y + b.h / 2));
+  }
+  addCopies(tops, dx, dy, pool);
+}
+function pasteText(text, at) {
+  if (!activeLayerOK()) return;
+  if (focus?.shape) return toast('Text cannot join a combined shape');
+  const t = text.replace(/\r\n?/g, '\n').replace(/\s+$/, '').slice(0, 5000);
+  if (!t.trim()) return;
+  const c = at || toWorld(window.innerWidth / 2, window.innerHeight / 2);
+  const n = { id: uid(), type: 'text', ...newProps(), x: r2(c.x), y: r2(c.y), size: S.text.size, text: t, ...styleFor('text'), ...textStyleNew() };
+  if (addNew([n])) { setTool('select'); select([n.id], false); toast('Text pasted: double-click it to edit'); }
+}
+function pasteFrom(src, at) {
+  const d = clipPayload(src.html);
+  if (d) return pasteZibzo(d, at);
+  if (src.files.length) return insertImages(src.files, at);
+  const svgText = src.svg || (looksSvg(src.text) ? src.text : '');
+  if (svgText) return insertImages([new File([svgText], 'pasted.svg', { type: 'image/svg+xml' })], at);
+  if (src.text && src.text.trim()) return pasteText(src.text, at);
+  if (clipboard.length) return addCopies(clipboard, 20 / S.view.k, 20 / S.view.k);
+  toast('Nothing to paste');
+}
+// Colar pelo menu: o navegador pede licença para ler a área de transferência (no Safari, um
+// botão "Colar"). Recusou ou não sabe: cola o que foi copiado aqui.
+async function pasteMenu(at) {
+  const src = { html: '', text: '', svg: '', files: [] };
+  try {
+    if (!navigator.clipboard?.read) throw new Error('no read');
+    for (const it of await navigator.clipboard.read()) {
+      for (const type of it.types) {
+        const get = () => it.getType(type);
+        if (type === 'text/html') src.html ||= await (await get()).text();
+        else if (type === 'text/plain') src.text ||= await (await get()).text();
+        else if (type === 'image/svg+xml') src.svg ||= await (await get()).text();
+        else if (/^image\/|^application\/pdf$/.test(type)) {
+          const b = await get(), f = new File([b], 'pasted.' + (type.split('/')[1] || 'png'), { type });
+          if (isImageFile(f)) src.files.push(f);
+        }
+      }
+    }
+  } catch {
+    if (clipboard.length) return addCopies(clipboard, 20 / S.view.k, 20 / S.view.k);
+    return toast('The browser did not allow reading the clipboard: use Ctrl+V (⌘V)');
+  }
+  // o PNG que acompanha os nossos objetos não entra como imagem
+  if (clipPayload(src.html)) src.files = [];
+  pasteFrom(src, at);
+}
+
 let internalPaste = 0;
 document.addEventListener('paste', (e) => {
   if (editing || document.querySelector('dialog[open]')) return;
-  const cd = e.clipboardData;
-  const files = [...((cd && cd.files) || [])].filter(isImageFile);
-  if (!files.length && cd && cd.items) for (const it of cd.items) if (it.kind === 'file') { const f = it.getAsFile(); if (f && isImageFile(f)) files.push(f); }
-  if (!files.length) return;
-  e.preventDefault();
-  clearTimeout(internalPaste); // a imagem ganha da cópia interna
-  internalPaste = 0;
-  insertImages(files, null);
-});
-// Ctrl+C aqui: a área de transferência do sistema deixa de ter a imagem de antes (senão um Ctrl+V
-// depois colaria aquela imagem, e não o que acabou de ser copiado)
-document.addEventListener('copy', (e) => {
-  if (editing || document.querySelector('dialog[open]') || !S.sel.size || !e.clipboardData) return;
   const t = document.activeElement;
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-  e.clipboardData.setData('text/plain', `zibzo: ${S.sel.size} object${S.sel.size === 1 ? '' : 's'}`);
+  const cd = e.clipboardData;
+  if (!cd) return;
+  const html = cd.getData('text/html'), text = cd.getData('text/plain');
+  const files = clipPayload(html) ? [] : [...(cd.files || [])].filter(isImageFile);
+  if (!files.length && cd.items) for (const it of cd.items) if (it.kind === 'file') { const f = it.getAsFile(); if (f && isImageFile(f)) files.push(f); }
+  const svgItem = cd.items && [...cd.items].find((it) => it.kind === 'string' && it.type === 'image/svg+xml');
+  if (!clipPayload(html) && !files.length && !svgItem && !(text && text.trim())) return; // nada: o Ctrl+V cola a cópia interna
   e.preventDefault();
+  clearTimeout(internalPaste); // o que veio de fora ganha da cópia interna
+  internalPaste = 0;
+  const src = { html, text, svg: cd.getData('image/svg+xml'), files };
+  if (svgItem && !src.svg && !files.length && !clipPayload(html)) svgItem.getAsString((s) => pasteFrom({ ...src, svg: s }, null));
+  else pasteFrom(src, null);
 });
+document.addEventListener('copy', (e) => {
+  if (editing || document.querySelector('dialog[open]') || !S.sel.size) return;
+  const t = document.activeElement;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  copyToClipboard(e);
+});
+
+// a seleção num PDF (o PDF na área de transferência os navegadores não deixam)
+async function exportSelectionPDF() {
+  const objs = selectionObjects();
+  if (!objs.length) return;
+  await fontsReady();
+  const doc = selectionDoc(objs);
+  saveFile([toPDF(doc, { title: room, fonts: await loadFonts(fontFiles(doc, '.otf')) })], 'application/pdf', 'pdf');
+}
+
+// Arrastar a seleção como PDF para outro programa (Pages, Keynote, Word, Finder, área de trabalho),
+// como no LaTeXiT. O PDF é feito antes (o arrasto não espera nada) e aparece numa etiqueta que se
+// arrasta para fora do navegador: o Chrome e o Edge entregam um arquivo .pdf (DownloadURL). No
+// Safari e no Firefox isso não existe: tocar na etiqueta baixa o PDF.
+let dragChip = null;
+function closeDragChip() {
+  if (!dragChip) return;
+  const { div, url } = dragChip;
+  dragChip = null;
+  div.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+async function dragOutPDF(x, y) {
+  const objs = selectionObjects();
+  if (!objs.length) return;
+  closeDragChip();
+  await fontsReady();
+  const doc = selectionDoc(objs);
+  const blob = new Blob([toPDF(doc, { title: room, fonts: await loadFonts(fontFiles(doc, '.otf')) })], { type: 'application/pdf' });
+  const name = ((room || 'drawing').replace(/[^A-Za-z0-9_-]/g, '_') || 'drawing') + '-selection.pdf';
+  const url = URL.createObjectURL(blob);
+  const div = document.createElement('div');
+  div.style.cssText = `position:fixed;z-index:50;left:${clamp(x, 8, window.innerWidth - 300)}px;top:${clamp(y, 8, window.innerHeight - 80)}px;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--popup);color:var(--popup-text);font:14px system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.3);user-select:none;-webkit-user-select:none`;
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.draggable = true;
+  a.title = 'Drag this to Pages, Keynote, Word, the Finder or the desktop; click to download';
+  a.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:var(--accent);color:#fff;text-decoration:none;cursor:grab';
+  a.innerHTML = '<svg width="22" height="26" viewBox="0 0 22 26" aria-hidden="true"><path d="M2 1h12l6 6v18H2z" fill="#fff"/><path d="M14 1v6h6" fill="none" stroke="#0667C2" stroke-width="1.5"/><text x="11" y="20" font-size="7" font-weight="bold" text-anchor="middle" fill="#c00" font-family="sans-serif">PDF</text></svg>';
+  a.appendChild(document.createTextNode(name));
+  a.addEventListener('dragstart', (e) => {
+    e.dataTransfer.effectAllowed = 'copy';
+    e.dataTransfer.setData('DownloadURL', `application/pdf:${name}:${url}`);
+    e.dataTransfer.setData('text/uri-list', url);
+  });
+  a.addEventListener('dragend', (e) => { if (e.dataTransfer && e.dataTransfer.dropEffect !== 'none') toast('PDF handed over'); });
+  a.addEventListener('click', () => setTimeout(closeDragChip, 500));
+  const hint = document.createElement('span');
+  hint.textContent = 'drag out';
+  hint.style.opacity = '0.75';
+  const x0 = document.createElement('button');
+  x0.textContent = '×';
+  x0.title = 'Close';
+  x0.style.cssText = 'border:0;background:none;color:inherit;font-size:20px;cursor:pointer;padding:0 4px';
+  x0.onclick = closeDragChip;
+  div.append(a, hint, x0);
+  document.body.appendChild(div);
+  dragChip = { div, url };
+  toast('Drag the PDF label to another program (Chrome/Edge); in Safari or Firefox, click it to download');
+}
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDragChip(); });
+svg.addEventListener('pointerdown', closeDragChip);
+
+// ---- menu do botão direito (no tablet: segurar o dedo parado no desenho)
+function contextMenu(x, y) {
+  const id = objectAt(document.elementFromPoint(x, y));
+  const o = id && S.doc.objects[id];
+  if (o && !S.sel.has(id) && (pickable(o) || (o.lock && inFocus(o))) && usable(layerOf(o.layer))) select([id]);
+  const at = toWorld(x, y), objs = selected(), n = objs.length;
+  const items = [];
+  if (n) items.push(['Cut  (Ctrl+X)', cutSelection], ['Copy  (Ctrl+C)', copySelection]);
+  items.push(['Paste  (Ctrl+V)', () => pasteMenu(at)]);
+  if (n) {
+    items.push(['Duplicate  (Ctrl+D)', duplicate], ['Delete', deleteSelection], ['Bring to front', () => reorder(true)], ['Send to back', () => reorder(false)]);
+    if (objs[0].group && objs.every((q) => q.group === objs[0].group)) items.push(['Ungroup  (Ctrl+Shift+G)', ungroupSelection]);
+    else if (n > 1) items.push(['Group  (Ctrl+G)', groupSelection]);
+    items.push([objs.every((q) => q.lock) ? 'Unlock' : 'Lock  (Ctrl+Shift+L)', lockSelection]);
+    if (o || n === 1) items.push(['Copy style', () => copyStyleFrom(o && S.sel.has(o.id) ? o : objs[0])]);
+    items.push(['Drag out as PDF…', () => dragOutPDF(x, y)], ['Save selection as PDF', exportSelectionPDF]);
+  }
+  openPopup(x + 4, y + 4, items, 250);
+}
+let lastTouch = 0, longPress = null;
+svg.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  if (Date.now() - lastTouch < 900 || findUI(e.target) || G.menu.contains(e.target) || G.top.contains(e.target)) return; // o dedo: ver abaixo
+  if (editing) return;
+  contextMenu(e.clientX, e.clientY);
+});
+// segurar o dedo parado (sem mexer) no desenho, com a seta de selecionar ou o dedo movendo a tela
+window.addEventListener('pointerdown', (e) => {
+  if (longPress) { clearTimeout(longPress.timer); longPress = null; }
+  if (e.pointerType !== 'touch') return;
+  lastTouch = Date.now();
+  if (!svg.contains(e.target) || findUI(e.target) || G.menu.contains(e.target) || G.top.contains(e.target) || popup || editing) return;
+  if (S.tool !== 'select' && S.fingerDraws) return;
+  const lp = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  lp.timer = setTimeout(() => {
+    if (longPress !== lp || pinch) return;
+    longPress = null;
+    if (action && actionPointer === lp.id) cancelAction();
+    contextMenu(lp.x, lp.y);
+  }, 600);
+  longPress = lp;
+}, true);
+window.addEventListener('pointermove', (e) => {
+  if (longPress && e.pointerId === longPress.id && Math.hypot(e.clientX - longPress.x, e.clientY - longPress.y) > 10) { clearTimeout(longPress.timer); longPress = null; }
+}, true);
+for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, (e) => {
+  if (e.pointerType === 'touch') lastTouch = Date.now();
+  if (longPress && e.pointerId === longPress.id) { clearTimeout(longPress.timer); longPress = null; }
+}, true);
 
 // ---- GitHub: as figuras num repositório da pessoa, um commit por gravação (ver github.js)
 // Ajustes guardados só neste navegador: repositório, pasta, ramo, token, e as duas opções.
@@ -7900,7 +8466,7 @@ const SHORT = {
   undo: 'Undo', redo: 'Redo', duplicate: 'Duplicate', copystyle: 'Copy style', group: 'Group', ungroup: 'Ungroup',
   flipH: 'Flip H', flipV: 'Flip V', unite: 'Unite', intersect: 'Intersect', subtract: 'Subtract', trash: 'Delete',
   front: 'To front', back: 'To back', lockobj: 'Lock', isolate: 'Open alone', fit: 'Fit', grid: 'Grid', background: 'Background',
-  snap: 'Snap', align: 'Guides', finger: 'Finger', theme: 'Theme', library: 'Library', import: 'Import', github: 'Cloud',
+  snap: 'Snap', align: 'Guides', finger: 'Finger', theme: 'Theme', library: 'Library', import: 'Open', github: 'Cloud',
   export: 'Export', help: 'Help',
 };
 
@@ -7918,7 +8484,8 @@ const HELP_KEYS = [
   ['G S Y B', 'Polygon, star, polyline, Bézier curve'],
   ['T M', 'Text, LaTeX formula'],
   ['Ctrl+Z / Ctrl+Shift+Z', 'Undo / redo (also Ctrl+Y)'],
-  ['Ctrl+C / Ctrl+V / Ctrl+D', 'Copy / paste / duplicate'],
+  ['Ctrl+C / Ctrl+X / Ctrl+V / Ctrl+D', 'Copy / cut / paste / duplicate (also with other programs: images, SVG, PDF, text)'],
+  ['Right-click (tablet: hold the finger still)', 'Menu: cut, copy, paste, duplicate, delete, order, group, lock, copy style, save selection as PDF'],
   ['Ctrl+V with an image copied', 'Paste the image (a screenshot, or an image or PNG/JPG/PDF file copied in another program)'],
   ['Ctrl+A', 'Select everything on the levels you can edit'],
   ['Ctrl+G / Ctrl+Shift+G', 'Group / ungroup'],
@@ -7945,6 +8512,7 @@ const HELP_GESTURES = [
   ['Pen tips', 'Styles > Pen: round pen, fountain pen (with nib angle), brush (tapers; thicker with more pen pressure), marker, pencil, highlighter (wide, see-through, behind the other objects); Smoothing: faithful to the hand or smoother with fewer points'],
   ['Hold still at the end of a pen stroke', 'A line, circle, ellipse, rectangle or triangle drawn by hand becomes the perfect, editable shape; move on to keep the stroke (switch it off in Styles > Pen)'],
   ['Drag a shape button', 'Drop that shape (or a sample) right where you let go'],
+  ['Line or arrow on a shape', 'Start or end it on a shape and it stays attached (green ring): it follows when the shape moves, turns or changes size. Near the border it holds that point; inside the shape it slides along the border. Drag the end away, or move the arrow alone, to detach it; hold Alt to place an end without attaching'],
   ['Drop image files', 'PNG, JPG or PDF files dropped on the drawing become images there (a PDF gives its first page)'],
   ['Drag the padlock button', 'Onto an object: lock it. Onto a locked object: unlock it'],
   ['Locked object', 'Tap it to select it (it shows a closed padlock); tap the padlock, here or in the Info panel, to unlock it'],
@@ -8024,7 +8592,8 @@ window.addEventListener('keydown', (e) => {
   if (mod && k === 'd') { e.preventDefault(); return duplicate(); }
   if (mod && k === 'g') { e.preventDefault(); return e.shiftKey ? ungroupSelection() : groupSelection(); }
   if (mod && e.shiftKey && k === 'l') { e.preventDefault(); return lockSelection(); }
-  if (mod && k === 'c') { clipboard = selected().map(clone); return; }
+  if (mod && k === 'c') { clipboard = selected().map(clone); return; } // o resto no evento 'copy'
+  if (mod && k === 'x' && S.sel.size) { e.preventDefault(); return cutSelection(); }
   if (mod && k === 'v') {
     // espera o evento de colar: se ele trouxer uma imagem, cola a imagem (ver 'paste')
     clearTimeout(internalPaste);

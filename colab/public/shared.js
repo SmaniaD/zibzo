@@ -209,6 +209,8 @@ const COMMON = {
   op: num(0.02, 1),
 };
 const BOX = { x: num(), y: num(), w: num(0), h: num(0), rot: num(-360, 360) };
+// ponta de conector: '' (solta), [id] (flutuante) ou [id, u, v] (ponto fixo, em frações da caixa)
+const isHold = (v) => v === '' || (Array.isArray(v) && (v.length === 1 || v.length === 3) && isId(v[0]) && v.slice(1).every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 50));
 const PROPS = {
   // rr: raio dos cantos arredondados (0 = cantos vivos). Fica limitado a meia largura/altura.
   rect: { ...COMMON, ...BOX, rr: num(0, 1e5) },
@@ -239,6 +241,8 @@ const PROPS = {
   line: {
     ...COMMON, x1: num(), y1: num(), x2: num(), y2: num(), arrow: bool,
     h1: (v) => HEADS.includes(v), h2: (v) => HEADS.includes(v), bend: num(-5, 5), thick: num(0, 300), hs: num(0.2, 5),
+    // conector: a quem o começo (c1) e o fim (c2) estão presos ('' = solto; ver connect.js)
+    c1: isHold, c2: isHold,
   },
   // font: família ('sans' = Helvetica, o padrão; 'serif' = Times; 'mono' = Courier), bold e
   // italic: as 12 fontes que todo PDF/PostScript já tem, então as exportações não embutem fonte
@@ -280,7 +284,7 @@ export const GEO = {
   ellipse: ['x', 'y', 'w', 'h', 'rot'],
   path: ['x', 'y', 'w', 'h', 'rot'],
   bezier: ['x', 'y', 'w', 'h', 'rot'],
-  line: ['x1', 'y1', 'x2', 'y2'],
+  line: ['x1', 'y1', 'x2', 'y2', 'c1', 'c2'],
   text: ['x', 'y', 'size', 'rot'],
   tex: ['x', 'y', 'size', 'rot'],
   image: ['x', 'y', 'w', 'h', 'rot'],

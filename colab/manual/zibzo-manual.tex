@@ -446,6 +446,10 @@ collapse with a tap on the chevron. \ui{Info} appears only when it has something
   \item the options of the current tool or of the selected object: arrowheads, corner radius, number of
         sides, font, points of a curve, and so on.
 \end{itemize}
+\ui{Info} does not open on top of the selection: when the place where you left it would cover the selected
+objects, it moves to the nearest free spot (beside, above or below them, or a corner of the screen), and goes back
+to its place when the selection is cleared. As a tab, its drawer slides along the edge instead. Dragging \ui{Info}
+to a new spot makes that its place.
 
 \section{Themes}\label{sec:themes}\index{theme|textbf}
 \btn{Theme}{Theme} opens the list of interface themes: \ui{Dark} (the default), \ui{Professional} (white and
@@ -561,10 +565,41 @@ While the arrow tool is active, or a line or arrow is selected, the \ui{Info} pa
 \end{figure}
 
 With one line or arrow selected, drag the \textbf{round handle in the middle} to bend it by hand\index{arrow!curved}; near the straight
-line it snaps back to straight. The two blue dots are the ends, which drag freely. A selected line or arrow also
+line it snaps back to straight. The two blue dots are the ends, which drag freely and can attach to other objects (section~\ref{sec:connectors}). A selected line or arrow also
 gets the usual frame, lying along it: the round handle on the stalk rotates it (\keys{Shift} = 15° steps), the side
 handles along it stretch its length, the side handles across it widen a thick body or deepen a curve, and a corner
 does both.
+
+\subsection{Arrows attached to shapes (connectors)}\label{sec:connectors}\index{connector|textbf}\index{arrow!attached to shapes}\index{attach an arrow}
+A line or arrow that starts or ends on another object stays \emph{attached} to it: when that object moves, turns
+or changes size (by you, by Undo, or by someone else drawing with you), the end goes along and the line
+stretches to follow. Any object can hold an end (rectangle, ellipse, polygon, star, curve, pen stroke, text,
+formula, image), except another line. While you draw the arrow, or drag one of its blue ends, the object under
+the pointer lights up in green, with small circles on its corners, side midpoints and points
+(Figure~\ref{fig:connectors}):
+\begin{description}
+  \item[On the border] (or on one of the small circles, which pull the end to them): the end holds
+        \emph{that point} of the object, marked with a green dot. The point turns and stretches with the object.
+  \item[Inside the object] the whole object lights up: the end \emph{floats}. It stays on the border, on the side
+        that faces the other end, and slides around the border as things move. A curved arrow leaves the border
+        in the direction of its curve.
+\end{description}
+A selected line or arrow shows a green ring around each end that is attached. To \textbf{detach} an end, drag it
+away from the object and let go on empty space (or drop it on another object to attach it there). Moving,
+rotating or stretching the arrow \emph{alone}, without the objects it holds, detaches the ends that leave their
+place; moving it together with an object it holds (both selected, or in the same group) keeps it attached.
+Hold \keys{Alt} while drawing or dragging an end to place it without attaching.
+
+Copies keep attachments only to what was copied with them: duplicate two shapes and the arrow between them, and
+the new arrow joins the new shapes; copy the arrow alone and it comes out free. Deleting an object leaves the
+arrow where it was. The \textbf{exports} see an ordinary line at its current place, so SVG, PDF, EPS, TikZ, PSfrag
+and PNG need nothing special; styles copied with style buttons do not carry attachments.
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[b]{0.48\linewidth}\centering\framed{width=\linewidth}{connect-drag}\caption{Drawing an arrow: the start holds a point of the rectangle (green dot); the end, inside the ellipse, floats.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.48\linewidth}\centering\framed{width=\linewidth}{connect-follow}\caption{After moving the ellipse, the arrows followed. Green rings: attached ends.}\end{subfigure}
+\caption{Arrows attached to shapes.}\label{fig:connectors}
+\end{figure}
 
 \section{Rectangles and ellipses}\label{sec:rect}\index{rectangle}\index{ellipse}\index{circle}\index{square}
 \btn{Rectangle}{Rectangle} (\keys{R}) and \btn{Ellipse}{Ellipse} (\keys{O}) draw a box from corner to corner;
@@ -624,7 +659,7 @@ A polyline is simply a curve whose points are all corners, so any corner can be 
 \btn{Text}{Text} (\keys{T}) and \btn{Formula}{Formula} (\keys{M}) are described in Chapter~\ref{ch:text}.
 
 \section{Images}\label{sec:images}\index{image|textbf}\index{PNG!as image}\index{JPG!as image}\index{PDF!as image}\index{paste an image}
-A PNG, JPG or PDF becomes an \term{image} object of the drawing in three ways:
+A PNG, JPG, PDF or SVG becomes an \term{image} object of the drawing in three ways:\index{SVG!as image}
 \begin{itemize}
   \item \textbf{paste} it with \keys{Ctrl+V}: a screenshot, an image copied in a browser or another program, or an image or PDF
         file copied in the file manager. It goes to the middle of the screen;
@@ -634,6 +669,8 @@ A PNG, JPG or PDF becomes an \term{image} object of the drawing in three ways:
 Everything happens in the browser, also without a server. A PDF gives its \textbf{first page}, drawn at about 300\,dpi with a
 transparent background and placed at the size of the page (a figure made in \LaTeX, Matplotlib or Inkscape keeps its size).
 It becomes pixels: the text and lines of the PDF are no longer editable in zibzo. GIF and WebP work too and become PNG.
+An \textbf{SVG} (a file, or a drawing copied in Inkscape, Illustrator or a web page) is not turned into editable shapes either:
+it is drawn at up to 4 times its size, for sharpness, and comes in as a PNG image of its natural size.
 
 An image is an object like the others (Figure~\ref{fig:images}): move, resize, rotate, flip, duplicate, copy, group, lock and
 change its level as usual; the number fields of the \ui{Info} panel work too. A new image comes with the \textbf{proportions padlock}
@@ -720,9 +757,41 @@ and last stay, and the ones in between get the same gap.
 \caption{Position and size fields, with align and distribute for several objects.}\label{fig:geo}
 \end{figure}
 
-\section{Copy, duplicate and delete}\index{duplicate}\index{copy and paste}\index{delete}
-\btn{Duplicate}{Duplicate} (\keys{Ctrl+D}) makes a copy next to the original. \keys{Ctrl+C} and \keys{Ctrl+V} copy and
-paste, also between tabs of zibzo. \btn{Delete}{Delete} (\keys{Delete} or \keys{Backspace}) deletes the selection.
+\section{Copy, duplicate and delete}\label{sec:clipboard}\index{duplicate}\index{copy and paste}\index{delete}\index{clipboard}\index{cut}
+\btn{Duplicate}{Duplicate} (\keys{Ctrl+D}) makes a copy next to the original. \btn{Delete}{Delete} (\keys{Delete} or
+\keys{Backspace}) deletes the selection.
+
+\keys{Ctrl+C} (copy), \keys{Ctrl+X} (cut) and \keys{Ctrl+V} (paste) use the clipboard of the computer, so they work between tabs, between drawings, between computers and with other programs.
+Copying puts the selection on the clipboard in several forms at once, and each program takes the one it understands:
+\begin{itemize}
+  \item for zibzo, the \textbf{objects themselves}: pasted in another drawing (in this browser, another tab or another
+        computer) they are editable again, with their images, groups and styles. In the same drawing the copy lands a little to
+        the side; from another drawing it goes to the middle of the screen;
+  \item for other programs (Word, Keynote, PowerPoint, e-mail, chat, an image editor), a \textbf{PNG image} of the selection at
+        twice its size, with a transparent background;\index{PNG!copy to another program}
+  \item in Chrome and Edge also an \textbf{SVG} of the selection, which vector programs such as Inkscape can paste;\index{SVG!copy to another program}
+  \item as plain text, the text of the selected text objects.
+\end{itemize}
+Browsers do not let a web page put a PDF on the clipboard. To take the selection as a \textbf{PDF}, use
+\ui{Save selection as PDF} in the right-click menu (below): it downloads a PDF with only the selection, vector, like
+\ui{Download} $\to$ \ui{PDF}.\index{PDF!of the selection}
+
+Pasting from another program: an image (PNG, JPG, a screenshot), a PDF file or an SVG becomes an image object
+(Section~\ref{sec:images}); \textbf{text} becomes a text object with the current text style. In Safari and Firefox the
+clipboard carries only the image and the text, which is enough for the objects to come back editable in zibzo.
+
+\paragraph{Right-click menu.}\index{right-click menu}\index{context menu}\index{long press} A right click on the drawing
+(on a tablet: hold the finger still for a moment) opens a menu with \ui{Cut}, \ui{Copy}, \ui{Paste}, \ui{Duplicate},
+\ui{Delete}, \ui{Bring to front}, \ui{Send to back}, \ui{Group} or \ui{Ungroup}, \ui{Lock} or \ui{Unlock},
+\ui{Copy style} (Section~\ref{sec:copystyle}), \ui{Drag out as PDF\ldots} and \ui{Save selection as PDF}. Clicking an object that is not selected
+selects it first. \ui{Paste} puts what is on the clipboard where you clicked; the first time, the browser asks permission to
+read the clipboard (Safari shows a \ui{Paste} button to tap).
+
+\paragraph{Drag out as PDF.}\index{drag out as PDF}\index{PDF!drag to another program} Like \LaTeX iT, the selection can be
+dragged into another program as a PDF file: \ui{Drag out as PDF\ldots} in the right-click menu shows a label with the
+file name; drag it to Pages, Keynote, Word, the Finder or the desktop and it arrives as a vector PDF. This works in Chrome
+and Edge; Safari and Firefox do not let a page drag a file out, so there a click on the label downloads the PDF.
+
 \btn{Undo}{Undo} and \btn{Redo}{Redo} (\keys{Ctrl+Z}, \keys{Ctrl+Shift+Z} or \keys{Ctrl+Y}) undo your own actions;
 in a shared drawing they never undo what other people did.
 
@@ -979,10 +1048,23 @@ A \file{.zibzo} file is the drawing itself, complete and editable: every object,
 format for keeping a copy or sending a drawing to another zibzo user. Get one with \btn{Export}{Export} $\to$
 \ui{zibzo file}.
 
-To open one, use \btn{Import}{Import} or drag the file onto the canvas. Opening \emph{adds} the file's drawing to the
-current one, so in an empty drawing you get exactly the drawing of the file. Everything gets new identifiers (opening
-twice gives two copies), groups stay groups, and level $N$ of the file goes to level $N$ here. Old \file{.mexendo}
-files open the same way.
+To open one, tap \btn{Open}{Open}\index{opening a drawing} and choose:
+\begin{itemize}
+  \item \ui{Open a file, closing this drawing}: the file becomes a drawing of its own and opens in this tab, in place of
+        the current one. Nothing is lost: the drawing you leave stays saved (in the library, or on the server) and opens
+        again from \btn{Library}{Library} or from its address;
+  \item \ui{Open a file in a new tab}: the same, in another browser tab, so both drawings stay open. If the browser
+        blocks the new tab, zibzo offers one more tap to open it;
+  \item \ui{Add a file into this drawing}: the file's drawing is \emph{added} to the current one (see below);
+  \item \ui{Drawings on this device} (in the app) opens the library, and \ui{Saved on GitHub/Dropbox} (when the cloud
+        is set up) lists the figures saved there.
+\end{itemize}
+A file opened as a drawing of its own takes the file's name (\verb|?room=<name>|); if that name is taken, it gets
+\verb|-2|, \verb|-3|\ldots{} Dragging a \file{.zibzo} file onto the canvas also adds it to the current drawing.
+
+Adding puts the file's drawing on top of the current one, so in an empty drawing you get exactly the drawing of the
+file. Everything gets new identifiers (adding twice gives two copies), groups stay groups, and level $N$ of the file
+goes to level $N$ here. Old \file{.mexendo} files open the same way.
 
 \section{The library of drawings}\label{sec:library}\index{library|textbf}\index{drawings on this device}
 In the app, \btn{Library}{Library} opens the drawings kept on this device, each with a preview (Figure~\ref{fig:library}):
@@ -1068,6 +1150,10 @@ Dropbox keeps for 30 days or more, depending on the plan.
 In the app, two tabs or windows that show the same drawing edit it together: what you do in one appears at once in the
 other. One tab is the \emph{leader} and keeps the drawing; if it closes, another takes over. This needs an
 \verb|https| or \verb|localhost| address; elsewhere each tab works on its own, and zibzo says so.
+
+Different drawings can be open in different tabs at the same time, each edited on its own: every drawing has its own
+leader tab, and the tabs of one drawing never touch the others. Open another drawing in a new tab with
+\btn{Open}{Open} $\to$ \ui{Open a file in a new tab}, or with \ui{New tab} in the library.
 
 \section{Drawing with other people}\label{sec:server}\index{server}\index{room}
 To draw with other people, run the collaborative server on a computer (it needs only Node.js 18 or newer, with no
@@ -1218,8 +1304,9 @@ The same list is in the help page of the program (\keys{?}).
 \keys{G} \keys{S} \keys{Y} \keys{B} & Polygon, star, polyline, Bézier curve \\
 \keys{T} \keys{M} & Text, \LaTeX\ formula \\
 \keys{Ctrl+Z} / \keys{Ctrl+Shift+Z} & Undo / redo (also \keys{Ctrl+Y}) \\
-\keys{Ctrl+C} / \keys{Ctrl+V} / \keys{Ctrl+D} & Copy / paste / duplicate \\
-\keys{Ctrl+V} with an image copied & Paste the image (a screenshot, an image, or a PNG/JPG/PDF file copied elsewhere) \\
+\keys{Ctrl+C} / \keys{Ctrl+X} / \keys{Ctrl+V} / \keys{Ctrl+D} & Copy / cut / paste / duplicate, also with other programs \\
+\keys{Ctrl+V} with an image copied & Paste the image (a screenshot, an image, or a PNG/JPG/PDF/SVG file copied elsewhere) \\
+Right click (tablet: hold) & Menu: cut, copy, paste, order, group, lock, copy style, selection as PDF \\
 \keys{Ctrl+A} & Select everything on the levels you can edit \\
 \keys{Ctrl+G} / \keys{Ctrl+Shift+G} & Group / ungroup \\
 \keys{Ctrl+Shift+L} & Lock the selection (with nothing selected: unlock all) \\
@@ -1294,7 +1381,7 @@ public/localhub.js & sync between tabs without a server \\
 public/library.js & the drawings on this device (IndexedDB) \\
 public/github.js, dropbox.js & cloud saving \\
 public/tex.js, boolean.js, fit.js & formulas (MathJax), shape combining (Paper.js), curve fitting \\
-public/images.js & pasted and dropped images (PNG, JPG, first page of a PDF) \\
+public/images.js & pasted and dropped images (PNG, JPG, SVG, first page of a PDF) \\
 public/sw.js & the offline copy (service worker) \\
 public/fonts/, vendor/ & bundled fonts, MathJax 3, Paper.js, opentype.js, pdf.js, fflate \\
 \bottomrule
