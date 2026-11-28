@@ -1376,7 +1376,7 @@ function frame(cs, rot, { handles, rotate, movable, noNS, lock }) {
     const right = wpx > 0.5 ? { x: (ne.x - nw.x) / wpx, y: (ne.y - nw.y) / wpx } : rotatePoint({ x: 1, y: 0 }, { x: 0, y: 0 }, rot);
     const up = hpx > 0.5 ? { x: (nw.x - sw.x) / hpx, y: (nw.y - sw.y) / hpx } : rotatePoint({ x: 0, y: -1 }, { x: 0, y: 0 }, rot);
     lockHandle({ x: ne.x + right.x * 28 + up.x * 20, y: ne.y + right.y * 28 + up.y * 20 }, lock);
-    pdfSpot = { x: ne.x + right.x * 56 + up.x * 20, y: ne.y + right.y * 56 + up.y * 20 }; // a alça "PDF", ao lado do cadeado
+    pdfSpot = { x: nw.x - right.x * 32 + up.x * 20, y: nw.y - right.y * 32 + up.y * 20 }; // a alça "PDF", fora do canto de cima à esquerda (longe do cadeado)
   }
   if (wpx > 44 && !noNS) { handle(ov.sel, mid(nw, ne), 'n', rot); handle(ov.sel, mid(sw, se), 's', rot); }
   if (hpx > 44) { handle(ov.sel, mid(nw, sw), 'w', rot); handle(ov.sel, mid(ne, se), 'e', rot); }
@@ -1388,7 +1388,7 @@ function frame(cs, rot, { handles, rotate, movable, noNS, lock }) {
 
 // ---- alça "PDF" da moldura: arrastar a seleção como um arquivo PDF para outro programa (Pages,
 // Keynote, Word, Finder), como no LaTeXiT. É um elemento HTML (só ele pode começar um arrasto para
-// fora do navegador), posto por cima da moldura. O PDF só é feito quando o ponteiro passa por cima
+// fora do navegador), posto fora do canto de cima à esquerda da moldura. O PDF só é feito quando o ponteiro passa por cima
 // dela e fica guardado até a seleção ou o desenho mudarem; o arrasto não pode esperar, então se
 // ainda não ficou pronto o arrasto é recusado e pede para tentar de novo. Chrome e Edge entregam
 // o arquivo (DownloadURL); no Safari e no Firefox, clicar na alça baixa o PDF.
@@ -4602,9 +4602,12 @@ const CURSORS = {
   cross: makeCursor(curLine('M16 2 V12 M16 20 V30 M2 16 H12 M20 16 H30') + '<circle cx="16" cy="16" r="1" fill="currentColor"/>', [0, 0, 32], [16, 16], 'crosshair', [4.5, 1.5]),
   // cruz fina para pegar pontos com precisão (o centro fica livre para ver o ponto)
   fine: makeCursor(curLine('M16 1 V13 M16 19 V31 M1 16 H13 M19 16 H31'), [0, 0, 32], [16, 16], 'crosshair', [3, 1]),
+  // arrastando o cadeado: mostra o que soltar faz (fechado = trava, aberto = destrava)
+  lockAct: makeCursor('<rect x="8" y="15" width="16" height="13" rx="2.5" fill="currentColor"/>' + curLine('M11.5 15 V11 A4.5 4.5 0 0 1 20.5 11 V15'), [0, 0, 32], [16, 21], 'copy', [5, 2.4]),
+  unlockAct: makeCursor('<rect x="8" y="15" width="16" height="13" rx="2.5" fill="currentColor"/>' + curLine('M11.5 15 V7.5 A4.5 4.5 0 0 1 20.5 7.5 V9'), [0, 0, 32], [16, 21], 'copy', [5, 2.4]),
   rotate: makeCursor(`<g transform="translate(16 16) scale(1.15) translate(-12 -12)">${curLine('M23 4 V10 H17 M20.49 15 a9 9 0 1 1 -2.12 -9.36 L23 10')}</g>`, [0, 0, 32], [16, 16], 'grab', [5.2, 2.2]),
-  // sobre objeto travado: seta com cadeado aberto (o toque seleciona; daí dá para destravar)
-  locked: makeCursor(curFill('M4 3 V21.4 L8.8 17.3 L11.8 24.1 L14.9 22.7 L11.8 16.3 L18.3 15.9 Z') + '<rect x="18" y="21" width="11" height="8" rx="1.5" fill="currentColor"/>' + curLine('M20.5 21 V14.5 A3 3 0 0 1 26.5 14.5 V15.5'), [0, 0, 32], [4, 3], 'pointer', [4, 1.6]),
+  // sobre objeto travado: seta com cadeado fechado (mostra o estado; o toque seleciona)
+  locked: makeCursor(curFill('M4 3 V21.4 L8.8 17.3 L11.8 24.1 L14.9 22.7 L11.8 16.3 L18.3 15.9 Z') + '<rect x="18" y="21" width="11" height="8" rx="1.5" fill="currentColor"/>' + curLine('M20.5 21 V18 A3 3 0 0 1 26.5 18 V21'), [0, 0, 32], [4, 3], 'pointer', [4, 1.6]),
 };
 const RESIZE_CURSORS = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'];
 const HANDLE_DIR = { e: 0, se: 45, s: 90, sw: 135, w: 180, nw: 225, n: 270, ne: 315 }; // graus, y para baixo
@@ -8590,6 +8593,7 @@ function lockDropAction(e) {
     }
     // travar: contorno azul tracejado; destravar: laranja
     hi.setAttribute('stroke', unlock ? '#e8590c' : BLUE);
+    setCursor(!id ? 'copy' : unlock ? CURSORS.unlockAct : CURSORS.lockAct); // o cursor diz o que soltar aqui faz
     outlineOn(hi, id && S.doc.objects[id] ? lockMates(S.doc.objects[id]) : []);
   };
   const done = () => { ghost.remove(); hi.remove(); };
@@ -8658,7 +8662,7 @@ const HELP_KEYS = [
   ['?', 'This help'],
 ];
 const HELP_GESTURES = [
-  ['Mouse pointer', 'Its shape shows what a click will do: pen, eraser, a cross for shapes and lines, an I-beam for text, a hand to pan (also while holding Space), arrows on the handles, an open padlock over a locked object, the eyedropper while copying a style. Only with a mouse, trackpad or a hovering pen'],
+  ['Mouse pointer', 'Its shape shows what a click will do: pen, eraser, a cross for shapes and lines, an I-beam for text, a hand to pan (also while holding Space), arrows on the handles, a closed padlock over a locked object (while dragging the padlock button: closed = it will lock, open = it will unlock), the eyedropper while copying a style. Only with a mouse, trackpad or a hovering pen'],
   ['Two fingers', 'Pinch to zoom and drag to pan (tablet)'],
   ['Pen and finger', 'With a pen, the finger only pans; the Finger button changes that'],
   ['Double tap', 'On a text or formula: edit it. On a curve, polyline or pen stroke: edit its points'],

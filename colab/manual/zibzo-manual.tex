@@ -346,16 +346,17 @@ click will do. The point that counts is the tip of the pen, the corner of the er
 eyedropper and the tip of the arrow. A finger has no pointer, so on a tablet none of this shows.
 
 \providecommand{\curs}[1]{\raisebox{-0.35em}{\includegraphics[height=1.5em]{img/cursor-#1}}}
-\begin{center}\begin{tabular}{cp{0.78\linewidth}}
+\begin{longtable}{cp{0.78\linewidth}}
 \curs{pen} & \btn{Pen}{Pen}: the stroke starts at the tip.\\[3pt]
 \curs{eraser} & \btn{Eraser}{Eraser} (or the eraser end of a pen): it removes what the corner touches. Over a
   locked object the pointer turns into a ``no'' sign, because the eraser does not remove it.\\[3pt]
 \curs{cross} & Lines, arrows, rectangles, ellipses, polygons, stars, polylines and Bézier curves.\\[3pt]
 \curs{fine} & A thin cross over points and control points (when editing points, the ends of a line or arrow, the handle that bends it, the gradient handles), so you see exactly where the point is, also while dragging it.\\[3pt]
 \curs{rotate} & Over the round handle that rotates the selection.\\[3pt]
-\curs{locked} & With \btn{Select}{Select}, over a locked object (section~\ref{sec:lock}): a tap selects it, and then it can be unlocked.\\[3pt]
+\curs{locked} & With \btn{Select}{Select}, over a locked object (section~\ref{sec:lock}): the closed padlock shows that it is locked. A tap selects it, and then it can be unlocked.\\[3pt]
+\curs{lock-act}\,\curs{unlock-act} & While you drag the \btn{Lock}{Lock} button over the drawing, the pointer shows what letting go will do: a closed padlock over a free object (it will be locked), an open one over a locked object (it will be unlocked).\\[3pt]
 \curs{dropper} & While copying a style (section~\ref{sec:copystyle}): tap the figure whose style you want.\\
-\end{tabular}\end{center}
+\end{longtable}
 
 The other shapes are the ones your system already uses: an I-beam for \btn{Text}{Text} and
 \btn{Formula}{Formula}; an open hand for \btn{Pan}{Pan} and while \keys{Space} is held, closed while
@@ -787,8 +788,8 @@ clipboard carries only the image and the text, which is enough for the objects t
 selects it first. \ui{Paste} puts what is on the clipboard where you clicked; the first time, the browser asks permission to
 read the clipboard (Safari shows a \ui{Paste} button to tap).
 
-\paragraph{Drag out as PDF.}\index{PDF handle} As in \LaTeX iT, a drawing can go to another program as a PDF file. Quickest: the small \textbf{PDF} label on the selection frame, next to the
-proportions padlock. Drag it straight into Pages, Keynote, Word, the Finder or the desktop. The PDF is made only when the pointer
+\paragraph{Drag out as PDF.}\index{PDF handle} As in \LaTeX iT, a drawing can go to another program as a PDF file. Quickest: the small \textbf{PDF} label just outside the top left corner of the
+selection frame. Drag it straight into Pages, Keynote, Word, the Finder or the desktop. The PDF is made only when the pointer
 reaches the label and is kept until the selection or the drawing changes, so it costs nothing while you work; if you grab it
 very fast the first time, drag again a moment later. Clicking the label downloads the PDF.\index{drag out as PDF}\index{PDF!drag to another program}
 From the right-click menu, the selection or the whole

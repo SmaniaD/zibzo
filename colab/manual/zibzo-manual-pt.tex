@@ -347,16 +347,17 @@ clique vai fazer. O ponto que vale é a ponta da caneta, o canto da borracha, a 
 ponta da seta. O dedo não tem cursor, então num tablet nada disso aparece.
 
 \providecommand{\curs}[1]{\raisebox{-0.35em}{\includegraphics[height=1.5em]{img/cursor-#1}}}
-\begin{center}\begin{tabular}{cp{0.78\linewidth}}
+\begin{longtable}{cp{0.78\linewidth}}
 \curs{pen} & \btn{Pen}{Pen}: o traço começa na ponta.\\[3pt]
 \curs{eraser} & \btn{Eraser}{Eraser} (ou a ponta-borracha da caneta): apaga o que o canto tocar. Sobre um
   objeto travado o cursor vira um sinal de ``proibido'', porque a borracha não o apaga.\\[3pt]
 \curs{cross} & Linhas, setas, retângulos, elipses, polígonos, estrelas, polilinhas e curvas de Bézier.\\[3pt]
 \curs{fine} & Uma cruz fina sobre pontos e pontos de controle (ao editar pontos, nas pontas de uma linha ou seta, na alça que a curva, nas alças do degradê), para ver exatamente onde está o ponto, também enquanto o arrasta.\\[3pt]
 \curs{rotate} & Sobre a alça redonda que gira a seleção.\\[3pt]
-\curs{locked} & Com \btn{Select}{Select}, sobre um objeto travado (seção~\ref{sec:lock}): o toque o seleciona, e aí dá para destravá-lo.\\[3pt]
+\curs{locked} & Com \btn{Select}{Select}, sobre um objeto travado (seção~\ref{sec:lock}): o cadeado fechado mostra que ele está travado. O toque o seleciona, e aí dá para destravá-lo.\\[3pt]
+\curs{lock-act}\,\curs{unlock-act} & Enquanto você arrasta o botão \btn{Lock}{Lock} sobre o desenho, o cursor mostra o que soltar ali vai fazer: cadeado fechado sobre um objeto livre (ele será travado), aberto sobre um objeto travado (ele será destravado).\\[3pt]
 \curs{dropper} & Enquanto copia um estilo (seção~\ref{sec:copystyle}): toque na figura cujo estilo você quer.\\
-\end{tabular}\end{center}
+\end{longtable}
 
 As outras formas são as do próprio sistema: o I de texto para \btn{Text}{Text} e \btn{Formula}{Formula};
 a mão aberta para \btn{Pan}{Pan} e enquanto \keys{Espaço} está apertado, fechada ao arrastar; quatro
@@ -792,8 +793,8 @@ botão direito no desenho (no tablet: segure o dedo parado por um instante) abre
 objeto que não está selecionado primeiro o seleciona. \ui{Paste} põe o que está na área de transferência onde você clicou; na
 primeira vez, o navegador pede licença para ler a área de transferência (o Safari mostra um botão \ui{Colar} para tocar).
 
-\paragraph{Arrastar como PDF.}\index{alça PDF} Como no \LaTeX iT, o desenho pode ir para outro programa como um arquivo PDF. O mais rápido: a etiqueta \textbf{PDF} na moldura da seleção, ao lado do
-cadeado das proporções. Arraste-a direto para o Pages, o Keynote, o Word, o Finder ou a área de trabalho. O PDF só é feito quando o
+\paragraph{Arrastar como PDF.}\index{alça PDF} Como no \LaTeX iT, o desenho pode ir para outro programa como um arquivo PDF. O mais rápido: a etiqueta \textbf{PDF} logo fora do canto de cima à esquerda
+da moldura da seleção. Arraste-a direto para o Pages, o Keynote, o Word, o Finder ou a área de trabalho. O PDF só é feito quando o
 ponteiro chega na etiqueta e fica guardado até a seleção ou o desenho mudarem, então não pesa enquanto você trabalha; se você a
 pegar muito depressa na primeira vez, arraste de novo um instante depois. Clicar na etiqueta baixa o PDF.\index{arrastar como PDF}\index{PDF!arrastar para outro programa}
 Pelo menu do botão direito, a seleção ou o desenho
