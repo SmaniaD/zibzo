@@ -6756,7 +6756,7 @@ let styleGroups = loadStyleGroups();
 // o nome: "Styles" com todas as seções; senão "Styles: Colors and Thickness" (encurtado na tampa
 // se não couber; a aleta mostra o nome inteiro)
 const styleGroupTitle = (g) => {
-  if (g.s.length >= STYLE_SECS.length) return 'Styles';
+  if (STYLE_SECS.every(([k]) => k === 'pen' || g.s.includes(k))) return 'Styles'; // (a Pen só aparece com a caneta: não conta)
   const n = g.s.map(secName);
   return 'Styles: ' + (n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1] : n[0] || '');
 };
