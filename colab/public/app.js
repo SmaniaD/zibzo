@@ -48,11 +48,11 @@ const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(
 const params = new URLSearchParams(location.search);
 // Volta da entrada no Dropbox (?code=…&state=…): tira isso do endereço e retoma a sala em que
 // a pessoa estava. O código é trocado pelas chaves mais adiante (dbxReturn).
-let dbxBack = null;
+let dbxReturning = null;
 if (params.has('state') && (params.has('code') || params.has('error'))) {
   const saved = store.get('dbxlogin', null);
   if (saved && saved.state === params.get('state')) {
-    dbxBack = { ...saved, code: params.get('code'), error: params.get('error_description') || params.get('error') || '' };
+    dbxReturning = { ...saved, code: params.get('code'), error: params.get('error_description') || params.get('error') || '' };
     for (const k of ['code', 'state', 'error', 'error_description']) params.delete(k);
     if (!params.has('room') && saved.room) params.set('room', saved.room);
     if (!params.has('mode') && saved.mode) params.set('mode', saved.mode);
@@ -115,13 +115,38 @@ const S = {
   online: false,
   stale: false, // o servidor está rodando código mais antigo que o desta página
   zmax: 0,
+  // Estado da interface que várias partes do editor leem e mudam: o gesto em andamento, o texto
+  // sendo digitado, a curva em construção, o menu aberto... Fica num objeto só para que, quando o
+  // app.js for dividido em módulos, todas as partes vejam e mudem o mesmo valor.
+  ui: {
+    strips: [], // as paletas de botões
+    action: null, // o gesto em andamento no canvas (desenhar, mover, girar...); null = nenhum
+    actionPointer: null, // o ponteiro (dedo, caneta, mouse) que comanda a ação
+    actionType: null, // o tipo desse ponteiro ('mouse' | 'pen' | 'touch')
+    pinch: null, // dois dedos dando zoom ou movendo a tela
+    uiDrag: null, // um botão ou tampa de paleta sendo segurado/arrastado
+    spaceDown: false, // barra de espaço apertada: arrastar move a tela
+    editing: null, // a caixa de texto aberta (ver openEditor); null = ninguém digitando
+    bez: null, // curva em construção: { nodes, g, path, hover }
+    nodeEdit: null, // edição dos pontos de uma curva: { id, active: índice do nó em destaque }
+    liveFrame: null, // enquanto se gira uma seleção solta, a moldura gira junto (ela não tem onde guardar o ângulo)
+    arrowTx: null, // mudança de seta em andamento no painel Info (um passo só no desfazer)
+    rectTx: null, // mudança do raio dos cantos em andamento (um passo só no desfazer)
+    clipboard: [], // cópias guardadas pelo Ctrl+C (área de transferência interna)
+    popup: null, // o menu aberto (segurar uma tampa, botão direito...)
+    pickingStyle: false, // conta-gotas ligado: o próximo toque numa figura copia o estilo dela
+    styleMove: null, // botão de estilo esperando o toque na paleta para onde vai
+    pickingObject: false, // "Copy object" ligado sem seleção: o próximo toque numa figura a guarda
+    internalPaste: 0, // Ctrl+V esperando o evento de colar (timer): se não vier imagem, cola as cópias internas
+    dbxBack: dbxReturning, // volta da entrada no Dropbox (?code=…&state=…), à espera de dbxReturn; null = nada
+  },
 };
 // estilo guardado de antes das opacidades separadas: a opacidade única passa para as três
 if (S.style.op < 1 && (store.get('style', null) || {}).so === undefined) Object.assign(S.style, { so: S.style.op, fa: S.style.op, pa: S.style.op, op: 1 });
 
 const panels = {}, toolButtons = {}, actionButtons = {};
 const buttons = {}; // todos os botões, pelo nome; cada um mora em alguma paleta
-let strips = []; // as paletas de botões
+// (S.ui.strips: ver o estado, lá em cima)
 
 // ------------------------------------------------------------------ vista
 
@@ -157,7 +182,7 @@ function fitView() {
   // a área livre: descontando as paletas encostadas nas bordas e os painéis abertos à direita
   const W = window.innerWidth, H = window.innerHeight;
   let left = 0, top = 0, right = W, bottom = H - 50;
-  for (const s of strips) {
+  for (const s of S.ui.strips) {
     if (!s.horizontal && s.x < W / 4) left = Math.max(left, s.x + s.span);
     if (s.horizontal && s.y < H / 6) top = Math.max(top, s.y + s.span);
     if (s.horizontal && s.y > (H * 2) / 3) bottom = Math.min(bottom, s.y);
@@ -1157,7 +1182,7 @@ const net = {
             if (any) apply(op.k === 'dset' ? { k: 'dset', p } : { k: op.k, id: op.id, p });
           } else apply(op);
         }
-        if (S.sel.size && !nodeEdit) S.sel = withGroups(S.sel); // alguém agrupou algo que eu tinha selecionado
+        if (S.sel.size && !S.ui.nodeEdit) S.sel = withGroups(S.sel); // alguém agrupou algo que eu tinha selecionado
         selectionChanged(false);
         break;
       case 'ack':
@@ -1267,7 +1292,7 @@ function withGroups(ids) {
 }
 
 function select(ids, adopt = true) {
-  nodeEdit = null;
+  S.ui.nodeEdit = null;
   S.sel = withGroups(ids);
   // a seleção é toda travada ou toda livre: misturando, os travados ficam de fora
   const objs = selected();
@@ -1452,7 +1477,7 @@ function placePdfHandle() {
     });
     document.body.appendChild(a);
   }
-  const show = pdfSpot && !action && !editing && !focus?.shape;
+  const show = pdfSpot && !S.ui.action && !S.ui.editing && !focus?.shape;
   pdfHandle.style.display = show ? 'flex' : 'none';
   if (!show) return;
   pdfHandle.style.left = r2(pdfSpot.x) + 'px';
@@ -1592,7 +1617,7 @@ const frameCorners = (F) => boxCorners({ x: F.c.x - F.w / 2, y: F.c.y - F.h / 2,
 const normDeg = (r) => ((((r + 180) % 360) + 360) % 360) - 180;
 
 // enquanto se gira uma seleção solta, a moldura gira junto (ela não tem onde guardar o ângulo)
-let liveFrame = null;
+// (S.ui.liveFrame: ver o estado, lá em cima)
 
 function renderOverlay() {
   overlayQueued = false;
@@ -1601,7 +1626,7 @@ function renderOverlay() {
   ov.sel.textContent = '';
   pdfSpot = null;
   drawBezierMarks();
-  const objs = nodeEdit ? [] : selected();
+  const objs = S.ui.nodeEdit ? [] : selected();
   if (objs.length && objs.every((o) => o.lock)) {
     // travado: só a moldura, sem alças, e o cadeado fechado no canto (tocar destrava)
     const F = objs.length === 1 && objs[0].type !== 'line' ? { c: boxCenter(localBox(objs[0])), w: localBox(objs[0]).w, h: localBox(objs[0]).h, rot: objs[0].rot || 0 } : selFrame(objs);
@@ -1613,7 +1638,7 @@ function renderOverlay() {
     el('circle', { r: 13, fill: '#e8590c', stroke: 'white', 'stroke-width': 1.5 }, g);
     el('rect', { x: -5, y: -1.5, width: 10, height: 8, rx: 1.5, fill: 'white' }, g);
     el('path', { d: 'M-3.2 -1.5 V-4 A3.2 3.2 0 0 1 3.2 -4 V-1.5', fill: 'none', stroke: 'white', 'stroke-width': 1.8 }, g);
-  } else if (objs.length === 1 && !editing) {
+  } else if (objs.length === 1 && !S.ui.editing) {
     const o = objs[0];
     if (o.type === 'line') {
       // Linha/seta: a moldura de sempre (esticar, ampliar, girar), deitada ao longo dela e um
@@ -1635,7 +1660,7 @@ function renderOverlay() {
     // Vários objetos (ou um grupo): moldura em volta de todos. Um grupo girado mantém a
     // moldura inclinada (ângulo em `grot`); seleção solta volta a ficar reta. Com algum
     // objeto girado dentro, só estica mantendo a proporção (ver resizeAction).
-    const F = liveFrame || selFrame(objs);
+    const F = S.ui.liveFrame || selFrame(objs);
     frame(frameCorners(F), F.rot, { handles: true, rotate: true, movable: true, lock: scaleLocked(objs) });
   }
   placePdfHandle();
@@ -1686,7 +1711,7 @@ function lineStyle(tool, type) {
   return { ...styleFor(S.arrow.thick ? 'rect' : 'line'), ...arrowProps() };
 }
 
-let arrowTx = null;
+// (S.ui.arrowTx: ver o estado, lá em cima)
 function setArrow(key, val, phase = 'set') {
   S.arrow[key] = val;
   store.set('arrow', S.arrow);
@@ -1697,24 +1722,24 @@ function setArrow(key, val, phase = 'set') {
     if (ops.length) exec(ops);
     return panels.info.refresh();
   }
-  if (!arrowTx) arrowTx = beginTx([...S.sel], () => [key === 'hs' ? 'hs' : 'thick']);
+  if (!S.ui.arrowTx) S.ui.arrowTx = beginTx([...S.sel], () => [key === 'hs' ? 'hs' : 'thick']);
   transient(ops);
-  if (phase === 'end') { arrowTx.commit(); arrowTx = null; panels.info.refresh(); }
+  if (phase === 'end') { S.ui.arrowTx.commit(); S.ui.arrowTx = null; panels.info.refresh(); }
 }
 
 // ---- retângulo: raio dos cantos (o painel Info mostra a barra)
 S.rect = { rr: 0, ...store.get('rect', null) };
 
-let rectTx = null;
+// (S.ui.rectTx: ver o estado, lá em cima)
 function setCorner(rr, phase = 'set') {
   S.rect.rr = rr;
   store.set('rect', S.rect);
   const rects = selected().filter((o) => o.type === 'rect');
   const ops = rects.map((o) => ({ k: 'set', id: o.id, p: { rr } }));
   if (phase === 'set') { if (ops.length) exec(ops); return; }
-  if (!rectTx) rectTx = beginTx(rects.map((o) => o.id), () => ['rr']);
+  if (!S.ui.rectTx) S.ui.rectTx = beginTx(rects.map((o) => o.id), () => ['rr']);
   transient(ops);
-  if (phase === 'end') { rectTx.commit(); rectTx = null; }
+  if (phase === 'end') { S.ui.rectTx.commit(); S.ui.rectTx = null; }
 }
 
 // ---- texto: família da letra, negrito e itálico (o painel Info mostra os botões). Vale para os
@@ -1945,8 +1970,8 @@ async function textToShapes(perLetter = false) {
 //   'shape'  uma elipse selecionada: o botão de converter em forma editável
 // ('rect', 'poly' e 'shape' têm o botão de converter em forma, quando há o que converter)
 function infoKind() {
-  if (bez) return 'draw';
-  if (nodeEdit) return 'nodes';
+  if (S.ui.bez) return 'draw';
+  if (S.ui.nodeEdit) return 'nodes';
   const sel = selected();
   // um grupo selecionado não é uma seta: as opções só aparecem para linhas/setas soltas
   // (ou uma única linha escolhida sozinha, mesmo que faça parte de um grupo)
@@ -1957,7 +1982,7 @@ function infoKind() {
   if (loose && sel.some(isPoly)) return 'poly';
   if (sel.length === 1 && hasPoints(sel[0])) return 'points';
   // texto novo: a letra aparece enquanto se digita (a caixa já aberta), não ao escolher a ferramenta
-  if ((S.tool === 'text' && editing) || (loose && sel.length && sel.every((o) => o.type === 'text'))) return 'text';
+  if ((S.tool === 'text' && S.ui.editing) || (loose && sel.length && sel.every((o) => o.type === 'text'))) return 'text';
   if (loose && sel.length && sel.every((o) => o.type === 'tex')) return 'tex';
   if (loose && sel.length && sel.every((o) => o.type === 'image')) return 'image';
   if (loose && sel.some((o) => o.type === 'rect')) return 'rect';
@@ -1968,7 +1993,7 @@ function infoKind() {
 // com algo selecionado, o painel Info começa pela posição e o tamanho (e, com várias peças,
 // alinhar/distribuir); o desenho dessa parte depende de ser uma linha e de quantas peças são
 function geoKey() {
-  const objs = !bez && !nodeEdit ? selected() : [];
+  const objs = !S.ui.bez && !S.ui.nodeEdit ? selected() : [];
   if (!objs.length) return '';
   return (objs.every((o) => o.lock) ? 'K' : '') + (objs.length === 1 && objs[0].type === 'line' ? 'L' : 'B') + Math.min(selUnits().length, 3);
 }
@@ -2020,7 +2045,7 @@ const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(
 // onde estão as outras paletas e painéis (para não trocar um tapa-vista por outro)
 function otherRects(P) {
   const out = [];
-  for (const m of [...strips, ...Object.values(panels)]) {
+  for (const m of [...S.ui.strips, ...Object.values(panels)]) {
     if (m === P || !m?.g || m.g.style.display === 'none' || m.shown === false) continue;
     const r = m.g.getBoundingClientRect();
     if (r.width && r.height) out.push({ x: r.left, y: r.top, w: r.width, h: r.height });
@@ -2229,7 +2254,7 @@ function activeLayerOK() {
 const nextZ = () => ++S.zmax;
 
 function deleteSelection() {
-  if (nodeEdit) return deleteNode();
+  if (S.ui.nodeEdit) return deleteNode();
   if (!S.sel.size) return;
   if (exec([...S.sel].map((id) => ({ k: 'del', id })))) select([]);
 }
@@ -2320,7 +2345,7 @@ function ungroupSelection() {
 // centro da moldura que aparece na tela e segue os eixos dela: num grupo girado (grot) ou num
 // objeto girado, o espelho é no referencial da própria moldura, que fica onde está.
 function flipSelection(axis) {
-  if (nodeEdit) leaveNodeEdit();
+  if (S.ui.nodeEdit) leaveNodeEdit();
   const objs = selected();
   if (!objs.length) return toast('Select something to flip');
   if (objs.every(isTexty) && objs.length === 1) return toast('Text and formulas are not mirrored');
@@ -2342,7 +2367,7 @@ function flipSelection(axis) {
 let combining = false;
 async function combineSelection(kind) {
   if (combining) return;
-  if (nodeEdit) leaveNodeEdit();
+  if (S.ui.nodeEdit) leaveNodeEdit();
   // o que não tem "dentro" (texto, traço de caneta, linha, curva aberta) fica de fora e continua como está
   const all = selected(), first = all.filter(canCombine), left = all.length - first.length;
   if (first.length < 2) return toast(left ? 'Select two or more shapes (rectangles, ellipses, closed curves or thick arrows); text, pen strokes, lines and open curves cannot be combined' : 'Select two or more shapes');
@@ -2383,7 +2408,7 @@ async function combineSelection(kind) {
   toast((kind === 'unite' ? 'Shapes united' : kind === 'intersect' ? 'Kept only where the shapes overlap' : 'Front shapes cut out of the back one') + note);
 }
 
-let clipboard = [];
+// (S.ui.clipboard: ver o estado, lá em cima)
 const duplicate = () => addCopies(selected(), 20 / S.view.k, 20 / S.view.k);
 
 function reorder(front) {
@@ -2758,12 +2783,12 @@ function setBg(bg) {
 function bgMenu() {
   const r = actionButtons.background.g.getBoundingClientRect();
   openPopup(r.left, r.bottom + 8, [], 216); // o fundo do menu é o mesmo dos outros; o conteúdo vem abaixo
-  bgPop = popup;
+  bgPop = S.ui.popup;
   drawBgPop();
 }
 
 function drawBgPop() {
-  if (!bgPop || popup !== bgPop) { bgPop = null; return; }
+  if (!bgPop || S.ui.popup !== bgPop) { bgPop = null; return; }
   const SZ = 36, GAP = 4, PAD = 12, cur = docBg(S.doc) || '#ffffff';
   const items = ['none', ...BG_COLORS, 'custom'];
   const isCustom = cur !== 'none' && !BG_COLORS.includes(cur);
@@ -3184,7 +3209,7 @@ function setEraseHover(ids) {
   eraseHover = ids;
 }
 function updateEraseHover(e) {
-  const on = e && !action && !pinch && !spaceDown && e.pointerType !== 'touch' &&
+  const on = e && !S.ui.action && !S.ui.pinch && !S.ui.spaceDown && e.pointerType !== 'touch' &&
     (S.tool === 'eraser' || (e.pointerType === 'pen' && e.buttons & 32)); // ou a ponta-borracha da caneta
   const id = on ? objectAt(document.elementFromPoint(e.clientX, e.clientY)) : null;
   setEraseHover(id ? withGroups([id]) : new Set());
@@ -3422,7 +3447,7 @@ function groupRotateAction(e, objs) {
   const tx = beginTx(objs.map((o) => o.id), (o) => (isGroup ? [...geoKeys(o), 'grot'] : geoKeys(o)));
   const ang = (ev) => { const p = toWorld(ev.clientX, ev.clientY); return (Math.atan2(p.y - c.y, p.x - c.x) * 180) / Math.PI; };
   const a0 = ang(e);
-  const done = () => { liveFrame = null; queueOverlay(); };
+  const done = () => { S.ui.liveFrame = null; queueOverlay(); };
   return {
     move(ev) {
       let d = ang(ev) - a0;
@@ -3442,7 +3467,7 @@ function groupRotateAction(e, objs) {
         if (isGroup) p.grot = grot;
         ops.push({ k: 'set', id: o.id, p });
       }
-      liveFrame = { ...F0, rot: F0.rot + d };
+      S.ui.liveFrame = { ...F0, rot: F0.rot + d };
       transient(ops);
     },
     up() { tx.commit(); done(); },
@@ -3739,11 +3764,11 @@ function marqueeAction(e) {
 function selectAction(e) {
   const t = document.elementFromPoint(e.clientX, e.clientY);
   const n = t?.closest?.('[data-n]')?.getAttribute('data-n');
-  if (n && nodeEdit && n[0] === 'd') { // a bolinha "−" ao lado do ponto em destaque
+  if (n && S.ui.nodeEdit && n[0] === 'd') { // a bolinha "−" ao lado do ponto em destaque
     return { move() {}, up(ev) { if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 12) removeNode(); }, cancel() {} };
   }
-  if (n && nodeEdit) return nodeAction(n[0], +n.slice(1), e);
-  if (nodeEdit && objectAt(t) === nodeEdit.id) return curveTapAction(e);
+  if (n && S.ui.nodeEdit) return nodeAction(n[0], +n.slice(1), e);
+  if (S.ui.nodeEdit && objectAt(t) === S.ui.nodeEdit.id) return curveTapAction(e);
   const h = t?.closest?.('[data-h]')?.getAttribute('data-h');
   if (h === 'rot') return rotateAction(e);
   if (h === 'unlock') {
@@ -3774,7 +3799,7 @@ function selectAction(e) {
 function textAction(tool) {
   // tocar fora de um texto que está sendo escrito só termina esse texto (e volta para a seleção);
   // não abre outro texto ali
-  const wasEditing = !!editing;
+  const wasEditing = !!S.ui.editing;
   return {
     move() {},
     up(ev) {
@@ -3812,7 +3837,7 @@ function dropAction(tool, e) {
   let ready = null;
   if (type === 'tex') {
     Object.assign(o, { size: S.text.size, tex: DROP_SAMPLE.tex });
-    ready = renderTex(DROP_SAMPLE.tex).then((r) => { if (r.mj) { o.mj = r.mj; if (action === me) update(lastEv); } return r; }).catch((err) => ({ error: err.message }));
+    ready = renderTex(DROP_SAMPLE.tex).then((r) => { if (r.mj) { o.mj = r.mj; if (S.ui.action === me) update(lastEv); } return r; }).catch((err) => ({ error: err.message }));
   }
   const look = () => (type === 'tex' && !o.mj ? { ...o, type: 'text', text: DROP_SAMPLE.tex } : o);
   const pb = type === 'bezier' ? bezBox(o.nodes, !!o.closed) : null;
@@ -3879,17 +3904,17 @@ function dropAction(tool, e) {
 // Desenhar: cada toque põe um ponto; arrastar ao pôr o ponto puxa as alças (ponto curvo).
 // Tocar de novo no último ponto termina; tocar no primeiro fecha a curva.
 
-let bez = null; // curva em construção: { nodes, g, path, hover }
+// (S.ui.bez: ver o estado, lá em cima)
 let bezHint = false;
 
 function drawBezier() {
-  const n = bez.nodes, count = n.length / 6;
+  const n = S.ui.bez.nodes, count = n.length / 6;
   let d = count ? bezierPath(n, false) : '';
-  if (count && bez.hover && !action) {
+  if (count && S.ui.bez.hover && !S.ui.action) {
     const i = 6 * (count - 1);
-    d += `C${n[i + 4]} ${n[i + 5]} ${r2(bez.hover.x)} ${r2(bez.hover.y)} ${r2(bez.hover.x)} ${r2(bez.hover.y)}`;
+    d += `C${n[i + 4]} ${n[i + 5]} ${r2(S.ui.bez.hover.x)} ${r2(S.ui.bez.hover.y)} ${r2(S.ui.bez.hover.x)} ${r2(S.ui.bez.hover.y)}`;
   }
-  bez.path.setAttribute('d', d);
+  S.ui.bez.path.setAttribute('d', d);
   queueOverlay();
   if (count >= 2) net.draft({ type: 'bezier', ...styleFor('path'), nodes: n.slice(), closed: false, ...bezBox(n.slice(), false) });
 }
@@ -3912,8 +3937,8 @@ function handleLines(W, i) {
 
 // marcas na tela: da curva em construção, ou dos pontos de uma curva em edição
 function drawBezierMarks() {
-  if (bez) {
-    const n = bez.nodes, count = n.length / 6, g = el('g', { class: 'nohit' }, ov.sel);
+  if (S.ui.bez) {
+    const n = S.ui.bez.nodes, count = n.length / 6, g = el('g', { class: 'nohit' }, ov.sel);
     if (count) {
       const last = 6 * (count - 1);
       handleLines(n, last);
@@ -3921,15 +3946,15 @@ function drawBezierMarks() {
     }
     for (let i = 0; i < count; i++) nodeMark(g, toScreen({ x: n[6 * i], y: n[6 * i + 1] }), 'x', { on: i === count - 1, big: i === 0 && count >= 2 });
   }
-  if (!nodeEdit) return;
-  const o = S.doc.objects[nodeEdit.id];
-  if (!o || o.type !== 'bezier') { nodeEdit = null; return; }
+  if (!S.ui.nodeEdit) return;
+  const o = S.doc.objects[S.ui.nodeEdit.id];
+  if (!o || o.type !== 'bezier') { S.ui.nodeEdit = null; return; }
   const W = bezierWorld(o), count = W.length / 6;
   el('path', {
     d: bezierSegments(W, o.closed, o.parts).map((s) => { const p = [0, 2, 4, 6].map((k) => toScreen({ x: s[k], y: s[k + 1] })); return `M${r2(p[0].x)} ${r2(p[0].y)}C${r2(p[1].x)} ${r2(p[1].y)} ${r2(p[2].x)} ${r2(p[2].y)} ${r2(p[3].x)} ${r2(p[3].y)}`; }).join(''),
     fill: 'none', stroke: BLUE, 'stroke-width': 1, class: 'nohit',
   }, ov.sel);
-  const act = nodeEdit.active;
+  const act = S.ui.nodeEdit.active;
   if (act !== null && act < count) {
     handleLines(W, 6 * act);
     nodeMark(ov.sel, toScreen({ x: W[6 * act + 2], y: W[6 * act + 3] }), 'i' + act, { round: true });
@@ -3960,17 +3985,17 @@ function drawBezierMarks() {
 }
 
 function bezierAction(e) {
-  if (!bez) {
+  if (!S.ui.bez) {
     if (!activeLayerOK()) return null;
-    bez = { nodes: [], hover: null, g: el('g', null, G.drafts), tool: isPointTool(S.tool) ? S.tool : 'bezier' };
+    S.ui.bez = { nodes: [], hover: null, g: el('g', null, G.drafts), tool: isPointTool(S.tool) ? S.tool : 'bezier' };
     const st = styleFor('path');
-    bez.path = el('path', { ...spec({ id: 'x', type: 'line', x1: 0, y1: 0, x2: 0, y2: 0, layer: 'x', z: 0, ...st, op: 1 }).els[0].a, d: '' }, bez.g);
-    if (draftOp(st) < 1) bez.g.setAttribute('opacity', draftOp(st));
+    S.ui.bez.path = el('path', { ...spec({ id: 'x', type: 'line', x1: 0, y1: 0, x2: 0, y2: 0, layer: 'x', z: 0, ...st, op: 1 }).els[0].a, d: '' }, S.ui.bez.g);
+    if (draftOp(st) < 1) S.ui.bez.g.setAttribute('opacity', draftOp(st));
     if (!bezHint) { bezHint = true; toast('Tap the last point again to finish; tap the first one to close'); }
     showInfo(); // o painel Info ganha os botões de terminar (tablet não tem Enter)
   }
-  const corners = bez.tool !== 'bezier';
-  const n = bez.nodes, count = n.length / 6;
+  const corners = S.ui.bez.tool !== 'bezier';
+  const n = S.ui.bez.nodes, count = n.length / 6;
   const near = (i) => { const p = toScreen({ x: n[6 * i], y: n[6 * i + 1] }); return Math.hypot(p.x - e.clientX, p.y - e.clientY) < 14; };
   const idle = (up) => ({ move() {}, up, cancel() {} });
   if (count >= 2 && near(0)) return idle(() => finishBezier(true));
@@ -3982,7 +4007,7 @@ function bezierAction(e) {
   };
   const i = n.length, p = spot(e), x = r2(p.x), y = r2(p.y);
   n.push(x, y, x, y, x, y);
-  bez.hover = null;
+  S.ui.bez.hover = null;
   drawBezier();
   return {
     move(ev) {
@@ -4003,22 +4028,22 @@ function bezierAction(e) {
 }
 
 function cancelBezier() {
-  if (!bez) return;
-  bez.g.remove();
-  bez = null;
+  if (!S.ui.bez) return;
+  S.ui.bez.g.remove();
+  S.ui.bez = null;
   net.draft(null);
   queueOverlay();
   showInfo();
 }
 
 function popBezier() {
-  bez.nodes.length = Math.max(0, bez.nodes.length - 6);
-  if (bez.nodes.length) drawBezier(); else cancelBezier();
+  S.ui.bez.nodes.length = Math.max(0, S.ui.bez.nodes.length - 6);
+  if (S.ui.bez.nodes.length) drawBezier(); else cancelBezier();
 }
 
 function finishBezier(closed) {
-  if (!bez) return;
-  const nodes = bez.nodes.slice();
+  if (!S.ui.bez) return;
+  const nodes = S.ui.bez.nodes.slice();
   if (nodes.length < 18) closed = false; // com dois pontos não há o que fechar
   cancelBezier();
   if (nodes.length < 12) return; // um ponto só não é curva
@@ -4029,7 +4054,7 @@ function finishBezier(closed) {
 
 // ---- edição dos pontos (dois toques numa curva, com a seta)
 
-let nodeEdit = null; // { id, active: índice do nó em destaque }
+// (S.ui.nodeEdit: ver o estado, lá em cima)
 let lastNodeTap = { t: 0, key: '' };
 
 // objetos que têm pontos para editar: curvas e polilinhas ("bezier") e traços de caneta
@@ -4062,16 +4087,16 @@ function enterNodeEdit(id) {
   }
   if (isPoly(o)) exec(curveOps(o)); // mexer nos pontos desfaz o "regular": vira curva comum
   select([]);
-  nodeEdit = { id, active: null };
+  S.ui.nodeEdit = { id, active: null };
   S.sel = new Set([id]); // só ela, mesmo que pertença a um grupo
   selectionChanged();
   toast(converted ? 'The pen stroke is now a curve with few points: drag them, add or remove' : 'Drag the points; the Info panel adds and removes them');
 }
 
 function leaveNodeEdit() {
-  if (!nodeEdit) return;
-  const id = nodeEdit.id;
-  nodeEdit = null;
+  if (!S.ui.nodeEdit) return;
+  const id = S.ui.nodeEdit.id;
+  S.ui.nodeEdit = null;
   select(S.doc.objects[id] ? [id] : []);
 }
 
@@ -4115,11 +4140,11 @@ function toggleSmooth(W, i, closed, parts) {
 }
 
 function nodeAction(kind, i, e) {
-  const o = S.doc.objects[nodeEdit.id];
+  const o = S.doc.objects[S.ui.nodeEdit.id];
   if (!o) return null;
   const tx = beginTx([o.id], NODE_KEYS);
   const W0 = bezierWorld(o), a = 6 * i, start = toWorld(e.clientX, e.clientY);
-  nodeEdit.active = i;
+  S.ui.nodeEdit.active = i;
   queueOverlay();
   let moved = false;
   return {
@@ -4167,7 +4192,7 @@ function curveTapAction(e) {
       const now = performance.now();
       if (lastNodeTap.key !== 'curve' || now - lastNodeTap.t > 450) { lastNodeTap = { t: now, key: 'curve' }; return; }
       lastNodeTap = { t: 0, key: '' };
-      const o = S.doc.objects[nodeEdit.id];
+      const o = S.doc.objects[S.ui.nodeEdit.id];
       if (!o || o.nodes.length >= 11994) return;
       const W = bezierWorld(o), p = toWorld(ev.clientX, ev.clientY), segs = bezierSegments(W, o.closed, o.parts);
       let best = { d: Infinity, s: 0, t: 0.5 };
@@ -4192,7 +4217,7 @@ function splitSegment(o, W, segs, si, t) {
   W[i0 + 4] = ax; W[i0 + 5] = ay;
   W[i1 + 2] = cx; W[i1 + 3] = cy;
   W.splice(i0 + 6, 0, fx, fy, dx, dy, ex, ey); // o ponto novo entra logo depois de ref.a, no mesmo contorno
-  nodeEdit.active = ref.a + 1;
+  S.ui.nodeEdit.active = ref.a + 1;
   const parts = o.parts && o.parts.map((n, k) => (k === ref.r ? n + 1 : n));
   exec([{ k: 'set', id: o.id, p: nodesPatch(W, o.closed, parts) }]);
 }
@@ -4201,10 +4226,10 @@ function splitSegment(o, W, segs, si, t) {
 
 // ponto novo no meio do trecho que sai do ponto em destaque (sem destaque: no trecho mais comprido)
 function addNode() {
-  const o = nodeEdit && S.doc.objects[nodeEdit.id];
+  const o = S.ui.nodeEdit && S.doc.objects[S.ui.nodeEdit.id];
   if (!o) return;
   if (o.nodes.length >= 11994) return toast('This curve already has too many points');
-  const W = bezierWorld(o), segs = bezierSegments(W, o.closed, o.parts), act = nodeEdit.active;
+  const W = bezierWorld(o), segs = bezierSegments(W, o.closed, o.parts), act = S.ui.nodeEdit.active;
   if (!segs.length) return;
   const refs = bezierSegRefs(W.length / 6, o.closed, o.parts);
   let si = 0;
@@ -4232,27 +4257,27 @@ function dropNode(o, i) {
 }
 
 function removeNode() {
-  const o = nodeEdit && S.doc.objects[nodeEdit.id];
+  const o = S.ui.nodeEdit && S.doc.objects[S.ui.nodeEdit.id];
   if (!o) return;
-  if (nodeEdit.active === null) return toast('Tap a point first, then remove it');
-  const p = dropNode(o, nodeEdit.active);
+  if (S.ui.nodeEdit.active === null) return toast('Tap a point first, then remove it');
+  const p = dropNode(o, S.ui.nodeEdit.active);
   if (!p) return;
-  nodeEdit.active = null;
+  S.ui.nodeEdit.active = null;
   exec([{ k: 'set', id: o.id, p }]);
 }
 
 function smoothNode() {
-  const o = nodeEdit && S.doc.objects[nodeEdit.id];
+  const o = S.ui.nodeEdit && S.doc.objects[S.ui.nodeEdit.id];
   if (!o) return;
-  if (nodeEdit.active === null) return toast('Tap a point first');
+  if (S.ui.nodeEdit.active === null) return toast('Tap a point first');
   const W = bezierWorld(o);
-  toggleSmooth(W, nodeEdit.active, o.closed, o.parts);
+  toggleSmooth(W, S.ui.nodeEdit.active, o.closed, o.parts);
   exec([{ k: 'set', id: o.id, p: nodesPatch(W, o.closed, o.parts) }]);
 }
 
 // abrir ↔ fechar a forma (fechada, ela aceita preenchimento)
 function toggleClosed() {
-  const o = nodeEdit && S.doc.objects[nodeEdit.id];
+  const o = S.ui.nodeEdit && S.doc.objects[S.ui.nodeEdit.id];
   if (!o) return;
   if (bezierRings(o.nodes.length / 6, o.parts).length > 1) return toast('A shape with holes or several pieces stays closed');
   if (!o.closed && o.nodes.length < 18) return toast('A closed shape needs at least three points');
@@ -4262,12 +4287,12 @@ function toggleClosed() {
 }
 
 function deleteNode() {
-  const o = S.doc.objects[nodeEdit.id];
+  const o = S.doc.objects[S.ui.nodeEdit.id];
   if (!o) return;
-  if (nodeEdit.active === null || o.nodes.length <= 12) { exec([{ k: 'del', id: o.id }]); return select([]); } // sem ponto em destaque (ou só 2 pontos): apaga a curva
-  const p = dropNode(o, nodeEdit.active);
+  if (S.ui.nodeEdit.active === null || o.nodes.length <= 12) { exec([{ k: 'del', id: o.id }]); return select([]); } // sem ponto em destaque (ou só 2 pontos): apaga a curva
+  const p = dropNode(o, S.ui.nodeEdit.active);
   if (!p) return;
-  nodeEdit.active = null;
+  S.ui.nodeEdit.active = null;
   exec([{ k: 'set', id: o.id, p }]);
 }
 
@@ -4276,23 +4301,23 @@ function deleteNode() {
 // caneta aparece, um dedo sozinho também só move a tela (não risca sem querer).
 
 const pointers = new Map(); // toques no canvas
-let action = null, actionPointer = null, actionType = null;
-let pinch = null, uiDrag = null, spaceDown = false;
+// (S.ui.action, S.ui.actionPointer, S.ui.actionType: ver o estado, lá em cima)
+// (S.ui.pinch, S.ui.uiDrag, S.ui.spaceDown: ver o estado, lá em cima)
 
 function cancelAction() {
-  if (action) action.cancel();
-  action = null;
-  actionPointer = null;
+  if (S.ui.action) S.ui.action.cancel();
+  S.ui.action = null;
+  S.ui.actionPointer = null;
 }
 
 function startAction(e) {
   let tool = S.tool;
-  if (e.button === 1 || spaceDown) tool = 'pan';
+  if (e.button === 1 || S.ui.spaceDown) tool = 'pan';
   else if (e.pointerType === 'touch' && !S.fingerDraws) tool = 'pan';
   else if (e.pointerType === 'pen' && (e.button === 5 || e.buttons & 32)) tool = 'eraser'; // borracha da caneta
   else if (e.button !== 0) return null;
-  if (pickingStyle && tool !== 'pan' || pickingStyle && e.pointerType === 'touch') return pickStyleAction(e);
-  if (pickingObject && tool !== 'pan' || pickingObject && e.pointerType === 'touch') return pickObjectAction(e);
+  if (S.ui.pickingStyle && tool !== 'pan' || S.ui.pickingStyle && e.pointerType === 'touch') return pickStyleAction(e);
+  if (S.ui.pickingObject && tool !== 'pan' || S.ui.pickingObject && e.pointerType === 'touch') return pickObjectAction(e);
   const pt = toWorld(e.clientX, e.clientY);
   switch (tool) {
     case 'pan': return panAction(e);
@@ -4309,37 +4334,37 @@ function startAction(e) {
 
 function startPinch() {
   const [a, b] = [...pointers.values()].filter((p) => p.type === 'touch');
-  pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, view: S.view };
+  S.ui.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, view: S.view };
 }
 
 const HOLD_MS = 450; // dedo parado esse tempo = "segurar"
 
 svg.addEventListener('pointerdown', (e) => {
-  if (editing) closeEditor(true);
-  if (popup && !popup.contains(e.target)) {
+  if (S.ui.editing) closeEditor(true);
+  if (S.ui.popup && !S.ui.popup.contains(e.target)) {
     // toque fora do menu só fecha o menu (não risca o desenho)
     e.preventDefault();
     closePopup();
     return;
   }
-  if (styleMove) { e.preventDefault(); finishStyleMove(e); return; }
+  if (S.ui.styleMove) { e.preventDefault(); finishStyleMove(e); return; }
   const h = findUI(e.target);
   if (h) {
     e.preventDefault();
-    if (uiDrag) {
+    if (S.ui.uiDrag) {
       // um gesto anterior que nunca terminou (o "soltar" se perdeu: outra janela, menu do sistema,
       // tela cheia...) deixaria todas as paletas e aletas surdas. O mesmo ponteiro descendo de novo,
       // ou um primeiro dedo novo, prova que aquele gesto acabou: ele é cancelado e este segue.
-      if (e.pointerId !== uiDrag.id && !e.isPrimary) return; // segundo dedo enquanto o primeiro arrasta
-      clearTimeout(uiDrag.timer);
-      const old = uiDrag;
-      uiDrag = null;
+      if (e.pointerId !== S.ui.uiDrag.id && !e.isPrimary) return; // segundo dedo enquanto o primeiro arrasta
+      clearTimeout(S.ui.uiDrag.timer);
+      const old = S.ui.uiDrag;
+      S.ui.uiDrag = null;
       old.h.cancel?.();
     }
-    const d = (uiDrag = { id: e.pointerId, h, x: e.clientX, y: e.clientY, moved: false, held: false, ev: e });
+    const d = (S.ui.uiDrag = { id: e.pointerId, h, x: e.clientX, y: e.clientY, moved: false, held: false, ev: e });
     if (h.hold) {
       d.timer = setTimeout(() => {
-        if (uiDrag !== d || d.moved) return;
+        if (S.ui.uiDrag !== d || d.moved) return;
         d.held = true; // o resto deste gesto não conta mais como toque nem como arrasto
         // ...a não ser que o segurar comece um arrasto (aleta que volta a ser paleta)
         if (h.hold(d.ev) === 'drag') { d.held = false; d.moved = true; }
@@ -4358,15 +4383,15 @@ svg.addEventListener('pointerdown', (e) => {
     toast('Pen detected: the finger now pans and the pen draws');
   }
   const touches = [...pointers.values()].filter((p) => p.type === 'touch').length;
-  if (e.pointerType === 'touch' && touches === 2 && actionType !== 'pen') {
+  if (e.pointerType === 'touch' && touches === 2 && S.ui.actionType !== 'pen') {
     cancelAction(); // o primeiro dedo tinha começado algo: desfaz e vira zoom
     startPinch();
     return;
   }
-  if (pinch || action) return; // palma da mão apoiada enquanto a caneta desenha: ignora
+  if (S.ui.pinch || S.ui.action) return; // palma da mão apoiada enquanto a caneta desenha: ignora
   setEraseHover(new Set());
-  action = startAction(e);
-  if (action) { actionPointer = e.pointerId; actionType = e.pointerType; }
+  S.ui.action = startAction(e);
+  if (S.ui.action) { S.ui.actionPointer = e.pointerId; S.ui.actionType = e.pointerType; }
 });
 
 // Salto impossível do ponteiro: com o app em tela cheia no macOS, perto do alto da tela, chega às
@@ -4400,40 +4425,40 @@ function bogusMove(e) {
 
 svg.addEventListener('pointermove', (e) => {
   if (bogusMove(e)) return;
-  if (uiDrag && e.pointerId === uiDrag.id) {
-    const dx = e.clientX - uiDrag.x, dy = e.clientY - uiDrag.y;
-    uiDrag.ev = e;
-    if (uiDrag.held) return;
-    if (!uiDrag.moved && Math.hypot(dx, dy) > 8) { uiDrag.moved = true; clearTimeout(uiDrag.timer); }
-    uiDrag.h.move?.(e, dx, dy, uiDrag.moved);
+  if (S.ui.uiDrag && e.pointerId === S.ui.uiDrag.id) {
+    const dx = e.clientX - S.ui.uiDrag.x, dy = e.clientY - S.ui.uiDrag.y;
+    S.ui.uiDrag.ev = e;
+    if (S.ui.uiDrag.held) return;
+    if (!S.ui.uiDrag.moved && Math.hypot(dx, dy) > 8) { S.ui.uiDrag.moved = true; clearTimeout(S.ui.uiDrag.timer); }
+    S.ui.uiDrag.h.move?.(e, dx, dy, S.ui.uiDrag.moved);
     return;
   }
   const p = pointers.get(e.pointerId);
   if (p) { p.x = e.clientX; p.y = e.clientY; }
-  if (pinch) {
+  if (S.ui.pinch) {
     const t = [...pointers.values()].filter((q) => q.type === 'touch');
     if (t.length < 2) return;
     const [a, b] = t;
     const d = Math.hypot(a.x - b.x, a.y - b.y) || 1, cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
-    const v0 = pinch.view, k = clamp((v0.k * d) / pinch.d, 0.05, 40);
+    const v0 = S.ui.pinch.view, k = clamp((v0.k * d) / S.ui.pinch.d, 0.05, 40);
     // o ponto do desenho que estava entre os dedos continua entre os dedos
-    const wx = (pinch.cx - v0.x) / v0.k, wy = (pinch.cy - v0.y) / v0.k;
+    const wx = (S.ui.pinch.cx - v0.x) / v0.k, wy = (S.ui.pinch.cy - v0.y) / v0.k;
     setView({ k, x: cx - wx * k, y: cy - wy * k });
     return;
   }
-  if (e.pointerType !== 'touch' || action) net.cursor(toWorld(e.clientX, e.clientY));
-  if (bez && !action && e.pointerType !== 'touch') { bez.hover = toWorld(e.clientX, e.clientY); drawBezier(); } // elástico até o ponteiro
-  if (action && e.pointerId === actionPointer) {
-    action.move(e);
+  if (e.pointerType !== 'touch' || S.ui.action) net.cursor(toWorld(e.clientX, e.clientY));
+  if (S.ui.bez && !S.ui.action && e.pointerType !== 'touch') { S.ui.bez.hover = toWorld(e.clientX, e.clientY); drawBezier(); } // elástico até o ponteiro
+  if (S.ui.action && e.pointerId === S.ui.actionPointer) {
+    S.ui.action.move(e);
     keepAllAway({ x: e.clientX, y: e.clientY }); // Info, Shapes e Result saem do caminho do arrasto (objeto, ponto, alça, desenho)
-  } else if (!uiDrag) updateEraseHover(e);
+  } else if (!S.ui.uiDrag) updateEraseHover(e);
   refreshCursor(e);
 });
 
 function pointerEnd(e, cancelled) {
-  if (uiDrag && e.pointerId === uiDrag.id) {
-    const d = uiDrag;
-    uiDrag = null;
+  if (S.ui.uiDrag && e.pointerId === S.ui.uiDrag.id) {
+    const d = S.ui.uiDrag;
+    S.ui.uiDrag = null;
     clearTimeout(d.timer);
     if (cancelled || d.held) d.h.cancel?.();
     else {
@@ -4443,15 +4468,15 @@ function pointerEnd(e, cancelled) {
     return;
   }
   pointers.delete(e.pointerId);
-  if (action && e.pointerId === actionPointer) {
-    const a = action;
-    action = null;
-    actionPointer = null;
-    actionType = null;
+  if (S.ui.action && e.pointerId === S.ui.actionPointer) {
+    const a = S.ui.action;
+    S.ui.action = null;
+    S.ui.actionPointer = null;
+    S.ui.actionType = null;
     if (cancelled) a.cancel(); else a.up(e);
     placePdfHandle(); // a alça "PDF" some durante o gesto
   }
-  if (pinch && ![...pointers.values()].some((p) => p.type === 'touch')) pinch = null;
+  if (S.ui.pinch && ![...pointers.values()].some((p) => p.type === 'touch')) S.ui.pinch = null;
   updateEraseHover(cancelled ? null : e); // o que ficou debaixo da borracha depois de apagar
   refreshCursor(e);
 }
@@ -4459,7 +4484,7 @@ svg.addEventListener('pointerleave', () => setEraseHover(new Set()));
 svg.addEventListener('pointerup', (e) => pointerEnd(e, false));
 svg.addEventListener('pointercancel', (e) => pointerEnd(e, true));
 // o "soltar" que caiu fora do svg (a captura do ponteiro se perdeu): termina o gesto do mesmo jeito
-for (const [t, c] of [['pointerup', false], ['pointercancel', true]]) window.addEventListener(t, (e) => { if (!svg.contains(e.target) && (uiDrag?.id === e.pointerId || actionPointer === e.pointerId || pointers.has(e.pointerId))) pointerEnd(e, c); });
+for (const [t, c] of [['pointerup', false], ['pointercancel', true]]) window.addEventListener(t, (e) => { if (!svg.contains(e.target) && (S.ui.uiDrag?.id === e.pointerId || S.ui.actionPointer === e.pointerId || pointers.has(e.pointerId))) pointerEnd(e, c); });
 for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, (e) => e.preventDefault());
 
 svg.addEventListener('wheel', (e) => {
@@ -4474,12 +4499,12 @@ svg.addEventListener('wheel', (e) => {
 // --------------------------------------------------------- caixa de texto
 // Único pedaço que não é SVG: um <textarea> por cima, só enquanto se digita.
 
-let editing = null;
+// (S.ui.editing: ver o estado, lá em cima)
 
 // anchorBottom: em vez de crescer para baixo a partir de y, a caixa fica com a base presa nessa altura
 function openEditor({ x, y = 0, size, color = '#1e1e1e', value = '', single = false, width = null, mono = false, font = null, placeholder = '', anchorBottom = null, onInput = null, onTab = null, done }) {
-  if (editing) closeEditor(true);
-  editing = { done, single, width, anchorBottom, onInput, onTab, font: font && { ...font } };
+  if (S.ui.editing) closeEditor(true);
+  S.ui.editing = { done, single, width, anchorBottom, onInput, onTab, font: font && { ...font } };
   if (S.tool === 'text') showInfo(false); // texto novo: o Info mostra a letra enquanto se digita
   Object.assign(editor.style, {
     display: 'block', left: x + 'px', top: y + 'px', fontSize: size + 'px',
@@ -4499,17 +4524,17 @@ function openEditor({ x, y = 0, size, color = '#1e1e1e', value = '', single = fa
 
 function fitEditor() {
   const size = parseFloat(editor.style.fontSize);
-  if (editing.width) editor.style.width = editing.width + 'px';
+  if (S.ui.editing.width) editor.style.width = S.ui.editing.width + 'px';
   else { editor.style.width = '10px'; editor.style.width = Math.max(editor.scrollWidth + size, size * 3) + 'px'; }
   editor.style.height = '10px';
   editor.style.height = editor.scrollHeight + 2 + 'px';
-  if (editing.anchorBottom !== null) editor.style.top = Math.max(4, editing.anchorBottom - editor.offsetHeight) + 'px';
+  if (S.ui.editing.anchorBottom !== null) editor.style.top = Math.max(4, S.ui.editing.anchorBottom - editor.offsetHeight) + 'px';
 }
 
 function closeEditor(commit) {
-  if (!editing) return;
-  const e = editing;
-  editing = null;
+  if (!S.ui.editing) return;
+  const e = S.ui.editing;
+  S.ui.editing = null;
   if (S.tool === 'text') showInfo(false);
   editor.style.display = 'none';
   editor.blur();
@@ -4517,20 +4542,20 @@ function closeEditor(commit) {
   queueOverlay();
 }
 
-editor.addEventListener('input', () => { fitEditor(); editing?.onInput?.(editor.value); });
+editor.addEventListener('input', () => { fitEditor(); S.ui.editing?.onInput?.(editor.value); });
 editor.addEventListener('blur', () => closeEditor(true));
 editor.addEventListener('keydown', (e) => {
   e.stopPropagation();
   if (e.key === 'Escape') closeEditor(false);
-  else if (e.key === 'Tab' && editing?.onTab) { e.preventDefault(); const go = editing.onTab; closeEditor(true); go(e.shiftKey); }
-  else if (e.key === 'Enter' && (editing?.single || e.ctrlKey || e.metaKey)) { e.preventDefault(); closeEditor(true); }
-  else if (editing?.font && (e.ctrlKey || e.metaKey) && !e.altKey && /^[bi]$/i.test(e.key)) {
+  else if (e.key === 'Tab' && S.ui.editing?.onTab) { e.preventDefault(); const go = S.ui.editing.onTab; closeEditor(true); go(e.shiftKey); }
+  else if (e.key === 'Enter' && (S.ui.editing?.single || e.ctrlKey || e.metaKey)) { e.preventDefault(); closeEditor(true); }
+  else if (S.ui.editing?.font && (e.ctrlKey || e.metaKey) && !e.altKey && /^[bi]$/i.test(e.key)) {
     // negrito / itálico do texto inteiro enquanto se digita
     e.preventDefault();
     const key = e.key.toLowerCase() === 'b' ? 'bold' : 'italic';
-    editing.font[key] = !editing.font[key];
-    editor.style.fontWeight = editing.font.bold ? 'bold' : '';
-    editor.style.fontStyle = editing.font.italic ? 'italic' : '';
+    S.ui.editing.font[key] = !S.ui.editing.font[key];
+    editor.style.fontWeight = S.ui.editing.font.bold ? 'bold' : '';
+    editor.style.fontStyle = S.ui.editing.font.italic ? 'italic' : '';
     fitEditor();
   }
 });
@@ -4592,7 +4617,7 @@ function editTex(o, at, initial) {
     const h = preview.mj ? (preview.mj.vb[3] * size) / 1000 : 0;
     setAttrs(errText, { x: origin.x, y: origin.y + h + 18 / S.view.k });
     errText.textContent = r.error ? `LaTeX: ${r.error}` : '';
-    if (editing) editor.style.borderColor = r.error ? '#e03131' : '';
+    if (S.ui.editing) editor.style.borderColor = r.error ? '#e03131' : '';
   };
   const render = async (value) => {
     const src = value.trim(), mine = ++seq;
@@ -4624,7 +4649,7 @@ function editTex(o, at, initial) {
         if (!r.mj) {
           // código com erro: reabre a caixa para corrigir (Esc desiste)
           toast(`LaTeX: ${r.error}`);
-          setTimeout(() => { if (!editing) editTex(o, at, src); }, 0);
+          setTimeout(() => { if (!S.ui.editing) editTex(o, at, src); }, 0);
           return;
         }
         if (o) {
@@ -4697,7 +4722,7 @@ let cursorNow = '', hoverAt = null;
 function setCursor(c) { if (c !== cursorNow) { cursorNow = c; svg.style.cursor = c; } }
 function selectCursor(t) {
   const n = t.closest?.('[data-n]')?.getAttribute('data-n');
-  if (n && nodeEdit) return n[0] === 'd' ? 'pointer' : CURSORS.fine; // pontos e pontos de controle: cruz fina
+  if (n && S.ui.nodeEdit) return n[0] === 'd' ? 'pointer' : CURSORS.fine; // pontos e pontos de controle: cruz fina
   const hg = t.closest?.('[data-h]'), h = hg?.getAttribute('data-h');
   if (h === 'rot') return CURSORS.rotate;
   if (h === 'lock' || h === 'unlock') return 'pointer';
@@ -4713,9 +4738,9 @@ function selectCursor(t) {
 }
 function cursorAt(t, penEraser) {
   if (!t || findUI(t) || G.menu.contains(t) || G.top.contains(t)) return 'default'; // paletas e menus
-  if (spaceDown) return 'grab';
-  if (pickingStyle) return CURSORS.dropper;
-  if (pickingObject) return 'copy';
+  if (S.ui.spaceDown) return 'grab';
+  if (S.ui.pickingStyle) return CURSORS.dropper;
+  if (S.ui.pickingObject) return 'copy';
   switch (penEraser ? 'eraser' : S.tool) {
     case 'select': return selectCursor(t);
     case 'pan': return 'grab';
@@ -4731,20 +4756,20 @@ function refreshCursor(e) {
     if (e.pointerType === 'touch') return;
     hoverAt = { x: e.clientX, y: e.clientY, pen: e.pointerType === 'pen' && !!(e.buttons & 32), t: e.target !== svg ? e.target : null };
   } else if (hoverAt) hoverAt.t = null;
-  if (action || pinch || uiDrag || styleMove) return; // durante o gesto fica o cursor de quando começou
+  if (S.ui.action || S.ui.pinch || S.ui.uiDrag || S.ui.styleMove) return; // durante o gesto fica o cursor de quando começou
   const t = hoverAt ? hoverAt.t || document.elementFromPoint(hoverAt.x, hoverAt.y) : svg;
   setCursor(cursorAt(t, hoverAt?.pen));
 }
 
 function setTool(tool) {
-  if (bez && tool !== bez.tool) finishBezier(false);
+  if (S.ui.bez && tool !== S.ui.bez.tool) finishBezier(false);
   const wasPen = S.tool === 'pen';
   S.tool = tool;
   if (wasPen !== (tool === 'pen')) refreshStyles(); // a seção Pen do painel Styles
   setEraseHover(new Set());
   for (const k in toolButtons) toolButtons[k].setActive(k === tool);
-  if (pickingStyle) setPickStyle(false);
-  if (pickingObject) setPickObject(false);
+  if (S.ui.pickingStyle) setPickStyle(false);
+  if (S.ui.pickingObject) setPickObject(false);
   refreshCursor();
   if (tool !== 'select') select([]);
   showInfo();
@@ -4752,11 +4777,11 @@ function setTool(tool) {
 
 // o ponteiro que estava num botão (ou tampa) passa a comandar uma ação no lugar dele
 function handOff(e, make) {
-  clearTimeout(uiDrag?.timer);
-  uiDrag = null;
+  clearTimeout(S.ui.uiDrag?.timer);
+  S.ui.uiDrag = null;
   cancelAction();
-  action = make();
-  if (action) { actionPointer = e.pointerId; actionType = e.pointerType; }
+  S.ui.action = make();
+  if (S.ui.action) { S.ui.actionPointer = e.pointerId; S.ui.actionType = e.pointerType; }
 }
 
 function makeButtons() {
@@ -4779,13 +4804,13 @@ function makeButtons() {
   // o conta-gotas também pode ser arrastado até a figura (como os botões de figura); segurar parado continua movendo o botão
   actionButtons.copystyle = add('copystyle', {
     title: 'Copy style: tap this and then a figure, or drag this onto a figure; its style becomes a button (tap the button to apply, drag it onto a figure, hold for options)',
-    tap: () => setPickStyle(!pickingStyle),
+    tap: () => setPickStyle(!S.ui.pickingStyle),
     dragOut: (e) => handOff(e, () => pickDropAction(e)),
   });
   // "Copy object": a seleção (ou a figura tocada / onde ele é solto) vira um botão que põe cópias dela
   actionButtons.copyobject = add('copyobject', {
     title: 'Copy object: tap this with objects selected (or tap this and then a figure, or drag this onto a figure); a copy becomes a button named Object, showing it in miniature (tap the button to add an identical copy, drag it, or hold and drag it, onto the drawing to put the copy there, hold without moving for options)',
-    tap: () => (S.sel.size ? copyObjectFrom([...S.sel]) : setPickObject(!pickingObject)),
+    tap: () => (S.sel.size ? copyObjectFrom([...S.sel]) : setPickObject(!S.ui.pickingObject)),
     dragOut: (e) => handOff(e, () => objectPickDropAction(e)),
   });
   act('group', 'Group selection (Ctrl+G)', groupSelection);
@@ -4839,7 +4864,7 @@ function makeButtons() {
 function saveLayout() {
   store.set('layout', {
     v: 1,
-    strips: strips.map((s) => ({
+    strips: S.ui.strips.map((s) => ({
       id: s.id, x: Math.round(s.x), y: Math.round(s.y), h: s.horizontal, o: s.open, b: s.buttons.map((b) => b.name),
       d: s.dock ? { s: s.dock.s, p: Math.round(s.dock.p), o: s.dock.o } : undefined, // aleta na borda da tela
       n: s.name || undefined, // nome da aleta
@@ -4921,8 +4946,8 @@ function stripBounds() {
   const H = window.innerHeight, W = window.innerWidth;
   let top = 60, bottom = H - 45;
   // à direita das paletas verticais encostadas no lado esquerdo
-  const left = Math.max(75, ...strips.filter((s) => !s.horizontal && !s.dock && s.x < W / 3).map((s) => s.x + s.span + 15));
-  for (const s of strips) {
+  const left = Math.max(75, ...S.ui.strips.filter((s) => !s.horizontal && !s.dock && s.x < W / 3).map((s) => s.x + s.span + 15));
+  for (const s of S.ui.strips) {
     if (!s.horizontal) continue;
     if (s.y < H / 3) top = Math.max(top, s.y + s.span);
     // uma paleta de baixo que passa por cima da faixa do painel Info
@@ -4963,23 +4988,23 @@ function addStrip(st) {
   const s = new Strip(G.menu, { id: st.id, x: st.x ?? 0, y: st.y, horizontal: st.h, open: st.o, dock: st.d, name: st.n, cols: st.c, onChange: saveLayout, onHold: stripMenu });
   for (const name of st.b) s.insert(buttons[name]);
   s.layout();
-  strips.push(s);
+  S.ui.strips.push(s);
   return s;
 }
 
 function applyLayout(list) {
-  for (const s of strips) s.destroy();
-  strips = [];
+  for (const s of S.ui.strips) s.destroy();
+  S.ui.strips = [];
   list.forEach((st, i) => {
     const s = addStrip(st);
-    if (st.x === null && i > 0) { s.x = strips[i - 1].x + strips[i - 1].span + 15; s.place(); }
+    if (st.x === null && i > 0) { s.x = S.ui.strips[i - 1].x + S.ui.strips[i - 1].span + 15; s.place(); }
   });
-  for (const s of strips) s.clampToView();
+  for (const s of S.ui.strips) s.clampToView();
 }
 
 function removeStrip(s) {
   s.destroy();
-  strips = strips.filter((x) => x !== s);
+  S.ui.strips = S.ui.strips.filter((x) => x !== s);
 }
 
 function buildPalettes() {
@@ -5021,7 +5046,7 @@ function panelHomes() {
   const stack = H >= 70 + STYLE_H + 275; // sobra altura para uns cinco níveis embaixo
   const side = !stack && wide;
   const reach = side ? 2 * PW + 30 : PW + 20;
-  const top = Math.max(wide ? 10 : 70, ...strips.filter((s) => s.horizontal && s.y < H / 3 && s.x + stripLen(s) > W - reach).map((s) => s.y + s.span + 10));
+  const top = Math.max(wide ? 10 : 70, ...S.ui.strips.filter((s) => s.horizontal && s.y < H / 3 && s.x + stripLen(s) > W - reach).map((s) => s.y + s.span + 10));
   const B = stripBounds();
   // tela de celular: o Info não cabe ao lado dos painéis da direita; aí Níveis também começa
   // recolhido e o Info fica logo abaixo das duas tampas
@@ -5042,7 +5067,7 @@ function panelHomes() {
 }
 
 function layoutPalettes() {
-  for (const s of strips) { s.layout(); s.clampToView(); }
+  for (const s of S.ui.strips) { s.layout(); s.clampToView(); }
   for (const p of Object.values(panels)) { p.refresh(); p.clampToView(); }
   spreadTabs(); // aletas que ficariam umas em cima das outras na janela deste tamanho
 }
@@ -5062,12 +5087,12 @@ function liftAction(btn, e, stay = null) {
   let target = null;
   const track = (ev) => {
     ghost.setAttribute('transform', `translate(${ev.clientX} ${ev.clientY})`);
-    target = [...strips].reverse().find((s) => s.near(ev.clientX, ev.clientY)) || null;
-    for (const s of strips) s.setGap(s === target ? s.indexAt(ev.clientX, ev.clientY) : null);
+    target = [...S.ui.strips].reverse().find((s) => s.near(ev.clientX, ev.clientY)) || null;
+    for (const s of S.ui.strips) s.setGap(s === target ? s.indexAt(ev.clientX, ev.clientY) : null);
   };
   const settle = () => {
     ghost.remove();
-    for (const s of strips) s.setGap(null);
+    for (const s of S.ui.strips) s.setGap(null);
   };
   track(e);
   return {
@@ -5082,7 +5107,7 @@ function liftAction(btn, e, stay = null) {
       if (target) target.insert(btn, index);
       else if (overPanel) from.insert(btn, home); // em cima de um painel não é lugar: volta
       else addStrip({ id: 'p' + uid(), x: ev.clientX - (wasH ? 55 : 25), y: ev.clientY - (wasH ? 25 : 55), h: wasH, o: true, b: [btn.name] }).clampToView();
-      if (!from.buttons.length && strips.length > 1) removeStrip(from); // paleta que ficou vazia some
+      if (!from.buttons.length && S.ui.strips.length > 1) removeStrip(from); // paleta que ficou vazia some
       saveLayout();
     },
     cancel() { settle(); from.insert(btn, home); },
@@ -5091,31 +5116,31 @@ function liftAction(btn, e, stay = null) {
 
 // ---- menu das paletas (segurar o dedo numa tampa)
 
-let popup = null;
+// (S.ui.popup: ver o estado, lá em cima)
 
 function closePopup() {
-  popup?.remove();
-  popup = null;
+  S.ui.popup?.remove();
+  S.ui.popup = null;
 }
 
 function openPopup(x, y, items, RW = 250) {
   closePopup();
   const RH = 44;
-  popup = el('g', null, G.top);
-  ui(el('rect', { width: RW, height: items.length * RH + 12, rx: 10, fill: 'var(--popup)', stroke: 'var(--panel-edge)', 'stroke-width': 1 }, popup), {});
+  S.ui.popup = el('g', null, G.top);
+  ui(el('rect', { width: RW, height: items.length * RH + 12, rx: 10, fill: 'var(--popup)', stroke: 'var(--panel-edge)', 'stroke-width': 1 }, S.ui.popup), {});
   items.forEach(([text, run], i) => {
-    const row = el('g', { transform: `translate(6 ${6 + i * RH})` }, popup);
+    const row = el('g', { transform: `translate(6 ${6 + i * RH})` }, S.ui.popup);
     el('rect', { width: RW - 12, height: RH - 4, rx: 7, fill: 'url(#gradOff)', 'fill-opacity': 0.9 }, row);
     el('text', { x: 14, y: 25, 'font-size': 14, fill: 'var(--ink)', 'pointer-events': 'none' }, row).textContent = text;
     ui(row, { tap() { closePopup(); run(); } });
   });
   const px = clamp(x, 6, window.innerWidth - RW - 6), py = clamp(y, 6, window.innerHeight - items.length * RH - 18);
-  popup.setAttribute('transform', `translate(${px} ${py})`);
+  S.ui.popup.setAttribute('transform', `translate(${px} ${py})`);
 }
 
 // procura, a partir de (x0, y0), um lugar onde a paleta nova não fique em cima de outra
 function freeSpot(x0, y0, w, h) {
-  const taken = [...strips.map((s) => s.back), ...Object.values(panels).map((p) => p.g)].map((n) => n.getBoundingClientRect());
+  const taken = [...S.ui.strips.map((s) => s.back), ...Object.values(panels).map((p) => p.g)].map((n) => n.getBoundingClientRect());
   const free = (x, y) => !taken.some((r) => x < r.right + 10 && x + w > r.left - 10 && y < r.bottom + 10 && y + h > r.top - 10);
   const W = window.innerWidth, H = window.innerHeight;
   for (let y = y0, row = 0; row < 14; row++, y = 10 + ((y - 10 + 65) % Math.max(65, H - h - 60))) {
@@ -5134,8 +5159,8 @@ function stripMenu(s, e) {
       toast('Palette created: hold a button and drag it here');
     }],
     ['Delete this palette', () => {
-      if (strips.length <= 1) return toast('At least one palette must remain');
-      const other = strips.find((x) => x !== s);
+      if (S.ui.strips.length <= 1) return toast('At least one palette must remain');
+      const other = S.ui.strips.find((x) => x !== s);
       const moved = s.buttons.slice();
       for (const b of moved) { s.remove(b); other.insert(b); } // nenhum botão se perde
       removeStrip(s);
@@ -5183,12 +5208,12 @@ const saveStyles = () => store.set('styles', [...styleDefs.values()]);
 // os aspectos que um estilo tem como mudar (um traço não tem preenchimento; só a seta tem pontas)
 const styleHas = (s, k) => (k === 'fill' || k === 'grad' || k === 'hatch' ? 'fill' in s : k === 'heads' ? 'h1' in s : k === 'thick' ? 'thick' in s : k === 'rr' ? 'rr' in s : k === 'font' ? 'font' in s : k === 'nib' ? 'nib' in s : k === 'sw' ? 'sw' in s || 'size' in s : true);
 
-let pickingStyle = false; // conta-gotas ligado: o próximo toque numa figura copia o estilo dela
-let styleMove = null; // botão de estilo esperando o toque na paleta para onde vai
+// (S.ui.pickingStyle: ver o estado, lá em cima)
+// (S.ui.styleMove: ver o estado, lá em cima)
 
 function setPickStyle(on) {
-  pickingStyle = on;
-  if (on && pickingObject) setPickObject(false);
+  S.ui.pickingStyle = on;
+  if (on && S.ui.pickingObject) setPickObject(false);
   actionButtons.copystyle?.setActive(on);
   refreshCursor();
   if (on) toast('Tap a figure to copy its style');
@@ -5444,7 +5469,7 @@ function dragFigure(ev) {
 
 // arrastar o conta-gotas até uma figura: o estilo dela vira um botão
 function pickDropAction(e) {
-  if (pickingStyle) setPickStyle(false);
+  if (S.ui.pickingStyle) setPickStyle(false);
   const ghost = el('g', { class: 'nohit', color: 'var(--ink)' }, G.top);
   el('rect', { x: 0, y: 0, width: 50, height: 50, rx: 10, fill: 'url(#gradOff)', 'fill-opacity': 0.9 }, ghost);
   ghost.appendChild(icon('copystyle'));
@@ -5509,7 +5534,7 @@ function styleMenu(name, ev) {
   if (S.sel.size) items.push(['Apply to the selection', () => applyStyle(name, [...S.sel], true)]);
   items.push(
     ['Choose what it changes…', () => styleEditor(name, ev.clientX + 14, ev.clientY + 14)],
-    ['Move to another palette', () => { styleMove = name; toast('Tap the palette where it should go (or an empty spot for a new palette)'); }],
+    ['Move to another palette', () => { S.ui.styleMove = name; toast('Tap the palette where it should go (or an empty spot for a new palette)'); }],
     ['Remove this style', () => removeStyle(name)],
   );
   openPopup(ev.clientX + 14, ev.clientY + 14, items);
@@ -5545,9 +5570,9 @@ function styleEditor(name, x, y) {
   const RW = 340, RH = 40, TOP = 30;
   const list = STYLE_ASPECTS.filter(([k]) => styleHas(d.s, k));
   const H = TOP + (list.length + 1) * RH + 10;
-  popup = el('g', null, G.top);
-  ui(el('rect', { width: RW, height: H, rx: 10, fill: 'var(--popup)', stroke: 'var(--panel-edge)', 'stroke-width': 1 }, popup), {});
-  el('text', { x: 14, y: 20, 'font-size': 12, fill: 'var(--popup-text)', opacity: 0.8, 'pointer-events': 'none' }, popup).textContent = 'Highlighted = what this style changes (tap to switch)';
+  S.ui.popup = el('g', null, G.top);
+  ui(el('rect', { width: RW, height: H, rx: 10, fill: 'var(--popup)', stroke: 'var(--panel-edge)', 'stroke-width': 1 }, S.ui.popup), {});
+  el('text', { x: 14, y: 20, 'font-size': 12, fill: 'var(--popup-text)', opacity: 0.8, 'pointer-events': 'none' }, S.ui.popup).textContent = 'Highlighted = what this style changes (tap to switch)';
   const toggle = (k) => {
     if (d.a.includes(k)) {
       if (d.a.filter((x2) => styleHas(d.s, x2)).length <= 1) return toast('A style must change at least one thing');
@@ -5559,7 +5584,7 @@ function styleEditor(name, x, y) {
   };
   list.forEach(([k, title], i) => {
     const on = d.a.includes(k), v = styleValue(d.s, k);
-    const row = el('g', { transform: `translate(6 ${TOP + i * RH})`, color: on ? 'var(--ink-on)' : 'var(--row-text)' }, popup);
+    const row = el('g', { transform: `translate(6 ${TOP + i * RH})`, color: on ? 'var(--ink-on)' : 'var(--row-text)' }, S.ui.popup);
     el('title', null, row).textContent = `${title}: ${on ? 'changed by this style (tap to leave it alone)' : 'left alone (tap to change it too)'}`;
     el('rect', { width: RW - 12, height: RH - 4, rx: 7, fill: on ? 'url(#gradOn)' : 'var(--row)', stroke: 'var(--on-edge)', 'stroke-width': on ? 2 : 0 }, row);
     const fade = on ? 1 : 0.6;
@@ -5579,12 +5604,12 @@ function styleEditor(name, x, y) {
     }
     ui(row, { tap: () => toggle(k) });
   });
-  const done = el('g', { transform: `translate(6 ${TOP + list.length * RH})` }, popup);
+  const done = el('g', { transform: `translate(6 ${TOP + list.length * RH})` }, S.ui.popup);
   el('rect', { width: RW - 12, height: RH - 4, rx: 7, fill: 'url(#gradOff)', 'fill-opacity': 0.9 }, done);
   el('text', { x: (RW - 12) / 2, y: 23, 'font-size': 14, 'font-weight': 'bold', 'text-anchor': 'middle', fill: 'var(--ink)', 'pointer-events': 'none' }, done).textContent = 'Done';
   ui(done, { tap: closePopup });
   const px = clamp(x, 6, window.innerWidth - RW - 6), py = clamp(y, 6, window.innerHeight - H - 6);
-  popup.setAttribute('transform', `translate(${px} ${py})`);
+  S.ui.popup.setAttribute('transform', `translate(${px} ${py})`);
 }
 
 function removeStyle(name) {
@@ -5595,7 +5620,7 @@ function removeStyle(name) {
   b.g.remove();
   delete buttons[name];
   styleDefs.delete(name);
-  if (from && !from.buttons.length && strips.length > 1) removeStrip(from);
+  if (from && !from.buttons.length && S.ui.strips.length > 1) removeStrip(from);
   saveStyles();
   saveLayout();
   toast('Style removed');
@@ -5603,18 +5628,18 @@ function removeStyle(name) {
 
 // "Move to another palette": o toque seguinte escolhe a paleta (ou um lugar vazio: paleta nova)
 function finishStyleMove(e) {
-  const b = buttons[styleMove];
-  styleMove = null;
+  const b = buttons[S.ui.styleMove];
+  S.ui.styleMove = null;
   if (!b?.strip) return;
   const from = b.strip, home = from.buttons.indexOf(b);
-  const target = [...strips].reverse().find((s) => s.near(e.clientX, e.clientY)) || null;
+  const target = [...S.ui.strips].reverse().find((s) => s.near(e.clientX, e.clientY)) || null;
   const overPanel = Object.values(panels).some((p) => p.g.contains(document.elementFromPoint(e.clientX, e.clientY)));
   if (overPanel && !target) return toast('Not moved: tap a palette or an empty spot');
   const index = target ? target.indexAt(e.clientX, e.clientY) : 0;
   from.remove(b);
   if (target) target.insert(b, target === from && index > home ? index - 1 : index);
   else addStrip({ id: 'p' + uid(), x: e.clientX - 25, y: e.clientY - 25, h: from.horizontal, o: true, b: [b.name] }).clampToView();
-  if (!from.buttons.length && strips.length > 1) removeStrip(from);
+  if (!from.buttons.length && S.ui.strips.length > 1) removeStrip(from);
   saveLayout();
 }
 
@@ -5628,7 +5653,7 @@ function finishStyleMove(e) {
 //   def = { id, objs: [objetos, com as formas guardadas nas combinadas], th: miniatura (PNG), im?: imagens (sem IndexedDB) }
 
 const objDefs = new Map(); // nome do botão ('obj:<id>') -> def
-let pickingObject = false; // "Copy object" ligado sem seleção: o próximo toque numa figura a guarda
+// (S.ui.pickingObject: ver o estado, lá em cima)
 
 // as imagens dos botões de objeto, no IndexedDB (uma imagem grande não cabe no localStorage)
 let objDBp = null;
@@ -5731,8 +5756,8 @@ function loadObjects() {
 }
 
 function setPickObject(on) {
-  pickingObject = on;
-  if (on && pickingStyle) setPickStyle(false);
+  S.ui.pickingObject = on;
+  if (on && S.ui.pickingStyle) setPickStyle(false);
   actionButtons.copyobject?.setActive(on);
   refreshCursor();
   if (on) toast('Tap a figure to keep a copy of it in a button (or select objects first)');
@@ -5818,7 +5843,7 @@ async function objectImages(d) {
 async function dropObjectCopy(name, at) {
   const d = objDefs.get(name);
   if (!d || !activeLayerOK()) return;
-  if (pickingObject) setPickObject(false);
+  if (S.ui.pickingObject) setPickObject(false);
   const images = await objectImages(d);
   // um objeto cuja imagem se perdeu (armazenamento do navegador limpo) fica de fora
   const objs = d.objs.filter((o) => o.type !== 'image' || images[o.img]);
@@ -5872,7 +5897,7 @@ function pickObjectAction(e) {
 
 // arrastar o "Copy object" até uma figura: ela (e o grupo dela) vira um botão
 function objectPickDropAction(e) {
-  if (pickingObject) setPickObject(false);
+  if (S.ui.pickingObject) setPickObject(false);
   const ghost = el('g', { class: 'nohit', color: 'var(--ink)' }, G.top);
   el('rect', { x: 0, y: 0, width: 50, height: 50, rx: 10, fill: 'url(#gradOff)', 'fill-opacity': 0.9 }, ghost);
   ghost.appendChild(icon('copyobject'));
@@ -5903,7 +5928,7 @@ function objectMenu(name, ev) {
   const items = [['Add a copy in the middle', () => dropObjectCopy(name, null)]];
   if (S.sel.size) items.push(['Replace with the selection', () => storeObject(selectionObjects(), name)]);
   items.push(
-    ['Move to another palette', () => { styleMove = name; toast('Tap the palette where it should go (or an empty spot for a new palette)'); }],
+    ['Move to another palette', () => { S.ui.styleMove = name; toast('Tap the palette where it should go (or an empty spot for a new palette)'); }],
     ['Remove this object button', () => removeObject(name)],
   );
   openPopup(ev.clientX + 14, ev.clientY + 14, items);
@@ -5917,7 +5942,7 @@ function removeObject(name, quiet = false) {
   b.g.remove();
   delete buttons[name];
   objDefs.delete(name);
-  if (from && !from.buttons.length && strips.length > 1) removeStrip(from);
+  if (from && !from.buttons.length && S.ui.strips.length > 1) removeStrip(from);
   if (quiet) return;
   saveObjects();
   saveLayout();
@@ -6130,7 +6155,7 @@ function buildPointsPanel(body, width, kind) {
     y += 8;
   };
   if (kind === 'draw') {
-    rows(bez.tool === 'polyline' ? 'Polyline' : 'Curve', [
+    rows(S.ui.bez.tool === 'polyline' ? 'Polyline' : 'Curve', [
       ['Finish', () => finishBezier(false), 'Finish here (Enter)'],
       ['Close shape', () => finishBezier(true), 'Join the last point to the first and finish'],
       ['Undo point', () => { popBezier(); showInfo(); }, 'Remove the last point (Backspace)'],
@@ -6155,7 +6180,7 @@ function buildPointsPanel(body, width, kind) {
     ]);
     return y - 8;
   }
-  const o = S.doc.objects[nodeEdit.id];
+  const o = S.doc.objects[S.ui.nodeEdit.id];
   rows('Points', [
     ['Add point', addNode, 'New point in the middle of the stretch after the highlighted point (or double-tap the line where you want it)'],
     ['Remove point', removeNode, 'Remove the highlighted point (Delete)'],
@@ -6178,7 +6203,7 @@ function buildRectPanel(body, width) {
   const sl = slider({
     w: inner,
     set: (v, phase) => {
-      if (v === null) { if (rectTx) { rectTx.commit(); rectTx = null; } return; }
+      if (v === null) { if (S.ui.rectTx) { S.ui.rectTx.commit(); S.ui.rectTx = null; } return; }
       setCorner(rrFromT(v), phase);
       t.textContent = text();
     },
@@ -6330,7 +6355,7 @@ function buildTexPanel(body, width) {
 
 function buildInfoPanel(body, width) {
   geoFields = new Map();
-  const objs = !bez && !nodeEdit ? selected() : [];
+  const objs = !S.ui.bez && !S.ui.nodeEdit ? selected() : [];
   if (objs.length && objs.every((o) => o.lock)) return buildLockedInfo(body, width, objs);
   const top = objs.length ? buildGeoSection(body, width, objs) : 0;
   const kind = infoKind();
@@ -6648,7 +6673,7 @@ function buildInfoKind(body, width) {
     const sl = slider({
       w: inner,
       set: (v, phase) => {
-        if (v === null) { if (arrowTx) { arrowTx.commit(); arrowTx = null; } return; }
+        if (v === null) { if (S.ui.arrowTx) { S.ui.arrowTx.commit(); S.ui.arrowTx = null; } return; }
         setArrow('tw', Math.round(4 + v * 76), phase);
         t.textContent = `Body width ${Math.round(S.arrow.tw)} px`;
       },
@@ -6665,7 +6690,7 @@ function buildInfoKind(body, width) {
     const sl = slider({
       w: inner,
       set: (v, phase) => {
-        if (v === null) { if (arrowTx) { arrowTx.commit(); arrowTx = null; } return; }
+        if (v === null) { if (S.ui.arrowTx) { S.ui.arrowTx.commit(); S.ui.arrowTx = null; } return; }
         setArrow('hs', Math.round((0.4 + v * 2.6) * 20) / 20, phase);
         t.textContent = pct();
       },
@@ -7969,7 +7994,7 @@ function toast(text) {
   setAttrs(chips.toastBg, { x: -w / 2, width: w });
   // acima das paletas de baixo que passem pelo meio da tela
   let ty = window.innerHeight - 92;
-  for (const s of strips) {
+  for (const s of S.ui.strips) {
     const b = s.back.getBoundingClientRect();
     if (b.top < ty + 17 && b.bottom > ty - 17 && b.left < (window.innerWidth + w) / 2 && b.right > (window.innerWidth - w) / 2) ty = Math.min(ty, b.top - 27);
   }
@@ -8300,7 +8325,7 @@ async function selectionPNG(doc, scale = 2) {
 function copyToClipboard(e) {
   const objs = selectionObjects();
   if (!objs.length) return false;
-  clipboard = selected().map(clone);
+  S.ui.clipboard = selected().map(clone);
   const images = {};
   for (const o of objs) if (o.type === 'image' && imageOf(S.doc, o.img)) images[o.img] = imageOf(S.doc, o.img);
   const json = JSON.stringify({ format: CLIP_TAG, version: 1, room, objects: objs.map(clone), images });
@@ -8384,7 +8409,7 @@ function pasteFrom(src, at) {
   const svgText = src.svg || (looksSvg(src.text) ? src.text : '');
   if (svgText) return insertImages([new File([svgText], 'pasted.svg', { type: 'image/svg+xml' })], at);
   if (src.text && src.text.trim()) return pasteText(src.text, at);
-  if (clipboard.length) return addCopies(clipboard, 20 / S.view.k, 20 / S.view.k);
+  if (S.ui.clipboard.length) return addCopies(S.ui.clipboard, 20 / S.view.k, 20 / S.view.k);
   toast('Nothing to paste');
 }
 // Colar pelo menu: o navegador pede licença para ler a área de transferência (no Safari, um
@@ -8406,7 +8431,7 @@ async function pasteMenu(at) {
       }
     }
   } catch {
-    if (clipboard.length) return addCopies(clipboard, 20 / S.view.k, 20 / S.view.k);
+    if (S.ui.clipboard.length) return addCopies(S.ui.clipboard, 20 / S.view.k, 20 / S.view.k);
     return toast('The browser did not allow reading the clipboard: use Ctrl+V (⌘V)');
   }
   // o PNG que acompanha os nossos objetos não entra como imagem
@@ -8414,9 +8439,9 @@ async function pasteMenu(at) {
   pasteFrom(src, at);
 }
 
-let internalPaste = 0;
+// (S.ui.internalPaste: ver o estado, lá em cima)
 document.addEventListener('paste', (e) => {
-  if (editing || document.querySelector('dialog[open]')) return;
+  if (S.ui.editing || document.querySelector('dialog[open]')) return;
   const t = document.activeElement;
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
   const cd = e.clipboardData;
@@ -8427,14 +8452,14 @@ document.addEventListener('paste', (e) => {
   const svgItem = cd.items && [...cd.items].find((it) => it.kind === 'string' && it.type === 'image/svg+xml');
   if (!clipPayload(html) && !files.length && !svgItem && !(text && text.trim())) return; // nada: o Ctrl+V cola a cópia interna
   e.preventDefault();
-  clearTimeout(internalPaste); // o que veio de fora ganha da cópia interna
-  internalPaste = 0;
+  clearTimeout(S.ui.internalPaste); // o que veio de fora ganha da cópia interna
+  S.ui.internalPaste = 0;
   const src = { html, text, svg: cd.getData('image/svg+xml'), files };
   if (svgItem && !src.svg && !files.length && !clipPayload(html)) svgItem.getAsString((s) => pasteFrom({ ...src, svg: s }, null));
   else pasteFrom(src, null);
 });
 document.addEventListener('copy', (e) => {
-  if (editing || document.querySelector('dialog[open]') || !S.sel.size) return;
+  if (S.ui.editing || document.querySelector('dialog[open]') || !S.sel.size) return;
   const t = document.activeElement;
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
   copyToClipboard(e);
@@ -8539,7 +8564,7 @@ window.addEventListener('pointerdown', (e) => { uiDownAt = overUI(e.target) || o
 svg.addEventListener('contextmenu', (e) => {
   e.preventDefault();
   if (Date.now() - lastTouch < 900 || !onCanvas(e.clientX, e.clientY)) return; // o dedo: ver abaixo
-  if (editing) return;
+  if (S.ui.editing) return;
   contextMenu(e.clientX, e.clientY);
 });
 // segurar o dedo parado (sem mexer) no desenho, com a seta de selecionar ou o dedo movendo a tela
@@ -8547,13 +8572,13 @@ window.addEventListener('pointerdown', (e) => {
   if (longPress) { clearTimeout(longPress.timer); longPress = null; }
   if (e.pointerType !== 'touch') return;
   lastTouch = Date.now();
-  if (!svg.contains(e.target) || !onCanvas(e.clientX, e.clientY) || popup || editing) return;
+  if (!svg.contains(e.target) || !onCanvas(e.clientX, e.clientY) || S.ui.popup || S.ui.editing) return;
   if (S.tool !== 'select' && S.fingerDraws) return;
   const lp = { id: e.pointerId, x: e.clientX, y: e.clientY };
   lp.timer = setTimeout(() => {
-    if (longPress !== lp || pinch) return;
+    if (longPress !== lp || S.ui.pinch) return;
     longPress = null;
-    if (action && actionPointer === lp.id) cancelAction();
+    if (S.ui.action && S.ui.actionPointer === lp.id) cancelAction();
     contextMenu(lp.x, lp.y);
   }, 600);
   longPress = lp;
@@ -8896,9 +8921,9 @@ async function dbxConnect(code, login) {
 }
 // ao abrir a página: a pessoa está voltando da entrada no Dropbox?
 async function dbxReturn() {
-  const b = dbxBack;
+  const b = S.ui.dbxBack;
   if (!b) return null;
-  dbxBack = null;
+  S.ui.dbxBack = null;
   store.set('dbxlogin', null);
   if (!b.code) return toast(`Dropbox was not connected${b.error ? ': ' + b.error : ''}`);
   try { return await dbxConnect(b.code, b); } catch (e) { return toast(e.message); }
@@ -9465,26 +9490,26 @@ function openHelp() {
 const KEY_TOOLS = { v: 'select', h: 'pan', p: 'pen', e: 'eraser', l: 'line', a: 'arrow', r: 'rect', o: 'ellipse', t: 'text', m: 'tex', b: 'bezier', y: 'polyline', g: 'polygon', s: 'star' };
 
 window.addEventListener('keydown', (e) => {
-  if (editing || document.querySelector('dialog[open]')) return; // digitando num campo: as teclas não são atalhos
+  if (S.ui.editing || document.querySelector('dialog[open]')) return; // digitando num campo: as teclas não são atalhos
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-  if (bez) {
+  if (S.ui.bez) {
     // curva em construção: Enter termina, Esc desiste, apagar/desfazer tira o último ponto
     if (e.key === 'Enter') { e.preventDefault(); return finishBezier(false); }
     if (e.key === 'Escape') return cancelBezier();
     if (e.key === 'Backspace' || e.key === 'Delete' || (mod && k === 'z' && !e.shiftKey)) { e.preventDefault(); return popBezier(); }
   }
-  if (e.key === ' ') { if (!spaceDown) { spaceDown = true; refreshCursor(); } e.preventDefault(); return; }
+  if (e.key === ' ') { if (!S.ui.spaceDown) { S.ui.spaceDown = true; refreshCursor(); } e.preventDefault(); return; }
   if (mod && k === 'z') { e.preventDefault(); return e.shiftKey ? redo() : undo(); }
   if (mod && k === 'y') { e.preventDefault(); return redo(); }
   if (mod && k === 'd') { e.preventDefault(); return duplicate(); }
   if (mod && k === 'g') { e.preventDefault(); return e.shiftKey ? ungroupSelection() : groupSelection(); }
   if (mod && e.shiftKey && k === 'l') { e.preventDefault(); return lockSelection(); }
-  if (mod && k === 'c') { clipboard = selected().map(clone); return; } // o resto no evento 'copy'
+  if (mod && k === 'c') { S.ui.clipboard = selected().map(clone); return; } // o resto no evento 'copy'
   if (mod && k === 'x' && S.sel.size) { e.preventDefault(); return cutSelection(); }
   if (mod && k === 'v') {
     // espera o evento de colar: se ele trouxer uma imagem, cola a imagem (ver 'paste')
-    clearTimeout(internalPaste);
-    internalPaste = setTimeout(() => { internalPaste = 0; if (clipboard.length) addCopies(clipboard, 20 / S.view.k, 20 / S.view.k); }, 120);
+    clearTimeout(S.ui.internalPaste);
+    S.ui.internalPaste = setTimeout(() => { S.ui.internalPaste = 0; if (S.ui.clipboard.length) addCopies(S.ui.clipboard, 20 / S.view.k, 20 / S.view.k); }, 120);
     return;
   }
   if (mod && k === 'a') {
@@ -9494,7 +9519,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (mod) return;
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); return deleteSelection(); }
-  if (e.key === 'Escape') { closePopup(); cancelAction(); styleMove = null; if (pickingStyle) setPickStyle(false); if (pickingObject) setPickObject(false); return select([]); }
+  if (e.key === 'Escape') { closePopup(); cancelAction(); S.ui.styleMove = null; if (S.ui.pickingStyle) setPickStyle(false); if (S.ui.pickingObject) setPickObject(false); return select([]); }
   if (e.key.startsWith('Arrow') && S.sel.size) {
     e.preventDefault();
     const step = snapStep() || (e.shiftKey ? 10 : 1) / S.view.k; // com a grade ligada, anda de casa em casa
@@ -9517,8 +9542,8 @@ window.addEventListener('keydown', (e) => {
   if (e.shiftKey && k === 's') return combineSelection('subtract');
   if (KEY_TOOLS[k]) setTool(KEY_TOOLS[k]);
 });
-window.addEventListener('keyup', (e) => { if (e.key === ' ') { spaceDown = false; refreshCursor(); } });
-window.addEventListener('blur', () => { spaceDown = false; refreshCursor(); });
+window.addEventListener('keyup', (e) => { if (e.key === ' ') { S.ui.spaceDown = false; refreshCursor(); } });
+window.addEventListener('blur', () => { S.ui.spaceDown = false; refreshCursor(); });
 
 window.addEventListener('resize', () => {
   layoutPalettes();
