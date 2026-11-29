@@ -1056,15 +1056,25 @@ stays with it. A tall formula, a fraction for example, moves its line down a lit
   \item A text reads formulas once it has one (or a \verb|\$|). Texts made before this feature keep their dollar signs as
   letters until you edit them.
   \item A formula with an error stays as its code, between dollar signs, and a message shows the \LaTeX\ error.
-  \item The formulas take one color: the letter color of a plain text. With a fill, gradient or pattern, the letters get it
-  and the formulas get a single color (the fill's first color, or the outline's when the fill is light).
+  \item The formulas are painted like the letters. A plain text is all in the stroke color. Give the text a fill,
+  gradient or pattern, and a \ui{Thickness} for the outline (Section~\ref{sec:textstyle}), and the whole sentence takes
+  it, formulas included: the gradient and the pattern run across the words and the formulas, with no need to convert
+  the text to shapes.
 \end{itemize}
 
 In the SVG, PNG, PDF and EPS the formulas are drawn exactly as on the screen. In TikZ each line of the text is a node with
 the words and the formulas in \verb|$...$|, typeset by your \LaTeX; in \LaTeX\ + PSfrag each line is one \verb|\psfrag|
 with the same contents, so only \LaTeX\ writes it, like a formula. A styled text (fill, gradient, pattern or outline)
-stays drawn in the EPS, as before. The \btn{Formula}{Formula} tool is unchanged: use it for a formula on its own, in
-display style.
+is not replaced by \LaTeX: it stays drawn in the EPS, exactly as on the screen, and TikZ writes it in a single color.
+The \btn{Formula}{Formula} tool is unchanged: use it for a formula on its own, in display style.
+
+\paragraph{Which one to use.}\index{PSfrag!which tool}
+\begin{itemize}
+  \item For \LaTeX\ to write it in your document (\LaTeX\ + PSfrag, or TikZ): use the \btn{Formula}{Formula} tool, or a
+  text with no fill, gradient, pattern or outline, and do not convert it to shapes.
+  \item For stroke, fill, gradient, pattern and outline on a sentence with formulas, without converting it to shapes:
+  use the \btn{Text}{Text} tool (\keys{T}) and style it. It is then drawn, not replaced by PSfrag.
+\end{itemize}
 
 \subsection{Styled text}\label{sec:textstyle}\index{text!styled}\index{outline of letters}
 A text takes the \ui{Styles} panel like a shape. A plain text is painted in the stroke color. Give it a fill, a

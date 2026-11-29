@@ -228,7 +228,7 @@
   \item \textsf  {Open} button\dotfill \hyperpage{39}, \hyperpage{43}, 
 		\hyperpage{50}
   \item opening a drawing\dotfill \hyperpage{39}
-  \item outline of letters\dotfill \hyperpage{33}
+  \item outline of letters\dotfill \hyperpage{34}
 
   \indexspace
 
@@ -274,6 +274,7 @@
   \item progressive web app\dotfill \hyperpage{4}
   \item proportions lock\dotfill \hyperpage{20}
   \item PSfrag\dotfill \hyperindexformat{\textbf}{46}
+    \subitem which tool\dotfill \hyperpage{33}
   \item publishing\dotfill \hyperpage{53}
   \item PWA\dotfill \hyperpage{4}
 
@@ -336,10 +337,11 @@
   \item text\dotfill \hyperindexformat{\textbf}{31}
     \subitem alignment\dotfill \hyperpage{31}
     \subitem formulas inside\dotfill \hyperpage{33}
-    \subitem styled\dotfill \hyperpage{33}
+    \subitem styled\dotfill \hyperpage{34}
     \subitem wrapping\dotfill \hyperpage{31}
   \item \textsf  {Text} button\dotfill \hyperpage{4}, \hyperpage{7}, 
-		\hyperpage{17}, \hyperpage{31}, \hyperpage{48}
+		\hyperpage{17}, \hyperpage{31}, \hyperpage{33}, 
+		\hyperpage{48}
   \item theme\dotfill \hyperindexformat{\textbf}{9}
   \item \textsf  {Theme} button\dotfill \hyperpage{5}, \hyperpage{9}, 
 		\hyperpage{26}, \hyperpage{50}

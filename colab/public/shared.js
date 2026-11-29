@@ -1316,6 +1316,11 @@ function innerGeom(gg, m) {
 let formulaFlat = null;
 export const setFormulaFlattener = (fn) => { formulaFlat = fn; };
 const flatCache = new WeakMap();
+// a path from formulaPath (absolute M/L/C/Q/Z only) taken to x0, y0 and scaled by k
+const placePath = (d, x0, y0, k) => d.replace(/([MLCQZ])([^MLCQZ]*)/g, (_, c, nums) => {
+  const v = nums.trim() ? nums.trim().split(/[\s,]+/) : [];
+  return c + v.map((n, j) => +(j % 2 ? y0 + k * n : x0 + k * n).toFixed(2)).join(' ');
+});
 function formulaPath(mj) {
   if (!formulaFlat) return '';
   if (!flatCache.has(mj.n)) flatCache.set(mj.n, formulaFlat(mj));
@@ -1449,9 +1454,10 @@ export function textPaint(o, fl = fillLayers(o)) {
   return { legacy: false, outline, ow };
 }
 
-// The single color of the formulas inside a text (and of the text in LaTeX): the letter color of a
-// plain text; with a fill, its color (the first of a gradient, the pattern's color without a background);
-// else the outline's.
+// The single color of a text with formulas when LaTeX writes it (TikZ), and of its formulas when
+// they can't be drawn as paths: the letter color of a plain text; with a fill, its color (the first
+// of a gradient, the pattern's color without a background); else the outline's. On the screen and
+// in SVG/PDF/EPS a styled text paints its formulas like its letters (see spec).
 export function mathColor(o, fl = fillLayers(o)) {
   const tp = textPaint(o, fl);
   if (tp.legacy) return tp.color;
@@ -1565,13 +1571,29 @@ export function spec(o, img = null) {
         geo: [],
         lines,
       });
-      // the formulas: the MathJax drawing on the baseline, in one color (a gradient or pattern
-      // stays on the letters: see mathColor)
+      // the formulas: the MathJax drawing on the baseline. A plain text: in the letter color.
+      // With a fill or outline: each formula becomes a single path in the text's own space (px),
+      // painted exactly like the letters, so the gradient, the pattern and the outline run across
+      // the whole sentence, formulas included
       if (lay.rich) {
-        const color = mathColor(o, fl), k = o.size / 1000;
+        const k = o.size / 1000;
         lay.runs.forEach((rs, i) => {
           for (const r of rs) {
             if (!r.mj) continue;
+            const d = tp.legacy ? '' : formulaPath(r.mj);
+            if (d) {
+              const dash = tp.outline ? dashArray({ dash: o.dash, dl: o.dl, dg: o.dg, sw: ow }) : 'none';
+              els.push({
+                tag: 'path', math: r.m, mathPath: true, geo: ['d'],
+                a: {
+                  d: placePath(d, r.x, lay.ys[i] + r.mj.vb[1] * k, k), fill: paintA.fill,
+                  stroke: tp.outline ? o.stroke : 'none', 'stroke-width': tp.outline ? r2(ow) : null,
+                  'stroke-dasharray': dash !== 'none' ? dash : null, 'stroke-linejoin': 'round', 'stroke-linecap': 'round',
+                },
+              });
+              continue;
+            }
+            const color = mathColor(o, fl);
             els.push({ tag: 'g', math: r.m, a: { transform: `translate(${r2(r.x)} ${r2(lay.ys[i])}) scale(${+k.toFixed(6)}) translate(${-r.mj.vb[0]} 0)`, fill: color, stroke: color, 'stroke-width': 0 }, geo: [], tree: r.mj.n });
           }
         });
@@ -1627,8 +1649,10 @@ export function spec(o, img = null) {
   }
   if (under) {
     // background and pattern together: the same shape twice, first the background (no stroke), then the pattern with the stroke
+    // (a text with formulas: the letters and every formula path, all backgrounds first)
     const i = els.findIndex((e) => !e.defs);
-    if (i >= 0) els.splice(i, 0, { tag: els[i].tag, a: { ...els[i].a, fill: under, stroke: 'none', 'stroke-width': null, 'stroke-dasharray': null }, geo: els[i].geo, ...(els[i].lines ? { lines: els[i].lines } : {}), ...(els[i].tree ? { tree: els[i].tree } : {}), under: true });
+    const base = i < 0 ? [] : o.type === 'text' ? els.filter((e) => !e.defs && (e.lines || e.mathPath)) : [els[i]];
+    if (i >= 0) els.splice(i, 0, ...base.map((e) => ({ tag: e.tag, a: { ...e.a, fill: under, stroke: 'none', 'stroke-width': null, 'stroke-dasharray': null }, geo: e.geo, ...(e.lines ? { lines: e.lines } : {}), ...(e.tree ? { tree: e.tree } : {}), ...(e.math ? { math: e.math } : {}), under: true })));
   }
   let transform;
   if (o.rot && o.type !== 'line') {

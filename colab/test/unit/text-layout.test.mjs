@@ -143,6 +143,27 @@ test('spec: the formulas are drawn as MathJax groups on the baseline, in the tex
   assert.equal(s.els[0].lines.length, 2, 'two runs of letters, one on each side');
 });
 
+test('spec: a styled text paints its formulas like its letters (gradient, pattern, outline)', () => {
+  const o = rich('ab $A$ cd', { fill: '#ffd43b', grad: 'linear', fill2: '#1864ab', ow: 0.05, stroke: '#000000' });
+  const s = spec(o);
+  const f = s.els.filter((e) => e.math);
+  assert.equal(f.length, 1);
+  assert.equal(f[0].tag, 'path', 'one path in the text space, no MathJax group');
+  assert.equal(f[0].a.fill, s.els.find((e) => e.lines).a.fill, 'the same paint as the letters');
+  assert.equal(f[0].a.stroke, '#000000');
+  assert.equal(f[0].a['stroke-width'], 1, 'the outline as thick as the letters');
+  const x = textLayout(o).runs[0][1].x;
+  assert.match(f[0].a.d, new RegExp(`^M${+x.toFixed(2)} 38\\.4L`), 'on the baseline, where the layout put it');
+  // background + pattern: every part gets its background first
+  const p = spec(rich('ab $A$ cd', { fill: '#ffd43b', hatch: 'dots', hcol: '#1864ab' }));
+  assert.equal(p.els.filter((e) => e.under).length, 2);
+  assert.ok(p.els.findIndex((e) => e.under && e.math) < p.els.findIndex((e) => e.lines && !e.under));
+  // and the exports draw it (PSfrag keeps it in the EPS)
+  assert.match(toSVG(doc(o)), /<path d="M[^"]+" fill="url\(#g-a\)"/);
+  assert.ok(toPDF(doc(o)).length > 0);
+  assert.doesNotMatch(toPSfrag(doc(o)).tex, /\\psfrag\{tx/);
+});
+
 test('mathColor: a light fill with a dark outline gives the outline color', () => {
   assert.equal(mathColor({ ...base, fill: '#ffd43b', ow: 0.04, stroke: '#000000' }), '#000000');
   assert.equal(mathColor({ ...base, fill: '#1864ab', stroke: '#000000' }), '#1864ab');

@@ -62,7 +62,8 @@
 \contentsline {subsection}{\numberline {7.1.1}Fonts}{31}{subsection.7.1.1}%
 \contentsline {subsection}{\numberline {7.1.2}Alignment and wrapping}{31}{subsection.7.1.2}%
 \contentsline {subsection}{\numberline {7.1.3}Formulas inside a text}{33}{subsection.7.1.3}%
-\contentsline {subsection}{\numberline {7.1.4}Styled text}{33}{subsection.7.1.4}%
+\contentsline {paragraph}{\nonumberline Which one to use.}{33}{paragraph*.47}%
+\contentsline {subsection}{\numberline {7.1.4}Styled text}{34}{subsection.7.1.4}%
 \contentsline {subsection}{\numberline {7.1.5}Converting text to shapes}{34}{subsection.7.1.5}%
 \contentsline {section}{\numberline {7.2}\LaTeX \ formulas}{34}{section.7.2}%
 \contentsline {chapter}{\numberline {8}Combining shapes}{35}{chapter.8}%
@@ -77,11 +78,11 @@
 \contentsline {section}{\numberline {10.3}The library of drawings}{40}{section.10.3}%
 \contentsline {section}{\numberline {10.4}Keep copies elsewhere}{40}{section.10.4}%
 \contentsline {section}{\numberline {10.5}Saving to GitHub}{40}{section.10.5}%
-\contentsline {paragraph}{\nonumberline Set it up once.}{41}{paragraph*.52}%
-\contentsline {paragraph}{\nonumberline The cloud menu.}{41}{paragraph*.55}%
-\contentsline {paragraph}{\nonumberline The status dot.}{42}{paragraph*.57}%
+\contentsline {paragraph}{\nonumberline Set it up once.}{41}{paragraph*.54}%
+\contentsline {paragraph}{\nonumberline The cloud menu.}{41}{paragraph*.57}%
+\contentsline {paragraph}{\nonumberline The status dot.}{42}{paragraph*.59}%
 \contentsline {section}{\numberline {10.6}Saving to Dropbox}{42}{section.10.6}%
-\contentsline {paragraph}{\nonumberline Set it up once.}{42}{paragraph*.59}%
+\contentsline {paragraph}{\nonumberline Set it up once.}{42}{paragraph*.61}%
 \contentsline {chapter}{\numberline {11}Working together}{43}{chapter.11}%
 \contentsline {section}{\numberline {11.1}Several tabs of the same drawing}{43}{section.11.1}%
 \contentsline {section}{\numberline {11.2}Drawing with other people}{43}{section.11.2}%
@@ -103,5 +104,5 @@
 \contentsline {section}{\numberline {C.3}Files of the program}{54}{section.C.3}%
 \contentsline {section}{\numberline {C.4}License}{54}{section.C.4}%
 \contentsline {section}{\numberline {C.5}Licenses of bundled components}{54}{section.C.5}%
-\contentsline {chapter}{Index}{55}{section*.67}%
+\contentsline {chapter}{Index}{55}{section*.69}%
 \providecommand \tocbasic@end@toc@file {}\tocbasic@end@toc@file 
