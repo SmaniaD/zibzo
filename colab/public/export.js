@@ -20,7 +20,7 @@
 //
 // Used by the server (/api/room/<name>.pdf, .eps, .tikz and .tex) and by the browser (download button).
 
-import { FONTS, UNI2SYM, charWidth, docBg, drawingBox, faceId, fillLayers, hatchDot, hatchWidth, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textLines, textPaint, textWidth } from './shared.js';
+import { FONTS, UNI2SYM, charWidth, docBg, drawingBox, faceId, fillLayers, hatchDot, hatchWidth, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textLayout, textLines, textPaint, textWidth, hasMath, mathColor } from './shared.js';
 import { unzlibSync, zlibSync } from './vendor/fflate/fflate.js';
 
 const PT = 0.75;
@@ -407,7 +407,9 @@ function textRuns(str, key, table) {
 // Helvetica, Times and Courier: the TeX Gyre fonts with the same metrics (outline-<family>-<style>.otf).
 const STY_OF = (f) => (f.bold ? (f.italic ? 'bi' : 'b') : f.italic ? 'i' : 'r');
 let CP1252_BACK = null; // code -> Unicode (built on first use)
-export function textGlyphs(o) {
+export const textGlyphs = (o) => textLines(o).map((line) => strGlyphs(o, line));
+// the letters of one run of text (a text with formulas: each run of letters between them)
+export function strGlyphs(o, line) {
   CP1252_BACK ||= Object.fromEntries(Object.entries(CP1252).map(([u, c]) => [c, +u]));
   const key = keyOf(textFont(o));
   const fileOf = (k) => {
@@ -415,14 +417,12 @@ export function textGlyphs(o) {
     const f = FONT_OF_KEY[k] || FONT_OF_KEY.F1;
     return FONT_KEY[f.family] ? `outline-${f.family}-${STY_OF(f)}` : faceId(f);
   };
-  return textLines(o).map((line) => {
-    const items = [];
-    for (const r of textRuns(line, key, CP1252)) {
-      const file = fileOf(r.key), sym = r.key === 'Fsymbol' || FONTS[(FONT_OF_KEY[r.key] || {}).family]?.sym;
-      for (const b of r.bytes) items.push({ file, ch: String.fromCharCode(sym || b < 128 || b >= 160 ? b : CP1252_BACK[b] || 63) });
-    }
-    return items;
-  });
+  const items = [];
+  for (const r of textRuns(line, key, CP1252)) {
+    const file = fileOf(r.key), sym = r.key === 'Fsymbol' || FONTS[(FONT_OF_KEY[r.key] || {}).family]?.sym;
+    for (const b of r.bytes) items.push({ file, ch: String.fromCharCode(sym || b < 128 || b >= 160 ? b : CP1252_BACK[b] || 63) });
+  }
+  return items;
 }
 
 // node in the format [tag, attributes, children | "text"] (MathJax formulas and hatching tiles)
@@ -607,6 +607,18 @@ function objectNode(o, img) {
   }
   if (!kids.length) return null;
   const node = { t: 'q', m: parseTransform(s.transform), kids };
+  if (o.type === 'text' && hasMath(o)) {
+    // a text with formulas, for the LaTeX exporters: per line, its pieces (letters and formula
+    // code), where it is anchored and its baseline; one color (see mathColor). styled: with a fill or
+    // outline (PSfrag leaves it drawn in the EPS)
+    const lay = textLayout(o);
+    if (lay.rich) {
+      node.tline = {
+        al: lay.al, size: o.size, font: keyOf(textFont(o)), fill: parseColor(mathColor(o)) || [0, 0, 0], styled: !textPaint(o).legacy,
+        lines: lay.runs.map((rs, i) => ({ x: lay.al === 'l' ? lay.xs[i] : lay.ax, y: lay.ys[i], parts: rs.map((r) => (r.mj ? { m: r.m } : { s: r.s })) })),
+      };
+    }
+  }
   if (o.type === 'tex') {
     // for the LaTeX exporter: the formula's code and where its baseline is
     const k = o.size / 1000;
@@ -1186,6 +1198,9 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
         const m = mul(ctm, n.m);
         if (n.tex) { // the formula goes as LaTeX, not as an outline
           s += textNode(m, n.tex.x, n.tex.y, n.tex.size, n.tex.fill, `$\\displaystyle ${n.tex.src.replace(/\s*\n\s*/g, ' ').trim()}$`, '', pad);
+        } else if (n.tline) { // a text with formulas: each line as LaTeX text with $...$, one node per line
+          const t = n.tline;
+          for (const l of t.lines) s += textNode(m, l.x, l.y, t.size, t.fill, richTeX(l.parts, t.font), texFamily(t.font), pad, t.al);
         } else if (n.clip) {
           const [x, y, w, h] = n.clip;
           s += `${pad}\\begin{scope}\n${pad}  \\clip ${at(ctm, x, y)} -- ${at(ctm, x + w, y)} -- ${at(ctm, x + w, y + h)} -- ${at(ctm, x, y + h)} -- cycle;\n${draw(n.kids, m, pad + '  ')}${pad}\\end{scope}\n`;
@@ -1342,6 +1357,20 @@ export function toPSfrag(doc, { margin = 20, title = 'drawing', name = 'drawing'
     }
     if (n.t !== 'q') return n;
     const m = mul(ctm, n.m);
+    // a text with formulas: each line becomes one tag, replaced by the whole line in LaTeX (letters
+    // and $...$); with a fill or outline it stays drawn in the EPS
+    if (n.tline && n.tline.styled) return { ...n, kids: walk(n.kids, m, op) };
+    if (n.tline) {
+      const t = n.tline, k = t.al === 'c' ? 0.5 : t.al === 'r' ? 1 : 0;
+      return {
+        ...n,
+        kids: t.lines.map((l) => {
+          const tag = `tx${labels.length + 1}`;
+          labels.push({ tag, kind: 'rich', parts: l.parts, m, size: t.size, fill: t.fill, op, font: t.font, al: t.al });
+          return { t: 'text', x: l.x - k * textWidth(tag, { family: 'sans' }) * t.size, y: l.y, size: t.size, str: tag, fill: t.fill, font: 'F1' };
+        }),
+      };
+    }
     // formula with a gradient, pattern or outline: stays drawn in the EPS (exact), without a tag
     if (n.tex && n.tex.styled) return { ...n, kids: walk(n.kids, m, op) };
     if (n.tex) {
@@ -1357,7 +1386,7 @@ export function toPSfrag(doc, { margin = 20, title = 'drawing', name = 'drawing'
     const c = l.fill.map((v, i) => paper[i] * (1 - l.op) + l.op * v);
     const fs = l.size * scaleOf(l.m) * PT;
     const font = `\\fontsize{${n2(fs)}bp}{${n2(fs * 1.25)}bp}\\selectfont`;
-    const body = l.kind === 'tex' ? `$\\displaystyle ${l.str.replace(/\s*\n\s*/g, ' ').trim()}$` : `${texFamily(l.font)} ${texText(l.str, l.font)}`;
+    const body = l.kind === 'tex' ? `$\\displaystyle ${l.str.replace(/\s*\n\s*/g, ' ').trim()}$` : `${texFamily(l.font)} ${l.kind === 'rich' ? richTeX(l.parts, l.font) : texText(l.str, l.font)}`;
     const what = l.kind === 'tex' ? 'formula' : 'text';
     const ref = l.al === 'c' ? 'Bc' : l.al === 'r' ? 'Br' : 'Bl';
     return `% ${what}\n\\psfrag{${l.tag}}[${ref}][${ref}]{\\color${texColorArg(c)}${font} ${body}}`;
@@ -1406,6 +1435,10 @@ function texFamily(key) {
   if (f.family === 'dingbats') return '\\usefont{U}{pzd}{m}{n}';
   if (TEX_FAMILY[f.family]) return `\\fontfamily{${TEX_FAMILY[f.family]}}\\fontseries{${f.bold ? 'b' : 'm'}}\\fontshape{${f.italic || f.family === 'chancery' ? 'it' : 'n'}}\\selectfont`;
   return { sans: '\\sffamily', serif: '\\rmfamily', mono: '\\ttfamily' }[f.family] + (f.bold ? '\\bfseries' : '') + (f.italic ? '\\itshape' : '');
+}
+// a line of a text with formulas in LaTeX: the letters escaped, the formulas as they were typed, in $...$
+function richTeX(parts, font) {
+  return parts.map((p) => (p.m !== undefined ? `$${p.m.replace(/\s*\n\s*/g, ' ').trim()}$` : texText(p.s, font))).join('').trim();
 }
 // 10 pt Latin Modern at any size
 const LM_DECL = '\\DeclareFontFamily{T1}{mxlmr}{}\\DeclareFontShape{T1}{mxlmr}{m}{n}{<->ec-lmr10}{}\\DeclareFontShape{T1}{mxlmr}{b}{n}{<->ec-lmbx10}{}\\DeclareFontShape{T1}{mxlmr}{m}{it}{<->ec-lmri10}{}\\DeclareFontShape{T1}{mxlmr}{b}{it}{<->ec-lmbxi10}{}';

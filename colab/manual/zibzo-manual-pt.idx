@@ -214,13 +214,16 @@
 \indexentry{texto!alinhamento|hyperpage}{32}
 \indexentry{texto!quebra de linha|hyperpage}{32}
 \indexentry{quebra de linha|hyperpage}{32}
-\indexentry{texto!estilizado|hyperpage}{34}
-\indexentry{contorno das letras|hyperpage}{34}
-\indexentry{converter em formas|hyperpage}{34}
-\indexentry{formula@fórmula|hyperindexformat{\textbf}}{34}
-\indexentry{LaTeX@\LaTeX!fórmulas|hyperpage}{34}
-\indexentry{MathJax|hyperpage}{34}
+\indexentry{texto!fórmulas dentro|hyperpage}{34}
+\indexentry{fórmula!dentro do texto|hyperpage}{34}
 \indexentry{Formula (botao)@\textsf  {Formula} (botão)|hyperpage}{34}
+\indexentry{texto!estilizado|hyperpage}{35}
+\indexentry{contorno das letras|hyperpage}{35}
+\indexentry{converter em formas|hyperpage}{35}
+\indexentry{formula@fórmula|hyperindexformat{\textbf}}{35}
+\indexentry{LaTeX@\LaTeX!fórmulas|hyperpage}{35}
+\indexentry{MathJax|hyperpage}{35}
+\indexentry{Formula (botao)@\textsf  {Formula} (botão)|hyperpage}{35}
 \indexentry{operações booleanas|hyperindexformat{\textbf}}{36}
 \indexentry{Unite (botao)@\textsf  {Unite} (botão)|hyperpage}{36}
 \indexentry{unir|hyperpage}{36}

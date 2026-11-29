@@ -509,6 +509,25 @@ test('text: center, wrap, and the side handle changes the wrap width (not the le
   assert.equal(await count(), n0 - 1);
 });
 
+test('text with a formula inside: $...$ is drawn by MathJax inside the sentence', async () => {
+  await closeAll();
+  const n0 = await count();
+  await page.keyboard.press('t');
+  await page.mouse.click(560, 420);
+  await settle();
+  await page.keyboard.type('The area is $\\pi r^2$ here');
+  await page.keyboard.press('Control+Enter');
+  await page.waitForFunction(() => Object.values(window.zibzo.S.doc.objects).some((o) => o.type === 'text' && Array.isArray(o.tm) && o.tm.length), null, { timeout: 15000 });
+  const o = await page.evaluate(() => Object.values(window.zibzo.S.doc.objects).find((x) => x.type === 'text' && Array.isArray(x.tm) && x.tm.length));
+  assert.equal(o.text, 'The area is $\\pi r^2$ here');
+  assert.equal(o.tm[0].s, '\\pi r^2');
+  // the formula is drawn (a MathJax group with paths) and its code is not shown as letters
+  assert.ok(await page.locator(`[data-id="${o.id}"] g path`).count() > 0);
+  assert.equal(await page.locator(`[data-id="${o.id}"] tspan`).filter({ hasText: 'pi' }).count(), 0);
+  await page.evaluate((id) => window.zibzo.exec([{ k: 'del', id }]), o.id);
+  assert.equal(await count(), n0);
+});
+
 test('the exported SVG is a valid SVG with all the objects', async () => {
   const r = await page.evaluate(() => {
     const s = window.zibzo.toSVG();

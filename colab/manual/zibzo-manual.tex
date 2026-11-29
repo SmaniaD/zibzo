@@ -1041,6 +1041,31 @@ lines in the same places. In TikZ each line is its own node, anchored by its lef
 \LaTeX\ does not break the lines again; in \LaTeX\ + PSfrag each line gets its own \verb|\psfrag|, with \verb|[Bl]|,
 \verb|[Bc]| or \verb|[Br]|. A text with a fill, gradient, pattern or outline stays drawn in the EPS, as before.
 
+\subsection{Formulas inside a text}\label{sec:textmath}\index{text!formulas inside}\index{formula!inside a text}
+Inside a text, \LaTeX\ math between dollar signs is a formula in the sentence: type
+\verb|The area is $\pi r^2$| and the formula is drawn by MathJax when you finish typing, at the size of the letters, on
+the same baseline (Figure~\ref{fig:textmath}). While you type, the box shows the code. Each formula moves with its words:
+it wraps with them (it is never broken in two), follows the alignment, and a formula touching a word, as in \verb|($x$)|,
+stays with it. A tall formula, a fraction for example, moves its line down a little so it does not touch the others.
+
+\begin{figure}[!htbp]\centering\framed{width=0.62\linewidth}{text-math}
+\caption{A centered, wrapped text with three formulas inside.}\label{fig:textmath}\end{figure}
+
+\begin{itemize}
+  \item Type \verb|\$| for a dollar sign. \verb|$$| and a \verb|$| without its pair on the same line stay as they are.
+  \item A text reads formulas once it has one (or a \verb|\$|). Texts made before this feature keep their dollar signs as
+  letters until you edit them.
+  \item A formula with an error stays as its code, between dollar signs, and a message shows the \LaTeX\ error.
+  \item The formulas take one color: the letter color of a plain text. With a fill, gradient or pattern, the letters get it
+  and the formulas get a single color (the fill's first color, or the outline's when the fill is light).
+\end{itemize}
+
+In the SVG, PNG, PDF and EPS the formulas are drawn exactly as on the screen. In TikZ each line of the text is a node with
+the words and the formulas in \verb|$...$|, typeset by your \LaTeX; in \LaTeX\ + PSfrag each line is one \verb|\psfrag|
+with the same contents, so only \LaTeX\ writes it, like a formula. A styled text (fill, gradient, pattern or outline)
+stays drawn in the EPS, as before. The \btn{Formula}{Formula} tool is unchanged: use it for a formula on its own, in
+display style.
+
 \subsection{Styled text}\label{sec:textstyle}\index{text!styled}\index{outline of letters}
 A text takes the \ui{Styles} panel like a shape. A plain text is painted in the stroke color. Give it a fill, a
 gradient or a pattern and the letters are painted with it; the \ui{Thickness} slider then draws an \emph{outline}

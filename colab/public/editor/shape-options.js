@@ -4,7 +4,7 @@
 import { store } from '../ui.js';
 import { LINE_HEIGHT, bezBox, boxCenter, fillLayers, gradBox, gradPts, localBox, rotatePoint, textFont, textLayout, textPaint } from '../shared.js';
 import { enterNodeEdit, hasPoints } from './bezier.js';
-import { formulaPieces, textGlyphs } from '../export.js';
+import { formulaPieces, strGlyphs, textGlyphs } from '../export.js';
 import { selUnits } from './info-panel.js';
 import { keepAllAway, panelBack } from './keep-away.js';
 import { S, panels, r2, uid } from './state.js';
@@ -199,7 +199,33 @@ async function textShapeOps(o, perLetter = false) {
       if (rings.length) letters.push({ rings, color: pc.color });
     }
   }
-  const lines = o.type === 'tex' ? [] : textGlyphs(o), lay = o.type === 'tex' ? null : textLayout(o);
+  const lay = o.type === 'tex' ? null : textLayout(o);
+  // a text with formulas: its runs of letters (below) and its formulas, at their places
+  const lines = o.type === 'tex' ? [] : lay.rich ? [] : textGlyphs(o);
+  if (lay?.rich) {
+    const k = o.size / 1000;
+    for (let i = 0; i < lay.runs.length; i++) {
+      for (const r of lay.runs[i]) {
+        if (r.mj) {
+          for (const pc of formulaPieces({ mj: r.mj, size: o.size, x: r.x, y: lay.ys[i] + r.mj.vb[1] * k })) {
+            const cmds = pc.segs.map((g) => (g[0] === 'C' ? { type: 'C', x1: g[1], y1: g[2], x2: g[3], y2: g[4], x: g[5], y: g[6] } : g[0] === 'Z' ? { type: 'Z' } : { type: g[0], x: g[1], y: g[2] }));
+            const rings = glyphRings(cmds);
+            if (rings.length) letters.push({ rings, color: pc.color });
+          }
+          continue;
+        }
+        let x = r.x;
+        for (const { file, ch } of strGlyphs(o, r.s)) {
+          const f = await glyphFont(file);
+          if (!f) continue;
+          const g = f.charToGlyph(ch);
+          const rings = glyphRings(g.getPath(x, lay.ys[i], o.size).commands);
+          if (rings.length) letters.push({ rings, color: null });
+          x += ((g.advanceWidth || 0) * o.size) / f.unitsPerEm;
+        }
+      }
+    }
+  }
   for (let i = 0; i < lines.length; i++) {
     let x = lay.xs[i]; // (aligned and wrapped like the text)
     const y = o.y + o.size * (0.92 + LINE_HEIGHT * i);

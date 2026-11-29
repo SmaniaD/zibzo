@@ -1050,6 +1050,32 @@ pela ponta direita, e assim o \LaTeX\ não quebra as linhas de novo; no \LaTeX\ 
 \verb|\psfrag|, com \verb|[Bl]|, \verb|[Bc]| ou \verb|[Br]|. Um texto com preenchimento, degradê, padrão ou contorno
 continua desenhado no EPS, como antes.
 
+\subsection{Fórmulas dentro do texto}\label{sec:textmath}\index{texto!fórmulas dentro}\index{fórmula!dentro do texto}
+Dentro de um texto, matemática em \LaTeX\ entre cifrões é uma fórmula na frase: digite
+\verb|A área é $\pi r^2$| e a fórmula é desenhada pelo MathJax quando você termina de digitar, no tamanho das letras e na
+mesma linha de base (Figura~\ref{fig:textmath}). Durante a digitação, a caixa mostra o código. Cada fórmula anda com as
+palavras: quebra a linha junto com elas (nunca é partida ao meio), segue o alinhamento, e uma fórmula colada a uma palavra,
+como em \verb|($x$)|, fica com ela. Uma fórmula alta, uma fração por exemplo, desce um pouco a sua linha para não encostar
+nas outras.
+
+\begin{figure}[!htbp]\centering\framed{width=0.62\linewidth}{text-math}
+\caption{Um texto centralizado e quebrado, com três fórmulas dentro.}\label{fig:textmath}\end{figure}
+
+\begin{itemize}
+  \item Digite \verb|\$| para um cifrão. \verb|$$| e um \verb|$| sem par na mesma linha ficam como estão.
+  \item Um texto passa a ler fórmulas quando tem uma (ou um \verb|\$|). Textos feitos antes deste recurso mantêm os cifrões
+  como letras até serem editados.
+  \item Uma fórmula com erro fica como código, entre cifrões, e uma mensagem mostra o erro do \LaTeX.
+  \item As fórmulas têm uma cor só: a cor das letras de um texto simples. Com preenchimento, degradê ou padrão, as letras
+  ficam com ele e as fórmulas com uma cor só (a primeira cor do preenchimento, ou a do contorno quando o preenchimento é claro).
+\end{itemize}
+
+No SVG, PNG, PDF e EPS as fórmulas saem desenhadas exatamente como na tela. No TikZ cada linha do texto é um nó com as
+palavras e as fórmulas em \verb|$...$|, compostas pelo seu \LaTeX; no \LaTeX\ + PSfrag cada linha é um \verb|\psfrag| com o
+mesmo conteúdo, então só o \LaTeX\ a escreve, como uma fórmula. Um texto estilizado (preenchimento, degradê, padrão ou
+contorno) continua desenhado no EPS, como antes. A ferramenta \btn{Formula}{Formula} não mudou: use-a para uma fórmula
+sozinha, em modo display.
+
 \subsection{Texto estilizado}\label{sec:textstyle}\index{texto!estilizado}\index{contorno das letras}
 Um texto aceita o painel \ui{Styles} como uma forma. Um texto simples é pintado na cor do traço. Dê a ele um preenchimento, um
 degradê ou um padrão, e as letras são pintadas com isso; o controle \ui{Thickness} passa então a desenhar um \emph{contorno}

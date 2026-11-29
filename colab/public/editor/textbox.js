@@ -1,7 +1,7 @@
 // textbox.js — text box: the <textarea> on top of the drawing while typing
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
-import { FONT_FAMILIES, textFont, textLayout } from '../shared.js';
+import { FONT_FAMILIES, hasMath, mathSources, textFont, textLayout } from '../shared.js';
 import { setTool } from './cursor.js';
 import { el, setAttrs } from '../ui.js';
 import { renderTex } from '../tex.js';
@@ -82,30 +82,53 @@ export function editText(o, at) {
       if (value === null) return;
       const text = value.replace(/\s+$/, '');
       const f0 = o ? textFont(o) : null;
-      if (o) {
-        if (!S.doc.objects[o.id]) return;
-        const p = {};
-        if (text !== o.text) p.text = text;
-        if (font.bold !== f0.bold) p.bold = font.bold;
-        // centered or right-aligned without a wrap width: the box grows around its center (or to
-        // the left), so the line stays where it was anchored
-        if (p.text !== undefined && !tw && al !== 'l') {
-          const k = al === 'c' ? 0.5 : 1, W1 = textLayout({ ...o, ...p, text }).W;
-          if (Math.abs(W1 - lay0.W) > 0.01) p.x = r2(o.x + k * (lay0.W - W1));
+      // formulas inside the text ($...$): drawn by MathJax before the text is saved
+      const finish = (math) => {
+        if (o) {
+          if (!S.doc.objects[o.id]) return;
+          const p = {};
+          if (text !== o.text) p.text = text;
+          if (font.bold !== f0.bold) p.bold = font.bold;
+          if (font.italic !== f0.italic) p.italic = font.italic;
+          if (math !== undefined && JSON.stringify(math) !== JSON.stringify(o.tm ?? 0)) p.tm = math;
+          // centered or right-aligned without a wrap width: the box grows around its center (or to
+          // the left), so the line stays where it was anchored
+          if ((p.text !== undefined || p.tm !== undefined) && !tw && al !== 'l') {
+            const k = al === 'c' ? 0.5 : 1, W1 = textLayout({ ...o, ...p }).W;
+            if (Math.abs(W1 - lay0.W) > 0.01) p.x = r2(o.x + k * (lay0.W - W1));
+          }
+          if (!text.trim()) { exec([{ k: 'del', id: o.id }]); select([]); }
+          else if (Object.keys(p).length) exec([{ k: 'set', id: o.id, p }]);
+        } else if (text.trim()) {
+          const n = { id: uid(), type: 'text', ...newProps(), x: r2(at.x), y: r2(at.y), size, text, ...styleFor('text'), ...textStyleNew(), ...(font.bold ? { bold: true } : {}), ...(font.italic ? { italic: true } : {}), ...(Array.isArray(math) ? { tm: math } : {}) };
+          // a new centered (right-aligned) text is centered on (ends at) the point where it was typed
+          if (n.al) n.x = r2(at.x - (n.al === 'c' ? 0.5 : 1) * textLayout(n).W);
+          if (!font.bold) delete n.bold;
+          if (!font.italic) delete n.italic;
+          if (addNew([n])) { leaveTextTool(); select([n.id], false); }
         }
-        if (font.italic !== f0.italic) p.italic = font.italic;
-        if (!text.trim()) { exec([{ k: 'del', id: o.id }]); select([]); }
-        else if (Object.keys(p).length) exec([{ k: 'set', id: o.id, p }]);
-      } else if (text.trim()) {
-        const n = { id: uid(), type: 'text', ...newProps(), x: r2(at.x), y: r2(at.y), size, text, ...styleFor('text'), ...textStyleNew(), ...(font.bold ? { bold: true } : {}), ...(font.italic ? { italic: true } : {}) };
-        // a new centered (right-aligned) text is centered on (ends at) the point where it was typed
-        if (n.al) n.x = r2(at.x - (n.al === 'c' ? 0.5 : 1) * textLayout(n).W);
-        if (!font.bold) delete n.bold;
-        if (!font.italic) delete n.italic;
-        if (addNew([n])) { leaveTextTool(); select([n.id], false); }
-      }
+      };
+      if (!text.trim()) return finish(undefined);
+      textMath(text, o).then(finish);
     },
   });
+}
+
+// The formulas of a text, drawn: [{ s: code, mj }] (the ones already drawn come from the text as it was).
+// A text reads $...$ as formulas once it has a pair of them, or a \$; then it keeps reading them
+// (an array, even empty). A text without either stays an ordinary text (0, or nothing for a new one).
+// A formula with an error stays as its code, with a warning.
+export async function textMath(text, o = null) {
+  const srcs = mathSources(text).slice(0, 64);
+  if (!srcs.length && !text.includes('\\$')) return hasMath(o || {}) ? [] : o ? 0 : undefined;
+  const have = new Map((hasMath(o || {}) ? o.tm : []).map((e) => [e.s, e.mj])), out = [], errs = [];
+  for (const src of srcs) {
+    let mj = have.get(src);
+    if (!mj) { const r = await renderTex(src, { display: false }); if (r.mj) mj = r.mj; else errs.push(`$${src}$: ${r.error}`); }
+    if (mj) out.push({ s: src, mj });
+  }
+  if (errs.length) toast(`LaTeX: ${errs[0]}`);
+  return out;
 }
 
 // after creating a text or formula, the tool goes back to selection (the next key doesn't

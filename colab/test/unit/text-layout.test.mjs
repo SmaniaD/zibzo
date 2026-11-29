@@ -2,7 +2,7 @@
 // font metrics, and every export draws the same lines in the same places.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanDoc, cleanObject, localBox, spec, textLayout, textLines, textWidth, toSVG, wrapParagraph } from '../../public/shared.js';
+import { cleanDoc, cleanObject, localBox, mathColor, spec, textLayout, textLines, textParts, textWidth, toSVG, wrapParagraph } from '../../public/shared.js';
 import { toPDF, toPSfrag, toTikZ } from '../../public/export.js';
 
 const SANS = { family: 'sans' };
@@ -92,4 +92,79 @@ test('PSfrag: centered / right lines are replaced with [Bc] / [Br]; a styled tex
   assert.match(toPSfrag(doc({ text: 'a\nbb', al: 'r' })).tex, /\\psfrag\{tx2\}\[Br\]\[Br\]/);
   const styled = toPSfrag(doc({ text: LONG, tw: 150, al: 'c', fill: '#ffd43b', ow: 0.05 }));
   assert.doesNotMatch(styled.tex, /\\psfrag\{tx/);
+});
+
+// ---- formulas inside a text ($...$)
+const MJ = { vb: [0, -750, 1500, 1000], n: [['path', { d: 'M0 0L1000 0L1000 -600L0 -600Z' }, []]] }; // 1.5 em wide
+const TALL = { vb: [0, -1400, 900, 2200], n: [['path', { d: 'M0 0L900 0L900 -1300L0 -1300Z' }, []]] };
+const rich = (text, more = {}) => ({ ...base, text, tm: [{ s: 'A', mj: MJ }, { s: 'B', mj: TALL }], ...more });
+
+test('textParts: $...$ is a formula, \\$ a dollar sign, $$ and a lone $ stay letters', () => {
+  assert.deepEqual(textParts('a $x$ b'), [{ s: 'a ' }, { m: 'x' }, { s: ' b' }]);
+  assert.deepEqual(textParts('costs \\$5, $$ and $'), [{ s: 'costs $5, $$ and $' }]);
+  assert.deepEqual(textParts('$ $'), [{ s: '$ $' }], 'an empty formula is not a formula');
+  assert.deepEqual(textParts('$a\nb$'), [{ s: '$a\nb$' }], 'a formula does not cross a line break');
+});
+
+test('a text without tm (every text from before) shows $ as a letter', () => {
+  const lay = textLayout({ ...base, text: 'Old text: $x$' });
+  assert.equal(lay.rich, undefined);
+  assert.equal(spec({ ...base, text: 'Old text: $x$' }).els[0].lines[0].t, 'Old text: $x$');
+});
+
+test('rich layout: the formula takes its own width, sits on the baseline and is never broken', () => {
+  const lay = textLayout(rich('ab $A$ cd'));
+  assert.equal(lay.rich, true);
+  const [r0, m, r1] = lay.runs[0];
+  assert.equal(r0.s, 'ab ');
+  assert.equal(m.m, 'A');
+  assert.ok(Math.abs(m.x - (10 + textWidth('ab ', SANS) * 20)) < 1e-9);
+  assert.ok(Math.abs(r1.x - (m.x + 30)) < 1e-9, 'the next letters start after the 1.5 em formula');
+  // wrapping: "($A$)" is one word, it moves to the next line whole
+  const w = textLayout(rich('word word ($A$)', { tw: textWidth('word word ', SANS) * 20 + 5 }));
+  assert.deepEqual(w.lines, ['word word', '($A$)']);
+});
+
+test('rich layout: a tall formula pushes its line down; plain lines keep the usual spacing', () => {
+  const plain = textLayout(rich('x\ny'));
+  assert.equal(plain.rich, undefined, 'no formula: laid out as a plain text');
+  const lay = textLayout(rich('x\n$B$\ny'));
+  assert.ok(lay.ys[1] - lay.ys[0] > 20 * 1.25, 'the line with the tall formula is further down');
+  assert.ok(lay.ys[0] === 20 + 0.92 * 20);
+  assert.ok(Math.abs(localBox(rich('x\n$B$\ny')).h - lay.h) < 1e-9, 'the box covers all the lines');
+});
+
+test('spec: the formulas are drawn as MathJax groups on the baseline, in the text color', () => {
+  const s = spec(rich('ab $A$ cd', { stroke: '#1864ab' }));
+  const g = s.els.filter((e) => e.math);
+  assert.equal(g.length, 1);
+  assert.equal(g[0].a.fill, '#1864ab');
+  assert.match(g[0].a.transform, /^translate\([\d.]+ 38\.4\) scale\(0\.02\)/);
+  assert.equal(s.els[0].lines.length, 2, 'two runs of letters, one on each side');
+});
+
+test('mathColor: a light fill with a dark outline gives the outline color', () => {
+  assert.equal(mathColor({ ...base, fill: '#ffd43b', ow: 0.04, stroke: '#000000' }), '#000000');
+  assert.equal(mathColor({ ...base, fill: '#1864ab', stroke: '#000000' }), '#1864ab');
+});
+
+test('tm is checked: formulas must be valid drawings', () => {
+  assert.ok(cleanObject(rich('a $A$')));
+  assert.ok(cleanObject({ ...base, text: 'a', tm: 0 }), '0 = an ordinary text (used by undo)');
+  assert.equal(cleanObject({ ...base, text: 'a', tm: [{ s: 'A', mj: { vb: [0, 0, 0, 0], n: [] } }] }), null);
+});
+
+test('TikZ and PSfrag: each line of a text with formulas is LaTeX text with $...$', () => {
+  const d = doc(rich('The area is $A$ here', { al: 'c' }));
+  assert.match(toTikZ(d), /anchor=base,[^\n]*\{The area is \$A\$~here\}/);
+  const p = toPSfrag(d);
+  assert.match(p.tex, /\\psfrag\{tx1\}\[Bc\]\[Bc\]\{[^\n]*\\sffamily The area is \$A\$~here\}/);
+  assert.match(p.eps, /\(tx1\)/);
+  // with a fill or outline it stays drawn in the EPS
+  assert.doesNotMatch(toPSfrag(doc(rich('The area is $A$', { fill: '#ffd43b', ow: 0.05 }))).tex, /\\psfrag\{tx/);
+});
+
+test('a text that reads formulas but has none shows \\$ as a dollar sign', () => {
+  assert.deepEqual(textLines({ ...base, text: 'costs \\$5', tm: [] }), ['costs $5']);
+  assert.deepEqual(textLines({ ...base, text: 'costs \\$5' }), ['costs \\$5'], 'an ordinary text keeps the backslash');
 });

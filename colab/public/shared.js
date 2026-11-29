@@ -308,6 +308,10 @@ const PROPS = {
     // wrap width (px): lines break at spaces so none is wider than this; 0 or absent = no wrapping
     // (only the typed line breaks). See textLayout.
     tw: num(0, 1e5),
+    // formulas inside the text ($...$): each one's code and drawing (MathJax, as in a Formula, but
+    // inline). An array (even empty) = the text reads $...$ as formulas and \$ as a dollar sign;
+    // absent or 0 = an ordinary text, where $ is just a letter (texts from before formulas).
+    tm: (v) => v === 0 || (Array.isArray(v) && v.length <= 64 && v.every((e) => e && typeof e === 'object' && Object.keys(e).length === 2 && typeof e.s === 'string' && e.s.length >= 1 && e.s.length <= 4000 && isFormula(e.mj))),
   },
   tex: {
     ...COMMON, x: num(), y: num(), rot: num(-360, 360), size: num(1, 5000),
@@ -935,7 +939,8 @@ export function wrapParagraph(str, max, f) {
   return out;
 }
 // the text's lines as shown: the typed lines, each wrapped to the width `tw` (if any)
-export function textLines(o) {
+export const textLines = (o) => (hasMath(o) ? textLayout(o).lines : plainLines(o));
+function plainLines(o) {
   const f = textFont(o), max = o.tw > 0 ? o.tw / o.size : 0, plain = !(max > 0) && !ALIGN_K[o.al];
   const out = [];
   // (trailing spaces don't count for the alignment; a plain left text keeps them, as before)
@@ -944,21 +949,129 @@ export function textLines(o) {
 }
 // lines, their widths (px), the box width W (the wrap width, or the longest line), and where each
 // line starts (xs) and where it is anchored (ax: left side, center or right side of the box)
+// ys: each line's baseline; h: the height of the lines (top of the first to the bottom of the last).
+// A text with formulas (rich) also has, per line, its pieces (runs) at their places: { s, x } and { m, mj, x, w }.
 export function textLayout(o) {
-  const f = textFont(o), lines = textLines(o), ws = lines.map((l) => textWidth(l, f) * o.size);
+  if (hasMath(o)) {
+    const parts = textParts(o.text);
+    if (parts.some((p) => p.m !== undefined)) return richLayout(o);
+    // no formula: a plain text, with \$ shown as $
+    o = { ...o, text: parts.map((p) => p.s).join('') };
+  }
+  const f = textFont(o), lines = plainLines(o), ws = lines.map((l) => textWidth(l, f) * o.size);
   const W = o.tw > 0 ? o.tw : Math.max(0, ...ws), k = ALIGN_K[o.al] || 0;
-  return { lines, ws, W, k, al: k ? o.al : 'l', ax: o.x + k * W, xs: ws.map((w) => o.x + k * (W - w)) };
+  const ys = lines.map((_, i) => o.y + o.size * (0.92 + LINE_HEIGHT * i));
+  return { lines, ws, W, k, al: k ? o.al : 'l', ax: o.x + k * W, xs: ws.map((w) => o.x + k * (W - w)), ys, h: o.size * ((lines.length - 1) * LINE_HEIGHT + 1.14) };
+}
+
+// ---- formulas inside a text: "the area is $\pi r^2$"
+// Only a text with `tm` (see PROPS) reads $...$; the drawn formulas are in tm, by their code.
+export const hasMath = (o) => Array.isArray(o.tm);
+// The text in pieces: { s } plain text and { m } the code of a formula. \$ is a dollar sign; a $
+// without its pair (on the same line) stays a letter; $$ is two dollar signs.
+export function textParts(str) {
+  const out = [];
+  let buf = '';
+  const flush = () => { if (buf) out.push({ s: buf }); buf = ''; };
+  for (let i = 0; i < str.length; i++) {
+    const c = str[i];
+    if (c === '\\' && str[i + 1] === '$') { buf += '$'; i++; continue; }
+    if (c === '$' && str[i + 1] === '$') { buf += '$$'; i++; continue; }
+    if (c === '$') {
+      let j = i + 1;
+      while (j < str.length && str[j] !== '\n' && !(str[j] === '$' && str[j - 1] !== '\\')) j++;
+      if (j < str.length && str[j] === '$' && str.slice(i + 1, j).trim()) { flush(); out.push({ m: str.slice(i + 1, j) }); i = j; continue; }
+    }
+    buf += c;
+  }
+  flush();
+  return out;
+}
+// the formulas of a text that still need drawing (their code)
+export const mathSources = (str) => [...new Set(textParts(str).filter((p) => p.m !== undefined).map((p) => p.m))];
+// how a formula sits on the line (in em): width, height above the baseline and depth below it
+const mathBox = (mj) => ({ w: mj.vb[2] / 1000, asc: Math.max(0, -mj.vb[1] / 1000), desc: Math.max(0, (mj.vb[1] + mj.vb[3]) / 1000) });
+const TEXT_ASC = 0.92, TEXT_DESC = 0.22; // (the same as a plain text: 0.92 + 0.22 = 1.14)
+
+function richLayout(o) {
+  const f = textFont(o), size = o.size, max = o.tw > 0 ? o.tw / size : 0;
+  const drawn = new Map(o.tm.map((e) => [e.s, e.mj]));
+  const lines = [];
+  for (const para of o.text.split('\n')) {
+    // atoms: runs of spaces, runs of other letters, formulas (a formula without its drawing: its code, as letters)
+    const atoms = [];
+    for (const p of textParts(para)) {
+      if (p.m !== undefined && drawn.has(p.m)) { atoms.push({ m: p.m, mj: drawn.get(p.m), w: mathBox(drawn.get(p.m)).w }); continue; }
+      for (const t of (p.m !== undefined ? `$${p.m}$` : p.s).match(/\s+|\S+/g) || []) atoms.push({ s: t, sp: /^\s/.test(t), w: textWidth(t, f) });
+    }
+    // words: what lies between spaces (a formula is part of the word it touches: "($x$)")
+    const groups = [];
+    for (const a of atoms) {
+      const g = groups[groups.length - 1];
+      if (g && g.sp === !!a.sp) { g.atoms.push(a); g.w += a.w; } else groups.push({ sp: !!a.sp, atoms: [a], w: a.w });
+    }
+    let cur = [], cw = 0;
+    const close = () => { while (cur.length && cur[cur.length - 1].sp) cur.pop(); lines.push(cur); cur = []; cw = 0; };
+    for (const g of groups) {
+      if (g.sp) { if (cur.length) { cur.push(...g.atoms); cw += g.w; } else if (!lines.length || !max) { cur.push(...g.atoms); cw += g.w; } continue; }
+      const used = cur.some((a) => !a.sp);
+      if (!max || cw + g.w <= max + 1e-9 || !used) {
+        if (max && g.w > max + 1e-9 && g.atoms.length === 1 && g.atoms[0].s !== undefined) {
+          // a long word with no formula: broken between letters, as in a plain text
+          if (used) close();
+          const parts = wrapParagraph(g.atoms[0].s, max, f);
+          parts.slice(0, -1).forEach((t) => lines.push([{ s: t, w: textWidth(t, f) }]));
+          const last = parts[parts.length - 1];
+          cur = [{ s: last, w: textWidth(last, f) }]; cw = cur[0].w;
+          continue;
+        }
+        cur.push(...g.atoms); cw += g.w;
+        continue;
+      }
+      close();
+      cur.push(...g.atoms); cw = g.w;
+    }
+    close();
+  }
+  const k = ALIGN_K[o.al] || 0;
+  const ws = lines.map((l) => l.reduce((t, a) => t + a.w, 0) * size);
+  const W = o.tw > 0 ? o.tw : Math.max(0, ...ws);
+  const xs = ws.map((w) => o.x + k * (W - w));
+  // the lines go down by the usual spacing, or more where a formula is taller (or deeper)
+  const ys = [];
+  let prevDesc = 0, bottom = 0;
+  const runs = lines.map((l, i) => {
+    let asc = TEXT_ASC, desc = TEXT_DESC;
+    for (const a of l) if (a.mj) { const b = mathBox(a.mj); asc = Math.max(asc, b.asc); desc = Math.max(desc, b.desc); }
+    ys.push(i ? ys[i - 1] + size * Math.max(LINE_HEIGHT, prevDesc + asc + (LINE_HEIGHT - TEXT_ASC - TEXT_DESC)) : o.y + asc * size);
+    prevDesc = desc;
+    bottom = ys[i] + desc * size;
+    // the pieces at their places: the letters of neighboring atoms together in one run
+    const out = [];
+    let x = xs[i];
+    for (const a of l) {
+      if (a.mj) out.push({ m: a.m, mj: a.mj, x, w: a.w * size });
+      else if (out.length && out[out.length - 1].s !== undefined) out[out.length - 1].s += a.s;
+      else out.push({ s: a.s, x });
+      x += a.w * size;
+    }
+    return out;
+  });
+  const str = (l) => l.map((a) => (a.mj ? `$${a.m}$` : a.s)).join('');
+  return { lines: lines.map(str), ws, W, k, al: k ? o.al : 'l', ax: o.x + k * W, xs, ys, h: bottom - o.y, rich: true, runs };
 }
 
 // Without the browser's measurement (on the server, or before the text appears): computed from the metrics.
 // On top, the box starts at the top of the tall letters; at the bottom it goes to the end of the descenders
 // (that is what the browser measures, within ~1 px).
 function textBox(o) {
-  const m = textMeasurer && textMeasurer(o);
+  const lay = hasMath(o) ? textLayout(o) : null;
+  // (a text with formulas: the browser only measures its letters, so the box comes from the layout)
+  const m = !lay?.rich && textMeasurer && textMeasurer(o);
   // with a wrap width the box is exactly that wide (the lines fit inside it)
   if (m) return o.tw > 0 ? { ...m, x: o.x, w: o.tw } : m;
-  const lay = textLayout(o);
-  return { x: o.x, y: o.y, w: Math.max(lay.W, o.size * 0.3), h: o.size * ((lay.lines.length - 1) * LINE_HEIGHT + 1.14) };
+  const L = lay || textLayout(o);
+  return { x: o.x, y: o.y, w: Math.max(L.W, o.size * 0.3), h: L.h };
 }
 
 // object's box before rotation
@@ -1336,6 +1449,20 @@ export function textPaint(o, fl = fillLayers(o)) {
   return { legacy: false, outline, ow };
 }
 
+// The single color of the formulas inside a text (and of the text in LaTeX): the letter color of a
+// plain text; with a fill, its color (the first of a gradient, the pattern's color without a background);
+// else the outline's.
+export function mathColor(o, fl = fillLayers(o)) {
+  const tp = textPaint(o, fl);
+  if (tp.legacy) return tp.color;
+  const line = o.stroke === 'none' ? '#1e1e1e' : o.stroke;
+  // (a light fill with a darker outline: the outline's color, or the formula would almost vanish)
+  const lum = (c) => { const v = parseInt(c.slice(1, 7).padEnd(6, '0'), 16); return (0.2126 * (v >> 16) + 0.7152 * ((v >> 8) & 255) + 0.0722 * (v & 255)) / 255; };
+  if (fl.base !== 'none') return tp.outline && fl.base.length >= 7 && line.length >= 7 && lum(fl.base) > 0.6 && lum(line) < lum(fl.base) - 0.25 ? line : fl.base;
+  if (fl.pat && fl.pcol) return fl.pcol;
+  return line;
+}
+
 // Describes an object as SVG elements:
 //   { opacity, transform, els: [ {tag, a:{attributes}, geo:[geometry attributes], lines?} ] }
 // The browser turns this into DOM; the server, into text (export).
@@ -1419,15 +1546,18 @@ export function spec(o, img = null) {
     }
     case 'text': {
       // x: where the line is anchored (text-anchor); lx: where it starts (PDF/EPS)
+      // (a text with formulas: each run of letters at its own place, from the start; the formulas apart, below)
       const lay = textLayout(o);
-      const lines = lay.lines.map((t, i) => ({ x: r2(lay.ax), y: r2(o.y + o.size * (0.92 + LINE_HEIGHT * i)), t, ...(lay.k ? { lx: r2(lay.xs[i]), al: lay.al } : {}) }));
+      const lines = lay.rich
+        ? lay.runs.flatMap((rs, i) => rs.filter((r) => r.s !== undefined).map((r) => ({ x: r2(r.x), y: r2(lay.ys[i]), t: r.s })))
+        : lay.lines.map((t, i) => ({ x: r2(lay.ax), y: r2(lay.ys[i]), t, ...(lay.k ? { lx: r2(lay.xs[i]), al: lay.al } : {}) }));
       const tp = textPaint(o, fl), f = textFont(o), ow = tp.ow * o.size;
       els.push({
         tag: 'text',
         // everything always written (also 'normal' and null): the screen reuses the element
         a: {
           'font-size': r2(o.size), 'font-family': FONT_FAMILIES[f.family], 'font-weight': f.bold ? 'bold' : 'normal', 'font-style': f.italic ? 'italic' : 'normal',
-          fill: tp.legacy ? tp.color : paintA.fill, style: 'white-space:pre', 'text-anchor': lay.k ? (lay.k === 1 ? 'end' : 'middle') : null,
+          fill: tp.legacy ? tp.color : paintA.fill, style: 'white-space:pre', 'text-anchor': lay.k && !lay.rich ? (lay.k === 1 ? 'end' : 'middle') : null,
           stroke: tp.outline ? o.stroke : null, 'stroke-width': tp.outline ? r2(ow) : null,
           'stroke-dasharray': tp.outline && dashArray({ dash: o.dash, dl: o.dl, dg: o.dg, sw: ow }) !== 'none' ? dashArray({ dash: o.dash, dl: o.dl, dg: o.dg, sw: ow }) : null,
           'stroke-linejoin': tp.outline ? 'round' : null, 'stroke-linecap': tp.outline ? 'round' : null,
@@ -1435,6 +1565,17 @@ export function spec(o, img = null) {
         geo: [],
         lines,
       });
+      // the formulas: the MathJax drawing on the baseline, in one color (a gradient or pattern
+      // stays on the letters: see mathColor)
+      if (lay.rich) {
+        const color = mathColor(o, fl), k = o.size / 1000;
+        lay.runs.forEach((rs, i) => {
+          for (const r of rs) {
+            if (!r.mj) continue;
+            els.push({ tag: 'g', math: r.m, a: { transform: `translate(${r2(r.x)} ${r2(lay.ys[i])}) scale(${+k.toFixed(6)}) translate(${-r.mj.vb[0]} 0)`, fill: color, stroke: color, 'stroke-width': 0 }, geo: [], tree: r.mj.n });
+          }
+        });
+      }
       if (tp.legacy) { under = null; textLegacy = true; }
       break;
     }

@@ -49,12 +49,13 @@ function convert(node) {
 let queue = Promise.resolve();
 
 // Returns { mj } or { error: 'message' }. Calls are made one at a time.
-export function renderTex(src) {
+// display: false = inline (\textstyle, as inside a sentence: the formulas of a text)
+export function renderTex(src, { display = true } = {}) {
   const job = queue.then(async () => {
     await loadMathJax();
     const MJ = window.MathJax;
     MJ.texReset();
-    const svg = (await MJ.tex2svgPromise(src, { display: true })).querySelector('svg');
+    const svg = (await MJ.tex2svgPromise(src, { display })).querySelector('svg');
     const err = svg.querySelector('[data-mml-node="merror"]');
     if (err) return { error: err.getAttribute('data-mjx-error') || 'LaTeX error' };
     const vb = svg.getAttribute('viewBox').trim().split(/[\s,]+/).map(Number);

@@ -51,8 +51,8 @@
   \item colaboração\dotfill \hyperindexformat{\textbf}{44}
   \item colar uma imagem\dotfill \hyperpage{18}
   \item conector\dotfill \hyperindexformat{\textbf}{16}
-  \item contorno das letras\dotfill \hyperpage{34}
-  \item converter em formas\dotfill \hyperpage{34}
+  \item contorno das letras\dotfill \hyperpage{35}
+  \item converter em formas\dotfill \hyperpage{35}
   \item copiar e colar\dotfill \hyperpage{23}
   \item copiar estilo\dotfill \hyperindexformat{\textbf}{30}
   \item copiar objeto\dotfill \hyperindexformat{\textbf}{30}
@@ -125,11 +125,13 @@
   \item fonte\dotfill \hyperindexformat{\textbf}{32}
   \item forma combinada\dotfill \hyperpage{36}
   \item formas perfeitas\dotfill \hyperpage{14}
-  \item fórmula\dotfill \hyperindexformat{\textbf}{34}
+  \item fórmula\dotfill \hyperindexformat{\textbf}{35}
   \item \textsf  {Formula} (botão)\dotfill \hyperpage{4}, 
-		\hyperpage{8}, \hyperpage{18}, \hyperpage{34}, 
+		\hyperpage{8}, \hyperpage{18}, \hyperpage{34, 35}, 
 		\hyperpage{49}
   \item fundo transparente\dotfill \hyperpage{48}
+  \item fórmula
+    \subitem dentro do texto\dotfill \hyperpage{34}
 
   \indexspace
 
@@ -187,7 +189,7 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large L}\par\nopagebreak
 
   \item \LaTeX
-    \subitem fórmulas\dotfill \hyperpage{34}
+    \subitem fórmulas\dotfill \hyperpage{35}
     \subitem independente\dotfill \hyperpage{47}
   \item Latin Modern\dotfill \hyperpage{32}
   \item \textsf  {Library} (botão)\dotfill \hyperpage{4}, 
@@ -205,7 +207,7 @@
 
   \item marca-texto\dotfill \hyperindexformat{\textbf}{13}
   \item marcador\dotfill \hyperpage{13}
-  \item MathJax\dotfill \hyperpage{34}
+  \item MathJax\dotfill \hyperpage{35}
   \item menu de contexto\dotfill \hyperpage{24}
   \item menu do botão direito\dotfill \hyperpage{24}
   \item modo
@@ -342,7 +344,8 @@
 		\hyperpage{18}, \hyperpage{32}, \hyperpage{49}
   \item texto\dotfill \hyperindexformat{\textbf}{32}
     \subitem alinhamento\dotfill \hyperpage{32}
-    \subitem estilizado\dotfill \hyperpage{34}
+    \subitem estilizado\dotfill \hyperpage{35}
+    \subitem fórmulas dentro\dotfill \hyperpage{34}
     \subitem quebra de linha\dotfill \hyperpage{32}
   \item \textsf  {Theme} (botão)\dotfill \hyperpage{5}, \hyperpage{10}, 
 		\hyperpage{27}, \hyperpage{51}
