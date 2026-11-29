@@ -209,9 +209,11 @@ async function textShapeOps(o, perLetter = false) {
   }
   // o estilo: o que pinta a letra passa a pintar a forma
   const fl = fillLayers(o), rot = o.rot || 0, ct = boxCenter(localBox(o));
-  const keep = pick(o, ['layer', 'z', 'group', 'grot', 'slock', 'op', 'so', 'dash', 'dl', 'dg', 'cmp', 'bop', 'boff']);
+  const keep = pick(o, ['layer', 'z', 'group', 'grot', 'slock', 'op', 'so', 'fa', 'pa', 'dash', 'dl', 'dg', 'cmp', 'bop', 'boff']);
   const paint = tp.legacy
-    ? { stroke: 'none', fill: tp.color, sw: DEFAULTS_SW }
+    // (a letra de sempre é pintada na cor do traço, com a opacidade dele, `so`: na forma ela vira
+    // o preenchimento, então a opacidade vai para o fundo, `fa`)
+    ? { stroke: 'none', fill: tp.color, sw: DEFAULTS_SW, so: 1, fa: o.so ?? 1, pa: 1 }
     : {
       fill: o.fill, ...pick(o, ['grad', 'fill2', 'gang', 'hatch', 'hgap', 'hcol', 'hw']),
       stroke: tp.outline ? o.stroke : 'none', sw: tp.outline ? Math.max(0.1, r2(tp.ow * o.size)) : DEFAULTS_SW,
@@ -244,8 +246,11 @@ async function textShapeOps(o, perLetter = false) {
       const [u1, v1] = u(L(gAbs.p1));
       if (gAbs.kind === 'linear') n.gpts = [u1, v1, ...u(L(gAbs.p2))].map((v) => +v.toFixed(4));
       else {
-        // radial: o mesmo centro; o raio, na média das duas direções (a caixa muda de proporção)
-        const rr = gAbs.r * Math.sqrt((gAbs.B.w * gAbs.B.h) / (Math.max(b.w, 1) * Math.max(b.h, 1)));
+        // radial: o mesmo centro. O degradê radial é uma elipse na proporção da caixa, e a caixa de
+        // uma letra não tem a proporção da do texto: o raio acerta na direção em que o texto é bem
+        // maior que o pedaço (na horizontal, numa letra de uma linha), onde as letras se espalham.
+        // (Antes, a média das duas direções deixava as letras longe do centro na cor de fora.)
+        const rr = gAbs.r * Math.max(gAbs.B.w / Math.max(b.w, 1), gAbs.B.h / Math.max(b.h, 1));
         n.gpts = [u1, v1, u1 + rr, v1].map((v) => +v.toFixed(4));
       }
       if (n.gpts.some((v) => Math.abs(v) > 50)) delete n.gpts;

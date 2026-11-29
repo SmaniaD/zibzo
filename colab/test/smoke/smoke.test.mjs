@@ -424,6 +424,47 @@ test('Snap gruda na grade e Guides liga o alinhamento', async () => {
   assert.equal(await page.evaluate(() => window.zibzo.S.align), al0);
 });
 
+// Converter texto e fórmula em formas guarda as cores e as opacidades (bugs de 29/11/2026: a
+// opacidade do texto comum, a do fundo e a do padrão sumiam; a peça \color{red} sumia)
+test('converter texto e fórmula em formas mantém cores e opacidades', async () => {
+  await closeAll();
+  await page.keyboard.press('v');
+  const base = await page.evaluate(async () => {
+    const z = window.zibzo, layer = z.S.doc.layers[z.S.doc.layers.length - 1].id;
+    const { renderTex } = await import('/tex.js');
+    const { mj } = await renderTex('x + {\\color{red} \\alpha}');
+    z.exec([
+      { k: 'add', o: { id: 'cvA', type: 'text', layer, x: 60, y: 120, size: 40, text: 'Ab', stroke: '#1864ab', fill: 'none', so: 0.5, z: 1e6 } },
+      { k: 'add', o: { id: 'cvB', type: 'text', layer, x: 60, y: 200, size: 40, text: 'Cd', fill: '#ffd43b', hatch: 'diag1', hgap: 6, hcol: '#1864ab', stroke: '#000000', ow: 0.03, so: 0.6, fa: 0.7, pa: 0.4, z: 1e6 + 1 } },
+      { k: 'add', o: { id: 'cvC', type: 'tex', layer, x: 60, y: 280, size: 30, tex: 'x + {\\color{red} \\alpha}', mj, stroke: '#000000', fill: 'none', z: 1e6 + 2 } },
+    ]);
+    return Object.keys(z.S.doc.objects).length;
+  });
+  const convert = async (id, label) => {
+    await page.evaluate((id) => window.zibzo.select([id]), id);
+    await settle();
+    await tap(label);
+    await page.waitForFunction((id) => window.zibzo.S.doc.objects[id]?.type === 'bezier', id, { timeout: 10000 });
+  };
+  await convert('cvA', 'One shape');
+  await convert('cvB', 'Each letter');
+  await convert('cvC', 'Each symbol');
+  const objs = await objects();
+  const a = objs.find((o) => o.id === 'cvA');
+  assert.equal(a.fill, '#1864ab');
+  assert.equal(a.fa, 0.5, 'a opacidade da letra comum vai para o preenchimento');
+  const b = objs.filter((o) => o.group && o.group === objs.find((x) => x.id === 'cvB').group);
+  assert.equal(b.length, 2);
+  for (const o of b) assert.deepEqual([o.so, o.fa, o.pa, o.hatch, o.hcol], [0.6, 0.7, 0.4, 'diag1', '#1864ab']);
+  const c = objs.filter((o) => o.group && o.group === objs.find((x) => x.id === 'cvC').group);
+  assert.ok(c.some((o) => o.fill === '#ff0000'), 'a peça \\color{red} continua lá, em vermelho');
+  assert.ok(c.length >= 3);
+  // desfaz as três conversões e os objetos de teste
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Control+z');
+  await settle();
+  assert.equal(await count(), base - 3);
+});
+
 test('o SVG exportado é um SVG válido com todos os objetos', async () => {
   const r = await page.evaluate(() => {
     const s = window.zibzo.toSVG();

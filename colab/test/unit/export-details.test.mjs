@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
 import { cleanDoc } from '../../public/shared.js';
-import { toEPS, toPSfrag, toTikZ } from '../../public/export.js';
+import { formulaPieces, toEPS, toPSfrag, toTikZ } from '../../public/export.js';
 import { remapHolds } from '../../public/connect.js';
 
 const one = (o, extra = {}) => cleanDoc({ v: 1, layers: [{ id: 'base', name: 'Level', visible: true, locked: false }], objects: { a: { id: 'a', layer: 'base', z: 1, ...o } }, ...extra });
@@ -72,4 +72,10 @@ test('abrir um arquivo dentro do desenho: os conectores seguem os ids novos', ()
   assert.deepEqual(remapHolds({ type: 'line', c1: ['r1', 1, 0.5, 0, 0], c2: ['e1'] }, ids), { type: 'line', c1: ['n1', 1, 0.5, 0, 0], c2: ['n2'] });
   // preso a um objeto que não veio junto: fica solto
   assert.deepEqual(remapHolds({ type: 'line', c1: ['zz'], c2: '' }, ids), { type: 'line', c1: '', c2: '' });
+});
+
+test('fórmula em formas: a cor de \\color{red} vem como #rrggbb (com o nome, a peça era recusada e sumia)', () => {
+  const mj = { vb: [0, -700, 2000, 900], n: [['g', { fill: 'red', stroke: 'red' }, [['path', { d: 'M0 0L500 0L500 -500Z' }, []]]], ['path', { d: 'M800 0L1500 0L1500 -500Z' }, []]] };
+  const cols = formulaPieces({ type: 'tex', x: 0, y: 0, size: 30, tex: 'x', mj }).map((p) => p.color);
+  assert.deepEqual(cols, ['#ff0000', null]);
 });

@@ -238,7 +238,8 @@ export function formulaPieces(o) {
   const ap = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
   const walk = ([tag, a, kids], m, color, sw) => {
     m = mul(m, parseTransform(a.transform));
-    if (a.fill !== undefined) { const c = parseColor(a.fill); if (c !== undefined) color = a.fill === 'none' ? null : a.fill; }
+    // (a cor vai como #rrggbb: o \color do MathJax pode vir com nome, "red", que o desenho não aceita)
+    if (a.fill !== undefined) { const c = parseColor(a.fill); if (c !== undefined) color = c ? '#' + c.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('') : null; }
     if (a['stroke-width'] !== undefined && Number.isFinite(+a['stroke-width'])) sw = +a['stroke-width'];
     if (tag === 'g') { if (Array.isArray(kids)) for (const c of kids) walk(c, m, color, sw); return; }
     if (tag === 'svg') {
