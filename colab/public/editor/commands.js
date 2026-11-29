@@ -363,7 +363,9 @@ export function mapPatch(o, b0, b1) {
   }
   if (isTexty(o)) {
     const tb = localBox(o), k = fy;
-    return { size: clamp(r2(o.size * k), 1, 5000), x: r2(X(tb.x) - (tb.x - o.x) * k), y: r2(Y(tb.y) - (tb.y - o.y) * k) };
+    const p = { size: clamp(r2(o.size * k), 1, 5000), x: r2(X(tb.x) - (tb.x - o.x) * k), y: r2(Y(tb.y) - (tb.y - o.y) * k) };
+    if (o.tw > 0) p.tw = Math.max(1, r2(o.tw * k)); // the wrap width grows along: the same lines
+    return p;
   }
   return { x: r2(X(o.x)), y: r2(Y(o.y)), w: r2(o.w * fx), h: r2(o.h * fy) };
 }

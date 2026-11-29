@@ -984,12 +984,12 @@ button is being dragged onto the drawing.}\label{fig:copyobject}\end{figure}
 \section{Text}\label{sec:text}\index{text|textbf}
 \btn{Text}{Text} (\keys{T}): tap the canvas and type. \keys{Enter} starts a new line; \keys{Ctrl+Enter}, or a tap
 outside, finishes; \keys{Esc} cancels. Double-tap a text with \btn{Select}{Select} to edit it. The size of a text is set
-with the handles of its frame or with \ui{W} and \ui{H} in the \ui{Info} panel; new texts take the size of the last
-text selected.
+with the corner handles of its frame or with \ui{W} and \ui{H} in the \ui{Info} panel; new texts take the size of the last
+text selected. The side handles of a text set its width instead (Section~\ref{sec:textlines}).
 
 \subsection{Fonts}\label{sec:fonts}\index{font|textbf}
-The \ui{Info} panel of a text has eleven font families, each drawn in its own letters, and \ui{Bold} and
-\ui{Italic} (also \keys{Ctrl+B} and \keys{Ctrl+I} while typing) --- Figure~\ref{fig:textpanel}.
+The \ui{Info} panel of a text has eleven font families, each drawn in its own letters, and, under \ui{Style and lines},
+bold (\ui{B}) and italic (\ui{I}), also \keys{Ctrl+B} and \keys{Ctrl+I} while typing --- Figure~\ref{fig:textpanel}.
 
 \begin{center}\small
 \begin{tabularx}{\linewidth}{@{}l l Y@{}}
@@ -1016,6 +1016,30 @@ letters, and the fonts are embedded in PDF and EPS (only the characters used). F
 \begin{subfigure}[b]{0.62\linewidth}\centering\framed{width=\linewidth}{fonts}\caption{The eleven families, and two styled texts.}\label{fig:fonts}\end{subfigure}
 \caption{Text in zibzo.}
 \end{figure}
+
+\subsection{Alignment and wrapping}\label{sec:textlines}\index{text!alignment}\index{text!wrapping}\index{wrap lines}
+The four buttons after \ui{B} and \ui{I} in \ui{Style and lines} lay out the lines of a text (Figure~\ref{fig:textlines}):
+\begin{itemize}
+  \item the three \textbf{alignment} buttons line up the lines on the left, in the center or on the right of the text box.
+  When you edit a centered text it grows to both sides; a right-aligned text grows to the left. New texts take the
+  alignment of the last text selected.
+  \item \textbf{Wrap} (the last button) gives the text a width: the box keeps the width it has now, and the lines break at
+  spaces so that none is wider. A word wider than the whole box is broken between letters. The line breaks you typed
+  with \keys{Enter} stay.
+\end{itemize}
+The side handles of a selected text are blue bars: drag one to make the text narrower or wider, and the lines wrap at
+the new width while the letters keep their size (this also turns wrapping on). The corner handles still resize the
+whole text, width included.
+Tap \ui{Wrap} again to turn it off. \ui{Copy style} carries the alignment along with the font.
+
+\begin{figure}[!htbp]\centering\framed{width=0.8\linewidth}{text-lines}
+\caption{The same text wrapped at the same width: left, centered (selected, with the blue bars that set the width) and
+right.}\label{fig:textlines}\end{figure}
+
+zibzo breaks the lines itself, with the same letter widths in every export, so the SVG, PNG, PDF and EPS show the same
+lines in the same places. In TikZ each line is its own node, anchored by its left end, its center or its right end, so
+\LaTeX\ does not break the lines again; in \LaTeX\ + PSfrag each line gets its own \verb|\psfrag|, with \verb|[Bl]|,
+\verb|[Bc]| or \verb|[Br]|. A text with a fill, gradient, pattern or outline stays drawn in the EPS, as before.
 
 \subsection{Styled text}\label{sec:textstyle}\index{text!styled}\index{outline of letters}
 A text takes the \ui{Styles} panel like a shape. A plain text is painted in the stroke color. Give it a fill, a

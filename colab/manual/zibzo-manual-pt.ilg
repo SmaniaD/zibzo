@@ -1,10 +1,10 @@
 This is makeindex, version 2.15 [TeX Live 2022/dev] (kpathsea + Thai support).
 Scanning style file ./zibzo.ist......done (6 attributes redefined, 0 ignored).
-Scanning input file zibzo-manual-pt.idx....done (323 entries accepted, 0 rejected).
-Sorting entries.....done (2884 comparisons).
+Scanning input file zibzo-manual-pt.idx....done (326 entries accepted, 0 rejected).
+Sorting entries.....done (2897 comparisons).
 Generating output file zibzo-manual-pt.ind....
 ## Warning (input = zibzo-manual-pt.idx, line = 113; output = zibzo-manual-pt.ind, line = 169):
    -- Conflicting entries: multiple encaps for the same page under same key.
-done (388 lines written, 1 warning).
+done (391 lines written, 1 warning).
 Output written in zibzo-manual-pt.ind.
 Transcript written in zibzo-manual-pt.ilg.

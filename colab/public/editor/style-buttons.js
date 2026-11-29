@@ -68,7 +68,7 @@ function captureStyle(o) {
   if (o.type === 'image') s.fo = o.fo ?? 1; // the frame's opacity goes along with the opacity
   if (o.type === 'text') {
     const f = textFont(o);
-    Object.assign(s, { font: f.family, bold: f.bold, italic: f.italic });
+    Object.assign(s, { font: f.family, bold: f.bold, italic: f.italic, al: o.al || 'l' }); // (the alignment goes with the font)
     a.push('font');
   }
   return { s, a };
@@ -129,7 +129,7 @@ function styleOnto(o, s, a) {
     if (on('hatch')) { p.hatch = s.hatch; if (s.hatch !== 'solid') Object.assign(p, { hgap: s.hgap, hcol: s.hcol, ...('hw' in s ? { hw: s.hw } : {}) }); }
   }
   if (o.type === 'line' && on('heads')) Object.assign(p, { h1: s.h1, h2: s.h2, hs: s.hs });
-  if (o.type === 'text' && on('font')) Object.assign(p, { font: s.font, bold: !!s.bold, italic: !!s.italic });
+  if (o.type === 'text' && on('font')) Object.assign(p, { font: s.font, bold: !!s.bold, italic: !!s.italic, ...(s.al ? { al: s.al } : {}) });
   // don't let the object become invisible (no stroke, no background and no pattern): then the stroke stays as it was
   if (!visible({ ...o, ...p })) { delete p.stroke; if (!visible({ ...o, ...p })) return null; }
   for (const k of Object.keys(p)) if (current(o, k) === p[k]) delete p[k];

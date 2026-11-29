@@ -1,7 +1,8 @@
 % drawing - drawn with zibzo. LaTeX + PSfrag: drawing.eps has short tags (tx1, eq2, ...) where
 % the texts and formulas go; each \psfrag below replaces one tag by text typeset by LaTeX.
 % Edit them freely: \psfrag{tag}[where on the LaTeX text][where on the tag][scale][rotation]{text}.
-% The reference point Bl = baseline, left (as on the screen); B,t,b,c x l,r,c also work.
+% The reference point Bl = baseline, left (as on the screen); centered lines use Bc and right-aligned lines Br;
+% B,t,b,c x l,r,c all work. Wrapped text comes already broken into lines, one \psfrag per line.
 %
 % PSfrag does not work with pdflatex directly. Compile with latex + dvips + ps2pdf:
 %   latex drawing.tex && dvips drawing.dvi && ps2pdf drawing.ps

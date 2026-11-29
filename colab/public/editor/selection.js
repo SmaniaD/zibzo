@@ -92,7 +92,7 @@ export function selectionChanged(adopt = true) {
     const tsz = selected().find(isTexty);
     if (tsz) S.text.size = tsz.size;
     const txt = selected().find((x) => x.type === 'text');
-    if (txt) { const f = textFont(txt); Object.assign(S.text, { font: f.family, bold: f.bold, italic: f.italic, size: txt.size }); }
+    if (txt) { const f = textFont(txt); Object.assign(S.text, { font: f.family, bold: f.bold, italic: f.italic, size: txt.size, al: txt.al || 'l' }); }
     // and the tip of the selected pen stroke (for the next ones)
     const pen = selected().find((x) => x.type === 'path');
     if (pen) { S.pen.nib = nibOf(pen); if (pen.nang !== undefined) S.pen.nang = pen.nang; }
@@ -122,7 +122,11 @@ export function queueOverlay() {
 function handle(parent, p, name, rot, round) {
   const g = el('g', { transform: `translate(${r2(p.x)} ${r2(p.y)}) rotate(${rot})`, 'data-h': name }, parent);
   el('circle', { r: 17, fill: 'transparent' }, g); // generous touch area for finger/pen
-  if (round === 'dot') {
+  if (round === 'wrap') {
+    // text side handle: a tall bar, it sets the wrap width (the letters keep their size)
+    el('title', null, g).textContent = 'Drag to set the text width: the lines wrap, the letters keep their size';
+    el('rect', { x: -4, y: -11, width: 8, height: 22, rx: 4, fill: BLUE, stroke: 'white', 'stroke-width': 1.5 }, g);
+  } else if (round === 'dot') {
     // line/arrow end: blue dot, so it isn't confused with the frame's squares
     el('circle', { r: 6.5, fill: BLUE, stroke: 'white', 'stroke-width': 2 }, g);
   } else if (round) {
@@ -135,7 +139,8 @@ function handle(parent, p, name, rot, round) {
   }
 }
 
-function frame(cs, rot, { handles, rotate, movable, noNS, lock }) {
+// wrap: a text, whose side handles set the wrap width (always shown, apart from the corners)
+function frame(cs, rot, { handles, rotate, movable, noNS, lock, wrap }) {
   const P = cs.map(toScreen);
   const pts = P.map((p) => `${r2(p.x)},${r2(p.y)}`).join(' ');
   if (movable) el('polygon', { points: pts, fill: 'transparent', 'data-h': 'move' }, ov.sel);
@@ -159,7 +164,13 @@ function frame(cs, rot, { handles, rotate, movable, noNS, lock }) {
     pdfSpot = { x: nw.x - right.x * 32 + up.x * 20, y: nw.y - right.y * 32 + up.y * 20 }; // the "PDF" handle, outside the top-left corner (away from the padlock)
   }
   if (wpx > 44 && !noNS) { handle(ov.sel, mid(nw, ne), 'n', rot); handle(ov.sel, mid(sw, se), 's', rot); }
-  if (hpx > 44) { handle(ov.sel, mid(nw, sw), 'w', rot); handle(ov.sel, mid(ne, se), 'e', rot); }
+  if (wrap) {
+    // a low frame: the bars go a little outside, so they don't cover the corners
+    const right = wpx > 0.5 ? { x: (ne.x - nw.x) / wpx, y: (ne.y - nw.y) / wpx } : rotatePoint({ x: 1, y: 0 }, { x: 0, y: 0 }, rot);
+    const out = hpx > 44 ? 0 : 16, L = mid(nw, sw), R = mid(ne, se);
+    handle(ov.sel, { x: L.x - right.x * out, y: L.y - right.y * out }, 'w', rot, 'wrap');
+    handle(ov.sel, { x: R.x + right.x * out, y: R.y + right.y * out }, 'e', rot, 'wrap');
+  } else if (hpx > 44) { handle(ov.sel, mid(nw, sw), 'w', rot); handle(ov.sel, mid(ne, se), 'e', rot); }
   handle(ov.sel, nw, 'nw', rot);
   handle(ov.sel, ne, 'ne', rot);
   handle(ov.sel, se, 'se', rot);
@@ -403,7 +414,7 @@ function renderOverlay() {
       magnets(o);
       gradHandles(o, [...cs, { x: o.x1, y: o.y1 }, { x: o.x2, y: o.y2 }, lineCurve(o).apex].map(toScreen));
     } else {
-      frame(corners(o), o.rot || 0, { handles: true, rotate: true, movable: true, lock: !!o.slock });
+      frame(corners(o), o.rot || 0, { handles: true, rotate: true, movable: true, lock: !!o.slock, wrap: o.type === 'text' });
       gradHandles(o, corners(o).map(toScreen));
     }
   } else if (objs.length > 1) {

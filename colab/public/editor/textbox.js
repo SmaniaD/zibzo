@@ -1,7 +1,7 @@
 // textbox.js — text box: the <textarea> on top of the drawing while typing
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
-import { FONT_FAMILIES, textFont } from '../shared.js';
+import { FONT_FAMILIES, textFont, textLayout } from '../shared.js';
 import { setTool } from './cursor.js';
 import { el, setAttrs } from '../ui.js';
 import { renderTex } from '../tex.js';
@@ -19,17 +19,20 @@ import { showInfo, textStyleNew } from './shape-options.js';
 // (S.ui.editing: see the state, up above)
 
 // anchorBottom: instead of growing down from y, the box keeps its base fixed at that height
+// align ('l' | 'c' | 'r'): how the lines line up; alignX (screen x): without a fixed width, the box
+// grows around that point (centered text) or to its left (right-aligned), not only to the right
+// wrap: the lines wrap at `width` (a text with a wrap width)
 
-export function openEditor({ x, y = 0, size, color = '#1e1e1e', value = '', single = false, width = null, mono = false, font = null, placeholder = '', anchorBottom = null, onInput = null, onTab = null, done }) {
+export function openEditor({ x, y = 0, size, color = '#1e1e1e', value = '', single = false, width = null, mono = false, font = null, placeholder = '', anchorBottom = null, onInput = null, onTab = null, align = 'l', alignX = null, wrap = false, done }) {
   if (S.ui.editing) closeEditor(true);
-  S.ui.editing = { done, single, width, anchorBottom, onInput, onTab, font: font && { ...font } };
+  S.ui.editing = { done, single, width, anchorBottom, onInput, onTab, font: font && { ...font }, alignX: align !== 'l' && !width ? alignX : null, alignK: align === 'c' ? 0.5 : align === 'r' ? 1 : 0 };
   if (S.tool === 'text') showInfo(false); // new text: Info shows the font while typing
   Object.assign(editor.style, {
     display: 'block', left: x + 'px', top: y + 'px', fontSize: size + 'px',
     color: color === '#ffffff' ? '#888' : color,
     fontFamily: mono ? 'ui-monospace, Menlo, Consolas, monospace' : font ? FONT_FAMILIES[font.family] : '',
     fontWeight: font?.bold ? 'bold' : '', fontStyle: font?.italic ? 'italic' : '',
-    borderColor: '',
+    borderColor: '', textAlign: align === 'c' ? 'center' : align === 'r' ? 'right' : '', whiteSpace: wrap ? 'pre-wrap' : '',
   });
   editor.placeholder = placeholder;
   editor.rows = 1;
@@ -47,6 +50,7 @@ function fitEditor() {
   editor.style.height = '10px';
   editor.style.height = editor.scrollHeight + 2 + 'px';
   if (S.ui.editing.anchorBottom !== null) editor.style.top = Math.max(4, S.ui.editing.anchorBottom - editor.offsetHeight) + 'px';
+  if (S.ui.editing.alignX !== null) editor.style.left = S.ui.editing.alignX - S.ui.editing.alignK * editor.offsetWidth + 'px';
 }
 
 export function closeEditor(commit) {
@@ -66,9 +70,13 @@ export function editText(o, at) {
   const pos = toScreen(o || at);
   const node = o && nodes.get(o.id);
   if (node) node.setAttribute('visibility', 'hidden');
+  // aligned text: the box lines up the same way; with a wrap width, it is that wide and wraps
+  const al = o ? o.al || 'l' : S.text.al || 'l', tw = o?.tw > 0 ? o.tw : 0;
+  const lay0 = o && textLayout(o);
   openEditor({
     x: pos.x - 3, y: pos.y - size * S.view.k * 0.1, size: size * S.view.k, color: st.stroke, value: o ? o.text : '',
     font: o ? textFont(o) : { family: S.text.font, bold: S.text.bold, italic: S.text.italic },
+    align: al, wrap: tw > 0, width: tw > 0 ? tw * S.view.k + 1 : null, alignX: (o ? toScreen({ x: lay0.ax, y: o.y }) : pos).x,
     done(value, font) {
       if (node) node.removeAttribute('visibility');
       if (value === null) return;
@@ -79,11 +87,19 @@ export function editText(o, at) {
         const p = {};
         if (text !== o.text) p.text = text;
         if (font.bold !== f0.bold) p.bold = font.bold;
+        // centered or right-aligned without a wrap width: the box grows around its center (or to
+        // the left), so the line stays where it was anchored
+        if (p.text !== undefined && !tw && al !== 'l') {
+          const k = al === 'c' ? 0.5 : 1, W1 = textLayout({ ...o, ...p, text }).W;
+          if (Math.abs(W1 - lay0.W) > 0.01) p.x = r2(o.x + k * (lay0.W - W1));
+        }
         if (font.italic !== f0.italic) p.italic = font.italic;
         if (!text.trim()) { exec([{ k: 'del', id: o.id }]); select([]); }
         else if (Object.keys(p).length) exec([{ k: 'set', id: o.id, p }]);
       } else if (text.trim()) {
         const n = { id: uid(), type: 'text', ...newProps(), x: r2(at.x), y: r2(at.y), size, text, ...styleFor('text'), ...textStyleNew(), ...(font.bold ? { bold: true } : {}), ...(font.italic ? { italic: true } : {}) };
+        // a new centered (right-aligned) text is centered on (ends at) the point where it was typed
+        if (n.al) n.x = r2(at.x - (n.al === 'c' ? 0.5 : 1) * textLayout(n).W);
         if (!font.bold) delete n.bold;
         if (!font.italic) delete n.italic;
         if (addNew([n])) { leaveTextTool(); select([n.id], false); }

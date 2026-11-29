@@ -17,7 +17,7 @@ import { normDeg, scaleLocked, selected } from './selection.js';
 import { endStyleDrag, mapPatch, movePatch, nextZ, setStyle } from './commands.js';
 import { selFrame, selRot } from './actions.js';
 import { toast } from './chips.js';
-import { SIDES_MAX, convertSelection, endSidesDrag, infoKind, setArrow, setCorner, setSides, setTextStyle, showInfo, textToShapes } from './shape-options.js';
+import { SIDES_MAX, convertSelection, endSidesDrag, infoKind, setArrow, setCorner, setSides, setTextAlign, setTextStyle, setTextWrap, showInfo, textToShapes } from './shape-options.js';
 import { addNode, cancelBezier, enterNodeEdit, finishBezier, leaveNodeEdit, popBezier, removeNode, smoothNode, toggleClosed } from './bezier.js';
 import { openEditor } from './textbox.js';
 import { HGAP, label } from './object-buttons.js';
@@ -228,16 +228,30 @@ function buildTextPanel(body, width) {
     el('text', { x: pad + (i % 3) * (fw + 6) + fw / 2, y: y + 35, 'font-size': 9.5, 'text-anchor': 'middle', fill: '#52606d', 'pointer-events': 'none' }, body).textContent = SHORT[f] || FONTS[f].name;
   });
   y += H + 20;
-  label(body, pad, y, 'Style');
+  label(body, pad, y, 'Style and lines');
   y += 7;
+  // one row: bold, italic, the three alignments and wrapping
   // single-face family (Zapf Chancery, Symbol, Zapf Dingbats): no bold or italic
   const one = (FONTS[T.font] || FONTS.sans).faces === 1;
-  const sw = (inner - 6) / 2, fam = FONT_FAMILIES[T.font] || FONT_FAMILIES.sans, dim = one ? { opacity: 0.35 } : {};
+  const gap = 5, sw = (inner - 5 * gap) / 6, fam = FONT_FAMILIES[T.font] || FONT_FAMILIES.sans, dim = one ? { opacity: 0.35 } : {};
   const why = one ? ` — ${(FONTS[T.font] || FONTS.sans).name} has a single style` : '';
-  tile(pad, sw, !one && T.bold, 'Bold (Ctrl+B while typing)' + why, 'Bold', { 'font-family': one ? FONT_FAMILIES.sans : fam, 'font-weight': 'bold', ...dim }, () => !one && setTextStyle('bold', !T.bold));
-  tile(pad + sw + 6, sw, !one && T.italic, 'Italic (Ctrl+I while typing)' + why, 'Italic', { 'font-family': one ? FONT_FAMILIES.sans : fam, 'font-style': 'italic', ...dim }, () => !one && setTextStyle('italic', !T.italic));
+  const at = (i) => pad + i * (sw + gap);
+  tile(at(0), sw, !one && T.bold, 'Bold (Ctrl+B while typing)' + why, 'B', { 'font-family': one ? FONT_FAMILIES.sans : fam, 'font-weight': 'bold', ...dim }, () => !one && setTextStyle('bold', !T.bold));
+  tile(at(1), sw, !one && T.italic, 'Italic (Ctrl+I while typing)' + why, 'I', { 'font-family': one ? FONT_FAMILIES.serif : fam, 'font-style': 'italic', ...dim }, () => !one && setTextStyle('italic', !T.italic));
+  const texts = selected().filter((o) => o.type === 'text'), al = T.al || 'l';
+  const icon = (d, x) => el('path', { d, transform: `translate(${x + sw / 2 - 9} ${y + 11})`, fill: 'none', stroke: '#1b1b1b', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }, body);
+  [['l', 'Align left'], ['c', 'Center'], ['r', 'Align right']].forEach(([a, tip], i) => {
+    tile(at(2 + i), sw, al === a, tip + ' (the lines inside the text box)', '', {}, () => setTextAlign(a));
+    // icon: four lines of different lengths, lined up like the text
+    icon([18, 11, 16, 8].map((len, j) => `M${a === 'l' ? 0 : a === 'c' ? (18 - len) / 2 : 18 - len} ${j * 6}h${len}`).join(''), at(2 + i));
+  });
+  // wrap: only for a selected text (it takes the width of its box; the side handles change it)
+  const wrapOn = texts.length > 0 && texts.every((o) => o.tw > 0), noText = !texts.length;
+  tile(at(5), sw, wrapOn, noText ? 'Wrap lines: select a text first' : wrapOn ? 'Wrapping on: drag a side handle of the text to change the width. Tap to turn off' : 'Wrap the lines at the width of the text box (then drag a side handle to change it)', '', {}, () => !noText && setTextWrap(!wrapOn));
+  // icon: a line that turns back to start the next one
+  icon('M0 0h18M0 7h14a3.5 3.5 0 0 1 0 7H8M10.5 11.5 8 14l2.5 2.5M0 14h4', at(5)).setAttribute('opacity', noText ? 0.35 : 1);
   y += H + 14;
-  if (selected().some((o) => o.type === 'text')) y = convertTextButtons(body, pad, inner, y, 'text');
+  if (texts.length) y = convertTextButtons(body, pad, inner, y, 'text');
   return y - 6;
 }
 

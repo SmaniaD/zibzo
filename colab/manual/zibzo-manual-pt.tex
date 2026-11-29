@@ -993,12 +993,12 @@ círculo está sendo arrastado até o desenho.}\label{fig:copyobject}\end{figure
 \section{Texto}\label{sec:text}\index{texto|textbf}
 \btn{Text}{Text} (\keys{T}): toque na tela e digite. \keys{Enter} começa uma nova linha; \keys{Ctrl+Enter}, ou um toque
 fora, termina; \keys{Esc} cancela. Dê um toque duplo num texto com \btn{Select}{Select} para editá-lo. O tamanho do texto é definido
-pelas alças da moldura ou por \ui{W} e \ui{H} no painel \ui{Info}; textos novos ficam com o tamanho do último
-texto selecionado.
+pelas alças dos cantos da moldura ou por \ui{W} e \ui{H} no painel \ui{Info}; textos novos ficam com o tamanho do último
+texto selecionado. As alças laterais de um texto mudam a largura dele (Seção~\ref{sec:textlines}).
 
 \subsection{Fontes}\label{sec:fonts}\index{fonte|textbf}
-O painel \ui{Info} de um texto tem onze famílias de fontes, cada uma escrita com as próprias letras, e \ui{Bold} e
-\ui{Italic} (também \keys{Ctrl+B} e \keys{Ctrl+I} durante a digitação); veja a Figura~\ref{fig:textpanel}.
+O painel \ui{Info} de um texto tem onze famílias de fontes, cada uma escrita com as próprias letras, e, em \ui{Style and lines},
+negrito (\ui{B}) e itálico (\ui{I}), também \keys{Ctrl+B} e \keys{Ctrl+I} durante a digitação; veja a Figura~\ref{fig:textpanel}.
 
 \begin{center}\small
 \begin{tabularx}{\linewidth}{@{}l l Y@{}}
@@ -1025,6 +1025,30 @@ letras, e as fontes são embutidas no PDF e no EPS (só os caracteres usados). A
 \begin{subfigure}[b]{0.62\linewidth}\centering\framed{width=\linewidth}{fonts}\caption{As onze famílias e dois textos estilizados.}\label{fig:fonts}\end{subfigure}
 \caption{Texto no zibzo.}
 \end{figure}
+
+\subsection{Alinhamento e quebra de linha}\label{sec:textlines}\index{texto!alinhamento}\index{texto!quebra de linha}\index{quebra de linha}
+Os quatro botões depois de \ui{B} e \ui{I} em \ui{Style and lines} arrumam as linhas de um texto (Figura~\ref{fig:textlines}):
+\begin{itemize}
+  \item os três botões de \textbf{alinhamento} alinham as linhas à esquerda, no centro ou à direita da caixa do texto.
+  Ao editar um texto centralizado, ele cresce para os dois lados; um texto alinhado à direita cresce para a esquerda.
+  Textos novos ficam com o alinhamento do último texto selecionado.
+  \item \textbf{Wrap} (o último botão) dá uma largura ao texto: a caixa fica com a largura que tem agora, e as linhas
+  quebram nos espaços para que nenhuma fique mais larga. Uma palavra mais larga que a caixa inteira é quebrada entre letras.
+  As quebras de linha digitadas com \keys{Enter} continuam.
+\end{itemize}
+As alças laterais de um texto selecionado são barras azuis: arraste uma para estreitar ou alargar o texto, e as linhas
+quebram na nova largura enquanto as letras mantêm o tamanho (isso também liga a quebra). As alças dos cantos continuam
+mudando o tamanho do texto todo, largura incluída. Toque em \ui{Wrap} de novo para desligar. \ui{Copy style} leva o alinhamento junto com a fonte.
+
+\begin{figure}[!htbp]\centering\framed{width=0.8\linewidth}{text-lines}
+\caption{O mesmo texto quebrado na mesma largura: à esquerda, centralizado (selecionado, com as barras azuis que
+mudam a largura) e à direita.}\label{fig:textlines}\end{figure}
+
+O zibzo quebra as linhas ele mesmo, com as mesmas larguras de letra em todas as exportações, então o SVG, o PNG, o PDF e o
+EPS mostram as mesmas linhas nos mesmos lugares. No TikZ cada linha é um nó, ancorado pela ponta esquerda, pelo centro ou
+pela ponta direita, e assim o \LaTeX\ não quebra as linhas de novo; no \LaTeX\ + PSfrag cada linha tem o seu próprio
+\verb|\psfrag|, com \verb|[Bl]|, \verb|[Bc]| ou \verb|[Br]|. Um texto com preenchimento, degradê, padrão ou contorno
+continua desenhado no EPS, como antes.
 
 \subsection{Texto estilizado}\label{sec:textstyle}\index{texto!estilizado}\index{contorno das letras}
 Um texto aceita o painel \ui{Styles} como uma forma. Um texto simples é pintado na cor do traço. Dê a ele um preenchimento, um

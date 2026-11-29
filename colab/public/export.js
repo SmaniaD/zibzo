@@ -20,7 +20,7 @@
 //
 // Used by the server (/api/room/<name>.pdf, .eps, .tikz and .tex) and by the browser (download button).
 
-import { FONTS, UNI2SYM, charWidth, docBg, drawingBox, faceId, fillLayers, hatchDot, hatchWidth, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textPaint } from './shared.js';
+import { FONTS, UNI2SYM, charWidth, docBg, drawingBox, faceId, fillLayers, hatchDot, hatchWidth, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textLines, textPaint, textWidth } from './shared.js';
 import { unzlibSync, zlibSync } from './vendor/fflate/fflate.js';
 
 const PT = 0.75;
@@ -284,7 +284,9 @@ setFormulaFlattener((mj) => formulaPieces({ mj, size: 1000, x: 0, y: 0 }).map((p
 // nodes:  { t: 'q', m, clip?, kids }          saves the state, applies the matrix (and the clip), draws, restores
 //       { t: 'path', segs, fill, stroke, sw, dash, cap, join }     fill: null | [r,g,b] | { pat } | { grad }
 //         grad: { kind: 'linear' | 'radial', c1, c2 ([r,g,b]), x1, y1, x2, y2 | m }  (in the object's space)
-//       { t: 'text', x, y, size, str, fill, font, stroke?, sw, dash, cap, join, pair? }
+//       { t: 'text', x, y, size, str, fill, font, stroke?, sw, dash, cap, join, pair?, al?, ax? }
+//         x = where the line starts; al ('c' | 'r') + ax: a centered or right-aligned line and its
+//         anchor (center or end of the line), for TikZ and PSfrag, where LaTeX sets the letters
 //         fill like the path's (color, { pat }, { grad } or null = hollow); stroke = letter outline.
 //         pair: half of a background + pattern pair (the same text twice)
 //       { t: 'alpha', op, kids }            an object with opacity (the whole set is translucent)
@@ -413,7 +415,7 @@ export function textGlyphs(o) {
     const f = FONT_OF_KEY[k] || FONT_OF_KEY.F1;
     return FONT_KEY[f.family] ? `outline-${f.family}-${STY_OF(f)}` : faceId(f);
   };
-  return o.text.split('\n').map((line) => {
+  return textLines(o).map((line) => {
     const items = [];
     for (const r of textRuns(line, key, CP1252)) {
       const file = fileOf(r.key), sym = r.key === 'Fsymbol' || FONTS[(FONT_OF_KEY[r.key] || {}).family]?.sym;
@@ -594,7 +596,7 @@ function objectNode(o, img) {
       if (!st.fill && !stroke) continue;
       const font = fontOf(e.a), pair = s.els.some((x) => x.under);
       for (const l of e.lines) {
-        if (l.t) kids.push(...partAlpha({ t: 'text', x: l.x, y: l.y, size: +e.a['font-size'], str: l.t, fill: st.fill, font, stroke, sw: st.sw, dash: st.dash, cap: st.cap, join: st.join, ...(pair ? { pair: true } : {}) }, e.a));
+        if (l.t) kids.push(...partAlpha({ t: 'text', x: l.lx ?? l.x, y: l.y, ...(l.al ? { al: l.al, ax: l.x } : {}), size: +e.a['font-size'], str: l.t, fill: st.fill, font, stroke, sw: st.sw, dash: st.dash, cap: st.cap, join: st.join, ...(pair ? { pair: true } : {}) }, e.a));
       }
       continue;
     }
@@ -1166,9 +1168,10 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
     return o;
   };
   // text and formulas: a node anchored by the baseline, with the drawing's font size
-  const textNode = (m, x, y, size, fill, body, family, pad) => {
+  // (al: a centered or right-aligned line is anchored by its center or its end, at x)
+  const textNode = (m, x, y, size, fill, body, family, pad, al) => {
     const rot = (-Math.atan2(m[1], m[0]) * 180) / Math.PI, fs = size * scaleOf(m) * PT;
-    const opts = ['anchor=base west', 'inner sep=0pt', 'outer sep=0pt'];
+    const opts = [`anchor=${al === 'c' ? 'base' : al === 'r' ? 'base east' : 'base west'}`, 'inner sep=0pt', 'outer sep=0pt'];
     if (Math.abs(rot) > 0.005) opts.push(`rotate=${n2(rot)}`);
     opts.push(`text=${texColor(fill)}`, `font=\\fontsize{${n2(fs)}bp}{${n2(fs * 1.25)}bp}\\selectfont${family}`);
     return `${pad}\\node[${opts.join(', ')}] at ${at(m, x, y)} {${body}};\n`;
@@ -1258,7 +1261,7 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
       } else if (n.t === 'text') {
         // LaTeX typesets text in a single color: gradient, pattern and outline are approximated
         const c = plainTextColor(n);
-        if (c) s += textNode(ctm, n.x, n.y, n.size, c, texText(n.str, n.font), texFamily(n.font), pad);
+        if (c) s += textNode(ctm, n.al ? n.ax : n.x, n.y, n.size, c, texText(n.str, n.font), texFamily(n.font), pad, n.al);
       }
     }
     return s;
@@ -1331,8 +1334,11 @@ export function toPSfrag(doc, { margin = 20, title = 'drawing', name = 'drawing'
     if (n.t === 'text' && !plainText(n)) return n;
     if (n.t === 'text') {
       const tag = `tx${labels.length + 1}`;
-      labels.push({ tag, kind: 'text', str: n.str, m: ctm, size: n.size, fill: n.fill, op, font: n.font });
-      return { ...n, str: tag, font: 'F1' };
+      labels.push({ tag, kind: 'text', str: n.str, m: ctm, size: n.size, fill: n.fill, op, font: n.font, al: n.al });
+      // a centered (right-aligned) line: the tag is centered on (ends at) the line's anchor, and
+      // \psfrag puts the center (end) of the LaTeX text there
+      const k = n.al === 'c' ? 0.5 : n.al === 'r' ? 1 : 0;
+      return { ...n, str: tag, font: 'F1', ...(k ? { x: n.ax - k * textWidth(tag, { family: 'sans' }) * n.size } : {}) };
     }
     if (n.t !== 'q') return n;
     const m = mul(ctm, n.m);
@@ -1353,14 +1359,16 @@ export function toPSfrag(doc, { margin = 20, title = 'drawing', name = 'drawing'
     const font = `\\fontsize{${n2(fs)}bp}{${n2(fs * 1.25)}bp}\\selectfont`;
     const body = l.kind === 'tex' ? `$\\displaystyle ${l.str.replace(/\s*\n\s*/g, ' ').trim()}$` : `${texFamily(l.font)} ${texText(l.str, l.font)}`;
     const what = l.kind === 'tex' ? 'formula' : 'text';
-    return `% ${what}\n\\psfrag{${l.tag}}[Bl][Bl]{\\color${texColorArg(c)}${font} ${body}}`;
+    const ref = l.al === 'c' ? 'Bc' : l.al === 'r' ? 'Br' : 'Bl';
+    return `% ${what}\n\\psfrag{${l.tag}}[${ref}][${ref}]{\\color${texColorArg(c)}${font} ${body}}`;
   });
   const safe = String(title).replace(/[^\x20-\x7e]/g, '?').replace(/[%\\{}]/g, '');
   const tex = [
     `% ${safe} - drawn with zibzo. LaTeX + PSfrag: ${name}.eps has short tags (tx1, eq2, ...) where`,
     '% the texts and formulas go; each \\psfrag below replaces one tag by text typeset by LaTeX.',
     '% Edit them freely: \\psfrag{tag}[where on the LaTeX text][where on the tag][scale][rotation]{text}.',
-    '% The reference point Bl = baseline, left (as on the screen); B,t,b,c x l,r,c also work.',
+    '% The reference point Bl = baseline, left (as on the screen); centered lines use Bc and right-aligned lines Br;',
+    '% B,t,b,c x l,r,c all work. Wrapped text comes already broken into lines, one \\psfrag per line.',
     '%',
     '% PSfrag does not work with pdflatex directly. Compile with latex + dvips + ps2pdf:',
     `%   latex ${name}.tex && dvips ${name}.dvi && ps2pdf ${name}.ps`,

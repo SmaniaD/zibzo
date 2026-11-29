@@ -209,13 +209,16 @@
 \indexentry{Latin Modern|hyperpage}{31}
 \indexentry{Symbol font|hyperpage}{31}
 \indexentry{Zapf Dingbats|hyperpage}{31}
-\indexentry{text!styled|hyperpage}{31}
-\indexentry{outline of letters|hyperpage}{31}
-\indexentry{convert to shapes|hyperpage}{32}
-\indexentry{formula|hyperindexformat{\textbf}}{32}
-\indexentry{LaTeX@\LaTeX!formulas|hyperpage}{32}
-\indexentry{MathJax|hyperpage}{32}
-\indexentry{Formula button@\textsf  {Formula} button|hyperpage}{32}
+\indexentry{text!alignment|hyperpage}{31}
+\indexentry{text!wrapping|hyperpage}{31}
+\indexentry{wrap lines|hyperpage}{31}
+\indexentry{text!styled|hyperpage}{33}
+\indexentry{outline of letters|hyperpage}{33}
+\indexentry{convert to shapes|hyperpage}{33}
+\indexentry{formula|hyperindexformat{\textbf}}{33}
+\indexentry{LaTeX@\LaTeX!formulas|hyperpage}{33}
+\indexentry{MathJax|hyperpage}{33}
+\indexentry{Formula button@\textsf  {Formula} button|hyperpage}{33}
 \indexentry{boolean operations|hyperindexformat{\textbf}}{34}
 \indexentry{Unite button@\textsf  {Unite} button|hyperpage}{34}
 \indexentry{unite|hyperpage}{34}

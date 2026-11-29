@@ -46,7 +46,7 @@
   \item connector\dotfill \hyperindexformat{\textbf}{15}
   \item construction tree\dotfill \hyperpage{35}
   \item context menu\dotfill \hyperpage{23}
-  \item convert to shapes\dotfill \hyperpage{32}
+  \item convert to shapes\dotfill \hyperpage{33}
   \item copy and paste\dotfill \hyperpage{22}
   \item copy object\dotfill \hyperindexformat{\textbf}{29}
   \item \textsf  {Copy object} button\dotfill \hyperpage{29}, 
@@ -106,9 +106,9 @@
   \item \textsf  {Flip H} button\dotfill \hyperpage{24}, \hyperpage{48}
   \item \textsf  {Flip V} button\dotfill \hyperpage{24}, \hyperpage{48}
   \item font\dotfill \hyperindexformat{\textbf}{31}
-  \item formula\dotfill \hyperindexformat{\textbf}{32}
+  \item formula\dotfill \hyperindexformat{\textbf}{33}
   \item \textsf  {Formula} button\dotfill \hyperpage{4}, \hyperpage{7}, 
-		\hyperpage{17}, \hyperpage{32}, \hyperpage{47}
+		\hyperpage{17}, \hyperpage{33}, \hyperpage{47}
   \item fountain pen\dotfill \hyperpage{12}
   \item frame\dotfill \hyperpage{20}
   \item frame of an image\dotfill \hyperpage{18}
@@ -173,7 +173,7 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large L}\par\nopagebreak
 
   \item \LaTeX
-    \subitem formulas\dotfill \hyperpage{32}
+    \subitem formulas\dotfill \hyperpage{33}
     \subitem standalone\dotfill \hyperpage{45}
   \item Latin Modern\dotfill \hyperpage{31}
   \item layer\dotfill \hyperindexformat{\see{level}}{36}
@@ -199,7 +199,7 @@
 
   \item magnet\dotfill \hyperpage{15}
   \item marker\dotfill \hyperpage{12}
-  \item MathJax\dotfill \hyperpage{32}
+  \item MathJax\dotfill \hyperpage{33}
   \item mode
     \subitem forcing\dotfill \hyperpage{52}
     \subitem local\dotfill \hyperpage{1}
@@ -227,7 +227,7 @@
   \item \textsf  {Open} button\dotfill \hyperpage{38}, \hyperpage{42}, 
 		\hyperpage{49}
   \item opening a drawing\dotfill \hyperpage{38}
-  \item outline of letters\dotfill \hyperpage{31}
+  \item outline of letters\dotfill \hyperpage{33}
 
   \indexspace
 
@@ -333,7 +333,9 @@
   \item tablet\dotfill \hyperpage{11}
   \item tabs\dotfill \hyperpage{42}
   \item text\dotfill \hyperindexformat{\textbf}{31}
-    \subitem styled\dotfill \hyperpage{31}
+    \subitem alignment\dotfill \hyperpage{31}
+    \subitem styled\dotfill \hyperpage{33}
+    \subitem wrapping\dotfill \hyperpage{31}
   \item \textsf  {Text} button\dotfill \hyperpage{4}, \hyperpage{7}, 
 		\hyperpage{17}, \hyperpage{31}, \hyperpage{47}
   \item theme\dotfill \hyperindexformat{\textbf}{9}
@@ -364,6 +366,12 @@
 
   \item vector graphics\dotfill \hyperpage{1}
   \item versions\dotfill \hyperpage{40}
+
+  \indexspace
+
+\pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large W}\par\nopagebreak
+
+  \item wrap lines\dotfill \hyperpage{31}
 
   \indexspace
 

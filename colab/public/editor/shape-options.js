@@ -2,7 +2,7 @@
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { store } from '../ui.js';
-import { LINE_HEIGHT, bezBox, boxCenter, fillLayers, gradBox, gradPts, localBox, rotatePoint, textFont, textPaint } from '../shared.js';
+import { LINE_HEIGHT, bezBox, boxCenter, fillLayers, gradBox, gradPts, localBox, rotatePoint, textFont, textLayout, textPaint } from '../shared.js';
 import { enterNodeEdit, hasPoints } from './bezier.js';
 import { formulaPieces, textGlyphs } from '../export.js';
 import { selUnits } from './info-panel.js';
@@ -66,7 +66,24 @@ export function setCorner(rr, phase = 'set') {
   if (phase === 'end') { S.ui.rectTx.commit(); S.ui.rectTx = null; }
 }
 // only what differs from the default goes into the new object
-export const textStyleNew = () => ({ ...(S.text.font !== 'sans' ? { font: S.text.font } : {}), ...(S.text.bold ? { bold: true } : {}), ...(S.text.italic ? { italic: true } : {}) });
+export const textStyleNew = () => ({ ...(S.text.font !== 'sans' ? { font: S.text.font } : {}), ...(S.text.bold ? { bold: true } : {}), ...(S.text.italic ? { italic: true } : {}), ...(S.text.al === 'c' || S.text.al === 'r' ? { al: S.text.al } : {}) });
+// Alignment of the selected texts (and of the next ones). The box stays where it is; the lines
+// line up inside it.
+export function setTextAlign(al) {
+  S.text.al = al;
+  store.set('text', S.text);
+  const ops = selected().filter((o) => o.type === 'text' && (o.al || 'l') !== al).map((o) => ({ k: 'set', id: o.id, p: { al } }));
+  if (ops.length) exec(ops);
+  panels.info?.refresh();
+}
+// Wrapping on: the text gets a wrap width equal to its box now (nothing moves; drag a side
+// handle to change it). Off: only the typed line breaks remain.
+export function setTextWrap(on) {
+  const ops = selected().filter((o) => o.type === 'text' && (o.tw > 0) !== on)
+    .map((o) => ({ k: 'set', id: o.id, p: { tw: on ? Math.max(o.size, Math.ceil(Math.max(localBox(o).w, textLayout(o).W)) + 1) : 0 } }));
+  if (ops.length) exec(ops);
+  panels.info?.refresh();
+}
 export function setTextStyle(key, val) {
   S.text[key] = val;
   store.set('text', S.text);
@@ -182,9 +199,9 @@ async function textShapeOps(o, perLetter = false) {
       if (rings.length) letters.push({ rings, color: pc.color });
     }
   }
-  const lines = o.type === 'tex' ? [] : textGlyphs(o);
+  const lines = o.type === 'tex' ? [] : textGlyphs(o), lay = o.type === 'tex' ? null : textLayout(o);
   for (let i = 0; i < lines.length; i++) {
-    let x = o.x;
+    let x = lay.xs[i]; // (aligned and wrapped like the text)
     const y = o.y + o.size * (0.92 + LINE_HEIGHT * i);
     for (const { file, ch } of lines[i]) {
       const f = await glyphFont(file);

@@ -303,6 +303,11 @@ const PROPS = {
     // letter outline, as a fraction of the letter size (grows along when the text gets bigger);
     // 0 or absent = no outline. See textPaint.
     ow: num(0, 0.5),
+    // alignment of the lines inside the text box: 'l' left (absent), 'c' center, 'r' right
+    al: (v) => TEXT_ALIGN.includes(v),
+    // wrap width (px): lines break at spaces so none is wider than this; 0 or absent = no wrapping
+    // (only the typed line breaks). See textLayout.
+    tw: num(0, 1e5),
   },
   tex: {
     ...COMMON, x: num(), y: num(), rot: num(-360, 360), size: num(1, 5000),
@@ -335,7 +340,7 @@ export const GEO = {
   path: ['x', 'y', 'w', 'h', 'rot'],
   bezier: ['x', 'y', 'w', 'h', 'rot'],
   line: ['x1', 'y1', 'x2', 'y2', 'c1', 'c2'],
-  text: ['x', 'y', 'size', 'rot'],
+  text: ['x', 'y', 'size', 'rot', 'tw'],
   tex: ['x', 'y', 'size', 'rot'],
   image: ['x', 'y', 'w', 'h', 'rot'],
 };
@@ -900,16 +905,60 @@ export function textWidth(str, f) {
   return t / 1000;
 }
 
+// ---- text layout: alignment and wrapping
+// The lines are computed here, from the font metrics (textWidth), so the screen and every export
+// (SVG, PNG, PDF, EPS, TikZ, PSfrag) break the lines in the same places. The box's left side is
+// always o.x; a centered line is centered in the box, a right-aligned one ends at its right side.
+export const TEXT_ALIGN = ['l', 'c', 'r'];
+const ALIGN_K = { l: 0, c: 0.5, r: 1 };
+// One paragraph broken into lines no wider than `max` em. Breaks at spaces (dropped at the break);
+// a word wider than the whole width is broken between letters.
+export function wrapParagraph(str, max, f) {
+  if (!(max > 0)) return [str];
+  const w = (t) => textWidth(t, f), out = [];
+  let cur = '';
+  for (const tok of str.match(/\s+|\S+/g) || ['']) {
+    if (/^\s/.test(tok)) { cur += tok; continue; }
+    if (w(cur + tok) <= max + 1e-9) { cur += tok; continue; }
+    if (cur.trim()) { out.push(cur.trimEnd()); cur = ''; }
+    let rest = [...tok];
+    while (rest.length > 1 && w(cur + rest.join('')) > max + 1e-9) {
+      let n = 1;
+      while (n < rest.length - 1 && w(cur + rest.slice(0, n + 1).join('')) <= max + 1e-9) n++;
+      out.push(cur + rest.slice(0, n).join(''));
+      cur = '';
+      rest = rest.slice(n);
+    }
+    cur += rest.join('');
+  }
+  out.push(cur.trimEnd());
+  return out;
+}
+// the text's lines as shown: the typed lines, each wrapped to the width `tw` (if any)
+export function textLines(o) {
+  const f = textFont(o), max = o.tw > 0 ? o.tw / o.size : 0, plain = !(max > 0) && !ALIGN_K[o.al];
+  const out = [];
+  // (trailing spaces don't count for the alignment; a plain left text keeps them, as before)
+  for (const para of o.text.split('\n')) out.push(...(max > 0 ? wrapParagraph(para, max, f) : [plain ? para : para.trimEnd()]));
+  return out;
+}
+// lines, their widths (px), the box width W (the wrap width, or the longest line), and where each
+// line starts (xs) and where it is anchored (ax: left side, center or right side of the box)
+export function textLayout(o) {
+  const f = textFont(o), lines = textLines(o), ws = lines.map((l) => textWidth(l, f) * o.size);
+  const W = o.tw > 0 ? o.tw : Math.max(0, ...ws), k = ALIGN_K[o.al] || 0;
+  return { lines, ws, W, k, al: k ? o.al : 'l', ax: o.x + k * W, xs: ws.map((w) => o.x + k * (W - w)) };
+}
+
 // Without the browser's measurement (on the server, or before the text appears): computed from the metrics.
 // On top, the box starts at the top of the tall letters; at the bottom it goes to the end of the descenders
 // (that is what the browser measures, within ~1 px).
 function textBox(o) {
   const m = textMeasurer && textMeasurer(o);
-  if (m) return m;
-  const lines = o.text.split('\n'), f = textFont(o);
-  let longest = 0;
-  for (const l of lines) longest = Math.max(longest, textWidth(l, f));
-  return { x: o.x, y: o.y, w: Math.max(longest * o.size, o.size * 0.3), h: o.size * ((lines.length - 1) * LINE_HEIGHT + 1.14) };
+  // with a wrap width the box is exactly that wide (the lines fit inside it)
+  if (m) return o.tw > 0 ? { ...m, x: o.x, w: o.tw } : m;
+  const lay = textLayout(o);
+  return { x: o.x, y: o.y, w: Math.max(lay.W, o.size * 0.3), h: o.size * ((lay.lines.length - 1) * LINE_HEIGHT + 1.14) };
 }
 
 // object's box before rotation
@@ -1369,14 +1418,16 @@ export function spec(o, img = null) {
       break;
     }
     case 'text': {
-      const lines = o.text.split('\n').map((t, i) => ({ x: r2(o.x), y: r2(o.y + o.size * (0.92 + LINE_HEIGHT * i)), t }));
+      // x: where the line is anchored (text-anchor); lx: where it starts (PDF/EPS)
+      const lay = textLayout(o);
+      const lines = lay.lines.map((t, i) => ({ x: r2(lay.ax), y: r2(o.y + o.size * (0.92 + LINE_HEIGHT * i)), t, ...(lay.k ? { lx: r2(lay.xs[i]), al: lay.al } : {}) }));
       const tp = textPaint(o, fl), f = textFont(o), ow = tp.ow * o.size;
       els.push({
         tag: 'text',
         // everything always written (also 'normal' and null): the screen reuses the element
         a: {
           'font-size': r2(o.size), 'font-family': FONT_FAMILIES[f.family], 'font-weight': f.bold ? 'bold' : 'normal', 'font-style': f.italic ? 'italic' : 'normal',
-          fill: tp.legacy ? tp.color : paintA.fill, style: 'white-space:pre',
+          fill: tp.legacy ? tp.color : paintA.fill, style: 'white-space:pre', 'text-anchor': lay.k ? (lay.k === 1 ? 'end' : 'middle') : null,
           stroke: tp.outline ? o.stroke : null, 'stroke-width': tp.outline ? r2(ow) : null,
           'stroke-dasharray': tp.outline && dashArray({ dash: o.dash, dl: o.dl, dg: o.dg, sw: ow }) !== 'none' ? dashArray({ dash: o.dash, dl: o.dl, dg: o.dg, sw: ow }) : null,
           'stroke-linejoin': tp.outline ? 'round' : null, 'stroke-linecap': tp.outline ? 'round' : null,

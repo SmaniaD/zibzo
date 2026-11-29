@@ -5,7 +5,7 @@ import { refreshCursor, setCursor } from './cursor.js';
 import { enterNodeEdit, hasPoints } from './bezier.js';
 import { editTex, editText } from './textbox.js';
 import { alignBox, alignTargets, clearGuides, drawGuides, snapN, snapPt, snapStep } from './snap.js';
-import { aabb, boxCenter, corners, gDepth, gTurn, lineCurve, lineFrame, localBox, rotatePoint, scaleLine, unionBox } from '../shared.js';
+import { LINE_HEIGHT, aabb, boxCenter, corners, gDepth, gTurn, lineCurve, lineFrame, localBox, rotatePoint, scaleLine, textLines, unionBox } from '../shared.js';
 import { baseDepth, unitRot } from './groups.js';
 import { clamp } from '../ui.js';
 import { snapAngle } from './theme.js';
@@ -115,7 +115,7 @@ export function resizeAction(h, e) {
   if (!objs.length) return null;
   const single = objs.length === 1;
   if (single && objs[0].type === 'line') return lineResizeAction(h, objs[0]);
-  const snap = objs.map((o) => ({ ...pick(o, ['id', 'type', 'text', ...geoKeys(o)]), mj: o.mj }));
+  const snap = objs.map((o) => ({ ...pick(o, ['id', 'type', 'text', ...(o.type === 'text' ? ['font', 'bold', 'italic', 'al'] : []), ...geoKeys(o)]), mj: o.mj }));
   const tx = beginTx(objs.map((o) => o.id), geoKeys);
   // One object: its box, at its angle. Several: the frame of the set (tilted, if
   // it is a rotated group), described in its own frame, around the same center.
@@ -129,10 +129,13 @@ export function resizeAction(h, e) {
   // (the tilted frame of a set too: uniform stretching is the same at any angle)
   // (and with the scale padlock closed)
   const hasText = objs.some(isTexty) || scaleLocked(objs) || (!single && (rot || objs.some((o) => o.rot)));
+  // a text's side handle: sets the wrap width (tw), the letters keep their size
+  const wrap = single && objs[0].type === 'text' && (h === 'w' || h === 'e');
   return {
     move(ev) {
       let p = rotatePoint(toWorld(ev.clientX, ev.clientY), c0, -rot); // pointer in the object's frame
       if (!rot) p = snapPt(p); // the side being pulled stops on a grid line (a rotated object can't)
+      if (wrap) { transient([{ k: 'set', id: snap[0].id, p: wrapPatch(snap[0], b0, c0, rot, E ? p.x - x1 : x2 - p.x, E) }]); return; }
       const MIN = 2 / S.view.k;
       let nx1 = x1, ny1 = y1, nx2 = x2, ny2 = y2;
       if (W) nx1 = Math.min(p.x, x2 - MIN);
@@ -157,6 +160,20 @@ export function resizeAction(h, e) {
     up() { tx.commit(); },
     cancel() { tx.revert(); },
   };
+}
+
+// New wrap width w for a text (o = the text as it was, b0 its box, c0 the box center, rot its angle),
+// keeping the opposite side in place (E: the right side is being pulled, the left one stays).
+// The text may get more or fewer lines, and so a new center: the fixed corner is kept where it was.
+export function wrapPatch(o, b0, c0, rot, w, E) {
+  const tw = r2(Math.max(o.size, w));
+  const x = E ? b0.x : b0.x + b0.w - tw;
+  // the new box: same top, `tw` wide, taller or shorter by the lines gained or lost
+  const h = b0.h + (textLines({ ...o, tw }).length - textLines(o).length) * o.size * LINE_HEIGHT;
+  const c1 = { x: x + tw / 2, y: b0.y + h / 2 };
+  const P0 = rotatePoint({ x: E ? b0.x : b0.x + b0.w, y: b0.y }, c0, rot);
+  const Q = rotatePoint({ x: E ? x : x + tw, y: b0.y }, c1, rot);
+  return { tw, x: r2(x + P0.x - Q.x), y: r2(o.y + P0.y - Q.y) };
 }
 
 // Stretch a line/arrow by its frame. The frame lies along the arrow, so

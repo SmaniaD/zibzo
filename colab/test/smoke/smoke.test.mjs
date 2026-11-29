@@ -465,6 +465,50 @@ test('converting text and formula to shapes keeps colors and opacities', async (
   assert.equal(await count(), base - 3);
 });
 
+test('text: center, wrap, and the side handle changes the wrap width (not the letter size)', async () => {
+  await closeAll();
+  await page.keyboard.press('v');
+  const n0 = await page.evaluate(() => {
+    const z = window.zibzo, layer = z.S.doc.layers[z.S.doc.layers.length - 1].id;
+    const x = (560 - z.S.view.x) / z.S.view.k, y = (300 - z.S.view.y) / z.S.view.k;
+    z.exec([{ k: 'add', o: { id: 'wrapT', type: 'text', layer, x, y, size: 24, text: 'The quick brown fox jumps over the lazy dog', stroke: '#1e1e1e', fill: 'none', z: 2e6 } }]);
+    z.select(['wrapT']);
+    return Object.keys(z.S.doc.objects).length;
+  });
+  await settle();
+  // the Info tiles are found by their tooltip (they show icons, not names)
+  const tapTip = async (re) => {
+    const g = page.locator('#everything g').filter({ has: page.locator('title', { hasText: re }) }).last();
+    const b = await g.boundingBox({ timeout: 3000 });
+    assert.ok(b, `tile ${re} is not on screen`);
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    await settle();
+  };
+  await tapTip(/^Center/);
+  await tapTip(/^Wrap the lines/);
+  let o = await page.evaluate(() => window.zibzo.S.doc.objects.wrapT);
+  assert.equal(o.al, 'c');
+  assert.ok(o.tw > 0, 'wrapping on: the text got a width');
+  const h = await page.locator('[data-h="e"]').last().boundingBox();
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(h.x + h.width / 2 - 200, h.y + h.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await settle();
+  const o2 = await page.evaluate(() => window.zibzo.S.doc.objects.wrapT);
+  assert.ok(o2.tw < o.tw - 150, `narrower: ${o.tw} -> ${o2.tw}`);
+  assert.equal(o2.size, 24, 'the letters keep their size');
+  assert.equal(await page.locator('[data-id="wrapT"] tspan').count() > 1, true, 'the text wrapped into several lines');
+  // undo: the width, the wrap and the alignment go back
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Control+z');
+  await settle();
+  o = await page.evaluate(() => window.zibzo.S.doc.objects.wrapT);
+  assert.equal(o.tw || 0, 0);
+  assert.equal(o.al || 'l', 'l');
+  await page.evaluate(() => window.zibzo.exec([{ k: 'del', id: 'wrapT' }]));
+  assert.equal(await count(), n0 - 1);
+});
+
 test('the exported SVG is a valid SVG with all the objects', async () => {
   const r = await page.evaluate(() => {
     const s = window.zibzo.toSVG();

@@ -18,7 +18,8 @@ import { G, S, focus, pageUrl, panels, params, r2, room, uid } from './state.js'
 export const nodes = new Map(); // object id -> <g>
 const layerNodes = new Map(); // layer id -> <g>
 export const metrics = new Map(); // real text measurements, relative to the font size
-const fontSig = (o) => { const f = textFont(o); return `${f.family}${f.bold ? 'b' : ''}${f.italic ? 'i' : ''}`; };
+// (the font, plus the alignment and the wrap width relative to the size: what changes the measurement)
+const fontSig = (o) => { const f = textFont(o); return `${f.family}${f.bold ? 'b' : ''}${f.italic ? 'i' : ''}${o.al && o.al !== 'l' ? o.al : ''}${o.tw > 0 ? '/' + +(o.tw / o.size).toFixed(4) : ''}`; };
 
 export const layerOf = (id) => S.doc.layers[layerIndex(S.doc, id)];
 function remeasureTexts() {
