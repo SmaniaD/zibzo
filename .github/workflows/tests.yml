@@ -1,0 +1,30 @@
+# Roda os testes do zibzo a cada push e em cada pull request que mexa em colab/.
+#   npm test          testes sem navegador (shared.js, connect.js, fit.js, exportações)
+#   npm run test:smoke  o app de verdade num Chromium sem janela (desenhar, desfazer, exportar...)
+name: Tests
+
+on:
+  push:
+    paths: ['colab/**', '.github/workflows/tests.yml']
+  pull_request:
+    paths: ['colab/**', '.github/workflows/tests.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: colab
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: npm run test:smoke
