@@ -5348,13 +5348,23 @@ function addStyleButton(d) {
   b.name = name;
   b.preview = stylePreview(b.g, d, d.id + 'b');
   styleDefs.set(name, d);
-  return (buttons[name] = b);
+  buttons[name] = b;
+  styleLabel(b);
+  return b;
+}
+
+// com os nomes dos botões ligados, o botão de estilo se chama "Style" e a amostra encolhe e sobe,
+// como os ícones dos outros botões
+function styleLabel(b) {
+  b.setLabel(S.labels ? 'Style' : '');
+  b.preview.setAttribute('transform', S.labels ? `translate(${(b.w - 35) / 2} 1) scale(0.7)` : '');
 }
 
 function redrawStyleButton(name) {
   const b = buttons[name], d = styleDefs.get(name);
   b.preview.remove();
   b.preview = stylePreview(b.g, d, d.id + 'b');
+  styleLabel(b);
   b.g.querySelector('title').textContent = styleTitle(d);
 }
 
@@ -9020,7 +9030,10 @@ const SHORT = {
 function setLabels(on) {
   S.labels = !!on;
   store.set('btnNames', S.labels);
-  for (const [name, b] of Object.entries(buttons)) b.setLabel?.(S.labels ? SHORT[name] || '' : '');
+  for (const [name, b] of Object.entries(buttons)) {
+    if (styleDefs.has(name)) styleLabel(b); // botões criados com o Copy style
+    else b.setLabel?.(S.labels ? SHORT[name] || '' : '');
+  }
   const box = document.getElementById('helpLabels');
   if (box) box.checked = S.labels;
 }
