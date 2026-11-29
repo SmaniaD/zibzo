@@ -853,13 +853,35 @@ exports only what is open there. The blue notice at the bottom goes back to the 
 \chapter{Styles}\label{ch:styles}
 
 The \ui{Styles} panel sets the look of what you draw next and, when something is selected, of the selection.
-It has five sections; a tap on a section title collapses or expands it, and a collapsed section still shows a
+Its sections are \ui{Colors}, \ui{Thickness}, \ui{Pen} (only with the pen, Section~\ref{sec:pen}), \ui{Fill},
+\ui{Line type} and \ui{Opacity}. A tap on a section title collapses or expands it, and a collapsed section still shows a
 summary of its value (Figure~\ref{fig:styles}). Which sections are collapsed is remembered in the browser.
 
 \begin{figure}[!htbp]\centering
 \begin{subfigure}[b]{0.31\linewidth}\centering\framed{width=\linewidth}{styles-gradient}\caption{Radial gradient of the sphere.}\end{subfigure}\hspace{8mm}
 \begin{subfigure}[b]{0.31\linewidth}\centering\framed{width=\linewidth}{styles-pattern}\caption{Hatch pattern on a grey background.}\end{subfigure}
 \caption{The \ui{Styles} panel.}\label{fig:styles}
+\end{figure}
+
+\paragraph{Arranging the sections.}\index{Styles panel!arranging sections}\index{palette!Styles}
+The panel can get tall, so each person can arrange it (Figure~\ref{fig:stylesarrange}):
+\begin{itemize}
+  \item \textbf{Drag a section title} up or down to change the order of the sections. A blue line shows where it
+        will go.
+  \item \textbf{Drop it outside the panels}, on an empty spot: it becomes a new \emph{Styles palette} with only that
+        section, named after its sections. It moves, collapses and becomes a tab (Section~\ref{sec:palettes}) like
+        any other panel. Dropping more sections on it adds them there.
+  \item \textbf{Drop it on another Styles palette} (or on its tab) to join it there. A palette left empty
+        disappears; the main \ui{Styles} panel stays, even empty. A palette that only has \ui{Pen} appears only with
+        the pen.
+\end{itemize}
+The arrangement is stored in the browser. \ui{Restore the default palettes} (in the \btn{Theme}{Theme} menu or in the
+menu of a palette cap) puts every section back in the \ui{Styles} panel, in the original order.
+
+\begin{figure}[!htbp]\centering
+\framed{width=0.5\linewidth}{styles-arrange}
+\caption{\ui{Line type} and \ui{Opacity} were dropped outside the panel and became a Styles palette of their own;
+\ui{Thickness} is being dragged into it, and the blue line shows where it will go.}\label{fig:stylesarrange}
 \end{figure}
 
 \section{Colors and thickness}\index{stroke}\index{thickness}\index{color}
@@ -1384,6 +1406,7 @@ Hold a palette cap & Create or delete palettes, name its tab, restore the defaul
 Hold the last cap and drag & Make a palette longer or shorter; its buttons rearrange in more or fewer columns \\
 Push a palette to an edge & Drag a palette or panel against a screen edge and wait: it becomes a tab \\
 Tap a tab & Open or close its palette, like a drawer \\
+Drag a Styles section title & Change the order of the sections; drop it outside the panels for a Styles palette of its own, or on another Styles palette to join them \\
 Hold a tab & Turn it back into a floating palette and drag it where you want \\
 \keys{Shift} while dragging & Keep proportions, move on one axis, rotate in 15° steps \\
 Padlock on the frame & Lock the proportions of the selection \\

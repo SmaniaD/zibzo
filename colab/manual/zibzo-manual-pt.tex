@@ -859,13 +859,35 @@ exporta só o que está aberto ali. O aviso azul embaixo volta para o desenho in
 \chapter{Estilos}\label{ch:styles}
 
 O painel \ui{Styles} define a aparência do que você desenhar a seguir e, quando há algo selecionado, da seleção.
-Ele tem cinco seções; um toque no título de uma seção a recolhe ou expande, e uma seção recolhida ainda mostra um
-resumo do seu valor (Figura~\ref{fig:styles}). O navegador lembra quais seções estão recolhidas.
+Suas seções são \ui{Colors} (cores), \ui{Thickness} (espessura), \ui{Pen} (caneta, só com ela, seção~\ref{sec:pen}),
+\ui{Fill} (preenchimento), \ui{Line type} (tipo de linha) e \ui{Opacity} (opacidade). Um toque no título de uma seção
+a recolhe ou expande, e uma seção recolhida ainda mostra um resumo do seu valor (Figura~\ref{fig:styles}). O navegador
+lembra quais seções estão recolhidas.
 
 \begin{figure}[!htbp]\centering
 \begin{subfigure}[b]{0.31\linewidth}\centering\framed{width=\linewidth}{styles-gradient}\caption{Degradê radial da esfera.}\end{subfigure}\hspace{8mm}
 \begin{subfigure}[b]{0.31\linewidth}\centering\framed{width=\linewidth}{styles-pattern}\caption{Hachura sobre fundo cinza.}\end{subfigure}
 \caption{O painel \ui{Styles}.}\label{fig:styles}
+\end{figure}
+
+\paragraph{Arrumar as seções.}\index{painel Styles!arrumar as seções}\index{paleta!Styles}
+O painel pode ficar comprido, então cada pessoa pode arrumá-lo do seu jeito (Figura~\ref{fig:stylesarrange}):
+\begin{itemize}
+  \item \textbf{Arraste o título de uma seção} para cima ou para baixo para mudar a ordem das seções. Uma linha azul
+        mostra onde ela vai entrar.
+  \item \textbf{Solte-a fora dos painéis}, num lugar vazio: ela vira uma nova \emph{paleta Styles} só com essa seção,
+        com o nome das seções que tem. Ela se move, recolhe e vira aba (seção~\ref{sec:palettes}) como qualquer
+        outro painel. Soltar mais seções nela as junta ali.
+  \item \textbf{Solte-a em outra paleta Styles} (ou na aba dela) para juntá-la lá. A paleta que fica vazia some; o
+        painel \ui{Styles} principal fica, mesmo vazio. Uma paleta só com \ui{Pen} aparece só com a caneta.
+\end{itemize}
+O arranjo fica guardado no navegador. \ui{Restore the default palettes} (no menu do \btn{Theme}{Theme} ou no menu do
+topo de uma paleta) põe todas as seções de volta no painel \ui{Styles}, na ordem original.
+
+\begin{figure}[!htbp]\centering
+\framed{width=0.5\linewidth}{styles-arrange}
+\caption{\ui{Line type} e \ui{Opacity} foram soltas fora do painel e viraram uma paleta Styles própria;
+\ui{Thickness} está sendo arrastada para ela, e a linha azul mostra onde vai entrar.}\label{fig:stylesarrange}
 \end{figure}
 
 \section{Cores e espessura}\index{traço}\index{espessura}\index{cor}
@@ -1391,6 +1413,7 @@ Segurar o topo de uma paleta & Criar ou apagar paletas, dar nome à aba, restaur
 Segurar a última tampa e arrastar & Deixar a paleta mais comprida ou mais curta; os botões se rearrumam em mais ou menos colunas \\
 Empurrar uma paleta até a borda & Arrastar uma paleta ou painel contra a borda da tela e esperar: ela vira uma aba \\
 Tocar numa aba & Abrir ou fechar a paleta, como uma gaveta \\
+Arrastar o título de uma seção do Styles & Mudar a ordem das seções; solto fora dos painéis, vira uma paleta Styles própria; solto em outra paleta Styles, junta-se a ela \\
 Segurar uma aba & Transformá-la de novo numa paleta flutuante e arrastá-la para onde quiser \\
 \keys{Shift} ao arrastar & Manter proporções, mover num eixo só, girar em passos de 15° \\
 Cadeado na moldura & Travar as proporções da seleção \\

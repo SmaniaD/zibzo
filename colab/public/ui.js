@@ -759,9 +759,10 @@ export class Panel extends Movable {
     this.body = el('g', { transform: 'translate(0 30)' }, this.wrap);
     this.a = cap(this.g, `${title}: drag to move, tap to collapse`);
     setAttrs(this.a.r, { x: 0, y: 0, width, height: 25 });
-    el('text', {
+    this.titleText = el('text', {
       x: 10, y: 17, 'font-size': 12, 'font-weight': 'bold', 'font-family': 'Helvetica, Arial, sans-serif', fill: DARK, 'pointer-events': 'none',
-    }, this.a.g).textContent = title;
+    }, this.a.g);
+    this.titleText.textContent = title;
     ui(this.a.g, this.dragHandler(() => (this.dock ? this.setDrawer(false) : this.toggle())));
     this.height = 0;
     this.shown = true;
@@ -770,6 +771,16 @@ export class Panel extends Movable {
   }
   capSize() { return [this.width, 25]; }
   fullSize() { return [this.width, this.height + 32]; }
+  // título novo (paleta Styles extra: o nome vem das seções que ela tem); a aleta acompanha
+  setTitle(t) {
+    if (t === this.title) return;
+    this.title = t;
+    this.titleText.textContent = t;
+    this.a.g.querySelector('title').textContent = `${t}: drag to move, tap to collapse`;
+    if (this.tab) this.tab.key = null;
+    this.place();
+  }
+  destroy() { this.g.remove(); this.tab?.g.remove(); movables.delete(this); hideEdgeHint(); }
   label() { return this.title; }
   // muda a largura (painel que se redimensiona, como o Result)
   setWidth(w) {
