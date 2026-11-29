@@ -355,7 +355,7 @@ ponta da seta. O dedo não tem cursor, então num tablet nada disso aparece.
 \curs{fine} & Uma cruz fina sobre pontos e pontos de controle (ao editar pontos, nas pontas de uma linha ou seta, na alça que a curva, nas alças do degradê), para ver exatamente onde está o ponto, também enquanto o arrasta.\\[3pt]
 \curs{rotate} & Sobre a alça redonda que gira a seleção.\\[3pt]
 \curs{locked} & Com \btn{Select}{Select}, sobre um objeto travado (seção~\ref{sec:lock}): o cadeado fechado mostra que ele está travado. O toque o seleciona, e aí dá para destravá-lo.\\[3pt]
-\curs{lock-act}\,\curs{unlock-act} & Enquanto você arrasta o botão \btn{Lock}{Lock} sobre o desenho, o cursor mostra o que soltar ali vai fazer: cadeado fechado sobre um objeto livre (ele será travado), aberto sobre um objeto travado (ele será destravado).\\[3pt]
+\curs{lock-act}\,\curs{unlock-act} & Enquanto você arrasta o botão \btn{Lock}{Lock} sobre o desenho, ou depois de tocá-lo sem nada selecionado, o cursor mostra o que soltar ali (ou o toque) vai fazer, e o objeto que será atingido, com o grupo, ganha um contorno tracejado: cadeado fechado sobre um objeto livre (ele será travado), aberto sobre um objeto travado (ele será destravado).\\[3pt]
 \curs{dropper} & Enquanto copia um estilo (seção~\ref{sec:copystyle}): toque na figura cujo estilo você quer.\\
 \end{longtable}
 
@@ -844,7 +844,8 @@ sobre o qual você desenha. \keys{Ctrl+A} e a seleção por área ignoram objeto
 nasce destravada.
 
 Para destravar, toque no cadeado (na moldura, no painel \ui{Info} ou em \btn{Lock}{Lock} na paleta). Sem nada selecionado,
-toque em \btn{Lock}{Lock} e depois num objeto: um livre é travado e um travado é destravado (com o grupo inteiro); toque
+toque em \btn{Lock}{Lock} e depois num objeto: um livre é travado e um travado é destravado (com o grupo inteiro); o cursor mostra
+o cadeado fechado sobre um objeto livre e aberto sobre um travado, e contorna o objeto que será atingido; toque
 de novo em \btn{Lock}{Lock} ou aperte \keys{Esc} para desistir. Para destravar tudo nos níveis que você pode editar,
 aperte \keys{Ctrl+Shift+L} sem nada selecionado, ou clique com o botão direito num lugar vazio e escolha \ui{Unlock all}. Você também pode \emph{arrastar} \btn{Lock}{Lock} para fora
 da paleta e soltá-lo sobre um objeto: um objeto livre é travado (com o grupo inteiro), e um travado é destravado. A trava

@@ -33,8 +33,25 @@ export function setPickLock(on) {
   if (on && S.ui.pickingStyle) setPickStyle(false);
   if (on && S.ui.pickingObject) setPickObject(false);
   actionButtons.lockobj?.setActive(on);
+  if (!on) lockHover(null);
   refreshCursor();
   if (on) toast('Tap an object to lock it, or a locked one to unlock it');
+}
+
+// o objeto que o toque com o cadeado esperando vai travar ou destravar (o mesmo de pickLockAction)
+const lockTargetAt = (ev) => figureAt(ev) || lockedAt(ev);
+
+// com o cadeado esperando, o ponteiro passando no desenho: contorna o objeto (e o grupo dele) que
+// o toque vai atingir, azul se vai travar, laranja se vai destravar. Devolve 'lock', 'unlock' ou
+// null (nada embaixo), para o cursor mostrar o cadeado fechado ou aberto. ev null = apagar o contorno.
+let lockHi = null;
+export function lockHover(ev) {
+  const o = ev ? S.doc.objects[lockTargetAt(ev)] : null;
+  if (!o) { lockHi?.setAttribute('visibility', 'hidden'); return null; }
+  if (!lockHi || !lockHi.isConnected) lockHi = el('polygon', { class: 'nohit', fill: 'rgba(6,103,194,0.08)', 'stroke-width': 2, 'stroke-dasharray': '6 4' }, ov.marquee);
+  lockHi.setAttribute('stroke', o.lock ? '#e8590c' : BLUE);
+  outlineOn(lockHi, lockMates(o));
+  return o.lock ? 'unlock' : 'lock';
 }
 
 // o toque no desenho com o cadeado esperando: trava ou destrava o objeto tocado (e o grupo dele)
@@ -197,7 +214,7 @@ const HELP_KEYS = [
   ['?', 'This help'],
 ];
 const HELP_GESTURES = [
-  ['Mouse pointer', 'Its shape shows what a click will do: pen, eraser, a cross for shapes and lines, an I-beam for text, a hand to pan (also while holding Space), arrows on the handles, a closed padlock over a locked object (while dragging the padlock button: closed = it will lock, open = it will unlock), the eyedropper while copying a style. Only with a mouse, trackpad or a hovering pen'],
+  ['Mouse pointer', 'Its shape shows what a click will do: pen, eraser, a cross for shapes and lines, an I-beam for text, a hand to pan (also while holding Space), arrows on the handles, a closed padlock over a locked object (while dragging the padlock button, or after tapping it with nothing selected: closed = it will lock, open = it will unlock, and the object that will be hit is outlined), the eyedropper while copying a style. Only with a mouse, trackpad or a hovering pen'],
   ['Two fingers', 'Pinch to zoom and drag to pan (tablet)'],
   ['Pen and finger', 'With a pen, the finger only pans; the Finger button changes that'],
   ['Double tap', 'On a text or formula: edit it. On a curve, polyline or pen stroke: edit its points'],

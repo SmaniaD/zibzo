@@ -6,7 +6,7 @@ import { refreshStyles } from './styles-panel.js';
 import { loadStyles, pickDropAction, setPickStyle } from './style-buttons.js';
 import { copyObjectFrom, loadObjects, objectPickDropAction, setGrid, setPickObject } from './object-buttons.js';
 import { bgMenu, setSnap, setTheme, themeMenu } from './theme.js';
-import { lockButton, lockDropAction, openHelp, setLabels, setPickLock } from './lock-help.js';
+import { lockButton, lockDropAction, lockHover, openHelp, setLabels, setPickLock } from './lock-help.js';
 import { openLibrary } from './library-ui.js';
 import { exportMenu, openMenu } from './files.js';
 import { cloudCfg, ghDot, ghMenu, ghReady } from './cloud.js';
@@ -75,11 +75,17 @@ function selectCursor(t) {
   return pickable(o) ? 'move' : 'default';
 }
 function cursorAt(t, penEraser) {
-  if (!t || findUI(t) || G.menu.contains(t) || G.top.contains(t)) return 'default'; // paletas e menus
+  if (!t || findUI(t) || G.menu.contains(t) || G.top.contains(t)) { // paletas e menus
+    if (S.ui.pickingLock) lockHover(null);
+    return 'default';
+  }
   if (S.ui.spaceDown) return 'grab';
   if (S.ui.pickingStyle) return CURSORS.dropper;
   if (S.ui.pickingObject) return 'copy';
-  if (S.ui.pickingLock) return CURSORS.lockAct;
+  if (S.ui.pickingLock) {
+    const act = lockHover(hoverAt ? { clientX: hoverAt.x, clientY: hoverAt.y } : null);
+    return act === 'unlock' ? CURSORS.unlockAct : act === 'lock' ? CURSORS.lockAct : 'default';
+  }
   switch (penEraser ? 'eraser' : S.tool) {
     case 'select': return selectCursor(t);
     case 'pan': return 'grab';

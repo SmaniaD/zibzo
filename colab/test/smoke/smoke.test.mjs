@@ -245,15 +245,30 @@ test('cadeado sem nada selecionado: espera o toque num objeto, não mexe no últ
   await tap('Lock'); // sem seleção: não destrava nada, espera o toque
   assert.ok(await lockOf(), 'o botão sozinho não destravou o último selecionado');
   assert.ok(await page.evaluate(() => window.zibzo.S.ui.pickingLock), 'esperando o toque');
+  // passando por cima: cadeado aberto (vai destravar) e o objeto contornado; fora dele, nada
+  const hover = () => page.evaluate(() => ({ cur: getComputedStyle(document.getElementById('everything')).cursor, hi: [...document.querySelectorAll('#Overlay polygon')].filter((p) => p.getAttribute('stroke-dasharray') === '6 4' && p.getAttribute('visibility') === 'visible').map((p) => p.getAttribute('stroke')) }));
+  await page.mouse.move(950, 560); await settle();
+  let h = await hover();
+  assert.deepEqual(h.hi, ['#e8590c'], 'contorno laranja no travado');
+  const openCur = h.cur;
+  assert.match(openCur, /^url\(/, 'cursor desenhado (cadeado), não a seta comum');
+  await page.mouse.move(700, 700); await settle();
+  assert.deepEqual((await hover()).hi, [], 'sem contorno fora do objeto');
   await page.mouse.click(950, 560);
   await settle();
   assert.ok(!(await lockOf()), 'o toque no objeto travado destrava');
   await page.keyboard.press('Escape');
   await settle();
   await tap('Lock');
+  await page.mouse.move(950, 560); await settle();
+  h = await hover();
+  assert.deepEqual(h.hi, ['var(--accent)'], 'contorno azul no livre');
+  assert.match(h.cur, /^url\(/, 'cadeado fechado');
+  assert.notEqual(h.cur, openCur, 'cadeado fechado (travar) é outro cursor que o aberto (destravar)');
   await page.mouse.click(950, 560);
   await settle();
   assert.ok(await lockOf(), 'o toque num objeto livre trava');
+  assert.deepEqual((await hover()).hi, [], 'o contorno some depois do toque');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+Shift+l'); // sem seleção: destrava tudo
   await settle();

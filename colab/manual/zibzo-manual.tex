@@ -354,7 +354,7 @@ eyedropper and the tip of the arrow. A finger has no pointer, so on a tablet non
 \curs{fine} & A thin cross over points and control points (when editing points, the ends of a line or arrow, the handle that bends it, the gradient handles), so you see exactly where the point is, also while dragging it.\\[3pt]
 \curs{rotate} & Over the round handle that rotates the selection.\\[3pt]
 \curs{locked} & With \btn{Select}{Select}, over a locked object (section~\ref{sec:lock}): the closed padlock shows that it is locked. A tap selects it, and then it can be unlocked.\\[3pt]
-\curs{lock-act}\,\curs{unlock-act} & While you drag the \btn{Lock}{Lock} button over the drawing, the pointer shows what letting go will do: a closed padlock over a free object (it will be locked), an open one over a locked object (it will be unlocked).\\[3pt]
+\curs{lock-act}\,\curs{unlock-act} & While you drag the \btn{Lock}{Lock} button over the drawing, or after tapping it with nothing selected, the pointer shows what letting go (or the tap) will do, and the object that will be hit, with its group, gets a dashed outline: a closed padlock over a free object (it will be locked), an open one over a locked object (it will be unlocked).\\[3pt]
 \curs{dropper} & While copying a style (section~\ref{sec:copystyle}): tap the figure whose style you want.\\
 \end{longtable}
 
@@ -839,7 +839,7 @@ object draws a selection box instead of moving it, which is handy for a backgrou
 
 To unlock, tap the padlock (on the frame, in the \ui{Info} panel, or \btn{Lock}{Lock} in the palette). With nothing
 selected, tap \btn{Lock}{Lock} and then tap an object: a free one gets locked and a locked one gets unlocked (with its
-whole group); tap \btn{Lock}{Lock} again or press \keys{Esc} to cancel. To unlock everything on the levels you can
+whole group); the pointer shows a closed padlock over a free object and an open one over a locked object, and outlines the object that will be hit; tap \btn{Lock}{Lock} again or press \keys{Esc} to cancel. To unlock everything on the levels you can
 edit, press \keys{Ctrl+Shift+L} with nothing selected, or right-click an empty spot and choose \ui{Unlock all}. You can also \emph{drag} \btn{Lock}{Lock} out of
 its palette and drop it on an object: a free object gets locked (with its whole group), and a locked one gets unlocked.
 Locking is saved with the drawing, so everyone in the room sees it. To lock a whole level, use the padlock of the level
