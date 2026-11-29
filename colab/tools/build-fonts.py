@@ -1,4 +1,4 @@
-"""Gera as fontes do Mexendo (public/fonts) e as métricas para shared.js / export.js.
+"""Gera as fontes do zibzo (public/fonts) e as métricas para shared.js / export.js.
 
 Uso: python3 tools/build-fonts.py public/fonts   (precisa do fontTools e das fontes do TeX Live:
 tex-gyre, lm, psnfss; e das urw-base35). As métricas saem em tools/fonts-meta.json: as larguras
@@ -179,7 +179,7 @@ st.cmap = {u: cm[c] for u, c in uni2code.items() if c in cm}
 g['cmap'].tables = [st]
 for rec in g['name'].names:
     if rec.nameID in (1, 3, 4, 6, 16):
-        rec.string = 'MexendoGreek'
+        rec.string = 'zibzoGreek'
 g.save(f'{OUT}/greek-full.otf')
 subset_otf(f'{OUT}/greek-full.otf', f'{OUT}/greek.otf', unicodes=list(uni2code))
 os.remove(f'{OUT}/greek-full.otf')

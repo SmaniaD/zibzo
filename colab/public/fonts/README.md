@@ -1,4 +1,4 @@
-# Fontes do Mexendo
+# Fontes do zibzo
 
 Fontes que vêm com o editor, para a tela, o PNG, o SVG, o PDF e o EPS mostrarem a mesma letra.
 Geradas por `tools/build-fonts.py` a partir das fontes do TeX Live e das URW base 35.

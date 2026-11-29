@@ -48,7 +48,7 @@ const run = (name) => !only || only.split(',').includes(name);
     await ctx.close();
   }
   if (run('labels')) {
-    const { ctx, p } = await open({ browser, ls: { 'mexendo.labels': 'true' } });
+    const { ctx, p } = await open({ browser, ls: { 'zibzo.labels': 'true' } });
     await demo(p, { noTex: true });
     await p.keyboard.press('Escape');
     await shot(p, 'labels');

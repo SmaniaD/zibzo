@@ -16,7 +16,13 @@
 <script src="mode.js"></script>
 <script>
   // o tema escolhido entra antes do primeiro desenho, para a página não piscar na cor errada
-  try { document.documentElement.setAttribute('data-theme', (JSON.parse(localStorage.getItem('mexendo.theme')) || 'dark').replace('dusk', 'dark').replace(/^classic$/, 'dark')); } catch (e) {}
+  // as chaves antigas 'mexendo.*' (de antes do nome zibzo) passam para 'zibzo.*' (ver store em ui.js)
+  try {
+    const old = [];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('mexendo.')) old.push(k); }
+    for (const k of old) { const nk = 'zibzo.' + k.slice(8); if (localStorage.getItem(nk) === null) localStorage.setItem(nk, localStorage.getItem(k)); localStorage.removeItem(k); }
+  } catch (e) {}
+  try { document.documentElement.setAttribute('data-theme', (JSON.parse(localStorage.getItem('zibzo.theme')) || 'dark').replace('dusk', 'dark').replace(/^classic$/, 'dark')); } catch (e) {}
 </script>
 <style>
   /* ---- temas da interface. Cada tema é só um bloco de variáveis. Um tema NUNCA mexe no

@@ -44,9 +44,9 @@ const hideChip = (p) => p.evaluate(() => { const t = [...document.querySelectorA
   }
   if (run('collab')) {
     const room = 'collab' + Date.now();
-    const A = await open({ browser, room, ls: { 'mexendo.name': JSON.stringify('Ana') } });
+    const A = await open({ browser, room, ls: { 'zibzo.name': JSON.stringify('Ana') } });
     await demo(A.p, { noTex: true });
-    const B = await open({ browser, room, ls: { 'mexendo.name': JSON.stringify('Bruno') } });
+    const B = await open({ browser, room, ls: { 'zibzo.name': JSON.stringify('Bruno') } });
     await B.p.waitForTimeout(800);
     await B.p.keyboard.press('r');
     await B.p.mouse.move(900, 600); await B.p.mouse.down(); await B.p.mouse.move(1100, 720, { steps: 8 });

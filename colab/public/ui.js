@@ -22,15 +22,37 @@ export function el(tag, attrs, parent) {
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+// As chaves deste navegador começam com 'zibzo.'. Antes do nome novo eram 'mexendo.': na primeira
+// vez, cada chave antiga passa para o nome novo (se ele ainda não existe) e a antiga sai, para nada
+// do que estava guardado se perder (paletas, estilos, botões, nuvem, tema). O index.html faz o
+// mesmo antes do primeiro desenho; aqui fica para quem carrega este módulo sem ele.
+export const STORE_PREFIX = 'zibzo.';
+const OLD_PREFIX = 'mexendo.';
+export function migrateOldStore() {
+  try {
+    const old = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(OLD_PREFIX)) old.push(k);
+    }
+    for (const k of old) {
+      const nk = STORE_PREFIX + k.slice(OLD_PREFIX.length);
+      if (localStorage.getItem(nk) === null) localStorage.setItem(nk, localStorage.getItem(k));
+      localStorage.removeItem(k);
+    }
+  } catch { /* sem armazenamento */ }
+}
+migrateOldStore();
+
 export const store = {
   get(key, fallback) {
     try {
-      const v = localStorage.getItem('mexendo.' + key);
+      const v = localStorage.getItem(STORE_PREFIX + key);
       return v === null ? fallback : JSON.parse(v);
     } catch { return fallback; }
   },
   set(key, value) {
-    try { localStorage.setItem('mexendo.' + key, JSON.stringify(value)); } catch { /* sem armazenamento: segue sem lembrar */ }
+    try { localStorage.setItem(STORE_PREFIX + key, JSON.stringify(value)); } catch { /* sem armazenamento: segue sem lembrar */ }
   },
 };
 

@@ -129,7 +129,7 @@ const hideChip = (p) => p.evaluate(() => { const t = [...document.querySelectorA
   }
   if (run('themes')) {
     for (const t of ['dark', 'pro', 'pastel', 'ocean']) {
-      const { ctx, p } = await open({ browser, dpr: 1, ls: { 'mexendo.theme': JSON.stringify(t) } });
+      const { ctx, p } = await open({ browser, dpr: 1, ls: { 'zibzo.theme': JSON.stringify(t) } });
       const ids = await demo(p, { noTex: true });
       await selectIds(p, [ids[1]]);
       await shot(p, 'theme-' + t);

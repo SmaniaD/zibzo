@@ -1,7 +1,7 @@
 // cloud.js — nuvem: GitHub, Dropbox e a gravação automática por uma aba só
 // (saiu do app.js; as partes se ligam por import/export, ver o app.js)
 
-import { el, store } from '../ui.js';
+import { el, store, STORE_PREFIX } from '../ui.js';
 import { DROPBOX_APP_KEY, dropbox, dropboxCanRedirect, dropboxLogin, dropboxLoginUrl } from '../dropbox.js';
 import { canonical, cleanDir, github, parseRepo, repoFile } from '../github.js';
 import { toSVG } from '../shared.js';
@@ -51,7 +51,7 @@ const leads = {}; // nome do turno ('cloud') -> chave que esta aba tem agora
 function tabLetGo(name) {
   const k = leads[name];
   if (!k) return;
-  try { if (store.get(k, null)?.id === TAB_ID) localStorage.removeItem('mexendo.' + k); } catch { /* sem armazenamento */ }
+  try { if (store.get(k, null)?.id === TAB_ID) localStorage.removeItem(STORE_PREFIX + k); } catch { /* sem armazenamento */ }
   leads[name] = '';
 }
 // `active`: esta aba quer gravar sozinha agora? Devolve se ela tem o turno de `key`.
@@ -414,10 +414,10 @@ export function initCloud() {
     if (!e.newValue) return;
     let v;
     try { v = JSON.parse(e.newValue); } catch { return; }
-    if (e.key === 'mexendo.github' || e.key === 'mexendo.dropbox' || e.key === 'mexendo.cloud') {
+    if (e.key === 'zibzo.github' || e.key === 'zibzo.dropbox' || e.key === 'zibzo.cloud') {
       // ajustes mudados em outra aba (ligar/desligar a gravação automática, trocar de nuvem, chave renovada)
-      if (e.key === 'mexendo.github') gh.cfg = { ...gh.cfg, ...v };
-      else if (e.key === 'mexendo.dropbox') dbx.cfg = { ...dbx.cfg, ...v };
+      if (e.key === 'zibzo.github') gh.cfg = { ...gh.cfg, ...v };
+      else if (e.key === 'zibzo.dropbox') dbx.cfg = { ...dbx.cfg, ...v };
       else {
         const kind = v === 'dropbox' ? 'dropbox' : 'github';
         if (kind === cloudKind) return;
@@ -428,7 +428,7 @@ export function initCloud() {
       actionButtons.github?.setActive(ghReady() && cloudCfg().auto);
       gh.dotState = '?';
       ghDot();
-    } else if (e.key === 'mexendo.ghsaved') {
+    } else if (e.key === 'zibzo.ghsaved') {
       if (!v || v.tab === TAB_ID || !ghReady() || focus || v.key !== ghKey(ghPath(FILE_EXT))) return;
       gh.lastTry = Math.max(gh.lastTry, v.t || 0);
       if (gh.busy) return;

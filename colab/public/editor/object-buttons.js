@@ -4,7 +4,7 @@
 import { membersOf } from '../boolean.js';
 import { pasteZibzo, selectionDoc, selectionObjects } from './clipboard.js';
 import { drawingBox, fillLayers, hatchTile, imageOf, toSVG } from '../shared.js';
-import { button, clamp, el, icon, store, ui } from '../ui.js';
+import { button, clamp, el, icon, store, STORE_PREFIX, ui } from '../ui.js';
 import { refreshStyles } from './styles-panel.js';
 import { $, BLUE, COLORS, G, S, actionButtons, buttons, colorpick, panels, r2, toWorld, uid } from './state.js';
 import { buildTree, embeddedFontCSS, fontsReady } from './render.js';
@@ -23,7 +23,7 @@ import { dragFigure, figureAt, outlineOn, setPickStyle } from './style-buttons.j
 // Tocar no botão põe uma cópia idêntica no meio da tela; arrastá-lo até o desenho põe a cópia
 // onde ele for solto; segurá-lo abre o menu (pôr no meio, trocar pela seleção, mover para outra
 // paleta, remover). Ficam neste navegador: os objetos e a miniatura no localStorage
-// (`mexendo.objbtns`), as imagens que eles usam no IndexedDB (zibzo-objects), pelo hash.
+// (`zibzo.objbtns`), as imagens que eles usam no IndexedDB (zibzo-objects), pelo hash.
 //   def = { id, objs: [objetos, com as formas guardadas nas combinadas], th: miniatura (PNG), im?: imagens (sem IndexedDB) }
 
 export const objDefs = new Map(); // nome do botão ('obj:<id>') -> def
@@ -51,7 +51,7 @@ async function objImages(mode, fn) {
 const usedImages = (objs) => [...new Set(objs.filter((o) => o.type === 'image' && typeof o.img === 'string').map((o) => o.img))];
 
 function saveObjects() {
-  try { localStorage.setItem('mexendo.objbtns', JSON.stringify([...objDefs.values()])); return true; } catch { return false; }
+  try { localStorage.setItem(STORE_PREFIX + 'objbtns', JSON.stringify([...objDefs.values()])); return true; } catch { return false; }
 }
 
 // a figura e o grupo dela, com as formas guardadas nas combinadas

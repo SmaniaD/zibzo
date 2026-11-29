@@ -6,7 +6,7 @@ async function open(opts = {}) {
   const ctx = await b.newContext({ viewport: opts.vp || { width: 1440, height: 900 }, deviceScaleFactor: opts.dpr || 2 });
   await ctx.addInitScript((extra) => {
     try {
-      localStorage.setItem('mexendo.helpSeen', 'true');
+      localStorage.setItem('zibzo.helpSeen', 'true');
       for (const [k, v] of Object.entries(extra || {})) localStorage.setItem(k, v);
     } catch (e) {}
   }, opts.ls || {});
