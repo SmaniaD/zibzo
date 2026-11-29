@@ -1,7 +1,7 @@
 // keyboard.js — teclado: atalhos
 // (saiu do app.js; as partes se ligam por import/export, ver o app.js)
 
-import { lockSelection, openHelp } from './lock-help.js';
+import { lockSelection, openHelp, setPickLock } from './lock-help.js';
 import { refreshCursor, setTool } from './cursor.js';
 import { cancelBezier, finishBezier, popBezier } from './bezier.js';
 import { cutSelection } from './clipboard.js';
@@ -55,7 +55,7 @@ export function initKeyboard() {
     }
     if (mod) return;
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); return deleteSelection(); }
-    if (e.key === 'Escape') { closePopup(); cancelAction(); S.ui.styleMove = null; if (S.ui.pickingStyle) setPickStyle(false); if (S.ui.pickingObject) setPickObject(false); return select([]); }
+    if (e.key === 'Escape') { closePopup(); cancelAction(); S.ui.styleMove = null; if (S.ui.pickingStyle) setPickStyle(false); if (S.ui.pickingObject) setPickObject(false); if (S.ui.pickingLock) setPickLock(false); return select([]); }
     if (e.key.startsWith('Arrow') && S.sel.size) {
       e.preventDefault();
       const step = snapStep() || (e.shiftKey ? 10 : 1) / S.view.k; // com a grade ligada, anda de casa em casa

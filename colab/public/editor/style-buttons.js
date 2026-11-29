@@ -15,6 +15,7 @@ import { objectUnder, selFrame } from './actions.js';
 import { toast } from './chips.js';
 import { addStrip, closePopup, freeSpot, liftAction, openPopup, removeStrip, saveLayout, stripLen } from './palettes.js';
 import { handOff, refreshCursor, setCursor } from './cursor.js';
+import { setPickLock } from './lock-help.js';
 
 // ---- botões de estilo
 // O conta-gotas de estilo (botão "copystyle") copia o estilo de uma figura para um botão novo,
@@ -40,6 +41,7 @@ const styleHas = (s, k) => (k === 'fill' || k === 'grad' || k === 'hatch' ? 'fil
 export function setPickStyle(on) {
   S.ui.pickingStyle = on;
   if (on && S.ui.pickingObject) setPickObject(false);
+  if (on && S.ui.pickingLock) setPickLock(false);
   actionButtons.copystyle?.setActive(on);
   refreshCursor();
   if (on) toast('Tap a figure to copy its style');

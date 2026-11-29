@@ -14,6 +14,7 @@ import { activeLayerOK, fillable, setStyle } from './commands.js';
 import { toast } from './chips.js';
 import { addStrip, freeSpot, openPopup, removeStrip, saveLayout } from './palettes.js';
 import { handOff, refreshCursor, setCursor } from './cursor.js';
+import { setPickLock } from './lock-help.js';
 import { dragFigure, figureAt, outlineOn, setPickStyle } from './style-buttons.js';
 
 // ---- botões de objeto
@@ -131,6 +132,7 @@ export function loadObjects() {
 export function setPickObject(on) {
   S.ui.pickingObject = on;
   if (on && S.ui.pickingStyle) setPickStyle(false);
+  if (on && S.ui.pickingLock) setPickLock(false);
   actionButtons.copyobject?.setActive(on);
   refreshCursor();
   if (on) toast('Tap a figure to keep a copy of it in a button (or select objects first)');

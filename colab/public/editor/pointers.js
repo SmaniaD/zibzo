@@ -3,6 +3,7 @@
 
 import { finishStyleMove, pickStyleAction } from './style-buttons.js';
 import { pickObjectAction } from './object-buttons.js';
+import { pickLockAction } from './lock-help.js';
 import { selectAction, textAction } from './connectors-ui.js';
 import { eraserAction, penAction, setEraseHover, updateEraseHover } from './pen.js';
 import { bezierAction, drawBezier } from './bezier.js';
@@ -40,6 +41,7 @@ function startAction(e) {
   else if (e.button !== 0) return null;
   if (S.ui.pickingStyle && tool !== 'pan' || S.ui.pickingStyle && e.pointerType === 'touch') return pickStyleAction(e);
   if (S.ui.pickingObject && tool !== 'pan' || S.ui.pickingObject && e.pointerType === 'touch') return pickObjectAction(e);
+  if (S.ui.pickingLock && tool !== 'pan' || S.ui.pickingLock && e.pointerType === 'touch') return pickLockAction(e);
   const pt = toWorld(e.clientX, e.clientY);
   switch (tool) {
     case 'pan': return panAction(e);

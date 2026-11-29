@@ -232,6 +232,36 @@ test('travar e destravar a seleção (Ctrl+Shift+L)', async () => {
   assert.ok((await objects()).every((o) => !o.lock), 'desfazer destrava');
 });
 
+test('cadeado sem nada selecionado: espera o toque num objeto, não mexe no último selecionado', async () => {
+  await closeAll();
+  await page.keyboard.press('Escape');
+  await drag('r', [900, 520], [1000, 600]); // sai selecionado
+  const id = await page.evaluate(() => [...window.zibzo.S.sel][0]);
+  const lockOf = () => page.evaluate((i) => !!window.zibzo.S.doc.objects[i].lock, id);
+  await tap('Lock'); // com seleção: trava
+  assert.ok(await lockOf(), 'travado pelo botão');
+  await page.keyboard.press('Escape');
+  await settle();
+  await tap('Lock'); // sem seleção: não destrava nada, espera o toque
+  assert.ok(await lockOf(), 'o botão sozinho não destravou o último selecionado');
+  assert.ok(await page.evaluate(() => window.zibzo.S.ui.pickingLock), 'esperando o toque');
+  await page.mouse.click(950, 560);
+  await settle();
+  assert.ok(!(await lockOf()), 'o toque no objeto travado destrava');
+  await page.keyboard.press('Escape');
+  await settle();
+  await tap('Lock');
+  await page.mouse.click(950, 560);
+  await settle();
+  assert.ok(await lockOf(), 'o toque num objeto livre trava');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+Shift+l'); // sem seleção: destrava tudo
+  await settle();
+  assert.ok(!(await lockOf()), 'Ctrl+Shift+L sem seleção destrava tudo');
+  await page.keyboard.press('Delete');
+  await settle();
+});
+
 test('copiar e colar (Ctrl+C, Ctrl+V)', async () => {
   await closeAll();
   await page.keyboard.press('v');

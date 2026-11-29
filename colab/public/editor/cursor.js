@@ -6,7 +6,7 @@ import { refreshStyles } from './styles-panel.js';
 import { loadStyles, pickDropAction, setPickStyle } from './style-buttons.js';
 import { copyObjectFrom, loadObjects, objectPickDropAction, setGrid, setPickObject } from './object-buttons.js';
 import { bgMenu, setSnap, setTheme, themeMenu } from './theme.js';
-import { lockDropAction, lockSelection, openHelp, setLabels } from './lock-help.js';
+import { lockButton, lockDropAction, openHelp, setLabels, setPickLock } from './lock-help.js';
 import { openLibrary } from './library-ui.js';
 import { exportMenu, openMenu } from './files.js';
 import { cloudCfg, ghDot, ghMenu, ghReady } from './cloud.js';
@@ -79,6 +79,7 @@ function cursorAt(t, penEraser) {
   if (S.ui.spaceDown) return 'grab';
   if (S.ui.pickingStyle) return CURSORS.dropper;
   if (S.ui.pickingObject) return 'copy';
+  if (S.ui.pickingLock) return CURSORS.lockAct;
   switch (penEraser ? 'eraser' : S.tool) {
     case 'select': return selectCursor(t);
     case 'pan': return 'grab';
@@ -108,6 +109,7 @@ export function setTool(tool) {
   for (const k in toolButtons) toolButtons[k].setActive(k === tool);
   if (S.ui.pickingStyle) setPickStyle(false);
   if (S.ui.pickingObject) setPickObject(false);
+  if (S.ui.pickingLock) setPickLock(false);
   refreshCursor();
   if (tool !== 'select') select([]);
   showInfo();
@@ -175,8 +177,8 @@ export function makeButtons() {
   act('isolate', 'Open the selected object or group alone in another tab', openIsolated);
   // o cadeado também pode ser arrastado até um objeto: trava esse (ou destrava, se já estava travado)
   actionButtons.lockobj = add('lockobj', {
-    title: 'Lock / unlock the selection (Ctrl+Shift+L): a locked object can still be selected, but not moved, resized, restyled or erased. With nothing selected: unlock everything. Or drag this onto an object to lock it, or onto a locked one to unlock it',
-    tap: lockSelection,
+    title: 'Lock / unlock the selection (Ctrl+Shift+L): a locked object can still be selected, but not moved, resized, restyled or erased. With nothing selected: tap it, then tap an object to lock or unlock that one (Ctrl+Shift+L with nothing selected unlocks everything). Or drag this onto an object to lock it, or onto a locked one to unlock it',
+    tap: lockButton,
     dragOut: (e) => handOff(e, () => lockDropAction(e)),
   });
   if (LOCAL) act('library', 'Drawings on this device: new, open, rename, duplicate, delete, backup', openLibrary);

@@ -124,6 +124,7 @@ export const S = {
     pickingStyle: false, // conta-gotas ligado: o próximo toque numa figura copia o estilo dela
     styleMove: null, // botão de estilo esperando o toque na paleta para onde vai
     pickingObject: false, // "Copy object" ligado sem seleção: o próximo toque numa figura a guarda
+    pickingLock: false, // cadeado tocado sem seleção: o próximo toque num objeto o trava (ou destrava, se já estava travado)
     internalPaste: 0, // Ctrl+V esperando o evento de colar (timer): se não vier imagem, cola as cópias internas
     dbxBack: dbxReturning, // volta da entrada no Dropbox (?code=…&state=…), à espera de dbxReturn; null = nada
   },

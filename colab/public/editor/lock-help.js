@@ -3,22 +3,65 @@
 
 import { aabb } from '../shared.js';
 import { el, icon, store } from '../ui.js';
-import { BLUE, G, S, buttons, focus, toWorld } from './state.js';
+import { BLUE, G, S, actionButtons, buttons, focus, toWorld } from './state.js';
 import { inFocus, layerOf, usable } from './render.js';
 import { exec } from './ops.js';
 import { ov, select, selected } from './selection.js';
 import { objectUnder } from './actions.js';
 import { toast } from './chips.js';
 import { closePopup } from './palettes.js';
-import { CURSORS, setCursor, setTool } from './cursor.js';
-import { dragFigure, outlineOn, styleDefs, styleLabel } from './style-buttons.js';
-import { objDefs, objectLabel } from './object-buttons.js';
+import { CURSORS, refreshCursor, setCursor, setTool } from './cursor.js';
+import { dragFigure, figureAt, outlineOn, setPickStyle, styleDefs, styleLabel } from './style-buttons.js';
+import { objDefs, objectLabel, setPickObject } from './object-buttons.js';
 
 // ------------------------------------------------------- travar objetos
 // Travado (`lock`), o objeto continua no desenho e sai nas exportações, mas não dá para
 // selecionar, mover nem apagar com a borracha: o toque passa direto para o que está embaixo
 // (bom para um fundo ou um contorno em que se desenha por cima). O botão do cadeado trava a
-// seleção; com nada selecionado, destrava tudo o que está à vista e seleciona o que destravou.
+// seleção; com nada selecionado, espera o toque num objeto (trava esse, ou destrava se já estava
+// travado). Ctrl+Shift+L sem nada selecionado e "Unlock all" no menu do botão direito destravam
+// tudo o que está à vista e selecionam o que destravou.
+
+// o botão do cadeado na paleta
+export function lockButton() {
+  if (S.sel.size) return lockSelection();
+  setPickLock(!S.ui.pickingLock);
+}
+
+export function setPickLock(on) {
+  S.ui.pickingLock = on;
+  if (on && S.ui.pickingStyle) setPickStyle(false);
+  if (on && S.ui.pickingObject) setPickObject(false);
+  actionButtons.lockobj?.setActive(on);
+  refreshCursor();
+  if (on) toast('Tap an object to lock it, or a locked one to unlock it');
+}
+
+// o toque no desenho com o cadeado esperando: trava ou destrava o objeto tocado (e o grupo dele)
+export function pickLockAction(e) {
+  return {
+    move() {},
+    up(ev) {
+      if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 10) return;
+      const id = figureAt(ev) || lockedAt(ev);
+      if (!id) return toast('Tap an object to lock it, or a locked one to unlock it');
+      setPickLock(false);
+      toggleLock(S.doc.objects[id]);
+    },
+    cancel() {},
+  };
+}
+
+function toggleLock(o) {
+  const unlock = !!o.lock, mates = lockMates(o);
+  exec(mates.map((m) => ({ k: 'set', id: m.id, p: { lock: !unlock } })));
+  setTool('select');
+  select(mates.map((m) => m.id));
+  toast(unlock ? 'Unlocked' : 'Locked: it can be selected but not changed');
+}
+
+// há algum objeto travado à vista? (para o menu do botão direito)
+export const anyLocked = () => Object.values(S.doc.objects).some((o) => o.lock && inFocus(o) && usable(layerOf(o.layer)));
 
 export function lockSelection() {
   const objs = selected();
@@ -68,6 +111,7 @@ function objectUnderDrag(ev) {
 
 // arrastar o cadeado da paleta até um objeto: solto num objeto livre, trava; num travado, destrava
 export function lockDropAction(e) {
+  if (S.ui.pickingLock) setPickLock(false);
   const ghost = el('g', { class: 'nohit', color: 'var(--ink)' }, G.top);
   el('rect', { x: 0, y: 0, width: 50, height: 50, rx: 10, fill: 'url(#gradOff)', 'fill-opacity': 0.9 }, ghost);
   ghost.appendChild(icon('lockobj'));
@@ -96,11 +140,7 @@ export function lockDropAction(e) {
       done();
       const o = id && S.doc.objects[id];
       if (!o) return toast('Drop the padlock on an object to lock it, or on a locked one to unlock it');
-      const mates = lockMates(o), ids = new Set(mates.map((m) => m.id));
-      exec(mates.map((m) => ({ k: 'set', id: m.id, p: { lock: !unlock } })));
-      if (unlock) { setTool('select'); select([...ids]); }
-      else { setTool('select'); select([...ids]); }
-      toast(unlock ? 'Unlocked' : 'Locked: it can be selected but not changed');
+      toggleLock(o);
     },
     cancel: done,
   };

@@ -7,7 +7,7 @@ import { membersOf } from '../boolean.js';
 import { exportDoc, exportPDF, saveFile } from './files.js';
 import { fontFiles, toPDF } from '../export.js';
 import { clamp, findUI } from '../ui.js';
-import { lockSelection } from './lock-help.js';
+import { anyLocked, lockSelection } from './lock-help.js';
 import { G, S, focus, r2, room, svg, toWorld, uid } from './state.js';
 import { addNew, embeddedFontCSS, fontsReady, inFocus, layerOf, loadFonts, newProps, pickable, usable } from './render.js';
 import { clone, seenImages } from './ops.js';
@@ -303,7 +303,7 @@ function contextMenu(x, y) {
     items.push(['Copy object (make a button)', () => copyObjectFrom([...S.sel])]);
     if (canDragOut()) items.push(['Drag selection as PDF…', () => dragOutPDF(x, y)]);
     items.push(['Save selection as PDF', exportSelectionPDF]);
-  }
+  } else if (anyLocked()) items.push(['Unlock all  (Ctrl+Shift+L)', lockSelection]);
   openPopup(x + 4, y + 4, items, 250);
 }
 let lastTouch = 0, longPress = null;
