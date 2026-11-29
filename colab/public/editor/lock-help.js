@@ -1,0 +1,223 @@
+// lock-help.js — travar objetos, nomes dos botões e a ajuda
+// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+
+import { aabb } from '../shared.js';
+import { el, icon, store } from '../ui.js';
+import { BLUE, CURSORS, G, S, buttons, closePopup, dragFigure, exec, focus, inFocus, layerOf, objDefs, objectLabel, objectUnder, outlineOn, ov, select, selected, setCursor, setTool, styleDefs, styleLabel, toWorld, toast, usable } from '../app.js';
+
+// ------------------------------------------------------- travar objetos
+// Travado (`lock`), o objeto continua no desenho e sai nas exportações, mas não dá para
+// selecionar, mover nem apagar com a borracha: o toque passa direto para o que está embaixo
+// (bom para um fundo ou um contorno em que se desenha por cima). O botão do cadeado trava a
+// seleção; com nada selecionado, destrava tudo o que está à vista e seleciona o que destravou.
+
+export function lockSelection() {
+  const objs = selected();
+  if (objs.length && objs.every((o) => o.lock)) {
+    exec(objs.map((o) => ({ k: 'set', id: o.id, p: { lock: false } })));
+    select(objs.map((o) => o.id));
+    return toast(objs.length === 1 ? 'Unlocked' : `${objs.length} objects unlocked`);
+  }
+  if (objs.length) {
+    exec(objs.map((o) => ({ k: 'set', id: o.id, p: { lock: true } })));
+    select(objs.map((o) => o.id));
+    return toast(`${objs.length === 1 ? 'Locked' : objs.length + ' objects locked'}: it can be selected but not changed; tap the padlock to unlock`);
+  }
+  const locked = Object.values(S.doc.objects).filter((o) => o.lock && inFocus(o) && usable(layerOf(o.layer)));
+  if (!locked.length) return toast('Nothing is locked. Select objects and tap the padlock to lock them');
+  exec(locked.map((o) => ({ k: 'set', id: o.id, p: { lock: false } })));
+  setTool('select');
+  select(locked.map((o) => o.id));
+  toast(locked.length === 1 ? '1 object unlocked' : `${locked.length} objects unlocked`);
+}
+
+// o grupo inteiro trava e destrava junto
+function lockMates(o) {
+  if (!o.group || o.group === focus?.gid) return [o];
+  return Object.values(S.doc.objects).filter((m) => m.group === o.group && inFocus(m) && usable(layerOf(m.layer)));
+}
+
+// o objeto travado debaixo do ponteiro (o toque atravessa os travados, então vai pela caixa: a menor que contém o ponto)
+function lockedAt(ev) {
+  const p = toWorld(ev.clientX, ev.clientY);
+  let best = null, area = Infinity;
+  for (const o of Object.values(S.doc.objects)) {
+    if (!o.lock || !inFocus(o) || !usable(layerOf(o.layer))) continue;
+    const b = aabb(o), a = b.w * b.h;
+    if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h && a < area) { best = o.id; area = a; }
+  }
+  return best;
+}
+
+// figureAt pula os travados; aqui vale qualquer objeto debaixo do ponteiro (fora das paletas)
+function objectUnderDrag(ev) {
+  const top = document.elementFromPoint(ev.clientX, ev.clientY);
+  if (top && (G.menu.contains(top) || G.top.contains(top))) return null;
+  const id = objectUnder(ev);
+  return id && S.doc.objects[id]?.lock ? id : null;
+}
+
+// arrastar o cadeado da paleta até um objeto: solto num objeto livre, trava; num travado, destrava
+export function lockDropAction(e) {
+  const ghost = el('g', { class: 'nohit', color: 'var(--ink)' }, G.top);
+  el('rect', { x: 0, y: 0, width: 50, height: 50, rx: 10, fill: 'url(#gradOff)', 'fill-opacity': 0.9 }, ghost);
+  ghost.appendChild(icon('lockobj'));
+  setCursor('copy');
+  const hi = el('polygon', { fill: 'rgba(6,103,194,0.08)', stroke: BLUE, 'stroke-width': 2, 'stroke-dasharray': '6 4' }, ov.marquee);
+  let id = null, unlock = false;
+  const track = (ev) => {
+    ghost.setAttribute('transform', `translate(${ev.clientX - 25} ${ev.clientY - 40})`);
+    id = dragFigure(ev) || objectUnderDrag(ev);
+    unlock = !!(id && S.doc.objects[id]?.lock);
+    if (!id) {
+      const top = document.elementFromPoint(ev.clientX, ev.clientY);
+      if (!(top && (G.menu.contains(top) || G.top.contains(top)))) { id = lockedAt(ev); unlock = !!id; }
+    }
+    // travar: contorno azul tracejado; destravar: laranja
+    hi.setAttribute('stroke', unlock ? '#e8590c' : BLUE);
+    setCursor(!id ? 'copy' : unlock ? CURSORS.unlockAct : CURSORS.lockAct); // o cursor diz o que soltar aqui faz
+    outlineOn(hi, id && S.doc.objects[id] ? lockMates(S.doc.objects[id]) : []);
+  };
+  const done = () => { ghost.remove(); hi.remove(); };
+  track(e);
+  return {
+    move: track,
+    up(ev) {
+      track(ev);
+      done();
+      const o = id && S.doc.objects[id];
+      if (!o) return toast('Drop the padlock on an object to lock it, or on a locked one to unlock it');
+      const mates = lockMates(o), ids = new Set(mates.map((m) => m.id));
+      exec(mates.map((m) => ({ k: 'set', id: m.id, p: { lock: !unlock } })));
+      if (unlock) { setTool('select'); select([...ids]); }
+      else { setTool('select'); select([...ids]); }
+      toast(unlock ? 'Unlocked' : 'Locked: it can be selected but not changed');
+    },
+    cancel: done,
+  };
+}
+
+// ------------------------------------------------- nomes dos botões e ajuda
+// Nome curto de cada botão, para mostrar embaixo do ícone (opção no menu do tema e na ajuda).
+const SHORT = {
+  select: 'Select', pan: 'Pan', pen: 'Pen', eraser: 'Eraser', line: 'Line', arrow: 'Arrow', rect: 'Rectangle', ellipse: 'Ellipse',
+  polygon: 'Polygon', star: 'Star', polyline: 'Polyline', bezier: 'Curve', text: 'Text', tex: 'Formula', image: 'Image',
+  undo: 'Undo', redo: 'Redo', duplicate: 'Duplicate', copystyle: 'Copy style', copyobject: 'Copy object', group: 'Group', ungroup: 'Ungroup',
+  flipH: 'Flip H', flipV: 'Flip V', unite: 'Unite', intersect: 'Intersect', subtract: 'Subtract', trash: 'Delete',
+  front: 'To front', back: 'To back', lockobj: 'Lock', isolate: 'Open alone', fit: 'Fit', grid: 'Grid', background: 'Background',
+  snap: 'Snap', align: 'Guides', finger: 'Finger', theme: 'Theme', library: 'Library', import: 'Open', github: 'Cloud',
+  export: 'Export', help: 'Help',
+};
+
+export function setLabels(on) {
+  S.labels = !!on;
+  store.set('btnNames', S.labels);
+  for (const [name, b] of Object.entries(buttons)) {
+    if (styleDefs.has(name)) styleLabel(b); // botões criados com o Copy style
+    else if (objDefs.has(name)) objectLabel(b); // e com o Copy object
+    else b.setLabel?.(S.labels ? SHORT[name] || '' : '');
+  }
+  const box = document.getElementById('helpLabels');
+  if (box) box.checked = S.labels;
+}
+
+const HELP_KEYS = [
+  ['V H P E', 'Select, pan, pen, eraser'],
+  ['L A R O', 'Line, arrow, rectangle, ellipse'],
+  ['G S Y B', 'Polygon, star, polyline, Bézier curve'],
+  ['T M', 'Text, LaTeX formula'],
+  ['Ctrl+Z / Ctrl+Shift+Z', 'Undo / redo (also Ctrl+Y)'],
+  ['Ctrl+C / Ctrl+X / Ctrl+V / Ctrl+D', 'Copy / cut / paste / duplicate (also with other programs: images, SVG, PDF, text)'],
+  ['Right-click (tablet: hold the finger still)', 'Menu: cut, copy, paste, duplicate, delete, order, group, lock, copy style, copy object, save selection as PDF'],
+  ['Ctrl+V with an image copied', 'Paste the image (a screenshot, or an image or PNG/JPG/PDF file copied in another program)'],
+  ['Ctrl+A', 'Select everything on the levels you can edit'],
+  ['Ctrl+G / Ctrl+Shift+G', 'Group / ungroup'],
+  ['Ctrl+Shift+L', 'Lock the selection (with nothing selected: unlock all)'],
+  ['Delete, Backspace', 'Delete the selection'],
+  ['Arrow keys', 'Move the selection 1 px (Shift: 10 px; with snap on: one grid square)'],
+  ['[ / ]', 'Send back / bring to front'],
+  ['Page Up / Page Down', 'Move the selection one level forward / back'],
+  ['Shift+H / Shift+V', 'Flip horizontally / vertically'],
+  ['Shift+U / Shift+I / Shift+S', 'Unite / intersect / subtract shapes'],
+  ['+ / − / 0', 'Zoom in / out / fit the drawing'],
+  ['Space + drag', 'Pan the canvas'],
+  ['Esc', 'Deselect, cancel'],
+  ['Enter', 'Finish a curve or polyline'],
+  ['Ctrl+B / Ctrl+I', 'Bold / italic while typing a text'],
+  ['Tab', 'Next number field in the Info panel'],
+  ['?', 'This help'],
+];
+const HELP_GESTURES = [
+  ['Mouse pointer', 'Its shape shows what a click will do: pen, eraser, a cross for shapes and lines, an I-beam for text, a hand to pan (also while holding Space), arrows on the handles, a closed padlock over a locked object (while dragging the padlock button: closed = it will lock, open = it will unlock), the eyedropper while copying a style. Only with a mouse, trackpad or a hovering pen'],
+  ['Two fingers', 'Pinch to zoom and drag to pan (tablet)'],
+  ['Pen and finger', 'With a pen, the finger only pans; the Finger button changes that'],
+  ['Double tap', 'On a text or formula: edit it. On a curve, polyline or pen stroke: edit its points'],
+  ['Pen tips', 'Styles > Pen: round pen, fountain pen (with nib angle), brush (tapers; thicker with more pen pressure), marker, pencil, highlighter (wide, see-through, behind the other objects); Smoothing: faithful to the hand or smoother with fewer points'],
+  ['Hold still at the end of a pen stroke', 'A line, circle, ellipse, rectangle or triangle drawn by hand becomes the perfect, editable shape; move on to keep the stroke (switch it off in Styles > Pen)'],
+  ['Drag a shape button', 'Drop that shape (or a sample) right where you let go'],
+  ['Magnets of a line or arrow', 'A selected line or arrow shows a small magnet beyond each end. Drag a magnet onto an object to link that end to it (the line does not move); from then on the end follows the object, keeping its distance, when the object moves, turns or changes size. A linked magnet is green: drag it to another object, or tap it (or drop it on empty space) to unlink'],
+  ['Drop image files', 'PNG, JPG or PDF files dropped on the drawing become images there (a PDF gives its first page)'],
+  ['Drag the padlock button', 'Onto an object: lock it. Onto a locked object: unlock it'],
+  ['Locked object', 'Tap it to select it (it shows a closed padlock); tap the padlock, here or in the Info panel, to unlock it'],
+  ['Hold a button', 'Lift it and drag it to another palette, or to an empty spot for a new palette'],
+  ['Hold a palette end', 'Create or delete palettes, name its tab, restore the default ones'],
+  ['Hold the last end and drag', 'Make a palette longer or shorter: its buttons rearrange in more or fewer columns'],
+  ['Push a palette to an edge', 'Drag a palette or panel against a screen edge and wait: it becomes a tab'],
+  ['Tap a tab', 'Open or close its palette, like a drawer'],
+  ['Drag a Styles section title', 'Change the order of the sections (Colors, Thickness, Fill...); drop it outside the panels for a Styles palette with only that section, or on another Styles palette to join them'],
+  ['Drop a Styles palette on another', 'Drag it by its title bar onto another Styles palette: their sections join in one. Restore the default palettes puts all sections back in one Styles palette'],
+  ['Hold a tab', 'Turn it back into a floating palette and drag it where you want'],
+  ['Shift while dragging', 'Keep proportions, move on one axis, rotate in 15° steps'],
+  ['Padlock on the frame', 'Lock the proportions of the selection (resizing keeps the shape)'],
+  ['Info panel', 'Type position, size and angle; align and distribute several objects'],
+];
+
+export function openHelp() {
+  const dlg = document.getElementById('helpDialog');
+  if (!dlg) return;
+  store.set('helpSeen', true);
+  const list = document.getElementById('helpButtons');
+  list.textContent = '';
+  // os botões que existem nesta página, com o ícone, o nome e o que fazem (o mesmo texto da dica)
+  for (const [name, b] of Object.entries(buttons)) {
+    if (!SHORT[name]) continue; // botões de estilo copiado: não são fixos
+    const row = document.createElement('div');
+    row.className = 'hbtn';
+    const ic = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    ic.setAttribute('viewBox', '0 0 50 50');
+    ic.appendChild(icon(name));
+    const tx = document.createElement('div');
+    const strong = document.createElement('b');
+    strong.textContent = SHORT[name];
+    tx.append(strong, ' ' + (b.g.querySelector('title')?.textContent || ''));
+    row.append(ic, tx);
+    list.appendChild(row);
+  }
+  const fill = (id, rows) => {
+    const t = document.getElementById(id);
+    t.textContent = '';
+    for (const [k, v] of rows) {
+      const tr = document.createElement('tr');
+      const a = document.createElement('td'), b = document.createElement('td');
+      a.textContent = k;
+      b.textContent = v;
+      tr.append(a, b);
+      t.appendChild(tr);
+    }
+  };
+  fill('helpKeys', HELP_KEYS);
+  fill('helpGestures', HELP_GESTURES);
+  document.getElementById('helpLabels').checked = S.labels;
+  closePopup();
+  dlg.showModal();
+}
+
+// o que rodava no app.js ao carregar, no lugar onde este código estava
+export function initLockHelp() {
+  {
+    const dlg = document.getElementById('helpDialog');
+    dlg?.querySelector('[data-do="close"]')?.addEventListener('click', () => dlg.close());
+    dlg?.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // tocar fora fecha
+    document.getElementById('helpLabels')?.addEventListener('change', (e) => setLabels(e.target.checked));
+  }
+}

@@ -22,18 +22,24 @@ import { renderTex } from './tex.js';
 import { LocalSocket, canSyncTabs } from './localhub.js';
 import { TRASH_DAYS, createDrawing, getDrawing, keepStorage, listDrawings, onLibraryChange, removeDrawing, updateDrawing } from './library.js';
 import { Panel, Strip, animate, button, clamp, el, findUI, icon, setAttrs, slider, spreadTabs, store, ui } from './ui.js';
+import { cloudCfg, cloudName, dbxReturn, gh, ghCheck, ghDot, ghList, ghMenu, ghPending, ghReady, handOver, initCloud } from './editor/cloud.js';
+import { initLibrary, openLibrary } from './editor/library-ui.js';
+import { initLockHelp, lockDropAction, lockSelection, openHelp, setLabels } from './editor/lock-help.js';
+import { FILE_EXT, FILE_FORMAT, OLD_EXT, exportDoc, exportMenu, exportPDF, importDrawing, initFiles, isDrawingFile, openMenu, saveFile } from './editor/files.js';
+import { cutSelection, imagepick, initClipboard, insertImages, pasteZibzo, selectionDoc, selectionObjects } from './editor/clipboard.js';
+import { applyBg, bgMenu, polyProps, rdpKeep, setSnap, setTheme, shapeAction, simplify, snapAngle, themeMenu } from './editor/theme.js';
 
-const $ = (id) => document.getElementById(id);
-const svg = $('everything');
-const G = { canvas: $('Canvas'), layers: $('Layers'), drafts: $('Drafts'), overlay: $('Overlay'), menu: $('Menu'), top: $('Top') };
+export const $ = (id) => document.getElementById(id);
+export const svg = $('everything');
+export const G = { canvas: $('Canvas'), layers: $('Layers'), drafts: $('Drafts'), overlay: $('Overlay'), menu: $('Menu'), top: $('Top') };
 const editor = $('editor');
-const colorpick = $('colorpick');
-const filepick = $('filepick');
+export const colorpick = $('colorpick');
+export const filepick = $('filepick');
 
 const COLORS = ['#1e1e1e', '#ffffff', '#e03131', '#f08c00', '#ffd43b', '#2f9e44', '#1971c2', '#9c36b5'];
-const BLUE = 'var(--accent)'; // cor da seleção: vem do tema
-const r2 = (v) => Math.round(v * 100) / 100;
-const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+export const BLUE = 'var(--accent)'; // cor da seleção: vem do tema
+export const r2 = (v) => Math.round(v * 100) / 100;
+export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
 // ------------------------------------------------------------------- modo
 //
@@ -45,7 +51,7 @@ const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(
 
 // ------------------------------------------------------------------- sala
 
-const params = new URLSearchParams(location.search);
+export const params = new URLSearchParams(location.search);
 // Volta da entrada no Dropbox (?code=…&state=…): tira isso do endereço e retoma a sala em que
 // a pessoa estava. O código é trocado pelas chaves mais adiante (dbxReturn).
 let dbxReturning = null;
@@ -59,16 +65,16 @@ if (params.has('state') && (params.has('code') || params.has('error'))) {
     history.replaceState(null, '', '?' + params);
   }
 }
-const MODE = ['local', 'server'].includes(params.get('mode')) ? params.get('mode') : '';
-const LOCAL = MODE === 'local' || (MODE !== 'server' && !window.ZIBZO_SERVER);
+export const MODE = ['local', 'server'].includes(params.get('mode')) ? params.get('mode') : '';
+export const LOCAL = MODE === 'local' || (MODE !== 'server' && !window.ZIBZO_SERVER);
 // endereço de outra sala/aba deste editor, mantendo o modo forçado (?mode=…)
-const pageUrl = (q) => `${location.pathname}?${new URLSearchParams({ ...q, ...(MODE ? { mode: MODE } : {}) })}`;
+export const pageUrl = (q) => `${location.pathname}?${new URLSearchParams({ ...q, ...(MODE ? { mode: MODE } : {}) })}`;
 // ?room=name (links antigos usavam ?sala= e a sala padrão se chamava "principal")
 const legacyRoom = params.get('room') === null ? params.get('sala') : null;
 // nome de sala: minúsculas, sem acentos, só letras, números, - e _
-const roomName = (text) => String(text).toLowerCase().normalize('NFD')
+export const roomName = (text) => String(text).toLowerCase().normalize('NFD')
   .replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64) || 'main';
-const room = roomName(params.get('room') || (legacyRoom === 'principal' ? 'main' : legacyRoom) || 'main');
+export const room = roomName(params.get('room') || (legacyRoom === 'principal' ? 'main' : legacyRoom) || 'main');
 const legacyFocus = params.get('focus') === null ? params.get('foco') : null;
 if (legacyFocus) params.set('focus', legacyFocus);
 if (params.get('room') !== room || params.has('sala') || params.has('foco')) {
@@ -84,7 +90,7 @@ if (params.get('room') !== room || params.has('sala') || params.has('foco')) {
 // mesma sala. É o mesmo desenho, então o que se edita aqui aparece na hora para todos.
 // O que for desenhado nesta aba entra no grupo do objeto aberto (o grupo nasce se não existia).
 const focusParam = params.get('focus');
-const focus = focusParam && /^[A-Za-z0-9_-]{1,40}$/.test(focusParam)
+export const focus = focusParam && /^[A-Za-z0-9_-]{1,40}$/.test(focusParam)
   ? { id: focusParam, gid: null, pending: null, missing: false, key: focusParam, shape: params.get('shape') === '1' } : null;
 // focus.shape: a aba abre as formas guardadas dentro de uma forma combinada (?shape=1), para
 // editar cada uma; o resultado aparece clarinho embaixo e se refaz a cada mudança
@@ -93,7 +99,7 @@ document.title = focus ? `zibzo — ${room} › ${focus.shape ? 'shapes' : 'obje
 
 // ----------------------------------------------------------------- estado
 
-const S = {
+export const S = {
   doc: newDoc(),
   view: store.get(viewKey, null) || { x: 0, y: 0, k: 1 },
   hadView: !!store.get(viewKey, null),
@@ -144,13 +150,13 @@ const S = {
 // estilo guardado de antes das opacidades separadas: a opacidade única passa para as três
 if (S.style.op < 1 && (store.get('style', null) || {}).so === undefined) Object.assign(S.style, { so: S.style.op, fa: S.style.op, pa: S.style.op, op: 1 });
 
-const panels = {}, toolButtons = {}, actionButtons = {};
-const buttons = {}; // todos os botões, pelo nome; cada um mora em alguma paleta
+export const panels = {}, toolButtons = {}, actionButtons = {};
+export const buttons = {}; // todos os botões, pelo nome; cada um mora em alguma paleta
 // (S.ui.strips: ver o estado, lá em cima)
 
 // ------------------------------------------------------------------ vista
 
-const toWorld = (cx, cy) => ({ x: (cx - S.view.x) / S.view.k, y: (cy - S.view.y) / S.view.k });
+export const toWorld = (cx, cy) => ({ x: (cx - S.view.x) / S.view.k, y: (cy - S.view.y) / S.view.k });
 const toScreen = (p) => ({ x: p.x * S.view.k + S.view.x, y: p.y * S.view.k + S.view.y });
 
 let viewSave = 0;
@@ -173,7 +179,7 @@ function zoomAt(cx, cy, factor) {
   setView({ k, x: cx - w.x * k, y: cy - w.y * k });
 }
 
-function fitView() {
+export function fitView() {
   let b = null;
   for (const id in S.doc.objects) {
     const o = S.doc.objects[id];
@@ -202,7 +208,7 @@ const layerNodes = new Map(); // id da camada -> <g>
 const metrics = new Map(); // medidas reais dos textos, relativas ao tamanho da fonte
 const fontSig = (o) => { const f = textFont(o); return `${f.family}${f.bold ? 'b' : ''}${f.italic ? 'i' : ''}`; };
 
-const layerOf = (id) => S.doc.layers[layerIndex(S.doc, id)];
+export const layerOf = (id) => S.doc.layers[layerIndex(S.doc, id)];
 
 // As fontes que vêm com o editor (public/fonts): o navegador só baixa as que algum texto usa.
 // Quando uma chega, os textos são medidos de novo (antes, a medida era da fonte de reserva).
@@ -213,7 +219,7 @@ function remeasureTexts() {
 }
 document.fonts?.addEventListener('loadingdone', remeasureTexts);
 // antes de exportar: as fontes carregadas e os textos medidos com elas
-async function fontsReady() {
+export async function fontsReady() {
   if (!document.fonts) return;
   const want = new Set();
   for (const o of Object.values(S.doc.objects)) {
@@ -234,13 +240,13 @@ function loadFont(file) {
   }
   return fontCache.get(file);
 }
-async function loadFonts(files) {
+export async function loadFonts(files) {
   const out = {};
   for (const [f, v] of await Promise.all(files.map(async (f) => [f, await loadFont(f)]))) if (v) out[f] = v;
   return out;
 }
 // @font-face com os arquivos dentro (data:), para o SVG e o PNG
-async function embeddedFontCSS(doc) {
+export async function embeddedFontCSS(doc) {
   const ids = [...fontsUsed(doc)], urls = {};
   for (const [id, b] of await Promise.all(ids.map(async (id) => [id, await loadFont(id + '.otf')]))) {
     if (!b) continue;
@@ -274,7 +280,7 @@ const isTexty = (o) => o.type === 'text' || o.type === 'tex'; // tamanho de letr
 
 const hl = { on: false, amount: clamp(store.get('dim', 0.6), 0, 1) };
 const dimmed = (layerId) => hl.on && layerId !== S.layer;
-const usable = (l) => l.visible && !l.locked && !dimmed(l.id); // dá para selecionar o que há nele?
+export const usable = (l) => l.visible && !l.locked && !dimmed(l.id); // dá para selecionar o que há nele?
 
 // mistura a cor com o cinza de mesma luminosidade: a = 0 não muda, a = 1 vira cinza
 function grayer(c, a) {
@@ -312,7 +318,7 @@ function queueDim() {
 }
 
 // Sincroniza o <g> de um objeto com a sua descrição (reaproveita os elementos).
-function drawObject(o, g) {
+export function drawObject(o, g) {
   // nível fora do destaque: as mesmas formas, com as cores puxadas para o cinza
   if (g._id && dimmed(o.layer)) o = { ...o, stroke: grayer(o.stroke, hl.amount), fill: grayer(o.fill, hl.amount), fill2: grayer(o.fill2, hl.amount), hcol: o.hcol && grayer(o.hcol, hl.amount) };
   if (focus?.shape && o.cmp === curLevel()) o = memberLook(o, g);
@@ -380,7 +386,7 @@ function drawObject(o, g) {
 
 // As formas guardadas dentro de uma forma combinada (`cmp`) não aparecem no desenho: só na
 // aba das formas dela.
-const inFocus = (o) => {
+export const inFocus = (o) => {
   if (!focus) return !o.cmp;
   if (focus.shape) return o.id === focus.id || o.cmp === curLevel();
   return !o.cmp && (o.id === focus.id || (!!focus.gid && o.group === focus.gid));
@@ -402,7 +408,7 @@ function setLevel(id) {
   queueShapesPanel();
 }
 // dá para tocar/selecionar? (na aba das formas, o resultado é só para ver)
-const pickable = (o) => inFocus(o) && !o.lock && !(focus?.shape && o.id === focus.id);
+export const pickable = (o) => inFocus(o) && !o.lock && !(focus?.shape && o.id === focus.id);
 
 function showHide(o, g) {
   if (focus?.shape && o.id === focus.id) { g.classList.add('nopick'); g.style.opacity = '0.3'; }
@@ -475,7 +481,7 @@ function focusSlots(n, front = true, skip = new Set()) {
 }
 
 // camada, altura na pilha e grupo de um objeto novo
-function newProps() {
+export function newProps() {
   if (focus?.shape) return { ...memberSlot(), cmp: curLevel(), bop: 'unite' };
   const slot = focus && focusSlots(1);
   if (!slot) return { layer: S.layer, z: nextZ() };
@@ -485,7 +491,7 @@ function newProps() {
 
 // Cria objetos. Na aba de isolamento, se o objeto aberto ainda estava sozinho, ele e os
 // novos viram um grupo na mesma operação (um só "desfazer").
-function addNew(list, pre = []) {
+export function addNew(list, pre = []) {
   if (focus?.shape) {
     // na aba das formas, só entra o que tem um "dentro"
     if (!list.every(canCombine)) { toast('Only rectangles, ellipses, closed curves and thick arrows can join this shape'); return false; }
@@ -628,12 +634,12 @@ function apply(op) {
   return true;
 }
 
-const clone = (v) => JSON.parse(JSON.stringify(v));
+export const clone = (v) => JSON.parse(JSON.stringify(v));
 
 // ---- imagens (images.js lê os arquivos; shared.js guarda em doc.images)
 // Na tela, cada imagem vira um endereço blob: (criado uma vez por imagem). `seenImages` lembra
 // as imagens já vistas nesta aba, para uma cópia colada em outro desenho levar a sua junto.
-const imgURLs = new Map(), seenImages = new Map();
+export const imgURLs = new Map(), seenImages = new Map();
 function imgLook(id) {
   const im = imageOf(S.doc, id) || seenImages.get(id);
   if (!im) return null;
@@ -704,7 +710,7 @@ function inverse(op) {
 
 const undoStack = [], redoStack = [];
 
-function pushUndo(entry) {
+export function pushUndo(entry) {
   undoStack.push(entry);
   if (undoStack.length > 300) undoStack.shift();
   redoStack.length = 0;
@@ -718,7 +724,7 @@ const touchesLocked = (ops) => ops.some((op) => {
 });
 const lockedSel = () => S.sel.size > 0 && selected().every((o) => o.lock);
 
-function exec(ops, { undoable = true, members = true } = {}) {
+export function exec(ops, { undoable = true, members = true } = {}) {
   if (touchesLocked(ops)) { toast('Locked: tap the padlock to unlock it first'); return false; }
   ops = relinkMoved(ops);
   if (members) ops = withMembers(ops);
@@ -735,7 +741,7 @@ function exec(ops, { undoable = true, members = true } = {}) {
 }
 
 // mudança contínua (arrastar): aplica e manda, sem entrar no histórico
-function transient(ops) {
+export function transient(ops) {
   if (touchesLocked(ops)) return;
   ops = relinkMoved(ops);
   const d = derived(ops), done = ops.filter(d.apply);
@@ -814,7 +820,7 @@ const isStar = (o) => isPoly(o) && o.star > 0;
 const polyBase = (n, star) => -Math.PI / 2 + (star || n % 2 ? 0 : Math.PI / n);
 // s = 1 normal, -1 espelhado; phi = giro em relação à posição de fábrica; k = raio de dentro da
 // estrela ÷ raio de fora (0 = polígono)
-function regularNodes(n, phi = 0, s = 1, c = { x: 0, y: 0 }, r = 100, k = 0) {
+export function regularNodes(n, phi = 0, s = 1, c = { x: 0, y: 0 }, r = 100, k = 0) {
   const out = [], m = k > 0 ? 2 * n : n;
   for (let i = 0; i < m; i++) {
     const a = s * (phi + polyBase(n, k > 0) + (2 * Math.PI * i) / m), rr = k > 0 && i % 2 ? r * k : r;
@@ -1060,7 +1066,7 @@ function beginTx(ids, keysOf = (o) => GEO[o.type]) {
 // propriedades são ignoradas: a nossa vai chegar depois ao servidor e vencer.
 // Assim todos terminam iguais, sem travar ninguém.
 
-const net = {
+export const net = {
   ws: null,
   seq: 0,
   cur: null, // lote em montagem: { ops, keys:Set, last:Map(id -> op) }
@@ -1291,7 +1297,7 @@ function withGroups(ids) {
   return out;
 }
 
-function select(ids, adopt = true) {
+export function select(ids, adopt = true) {
   S.ui.nodeEdit = null;
   S.sel = withGroups(ids);
   // a seleção é toda travada ou toda livre: misturando, os travados ficam de fora
@@ -1358,7 +1364,7 @@ function selectionChanged(adopt = true) {
   queueOverlay();
 }
 
-const selected = () => [...S.sel].map((id) => S.doc.objects[id]).filter(Boolean);
+export const selected = () => [...S.sel].map((id) => S.doc.objects[id]).filter(Boolean);
 
 let overlayQueued = false;
 function queueOverlay() {
@@ -1367,7 +1373,7 @@ function queueOverlay() {
   requestAnimationFrame(renderOverlay);
 }
 
-const ov = { guides: el('g', { class: 'nohit' }, G.overlay), sel: el('g', null, G.overlay), marquee: el('g', { class: 'nohit' }, G.overlay), cursors: el('g', { class: 'nohit' }, G.overlay) };
+export const ov = { guides: el('g', { class: 'nohit' }, G.overlay), sel: el('g', null, G.overlay), marquee: el('g', { class: 'nohit' }, G.overlay), cursors: el('g', { class: 'nohit' }, G.overlay) };
 
 function handle(parent, p, name, rot, round) {
   const g = el('g', { transform: `translate(${r2(p.x)} ${r2(p.y)}) rotate(${rot})`, 'data-h': name }, parent);
@@ -1430,8 +1436,8 @@ const inAppWindow = () => !!(window.matchMedia?.('(display-mode: standalone)').m
 // Arrastar o arquivo para fora só existe no Chrome/Edge de computador (DownloadURL), e não no
 // app instalado. navigator.userAgentData só existe nos navegadores Chromium (Safari e Firefox não
 // têm DownloadURL); `mobile` exclui o Android.
-const canDragOut = () => !!navigator.userAgentData && !navigator.userAgentData.mobile && !inAppWindow();
-async function dragFileURL() { return ''; }
+export const canDragOut = () => !!navigator.userAgentData && !navigator.userAgentData.mobile && !inAppWindow();
+export async function dragFileURL() { return ''; }
 let pdfSpot = null, pdfHandle = null, pdfCache = { key: '', url: '', name: '' }, pdfBuilding = '';
 const pdfKey = () => [...S.sel].sort().join(',') + '@' + S.rev;
 async function buildSelectionPDF() {
@@ -1704,7 +1710,7 @@ const arrowProps = () => {
 };
 
 // estilo de um objeto novo; a seta leva as opções do painel Info (a grossa também o preenchimento)
-function lineStyle(tool, type) {
+export function lineStyle(tool, type) {
   if (tool === 'polygon' || tool === 'star') return styleFor('rect'); // forma fechada: aceita preenchimento
   if (type === 'rect' && S.rect.rr > 0) return { ...styleFor(type), rr: S.rect.rr };
   if (tool !== 'arrow') return styleFor(type);
@@ -1746,7 +1752,7 @@ function setCorner(rr, phase = 'set') {
 // textos selecionados e para os próximos que forem escritos.
 S.text = { font: 'sans', bold: false, italic: false, size: 24, ...store.get('text', null) };
 // só o que foge do padrão vai para o objeto novo
-const textStyleNew = () => ({ ...(S.text.font !== 'sans' ? { font: S.text.font } : {}), ...(S.text.bold ? { bold: true } : {}), ...(S.text.italic ? { italic: true } : {}) });
+export const textStyleNew = () => ({ ...(S.text.font !== 'sans' ? { font: S.text.font } : {}), ...(S.text.bold ? { bold: true } : {}), ...(S.text.italic ? { italic: true } : {}) });
 function setTextStyle(key, val) {
   S.text[key] = val;
   store.set('text', S.text);
@@ -2129,7 +2135,7 @@ function panelBack(P) {
   P.clampToView();
 }
 
-function styleFor(type) {
+export function styleFor(type) {
   let { stroke, fill, sw, dash, op } = S.style;
   if (type === 'rect' || type === 'ellipse') {
     // preenchimento: fundo (cor lisa ou degradê) e, por cima, o padrão com a cor dele
@@ -2243,7 +2249,7 @@ function endStyleDrag() {
   refreshStyles();
 }
 
-function activeLayerOK() {
+export function activeLayerOK() {
   if (focus?.missing) { toast('The object in this tab was deleted'); return false; }
   const l = layerOf((focus && focusSlots(1)?.layer) || S.layer);
   if (!l.visible) { toast('The active level is hidden'); return false; }
@@ -2251,15 +2257,15 @@ function activeLayerOK() {
   return true;
 }
 
-const nextZ = () => ++S.zmax;
+export const nextZ = () => ++S.zmax;
 
-function deleteSelection() {
+export function deleteSelection() {
   if (S.ui.nodeEdit) return deleteNode();
   if (!S.sel.size) return;
   if (exec([...S.sel].map((id) => ({ k: 'del', id })))) select([]);
 }
 
-function addCopies(objs, dx, dy, pool = S.doc) { // pool: de onde vêm as formas guardadas nas combinadas (colar de outro desenho)
+export function addCopies(objs, dx, dy, pool = S.doc) { // pool: de onde vêm as formas guardadas nas combinadas (colar de outro desenho)
   if (!objs.length || !activeLayerOK()) return;
   const pre = imgOps(objs); // cópias de outro desenho (colar depois de abrir outro): a imagem vem junto
   const newGroup = new Map(); // a cópia de um grupo é um grupo novo
@@ -2309,7 +2315,7 @@ function addCopies(objs, dx, dy, pool = S.doc) { // pool: de onde vêm as formas
 
 // Agrupar: todos recebem o mesmo `group`. O grupo passa a ocupar um lugar só na pilha:
 // vai inteiro para o nível e a altura do membro mais de cima, mantendo a ordem interna.
-function groupSelection() {
+export function groupSelection() {
   if (focus) return toast('Everything in this tab already belongs to the open object; group in the whole drawing');
   const objs = selected();
   if (objs.length < 2) return toast('Select two or more objects to group');
@@ -2332,7 +2338,7 @@ function groupSelection() {
   toast(`${n} objects grouped`);
 }
 
-function ungroupSelection() {
+export function ungroupSelection() {
   if (focus) return toast('To ungroup, use the whole drawing');
   const ops = selected().filter((o) => o.group).map((o) => ({ k: 'set', id: o.id, p: { group: '', grot: 0 } }));
   if (!ops.length) return toast('No group in the selection');
@@ -2409,9 +2415,9 @@ async function combineSelection(kind) {
 }
 
 // (S.ui.clipboard: ver o estado, lá em cima)
-const duplicate = () => addCopies(selected(), 20 / S.view.k, 20 / S.view.k);
+export const duplicate = () => addCopies(selected(), 20 / S.view.k, 20 / S.view.k);
 
-function reorder(front) {
+export function reorder(front) {
   const objs = selected().sort((a, b) => a.z - b.z);
   if (!objs.length) return;
   if (focus) {
@@ -2462,7 +2468,7 @@ const samples = (ev) => {
 // ------------------------------------------------------ ações no canvas
 // Cada gesto vira um objeto { move(e), up(e), cancel() }.
 
-const objectAt = (target) => {
+export const objectAt = (target) => {
   const g = target?.closest?.('[data-id]');
   return g && G.layers.contains(g) ? g.getAttribute('data-id') : null;
 };
@@ -2480,10 +2486,10 @@ function panAction(e) {
 
 // ---- grudar na grade: com a opção ligada, os vértices só param nos cruzamentos da grade
 // miúda (8) ou da graúda (80). É uma preferência de quem desenha, guardada neste navegador.
-const GRID = { minor: 8, major: 80 };
+export const GRID = { minor: 8, major: 80 };
 const snapStep = () => GRID[S.snap] || 0;
 const snapN = (v) => { const s = snapStep(); return s ? Math.round(v / s) * s : v; };
-const snapPt = (p) => (snapStep() ? { x: snapN(p.x), y: snapN(p.y) } : p);
+export const snapPt = (p) => (snapStep() ? { x: snapN(p.x), y: snapN(p.y) } : p);
 
 // ---- alinhar (guias inteligentes): com a opção ligada, o que se arrasta ou se cria gruda nas
 // bordas e nos centros dos outros objetos e também em espaçamentos iguais (no meio entre os
@@ -2506,7 +2512,7 @@ const boxYs = (b) => [b.y, b.y + b.h / 2, b.y + b.h];
 // as caixas dos outros objetos visíveis (e de cada grupo inteiro), fora os de `skip`.
 // `solid` são os blocos que contam para medir (um grupo inteiro no lugar dos membros);
 // `pairs`, os espaços que já existem entre vizinhos; `layer`, o nível de quem se move.
-function alignTargets(skip = new Set(), layer = S.layer) {
+export function alignTargets(skip = new Set(), layer = S.layer) {
   if (!S.align) return null;
   const out = [], groups = new Map(), glayer = new Map(), broken = new Set();
   for (const id in S.doc.objects) {
@@ -2633,17 +2639,17 @@ function alignBox(b, targets, fx = true, fy = true) {
 }
 
 // um ponto solto (o canto de uma figura sendo desenhada) gruda nas linhas dos outros
-function alignPoint(p, targets) {
+export function alignPoint(p, targets) {
   const tol = ALIGN_PX / S.view.k;
   const dx = bestSnap([p.x], targets, 'xs', tol), dy = bestSnap([p.y], targets, 'ys', tol);
   return { x: p.x + (dx ?? 0), y: p.y + (dy ?? 0), sx: dx !== null, sy: dy !== null };
 }
 
-function clearGuides() { ov.guides.textContent = ''; }
+export function clearGuides() { ov.guides.textContent = ''; }
 
 // desenha as guias da caixa `b` (mundo) em coordenadas de tela, sobre qualquer fundo:
 // cada traço leva um contorno claro por baixo e a medida vai numa etiqueta cheia
-function drawGuides(b, targets) {
+export function drawGuides(b, targets) {
   clearGuides();
   if (!targets || !b) return;
   const k = S.view.k, eps = 0.5 / k, tick = 4 / k;
@@ -2730,199 +2736,7 @@ function setAlign(on, say) {
   if (say) toast(S.align ? 'Align: snap to other objects, with guides' : 'Align: off');
 }
 
-// ---- tema da interface (as cores estão em variáveis no index.html; aqui só se troca o nome).
-// O tema muda botões, painéis e etiquetas; papel, grade e desenho são iguais em todos.
-// (o antigo 'classic', laranja, saiu; quem o tinha salvo cai no Dark, o padrão)
-const THEMES = [['dark', 'Dark'], ['pro', 'Professional'], ['pastel', 'Pastel'], ['ocean', 'Ocean']];
-
-function setTheme(id) {
-  S.theme = THEMES.some((t) => t[0] === id) ? id : 'dark';
-  document.documentElement.setAttribute('data-theme', S.theme);
-  store.set('theme', S.theme);
-}
-
-function themeMenu() {
-  const r = actionButtons.theme.g.getBoundingClientRect();
-  const items = THEMES.map(([id, name]) => [`${id === S.theme ? '●' : '○'}  ${name}`, () => setTheme(id)]);
-  items.push([`${S.labels ? '☑' : '☐'}  Show button names`, () => setLabels(!S.labels)]);
-  items.push(['↺  Restore the default palettes', restoreLayout]);
-  openPopup(r.left, r.bottom + 8, items);
-}
-
-// ---- cor de fundo do desenho (doc.bg): é do desenho, não do tema; vale para todos na sala,
-// entra no desfazer e sai nas exportações. 'none' = transparente (xadrez na tela); sem
-// escolha = o papel branco de sempre.
-const BG_COLORS = ['#ffffff', '#f1f3f5', '#fff9db', '#e7f5ff', '#ced4da', '#495057', '#1e1e1e', '#0b2545'];
-
-// luminância relativa (0 = preto, 1 = branco)
-function luma(hex) {
-  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-}
-
-function applyBg() {
-  const bg = docBg(S.doc), solid = bg && bg !== 'none';
-  $('paper').setAttribute('fill', bg === 'none' ? 'url(#checker)' : solid ? bg : focus ? 'var(--paper-focus)' : 'var(--paper)');
-  document.body.style.background = solid ? bg : '';
-  // a grade continua à vista: linhas claras num fundo escuro, escuras num fundo médio
-  const st = document.documentElement.style, L = solid ? luma(bg) : 1;
-  const grid = L < 0.18 ? ['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.3)'] : L < 0.75 ? ['rgba(0,0,0,0.13)', 'rgba(0,0,0,0.26)'] : null;
-  if (grid) { st.setProperty('--grid-minor', grid[0]); st.setProperty('--grid-major', grid[1]); }
-  else { st.removeProperty('--grid-minor'); st.removeProperty('--grid-major'); }
-  if (bgPop) drawBgPop();
-}
-
-let bgPop = null, bgPick = null; // o menu aberto; a cor que estava antes de abrir o seletor do sistema
-
-function setBg(bg) {
-  if (focus?.shape) return toast('Go back to the whole drawing to change its background');
-  if (docBg(S.doc) === bg) return;
-  exec([{ k: 'dset', p: { bg } }]);
-}
-
-function bgMenu() {
-  const r = actionButtons.background.g.getBoundingClientRect();
-  openPopup(r.left, r.bottom + 8, [], 216); // o fundo do menu é o mesmo dos outros; o conteúdo vem abaixo
-  bgPop = S.ui.popup;
-  drawBgPop();
-}
-
-function drawBgPop() {
-  if (!bgPop || S.ui.popup !== bgPop) { bgPop = null; return; }
-  const SZ = 36, GAP = 4, PAD = 12, cur = docBg(S.doc) || '#ffffff';
-  const items = ['none', ...BG_COLORS, 'custom'];
-  const isCustom = cur !== 'none' && !BG_COLORS.includes(cur);
-  const W = PAD * 2 + 5 * SZ + 4 * GAP, H = 34 + Math.ceil(items.length / 5) * (SZ + GAP) + 26;
-  bgPop.textContent = '';
-  ui(el('rect', { width: W, height: H, rx: 10, fill: 'var(--popup)', stroke: 'var(--panel-edge)', 'stroke-width': 1 }, bgPop), {});
-  el('text', { x: PAD, y: 22, 'font-size': 13, 'font-weight': 'bold', fill: 'var(--popup-text)', 'pointer-events': 'none' }, bgPop).textContent = 'Drawing background';
-  items.forEach((c, i) => {
-    const g = el('g', { transform: `translate(${PAD + (i % 5) * (SZ + GAP)} ${34 + Math.floor(i / 5) * (SZ + GAP)})` }, bgPop);
-    const on = c === 'custom' ? isCustom : c === cur;
-    el('title', null, g).textContent = c === 'none' ? 'Transparent' : c === 'custom' ? 'Pick another color' : c;
-    el('rect', { width: SZ, height: SZ, rx: 7, fill: c === 'none' ? 'url(#checker)' : c === 'custom' ? (isCustom ? cur : 'url(#rainbow)') : c }, g);
-    el('rect', { width: SZ, height: SZ, rx: 7, fill: 'none', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
-    if (on) el('rect', { x: 3, y: 3, width: SZ - 6, height: SZ - 6, rx: 5, fill: 'none', stroke: 'white', 'stroke-width': 1.5 }, g);
-    if (c === 'custom' && !isCustom) el('path', { d: 'M18 11 V25 M11 18 H25', stroke: 'white', 'stroke-width': 3, 'stroke-linecap': 'round' }, g);
-    ui(g, {
-      tap() {
-        if (c !== 'custom') return setBg(c);
-        if (focus?.shape) return toast('Go back to the whole drawing to change its background');
-        // enquanto o seletor do sistema está aberto a cor só é mostrada (e mandada aos outros);
-        // ao fechar, tudo vira um passo só do desfazer
-        bgPick = docBg(S.doc);
-        colorpick.value = isCustom ? cur : '#d0ebff';
-        colorpick.oninput = () => transient([{ k: 'dset', p: { bg: colorpick.value } }]);
-        colorpick.onchange = () => {
-          const from = bgPick, to = colorpick.value;
-          bgPick = null;
-          transient([{ k: 'dset', p: { bg: to } }]);
-          net.flush();
-          colorpick.onchange = null;
-          if (from !== to) pushUndo({ undo: [{ k: 'dset', p: { bg: from } }], redo: [{ k: 'dset', p: { bg: to } }] });
-        };
-        colorpick.click();
-      },
-    });
-  });
-  const note = cur === 'none' ? 'Transparent: shown as a checkerboard' : 'Also used in SVG, PDF, EPS, TikZ, PNG';
-  el('text', { x: PAD, y: H - 10, 'font-size': 11, fill: 'var(--popup-text)', opacity: 0.75, 'pointer-events': 'none' }, bgPop).textContent = note;
-  const r = actionButtons.background.g.getBoundingClientRect();
-  bgPop.setAttribute('transform', `translate(${clamp(r.left, 6, window.innerWidth - W - 6)} ${clamp(r.bottom + 8, 6, window.innerHeight - H - 6)})`);
-}
-
-function setSnap(mode, say) {
-  S.snap = GRID[mode] ? mode : 'off';
-  store.set('snap', S.snap);
-  const b = actionButtons.snap;
-  if (b) { b.setIcon(S.snap === 'major' ? 'snapMajor' : 'snap'); b.setActive(S.snap !== 'off'); }
-  if (say) toast(S.snap === 'minor' ? 'Snap to grid: small squares' : S.snap === 'major' ? 'Snap to grid: large squares' : 'Snap to grid: off');
-}
-
-function snapAngle(from, to) {
-  const a = Math.atan2(to.y - from.y, to.x - from.x), len = Math.hypot(to.x - from.x, to.y - from.y);
-  const s = Math.round(a / (Math.PI / 12)) * (Math.PI / 12);
-  return { x: from.x + Math.cos(s) * len, y: from.y + Math.sin(s) * len };
-}
-
-// o que um polígono ou estrela novo leva (com o que está escolhido no painel Info)
-const polyProps = (tool) => (tool === 'star'
-  ? { closed: true, sides: S.star.n, star: S.star.k, nodes: regularNodes(S.star.n, 0, 1, undefined, 100, S.star.k) }
-  : { closed: true, sides: S.poly.n, nodes: regularNodes(S.poly.n) });
-
-function shapeAction(tool, e, start) {
-  if (!activeLayerOK()) return null;
-  const targets = alignTargets(), raw0 = start;
-  start = snapPt(start);
-  if (targets) { const a = alignPoint(raw0, targets); start = { x: a.sx ? a.x : start.x, y: a.sy ? a.y : start.y }; }
-  const type = tool === 'arrow' ? 'line' : tool === 'polygon' || tool === 'star' ? 'bezier' : tool;
-  const o = { id: uid(), type, ...newProps(), ...lineStyle(tool, type) };
-  if (type === 'line') Object.assign(o, { x1: r2(start.x), y1: r2(start.y), x2: r2(start.x), y2: r2(start.y) });
-  else Object.assign(o, { x: r2(start.x), y: r2(start.y), w: 0, h: 0 });
-  // polígono: a caixa segue as proporções do polígono regular (com Shift, estica livre)
-  const pb = type === 'bezier' ? (Object.assign(o, polyProps(tool)), bezBox(o.nodes, true)) : null;
-  const g = el('g', null, G.drafts);
-  let big = false;
-  const update = (ev) => {
-    const raw = toWorld(ev.clientX, ev.clientY);
-    let p = snapPt(raw);
-    // o canto que se puxa gruda nas bordas e nos centros dos outros (o ângulo com Shift vale mais)
-    if (targets && !(type === 'line' && ev.shiftKey)) { const a = alignPoint(raw, targets); p = { x: a.sx ? a.x : p.x, y: a.sy ? a.y : p.y }; }
-    if (type === 'line') {
-      if (ev.shiftKey) p = snapAngle(start, p); // o ângulo certo vale mais que a grade
-      o.x2 = r2(p.x);
-      o.y2 = r2(p.y);
-    } else {
-      let w = p.x - start.x, h = p.y - start.y;
-      if (pb && !ev.shiftKey) { const m = Math.max(Math.abs(w) / pb.w, Math.abs(h) / pb.h); w = Math.sign(w || 1) * pb.w * m; h = Math.sign(h || 1) * pb.h * m; }
-      else if (ev.shiftKey && !pb) { const m = Math.max(Math.abs(w), Math.abs(h)); w = Math.sign(w || 1) * m; h = Math.sign(h || 1) * m; }
-      Object.assign(o, { x: r2(Math.min(start.x, start.x + w)), y: r2(Math.min(start.y, start.y + h)), w: r2(Math.abs(w)), h: r2(Math.abs(h)) });
-    }
-    if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 5) big = true;
-    drawObject(o, g);
-    if (targets) drawGuides(aabb(o), targets);
-    net.draft(o);
-  };
-  return {
-    move: update,
-    up(ev) {
-      update(ev);
-      g.remove();
-      clearGuides();
-      // a figura nova fica selecionada (o Info mostra os dados dela); a ferramenta continua ativa
-      if (big && addNew([o])) select([o.id]);
-      net.draft(null);
-    },
-    cancel() { g.remove(); clearGuides(); net.draft(null); },
-  };
-}
-
-// simplificação de Ramer–Douglas–Peucker (menos pontos, mesma forma): quais pontos ficam
-function rdpKeep(pts, eps) {
-  const n = pts.length / 2;
-  const keep = new Uint8Array(n);
-  keep[0] = keep[n - 1] = 1;
-  if (n < 3) return keep.fill(1);
-  const stack = [[0, n - 1]];
-  while (stack.length) {
-    const [a, b] = stack.pop();
-    const ax = pts[2 * a], ay = pts[2 * a + 1], dx = pts[2 * b] - ax, dy = pts[2 * b + 1] - ay;
-    const len = Math.hypot(dx, dy);
-    let worst = 0, at = -1;
-    for (let i = a + 1; i < b; i++) {
-      // pontas juntas (traço que volta ao começo): a distância até a ponta
-      const d = len < 1e-9 ? Math.hypot(pts[2 * i] - ax, pts[2 * i + 1] - ay) : Math.abs((pts[2 * i] - ax) * dy - (pts[2 * i + 1] - ay) * dx) / len;
-      if (d > worst) { worst = d; at = i; }
-    }
-    if (worst > eps) { keep[at] = 1; stack.push([a, at], [at, b]); }
-  }
-  return keep;
-}
-function simplify(pts, eps) {
-  const keep = rdpKeep(pts, eps), out = [];
-  for (let i = 0; i < keep.length; i++) if (keep[i]) out.push(pts[2 * i], pts[2 * i + 1]);
-  return out;
-}
+// ---- tema da interface e cor de fundo do desenho: ver editor/theme.js
 
 // ---- caneta: a ponta, a suavização e as formas reconhecidas (painel Styles, seção Pen)
 // nib: a ponta dos traços novos; nang: ângulo da pena (tinteiro); smooth: 0 (fiel à mão) a 1 (bem
@@ -3218,7 +3032,7 @@ function updateEraseHover(e) {
 let lastTap = { t: 0, id: null };
 
 // o objeto debaixo do ponteiro, ignorando a moldura da seleção que estiver por cima
-function objectUnder(ev) {
+export function objectUnder(ev) {
   for (const t of document.elementsFromPoint(ev.clientX, ev.clientY)) {
     const id = objectAt(t);
     if (id) return id;
@@ -4304,7 +4118,7 @@ const pointers = new Map(); // toques no canvas
 // (S.ui.action, S.ui.actionPointer, S.ui.actionType: ver o estado, lá em cima)
 // (S.ui.pinch, S.ui.uiDrag, S.ui.spaceDown: ver o estado, lá em cima)
 
-function cancelAction() {
+export function cancelAction() {
   if (S.ui.action) S.ui.action.cancel();
   S.ui.action = null;
   S.ui.actionPointer = null;
@@ -4702,7 +4516,7 @@ function makeCursor(body, [vx, vy, vs], [hx, hy], fallback, [wo, wi] = [6, 2.5])
 const curFill = (d) => `<path d="${d}" fill="currentColor"/>`; // cheio: escuro (branco no contorno)
 const curPaper = (d) => `<path d="${d}" fill="#fff"/>`; // miolo branco
 const curLine = (d) => `<path d="${d}"/>`;
-const CURSORS = {
+export const CURSORS = {
   pen: makeCursor(curPaper('M13 38 L15 29 L31 13 L37 19 L21 35 Z') + curFill('M13 38 L15 29 L21 35 Z') + curLine('M27 17 L33 23'), [9, 9, 32], [13, 38], 'crosshair'),
   eraser: makeCursor(curPaper('M12 31 L26 13 L38 22 L27 37 H18 Z') + curFill('M12 31 L19 22 L31 31 L27 37 H18 Z'), [9, 9, 32], [15, 34], 'cell'),
   dropper: makeCursor(curPaper('M29.5 18.5 L15.5 32.5 L13.5 38.5 L19.5 36.5 L33.5 22.5') + curFill('M31 11.5 a4.3 4.3 0 0 1 6.5 6.5 l-4.2 4.2 l-6.5 -6.5 Z'), [8, 8, 34], [13.5, 38.5], 'copy'),
@@ -4719,7 +4533,7 @@ const CURSORS = {
 const RESIZE_CURSORS = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'];
 const HANDLE_DIR = { e: 0, se: 45, s: 90, sw: 135, w: 180, nw: 225, n: 270, ne: 315 }; // graus, y para baixo
 let cursorNow = '', hoverAt = null;
-function setCursor(c) { if (c !== cursorNow) { cursorNow = c; svg.style.cursor = c; } }
+export function setCursor(c) { if (c !== cursorNow) { cursorNow = c; svg.style.cursor = c; } }
 function selectCursor(t) {
   const n = t.closest?.('[data-n]')?.getAttribute('data-n');
   if (n && S.ui.nodeEdit) return n[0] === 'd' ? 'pointer' : CURSORS.fine; // pontos e pontos de controle: cruz fina
@@ -4761,7 +4575,7 @@ function refreshCursor(e) {
   setCursor(cursorAt(t, hoverAt?.pen));
 }
 
-function setTool(tool) {
+export function setTool(tool) {
   if (S.ui.bez && tool !== S.ui.bez.tool) finishBezier(false);
   const wasPen = S.tool === 'pen';
   S.tool = tool;
@@ -5118,12 +4932,12 @@ function liftAction(btn, e, stay = null) {
 
 // (S.ui.popup: ver o estado, lá em cima)
 
-function closePopup() {
+export function closePopup() {
   S.ui.popup?.remove();
   S.ui.popup = null;
 }
 
-function openPopup(x, y, items, RW = 250) {
+export function openPopup(x, y, items, RW = 250) {
   closePopup();
   const RH = 44;
   S.ui.popup = el('g', null, G.top);
@@ -5180,7 +4994,7 @@ function stripMenu(s, e) {
 }
 
 // volta ao arranjo de fábrica (paletas e painéis); os botões de estilo continuam, na paleta deles
-function restoreLayout() {
+export function restoreLayout() {
   store.set('layout', null);
   applyLayout(defaultLayout());
   resetStyleGroups();
@@ -5203,7 +5017,7 @@ const STYLE_ASPECTS = [
   ['fill', 'Fill color'], ['grad', 'Gradient'], ['hatch', 'Pattern and its color'], ['heads', 'Arrowheads'],
   ['thick', 'Thick arrow body width'], ['rr', 'Rounded corners'], ['font', 'Font, bold and italic'], ['nib', 'Pen tip'],
 ];
-const styleDefs = new Map(); // nome do botão ('style:<id>') -> def
+export const styleDefs = new Map(); // nome do botão ('style:<id>') -> def
 const saveStyles = () => store.set('styles', [...styleDefs.values()]);
 // os aspectos que um estilo tem como mudar (um traço não tem preenchimento; só a seta tem pontas)
 const styleHas = (s, k) => (k === 'fill' || k === 'grad' || k === 'hatch' ? 'fill' in s : k === 'heads' ? 'h1' in s : k === 'thick' ? 'thick' in s : k === 'rr' ? 'rr' in s : k === 'font' ? 'font' in s : k === 'nib' ? 'nib' in s : k === 'sw' ? 'sw' in s || 'size' in s : true);
@@ -5396,7 +5210,7 @@ function addStyleButton(d) {
 
 // com os nomes dos botões ligados, o botão de estilo se chama "Style" e a amostra encolhe e sobe,
 // como os ícones dos outros botões
-function styleLabel(b) {
+export function styleLabel(b) {
   b.setLabel(S.labels ? 'Style' : '');
   b.preview.setAttribute('transform', S.labels ? `translate(${(b.w - 35) / 2} 1) scale(0.7)` : '');
 }
@@ -5430,7 +5244,7 @@ function styleStrip() {
   return addStrip({ id: 'p' + uid(), ...spot, h: H, o: true, b: [] });
 }
 
-function copyStyleFrom(o) {
+export function copyStyleFrom(o) {
   const strip = styleStrip();
   const b = addStyleButton({ id: uid(), ...captureStyle(o) });
   strip.insert(b);
@@ -5456,13 +5270,13 @@ function pickStyleAction(e) {
 }
 
 // contorno, na tela, de um conjunto de objetos (a figura que o arrasto vai atingir)
-function outlineOn(poly, objs) {
+export function outlineOn(poly, objs) {
   if (!objs.length) return poly.setAttribute('visibility', 'hidden');
   const pts = frameCorners(selFrame(objs)).map(toScreen);
   setAttrs(poly, { visibility: 'visible', points: pts.map((p) => `${r2(p.x)},${r2(p.y)}`).join(' ') });
 }
 // a figura debaixo do ponteiro durante um arrasto vindo das paletas (nada se o ponteiro está numa paleta)
-function dragFigure(ev) {
+export function dragFigure(ev) {
   const top = document.elementFromPoint(ev.clientX, ev.clientY);
   return top && (G.menu.contains(top) || G.top.contains(top)) ? null : figureAt(ev);
 }
@@ -5652,7 +5466,7 @@ function finishStyleMove(e) {
 // (`mexendo.objbtns`), as imagens que eles usam no IndexedDB (zibzo-objects), pelo hash.
 //   def = { id, objs: [objetos, com as formas guardadas nas combinadas], th: miniatura (PNG), im?: imagens (sem IndexedDB) }
 
-const objDefs = new Map(); // nome do botão ('obj:<id>') -> def
+export const objDefs = new Map(); // nome do botão ('obj:<id>') -> def
 // (S.ui.pickingObject: ver o estado, lá em cima)
 
 // as imagens dos botões de objeto, no IndexedDB (uma imagem grande não cabe no localStorage)
@@ -5714,7 +5528,7 @@ function objectPreview(parent, d) {
   if (d.th) el('image', { href: d.th, x: 8, y: 8, width: 34, height: 34, preserveAspectRatio: 'xMidYMid meet' }, g);
   return g;
 }
-function objectLabel(b) {
+export function objectLabel(b) {
   b.setLabel(S.labels ? 'Object' : '');
   b.preview.setAttribute('transform', S.labels ? `translate(${(b.w - 35) / 2} 1) scale(0.7)` : '');
 }
@@ -5806,7 +5620,7 @@ async function storeObject(objs, name = null) {
   toast(old ? 'Object button replaced' : 'Object kept: tap the new button to add a copy, or drag it onto the drawing');
 }
 
-function copyObjectFrom(ids) {
+export function copyObjectFrom(ids) {
   setPickObject(false);
   const objs = objectsWithMembers(ids);
   if (!objs.length) return toast('Select objects first, or tap Copy object and then a figure');
@@ -7955,7 +7769,7 @@ function avatar(parent, x, person, mine) {
   }
 }
 
-function updateChips() {
+export function updateChips() {
   if (!chips.room) return;
   const H = window.innerHeight, W = window.innerWidth;
   chips.dot.setAttribute('fill', !S.online ? '#fa5252' : S.stale ? '#fd7e14' : '#40c057');
@@ -7988,7 +7802,7 @@ function updateFocusChip() {
 }
 
 let toastTimer = 0;
-function toast(text) {
+export function toast(text) {
   chips.toastText.textContent = text;
   const w = chips.toastText.getComputedTextLength() + 36;
   setAttrs(chips.toastBg, { x: -w / 2, width: w });
@@ -8016,1474 +7830,20 @@ function openIsolated() {
   if (!window.open(url, '_blank')) location.href = url; // o navegador barrou a aba nova: abre nesta
 }
 
-// ---- baixar o desenho. Todos os formatos têm a mesma caixa (a do SVG): SVG, PDF e EPS são
-// vetoriais; PNG e JPG são o próprio SVG pintado pelo navegador numa tela.
+// ---- arquivos: baixar (SVG, PDF, EPS, TikZ, PNG, JPG), o formato .zibzo e o botão Open: ver editor/files.js
+initFiles();
 
-// na aba de isolamento sai só o que está aberto
-const exportDoc = () => (focus ? { ...S.doc, objects: Object.fromEntries(Object.entries(S.doc.objects).filter(([, o]) => inFocus(o))) } : S.doc);
+// ---- imagens (colar, soltar, botão Image), copiar e colar com outros programas e o menu do botão direito: ver editor/clipboard.js
+initClipboard();
 
-function saveFile(parts, type, ext, note = '') {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(parts, { type }));
-  a.download = room + (focus ? '-object' : '') + '.' + ext;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  toast(`${a.download} downloaded${note}`);
-}
+// ---- nuvem: GitHub, Dropbox e a gravação automática por uma aba só: ver editor/cloud.js
+initCloud();
 
-async function exportSVG() { await fontsReady(); const doc = exportDoc(); saveFile([toSVG(doc, { fontCSS: await embeddedFontCSS(doc) })], 'image/svg+xml', 'svg'); }
-async function exportPDF() { await fontsReady(); const doc = exportDoc(); saveFile([toPDF(doc, { title: room, fonts: await loadFonts(fontFiles(doc, '.otf')) })], 'application/pdf', 'pdf'); }
-async function exportEPS() { await fontsReady(); const doc = exportDoc(); saveFile([toEPS(doc, { title: room, fonts: await loadFonts(fontFiles(doc, '.pfa')) })], 'application/postscript', 'eps'); }
-// TikZ: só a figura, para dar \input num documento; LaTeX: um .tex completo, que compila sozinho
-// Com imagens: um .zip com o arquivo e as imagens (o includegraphics procura ao lado dele)
-async function exportTikZ(standalone) {
-  await fontsReady();
-  const ext = standalone ? 'tex' : 'tikz', name = (room + (focus ? '-object' : '')).replace(/[^A-Za-z0-9_-]/g, '_') || 'drawing', files = [];
-  const text = toTikZ(exportDoc(), { title: room, standalone, files, imgBase: name });
-  if (!files.length) return saveFile([text], 'text/plain', ext);
-  saveFile([zipStore([{ name: `${name}.${ext}`, data: text }, ...files])], 'application/zip', 'zip', ` (${name}.${ext} + ${files.length} image${files.length === 1 ? '' : 's'})`);
-}
-// LaTeX + PSfrag: um .zip com o EPS (textos e fórmulas trocados por etiquetas) e o .tex que
-// as substitui com \psfrag; os dois com o mesmo nome, simples, para o \includegraphics achar
-async function exportPSfrag() {
-  await fontsReady();
-  const name = (room + (focus ? '-object' : '')).replace(/[^A-Za-z0-9_-]/g, '_') || 'drawing';
-  const doc = exportDoc();
-  // fontes: só para os textos com degradê, padrão ou contorno, que continuam desenhados no EPS
-  const { eps, tex } = toPSfrag(doc, { title: room, name, fonts: await loadFonts(fontFiles(doc, '.pfa')) });
-  saveFile([zipStore([{ name: `${name}.tex`, data: tex }, { name: `${name}.eps`, data: eps }])], 'application/zip', 'zip', ` (${name}.tex + ${name}.eps, compile with latex + dvips)`);
-}
+// ---- biblioteca de desenhos (sem servidor) e app instalável/offline: ver editor/library-ui.js
+initLibrary();
 
-// PNG ou JPG; scale = pontos por px do desenho. O fundo é o do desenho: a cor escolhida (que
-// já vem no SVG), transparente se o fundo escolhido for transparente, ou branco, como o papel
-// do editor, se nada foi escolhido. JPG não tem transparência: fica branco. A opção "fundo
-// transparente" do menu tira qualquer fundo.
-async function exportImage(kind, scale, transparent = false) {
-  await fontsReady();
-  let doc = exportDoc();
-  if (transparent) doc = { ...doc, bg: 'none' };
-  else if (docBg(doc) === 'none') transparent = true;
-  const box = drawingBox(doc);
-  // as telas de pintura dos navegadores têm limite de tamanho (o do iPad é o mais apertado)
-  const k = Math.min(scale, 8192 / box.w, 8192 / box.h, Math.sqrt(16e6 / (box.w * box.h)));
-  const url = URL.createObjectURL(new Blob([toSVG(doc, { fontCSS: await embeddedFontCSS(doc) })], { type: 'image/svg+xml' }));
-  const img = new Image();
-  const fail = () => { URL.revokeObjectURL(url); toast('Could not create the image'); };
-  // com imagens dentro do SVG, um respiro antes de pintar (o Safari pode ainda estar abrindo as imagens)
-  img.onload = () => setTimeout(() => {
-    const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(box.w * k));
-    c.height = Math.max(1, Math.round(box.h * k));
-    const g = c.getContext('2d');
-    if (!transparent || kind === 'jpg') { g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); }
-    g.drawImage(img, 0, 0, c.width, c.height);
-    URL.revokeObjectURL(url);
-    c.toBlob((b) => (b ? saveFile([b], b.type, kind, ` (${c.width} × ${c.height}${k < scale ? ', reduced to fit' : ''})`) : fail()), kind === 'jpg' ? 'image/jpeg' : 'image/png', 0.95);
-  }, Object.keys(doc.images || {}).length ? 250 : 0);
-  img.onerror = fail;
-  img.src = url;
-}
-
-// ---- formato próprio (.zibzo): o documento como ele é, para abrir de novo aqui ou no
-// zibzo de outra pessoa. É JSON: { format, version, room, saved, doc }. Os arquivos antigos
-// (.mexendo, formato 'mexendo-drawing') continuam abrindo.
-const FILE_FORMAT = 'zibzo-drawing';
-const FILE_EXT = 'zibzo';
-const OLD_EXT = 'mexendo';
-const isDrawingFile = (raw) => !!raw && (raw.format === FILE_FORMAT || raw.format === 'mexendo-drawing');
-
-function exportNative() {
-  // (cleanDoc: só as imagens que os objetos usam)
-  saveFile([JSON.stringify({ format: FILE_FORMAT, version: 1, room, saved: new Date().toISOString(), doc: cleanDoc(exportDoc()) })], 'application/json', FILE_EXT);
-}
-
-// Abrir um arquivo ACRESCENTA o desenho dele a este (numa sala vazia, dá o desenho do arquivo).
-// Tudo ganha identificadores novos, então abrir o mesmo arquivo duas vezes dá duas cópias. O
-// nível N do arquivo vai para o nível N daqui; os níveis que faltarem são criados no fundo.
-// Também aceita o .json que o servidor entrega em /api/room/<sala>.json.
-function importDrawing(text) {
-  if (focus) return toast('Go back to the whole drawing to open a file');
-  let raw;
-  try { raw = JSON.parse(text); } catch { raw = null; }
-  const src = isDrawingFile(raw) ? raw.doc : raw;
-  if (!src || typeof src !== 'object' || !Array.isArray(src.layers) || !src.objects || typeof src.objects !== 'object') return toast('This is not a zibzo drawing file');
-  const doc = cleanDoc(src); // a mesma conferência que o servidor faz: o que não for válido fica de fora
-  const by = sortedObjects(doc, true), total = Object.keys(doc.objects).length;
-  if (!total) return toast('The file has no objects');
-  if (Object.keys(S.doc.objects).length + total > MAX_OBJECTS) return toast('Too many objects: the file does not fit in this drawing');
-  const wasEmpty = !Object.keys(S.doc.objects).length;
-  const ops = [], here = S.doc.layers.map((l) => l.id), shift = here.length - doc.layers.length, target = [];
-  doc.layers.forEach((l, i) => { target[i] = i + shift >= 0 ? here[i + shift] : uid(); });
-  // os níveis novos entram um a um no fundo; começando pelo mais raso deles, o mais fundo termina embaixo
-  for (let i = Math.min(doc.layers.length, -shift) - 1; i >= 0; i--) {
-    ops.push({ k: 'ladd', l: { id: target[i], name: doc.layers[i].name, visible: doc.layers[i].visible, locked: doc.layers[i].locked }, at: 0 });
-  }
-  const groups = new Map(), ids = [], newId = new Map();
-  for (const id in doc.objects) newId.set(id, uid());
-  doc.layers.forEach((l, i) => {
-    for (const o of by.get(l.id)) {
-      const c = clone(o);
-      c.id = newId.get(o.id); c.layer = target[i];
-      if (c.cmp) c.cmp = newId.get(c.cmp) || ''; c.z = nextZ(); // na ordem em que eram pintados, por cima do que já existe no nível
-      if (c.group) { if (!groups.has(c.group)) groups.set(c.group, uid()); c.group = groups.get(c.group); }
-      ids.push(c.id);
-      ops.push({ k: 'add', o: c });
-    }
-  });
-  // as imagens do arquivo (antes dos objetos que as usam), as que este desenho ainda não tem
-  const imgs = Object.entries(doc.images || {}).filter(([id]) => !imageOf(S.doc, id));
-  for (const [id, im] of imgs) seenImages.set(id, im);
-  ops.unshift(...imgs.map(([id, im]) => ({ k: 'img', id, im })));
-  // num desenho vazio, o fundo escolhido no arquivo vem junto
-  if (wasEmpty && docBg(doc) && docBg(doc) !== docBg(S.doc)) ops.unshift({ k: 'dset', p: { bg: docBg(doc) } });
-  // em pedaços, para nenhuma mensagem ao servidor passar do limite (cada pedaço é um passo do desfazer)
-  let part = [], size = 0;
-  const flush = () => { if (part.length) exec(part); part = []; size = 0; };
-  for (const op of ops) {
-    const n = JSON.stringify(op).length;
-    if (size + n > 400000) flush();
-    part.push(op); size += n;
-  }
-  flush();
-  const got = ids.filter((id) => S.doc.objects[id]);
-  setTool('select');
-  select(got.filter((id) => usable(layerOf(S.doc.objects[id].layer)) && inFocus(S.doc.objects[id])));
-  if (wasEmpty) fitView();
-  toast(got.length === total ? `${got.length} object${got.length === 1 ? '' : 's'} added from the file` : `${got.length} of ${total} objects added from the file`);
-}
-
-filepick.onchange = () => {
-  const file = filepick.files && filepick.files[0];
-  if (file) file.text().then(importDrawing, () => toast('Could not read the file'));
-  filepick.value = ''; // para o mesmo arquivo poder ser aberto de novo
-};
-
-// ---- Open (o botão "import"): um arquivo no lugar deste desenho (que continua guardado), numa
-// aba nova, ou acrescentado a este; e os desenhos deste aparelho ou da nuvem
-const openpick = Object.assign(document.createElement('input'), { id: 'openpick', type: 'file', accept: '.zibzo,.mexendo,.json,application/json' });
-openpick.style.display = 'none';
-document.body.appendChild(openpick);
-let openWhere = 'here';
-const openSpot = () => { const r = actionButtons.import.g.getBoundingClientRect(); return [r.left, r.bottom + 8]; };
-function openMenu() {
-  const pick = (where) => () => { openWhere = where; openpick.value = ''; openpick.click(); };
-  const items = [
-    ['Open a file, closing this drawing', pick('here')],
-    ['Open a file in a new tab', pick('tab')],
-    ['Add a file into this drawing', () => { filepick.value = ''; filepick.click(); }],
-  ];
-  if (LOCAL) items.push(['Drawings on this device…', openLibrary]);
-  if (ghReady()) items.push([`Saved on ${cloudName()}…  (new tab)`, ghList]);
-  openPopup(...openSpot(), items, 300);
-}
-// com servidor: uma sala vazia com o nome do arquivo (nome, nome-2, nome-3...)
-async function freeRoom(base) {
-  for (let i = 1; i < 40; i++) {
-    const name = i === 1 ? base : `${base.slice(0, 60)}-${i}`;
-    if (name === room) continue;
-    try {
-      const r = await fetch(`api/room/${name}.json`, { cache: 'no-store' });
-      const d = r.ok ? await r.json() : null;
-      if (!d || !Object.keys(d.objects || {}).length) return name;
-    } catch { return name; }
-  }
-  return roomName(`${base.slice(0, 50)}-${Date.now().toString(36)}`);
-}
-openpick.onchange = async () => {
-  const file = openpick.files && openpick.files[0], where = openWhere;
-  openpick.value = '';
-  if (!file) return;
-  let text = '', raw = null;
-  try { text = await file.text(); raw = JSON.parse(text); } catch { raw = null; }
-  const src = isDrawingFile(raw) ? raw.doc : raw;
-  if (!src || typeof src !== 'object' || !Array.isArray(src.layers) || !src.objects || typeof src.objects !== 'object') return toast(`${file.name} is not a zibzo drawing file`);
-  const base = file.name.replace(/\.(zibzo|mexendo|json)$/i, '');
-  const title = (isDrawingFile(raw) && raw.title) || base;
-  try {
-    let target, big = false;
-    // sem servidor: vira um desenho da biblioteca; com servidor: a sala nova pega o arquivo ao abrir (como no ghOpen)
-    if (LOCAL) target = await createDrawing(roomName(base), title, cleanDoc(src));
-    else {
-      target = await freeRoom(roomName(base));
-      const pend = { text, path: null };
-      store.set('pending.' + target, pend);
-      if (!store.get('pending.' + target, null)) { if (!handOver(target, pend)) throw new Error('The drawing is too large to hand over to another page'); big = true; }
-    }
-    const url = pageUrl(big ? { room: target, handoff: 1 } : { room: target });
-    net.flush();
-    // a entrega por mensagem precisa desta página viva: um desenho grande abre numa aba nova
-    if (where === 'here' && !big) { location.href = url; return; }
-    if (window.open(url, '_blank')) return toast(`"${title}" opened in a new tab`);
-    // o navegador barrou a aba nova (passou tempo desde o toque): mais um toque abre
-    openPopup(...openSpot(), [[`Open "${title.slice(0, 24)}" in a new tab`, () => { if (!window.open(url, '_blank')) location.href = url; }]], 300);
-  } catch (e) { toast(e && e.message ? e.message : String(e)); }
-};
-// também dá para arrastar o arquivo para cima do desenho
-window.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
-window.addEventListener('drop', (e) => {
-  const files = [...((e.dataTransfer && e.dataTransfer.files) || [])];
-  if (!files.length) return;
-  e.preventDefault();
-  // imagens (PNG, JPG, PDF...) entram onde foram soltas; um desenho (.zibzo) é acrescentado
-  const imgs = files.filter(isImageFile);
-  if (imgs.length) return insertImages(imgs, toWorld(e.clientX, e.clientY));
-  files[0].text().then(importDrawing, () => toast('Could not read the file'));
-});
-
-// ---- imagens: colar (Ctrl+V), arrastar arquivos para o desenho ou o botão Image
-const imagepick = Object.assign(document.createElement('input'), { id: 'imagepick', type: 'file', multiple: true, accept: 'image/png,image/jpeg,image/gif,image/webp,application/pdf,image/svg+xml,.png,.jpg,.jpeg,.pdf,.svg' });
-imagepick.style.display = 'none';
-document.body.appendChild(imagepick);
-imagepick.onchange = () => {
-  const files = [...(imagepick.files || [])];
-  imagepick.value = '';
-  if (files.length) insertImages(files, null);
-};
-
-// Cada arquivo vira uma imagem do desenho e um objeto. `at`: o centro (em coordenadas do desenho);
-// null = o meio da tela. Do tamanho natural, mas cabendo em ~60% da tela; com o cadeado das
-// proporções fechado (esticar não deforma; dá para abrir no cadeado da moldura).
-let imageBusy = 0;
-async function insertImages(files, at) {
-  if (!activeLayerOK()) return;
-  if (focus?.shape) return toast('Images cannot join a combined shape');
-  const made = [];
-  let step = 0;
-  imageBusy++;
-  try {
-    for (const f of files) {
-      toast(`Reading ${f.name || 'the image'}…`);
-      let r;
-      try { r = await readImage(f); } catch (e) { toast(`Could not read ${f.name || 'the image'}: ${e && e.message ? e.message : e}`); continue; }
-      const id = imageId(r.d), im = { d: r.d, w: r.w, h: r.h };
-      seenImages.set(id, im);
-      const k = Math.min(1, (0.6 * window.innerWidth) / S.view.k / r.dw, (0.6 * window.innerHeight) / S.view.k / r.dh);
-      const w = r2(r.dw * k), h = r2(r.dh * k), c = at || toWorld(window.innerWidth / 2, window.innerHeight / 2);
-      const o = {
-        id: uid(), type: 'image', ...newProps(), img: id, x: r2(c.x - w / 2 + step), y: r2(c.y - h / 2 + step), w, h, slock: true,
-        stroke: 'none', fill: 'none', sw: S.style.sw, dash: 'solid', op: 1,
-      };
-      step += 20 / S.view.k;
-      if (!addNew([o], imageOf(S.doc, id) ? [] : [{ k: 'img', id, im }])) { toast('Could not add the image (too large for this drawing?)'); continue; }
-      made.push(o.id);
-      if (r.pages > 1) toast(`PDF with ${r.pages} pages: only the first page was added`);
-    }
-  } finally { imageBusy--; }
-  if (made.length) {
-    setTool('select');
-    select(made.filter((id) => S.doc.objects[id]));
-    toast(made.length === 1 ? 'Image added: drag the corners to resize (the padlock on the frame keeps the proportions)' : `${made.length} images added`);
-  }
-}
-
-// ---- copiar e colar com outros programas (a área de transferência do sistema)
-// Copiar (Ctrl+C, ou o menu do botão direito) põe na área de transferência, de uma vez:
-//   - os objetos no formato do zibzo (JSON, num comentário do text/html): colando em outro
-//     desenho, outra aba ou outro computador, eles voltam editáveis, com as imagens;
-//   - uma imagem PNG da seleção (2×, fundo transparente), para colar em qualquer programa;
-//   - o SVG da seleção, onde o navegador deixa (Chrome, Edge);
-//   - como texto: os textos selecionados, ou "zibzo: N objetos".
-// PDF na área de transferência nenhum navegador deixa pôr: o menu tem "Save selection as PDF".
-// Colar: objetos do zibzo > imagens (PNG, JPG, PDF, SVG: viram uma imagem) > SVG em texto >
-// texto (vira um objeto de texto). Sem nada disso, Ctrl+V cola o que foi copiado aqui.
-const CLIP_TAG = 'zibzo-clip';
-const b64utf8 = (s) => { const u = new TextEncoder().encode(s); let b = ''; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(b); };
-const utf8b64 = (s) => new TextDecoder().decode(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
-const readDataURL = (blob) => new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = fail; r.readAsDataURL(blob); });
-
-// a seleção e as formas guardadas nas combinadas que estão nela
-function selectionObjects() {
-  const out = [], seen = new Set();
-  const add = (o) => { if (seen.has(o.id)) return; seen.add(o.id); out.push(o); for (const m of membersOf(S.doc, o.id)) add(m); };
-  selected().forEach(add);
-  return out;
-}
-const selectionDoc = (objs) => ({ ...S.doc, bg: 'none', objects: Object.fromEntries(objs.map((o) => [o.id, o])) });
-
-// o SVG pintado numa tela -> PNG (Blob)
-async function selectionPNG(doc, scale = 2) {
-  await fontsReady();
-  const box = drawingBox(doc);
-  const k = Math.min(scale, 4096 / box.w, 4096 / box.h, Math.sqrt(8e6 / (box.w * box.h)));
-  const url = URL.createObjectURL(new Blob([toSVG(doc, { fontCSS: await embeddedFontCSS(doc) })], { type: 'image/svg+xml' }));
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    if (Object.values(doc.objects).some((o) => o.type === 'image')) await new Promise((r) => setTimeout(r, 250)); // o Safari ainda abrindo as imagens
-    const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(box.w * k));
-    c.height = Math.max(1, Math.round(box.h * k));
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    return await new Promise((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error('could not create the image'))), 'image/png'));
-  } finally { URL.revokeObjectURL(url); }
-}
-
-// e: o evento 'copy' (Ctrl+C) ou null (recortar pelo teclado). Devolve false sem seleção.
-function copyToClipboard(e) {
-  const objs = selectionObjects();
-  if (!objs.length) return false;
-  S.ui.clipboard = selected().map(clone);
-  const images = {};
-  for (const o of objs) if (o.type === 'image' && imageOf(S.doc, o.img)) images[o.img] = imageOf(S.doc, o.img);
-  const json = JSON.stringify({ format: CLIP_TAG, version: 1, room, objects: objs.map(clone), images });
-  const doc = selectionDoc(objs), box = drawingBox(doc);
-  const texts = objs.filter((o) => o.type === 'text' && !o.cmp).sort((a, b) => a.y - b.y || a.x - b.x).map((o) => o.text).join('\n');
-  const label = texts || `zibzo: ${S.sel.size} object${S.sel.size === 1 ? '' : 's'}`;
-  const html = (png) => `<meta charset="utf-8"><!--${CLIP_TAG}:${b64utf8(json)}-->` + (png ? `<img src="${png}" width="${Math.round(box.w)}" height="${Math.round(box.h)}" alt="zibzo drawing">` : '');
-  // já no evento (todo navegador): o texto e os objetos; a imagem vem logo depois, se der
-  if (e && e.clipboardData) {
-    e.clipboardData.setData('text/plain', label);
-    e.clipboardData.setData('text/html', html(''));
-    e.preventDefault();
-  }
-  if (!navigator.clipboard?.write || !window.ClipboardItem) return true;
-  const png = selectionPNG(doc);
-  const parts = {
-    'text/plain': new Blob([label], { type: 'text/plain' }),
-    'text/html': png.then(readDataURL, () => '').then((d) => new Blob([html(d)], { type: 'text/html' })),
-    'image/png': png,
-  };
-  if (ClipboardItem.supports?.('image/svg+xml')) parts['image/svg+xml'] = fontsReady().then(() => embeddedFontCSS(doc)).then((fontCSS) => new Blob([toSVG(doc, { fontCSS })], { type: 'image/svg+xml' }));
-  let item;
-  try { item = new ClipboardItem(parts); } catch { return true; }
-  navigator.clipboard.write([item]).catch(() => {
-    // sem a imagem (o navegador recusou): pelo menos o texto e os objetos
-    if (e) return;
-    navigator.clipboard.write([new ClipboardItem({ 'text/plain': parts['text/plain'], 'text/html': new Blob([html('')], { type: 'text/html' }) })]).catch(() => toast('The browser did not allow copying to the clipboard'));
-  });
-  return true;
-}
-function copySelection() {
-  if (!S.sel.size) return;
-  // pelo evento 'copy' (funciona em todo navegador, dentro do toque)
-  let ok = false;
-  try { ok = document.execCommand('copy'); } catch { ok = false; }
-  if (!ok) copyToClipboard(null);
-  toast(S.sel.size === 1 ? 'Copied: paste here, in another drawing or in another program' : `${S.sel.size} objects copied`);
-}
-function cutSelection() {
-  if (!S.sel.size || !copyToClipboard(null)) return;
-  deleteSelection();
-}
-
-// o que veio da área de transferência: { html, text, svg, files }; at = onde (null = meio da tela)
-function clipPayload(html) {
-  const m = html && new RegExp(`<!--${CLIP_TAG}:([A-Za-z0-9+/=]+)-->`).exec(html);
-  if (!m) return null;
-  try { const d = JSON.parse(utf8b64(m[1])); return d && d.format === CLIP_TAG && Array.isArray(d.objects) ? d : null; } catch { return null; }
-}
-const looksSvg = (t) => /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(t || '');
-function pasteZibzo(d, at) {
-  if (!activeLayerOK()) return;
-  for (const [id, im] of Object.entries(d.images || {})) if (im && typeof im.d === 'string' && !seenImages.has(id)) seenImages.set(id, { d: im.d, w: im.w, h: im.h });
-  const pool = { objects: {} };
-  for (const o of d.objects) if (o && typeof o.id === 'string' && !Object.hasOwn(pool.objects, o.id)) pool.objects[o.id] = o;
-  const tops = Object.values(pool.objects).filter((o) => !o.cmp || !pool.objects[o.cmp]);
-  if (!tops.length) return;
-  let dx = 20 / S.view.k, dy = 20 / S.view.k;
-  // de outro desenho (ou no menu, num ponto): o centro das cópias vai para o meio da tela / o ponto
-  if (at || d.room !== room) {
-    const b = drawingBox({ ...S.doc, objects: Object.fromEntries(tops.map((o) => [o.id, o])) }, 0);
-    const c = at || toWorld(window.innerWidth / 2, window.innerHeight / 2);
-    dx = r2(c.x - (b.x + b.w / 2));
-    dy = r2(c.y - (b.y + b.h / 2));
-  }
-  addCopies(tops, dx, dy, pool);
-}
-function pasteText(text, at) {
-  if (!activeLayerOK()) return;
-  if (focus?.shape) return toast('Text cannot join a combined shape');
-  const t = text.replace(/\r\n?/g, '\n').replace(/\s+$/, '').slice(0, 5000);
-  if (!t.trim()) return;
-  const c = at || toWorld(window.innerWidth / 2, window.innerHeight / 2);
-  const n = { id: uid(), type: 'text', ...newProps(), x: r2(c.x), y: r2(c.y), size: S.text.size, text: t, ...styleFor('text'), ...textStyleNew() };
-  if (addNew([n])) { setTool('select'); select([n.id], false); toast('Text pasted: double-click it to edit'); }
-}
-function pasteFrom(src, at) {
-  const d = clipPayload(src.html);
-  if (d) return pasteZibzo(d, at);
-  if (src.files.length) return insertImages(src.files, at);
-  const svgText = src.svg || (looksSvg(src.text) ? src.text : '');
-  if (svgText) return insertImages([new File([svgText], 'pasted.svg', { type: 'image/svg+xml' })], at);
-  if (src.text && src.text.trim()) return pasteText(src.text, at);
-  if (S.ui.clipboard.length) return addCopies(S.ui.clipboard, 20 / S.view.k, 20 / S.view.k);
-  toast('Nothing to paste');
-}
-// Colar pelo menu: o navegador pede licença para ler a área de transferência (no Safari, um
-// botão "Colar"). Recusou ou não sabe: cola o que foi copiado aqui.
-async function pasteMenu(at) {
-  const src = { html: '', text: '', svg: '', files: [] };
-  try {
-    if (!navigator.clipboard?.read) throw new Error('no read');
-    for (const it of await navigator.clipboard.read()) {
-      for (const type of it.types) {
-        const get = () => it.getType(type);
-        if (type === 'text/html') src.html ||= await (await get()).text();
-        else if (type === 'text/plain') src.text ||= await (await get()).text();
-        else if (type === 'image/svg+xml') src.svg ||= await (await get()).text();
-        else if (/^image\/|^application\/pdf$/.test(type)) {
-          const b = await get(), f = new File([b], 'pasted.' + (type.split('/')[1] || 'png'), { type });
-          if (isImageFile(f)) src.files.push(f);
-        }
-      }
-    }
-  } catch {
-    if (S.ui.clipboard.length) return addCopies(S.ui.clipboard, 20 / S.view.k, 20 / S.view.k);
-    return toast('The browser did not allow reading the clipboard: use Ctrl+V (⌘V)');
-  }
-  // o PNG que acompanha os nossos objetos não entra como imagem
-  if (clipPayload(src.html)) src.files = [];
-  pasteFrom(src, at);
-}
-
-// (S.ui.internalPaste: ver o estado, lá em cima)
-document.addEventListener('paste', (e) => {
-  if (S.ui.editing || document.querySelector('dialog[open]')) return;
-  const t = document.activeElement;
-  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-  const cd = e.clipboardData;
-  if (!cd) return;
-  const html = cd.getData('text/html'), text = cd.getData('text/plain');
-  const files = clipPayload(html) ? [] : [...(cd.files || [])].filter(isImageFile);
-  if (!files.length && cd.items) for (const it of cd.items) if (it.kind === 'file') { const f = it.getAsFile(); if (f && isImageFile(f)) files.push(f); }
-  const svgItem = cd.items && [...cd.items].find((it) => it.kind === 'string' && it.type === 'image/svg+xml');
-  if (!clipPayload(html) && !files.length && !svgItem && !(text && text.trim())) return; // nada: o Ctrl+V cola a cópia interna
-  e.preventDefault();
-  clearTimeout(S.ui.internalPaste); // o que veio de fora ganha da cópia interna
-  S.ui.internalPaste = 0;
-  const src = { html, text, svg: cd.getData('image/svg+xml'), files };
-  if (svgItem && !src.svg && !files.length && !clipPayload(html)) svgItem.getAsString((s) => pasteFrom({ ...src, svg: s }, null));
-  else pasteFrom(src, null);
-});
-document.addEventListener('copy', (e) => {
-  if (S.ui.editing || document.querySelector('dialog[open]') || !S.sel.size) return;
-  const t = document.activeElement;
-  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-  copyToClipboard(e);
-});
-
-// a seleção num PDF (o PDF na área de transferência os navegadores não deixam)
-async function exportSelectionPDF() {
-  const objs = selectionObjects();
-  if (!objs.length) return;
-  await fontsReady();
-  const doc = selectionDoc(objs);
-  saveFile([toPDF(doc, { title: room, fonts: await loadFonts(fontFiles(doc, '.otf')) })], 'application/pdf', 'pdf');
-}
-
-// Arrastar a seleção como PDF para outro programa (Pages, Keynote, Word, Finder, área de trabalho),
-// como no LaTeXiT. O PDF é feito antes (o arrasto não espera nada) e aparece numa etiqueta que se
-// arrasta para fora do navegador: o Chrome e o Edge entregam um arquivo .pdf (DownloadURL). No
-// Safari e no Firefox isso não existe: tocar na etiqueta baixa o PDF.
-let dragChip = null;
-function closeDragChip() {
-  if (!dragChip) return;
-  const { div, url } = dragChip;
-  dragChip = null;
-  div.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-}
-// whole: o desenho inteiro (como Download → PDF, com o fundo); senão só a seleção
-async function dragOutPDF(x, y, whole = false) {
-  const objs = whole ? null : selectionObjects();
-  if (whole ? !Object.values(exportDoc().objects).some((o) => !o.cmp) : !objs.length) return toast('The drawing is empty');
-  closeDragChip();
-  await fontsReady();
-  const doc = whole ? exportDoc() : selectionDoc(objs);
-  const blob = new Blob([toPDF(doc, { title: room, fonts: await loadFonts(fontFiles(doc, '.otf')) })], { type: 'application/pdf' });
-  const name = ((room || 'drawing').replace(/[^A-Za-z0-9_-]/g, '_') || 'drawing') + (whole ? (focus ? '-object' : '') : '-selection') + '.pdf';
-  const url = URL.createObjectURL(blob), drag = await dragFileURL(blob);
-  const div = document.createElement('div');
-  div.style.cssText = `position:fixed;z-index:50;left:${clamp(x, 8, window.innerWidth - 300)}px;top:${clamp(y, 8, window.innerHeight - 80)}px;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--popup);color:var(--popup-text);font:14px system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.3);user-select:none;-webkit-user-select:none`;
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.draggable = true;
-  a.title = 'Drag this to Pages, Keynote, Word, the Finder or the desktop; click to download';
-  a.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:var(--accent);color:#fff;text-decoration:none;cursor:grab';
-  a.innerHTML = '<svg width="22" height="26" viewBox="0 0 22 26" aria-hidden="true"><path d="M2 1h12l6 6v18H2z" fill="#fff"/><path d="M14 1v6h6" fill="none" stroke="#0667C2" stroke-width="1.5"/><text x="11" y="20" font-size="7" font-weight="bold" text-anchor="middle" fill="#c00" font-family="sans-serif">PDF</text></svg>';
-  a.appendChild(document.createTextNode(name));
-  a.addEventListener('dragstart', (e) => {
-    e.dataTransfer.effectAllowed = 'copy';
-    e.dataTransfer.setData('DownloadURL', `application/pdf:${name}:${drag || url}`);
-  });
-  a.addEventListener('dragend', (e) => { if (e.dataTransfer && e.dataTransfer.dropEffect !== 'none') toast('PDF handed over'); });
-  a.addEventListener('click', () => setTimeout(closeDragChip, 500));
-  const hint = document.createElement('span');
-  hint.textContent = 'drag out';
-  hint.style.opacity = '0.75';
-  const x0 = document.createElement('button');
-  x0.textContent = '×';
-  x0.title = 'Close';
-  x0.style.cssText = 'border:0;background:none;color:inherit;font-size:20px;cursor:pointer;padding:0 4px';
-  x0.onclick = closeDragChip;
-  div.append(a, hint, x0);
-  document.body.appendChild(div);
-  dragChip = { div, url };
-  toast('Drag the PDF label to another program (Chrome/Edge); in Safari or Firefox, click it to download');
-}
-window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDragChip(); });
-svg.addEventListener('pointerdown', closeDragChip);
-
-// ---- menu do botão direito (no tablet: segurar o dedo parado no desenho)
-function contextMenu(x, y) {
-  const id = objectAt(document.elementFromPoint(x, y));
-  const o = id && S.doc.objects[id];
-  if (o && !S.sel.has(id) && (pickable(o) || (o.lock && inFocus(o))) && usable(layerOf(o.layer))) select([id]);
-  const at = toWorld(x, y), objs = selected(), n = objs.length;
-  const items = [];
-  if (n) items.push(['Cut  (Ctrl+X)', cutSelection], ['Copy  (Ctrl+C)', copySelection]);
-  items.push(['Paste  (Ctrl+V)', () => pasteMenu(at)]);
-  if (Object.values(S.doc.objects).length) items.push(!canDragOut() ? ['Save whole drawing as PDF', exportPDF] : ['Drag whole drawing as PDF…', () => dragOutPDF(x, y, true)]);
-  if (n) {
-    items.push(['Duplicate  (Ctrl+D)', duplicate], ['Delete', deleteSelection], ['Bring to front', () => reorder(true)], ['Send to back', () => reorder(false)]);
-    if (objs[0].group && objs.every((q) => q.group === objs[0].group)) items.push(['Ungroup  (Ctrl+Shift+G)', ungroupSelection]);
-    else if (n > 1) items.push(['Group  (Ctrl+G)', groupSelection]);
-    items.push([objs.every((q) => q.lock) ? 'Unlock' : 'Lock  (Ctrl+Shift+L)', lockSelection]);
-    if (o || n === 1) items.push(['Copy style', () => copyStyleFrom(o && S.sel.has(o.id) ? o : objs[0])]);
-    items.push(['Copy object (make a button)', () => copyObjectFrom([...S.sel])]);
-    if (canDragOut()) items.push(['Drag selection as PDF…', () => dragOutPDF(x, y)]);
-    items.push(['Save selection as PDF', exportSelectionPDF]);
-  }
-  openPopup(x + 4, y + 4, items, 250);
-}
-let lastTouch = 0, longPress = null;
-// o menu só sobre o desenho: nas paletas, aletas e painéis, nada. O alvo do evento não serve (a
-// paleta captura o ponteiro e o evento chega como se fosse do svg): vale o que está debaixo do ponto.
-const overUI = (t) => !t || !svg.contains(t) || !!findUI(t) || G.menu.contains(t) || G.top.contains(t);
-function onCanvas(x, y) {
-  if (Date.now() - uiDownAt < 1500) return false; // o botão foi apertado numa paleta (ela pode ter se redesenhado)
-  return !overUI(document.elementFromPoint(x, y));
-}
-// onde o botão (direito) desceu, antes de a paleta capturar o ponteiro
-let uiDownAt = 0;
-window.addEventListener('pointerdown', (e) => { uiDownAt = overUI(e.target) || overUI(document.elementFromPoint(e.clientX, e.clientY)) ? Date.now() : 0; }, true);
-svg.addEventListener('contextmenu', (e) => {
-  e.preventDefault();
-  if (Date.now() - lastTouch < 900 || !onCanvas(e.clientX, e.clientY)) return; // o dedo: ver abaixo
-  if (S.ui.editing) return;
-  contextMenu(e.clientX, e.clientY);
-});
-// segurar o dedo parado (sem mexer) no desenho, com a seta de selecionar ou o dedo movendo a tela
-window.addEventListener('pointerdown', (e) => {
-  if (longPress) { clearTimeout(longPress.timer); longPress = null; }
-  if (e.pointerType !== 'touch') return;
-  lastTouch = Date.now();
-  if (!svg.contains(e.target) || !onCanvas(e.clientX, e.clientY) || S.ui.popup || S.ui.editing) return;
-  if (S.tool !== 'select' && S.fingerDraws) return;
-  const lp = { id: e.pointerId, x: e.clientX, y: e.clientY };
-  lp.timer = setTimeout(() => {
-    if (longPress !== lp || S.ui.pinch) return;
-    longPress = null;
-    if (S.ui.action && S.ui.actionPointer === lp.id) cancelAction();
-    contextMenu(lp.x, lp.y);
-  }, 600);
-  longPress = lp;
-}, true);
-window.addEventListener('pointermove', (e) => {
-  if (longPress && e.pointerId === longPress.id && Math.hypot(e.clientX - longPress.x, e.clientY - longPress.y) > 10) { clearTimeout(longPress.timer); longPress = null; }
-}, true);
-for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, (e) => {
-  if (e.pointerType === 'touch') lastTouch = Date.now();
-  if (longPress && e.pointerId === longPress.id) { clearTimeout(longPress.timer); longPress = null; }
-}, true);
-
-// ---- GitHub: as figuras num repositório da pessoa, um commit por gravação (ver github.js)
-// Ajustes guardados só neste navegador: repositório, pasta, ramo, token, e as duas opções.
-const gh = {
-  cfg: { repo: '', dir: 'figures', branch: '', token: '', svg: true, auto: false, every: 5, ...store.get('github', null) },
-  shas: store.get('ghsha', null) || {}, // o último estado de cada arquivo que este navegador viu ou gravou
-  lastText: null, // o desenho como estava na última gravação (para saber se mudou)
-  savedRev: -1, // S.rev do desenho que está no GitHub (-1: ainda não se sabe)
-  known: false, // já se conferiu com o GitHub nesta sessão?
-  busy: false, lastTry: Date.now(), warned: '', dot: null, dotState: '',
-};
-// ---- Dropbox: a outra nuvem (ver dropbox.js). O botão, a bolinha, o menu e a gravação são os
-// mesmos; só muda com quem se fala. `cloudKind` diz qual das duas está em uso neste navegador.
-const dbx = { cfg: { appKey: DROPBOX_APP_KEY, dir: '', refresh: '', access: '', expires: 0, account: '', who: '', svg: true, auto: false, every: 5, ...store.get('dropbox', null) } };
-if (!dbx.cfg.appKey) dbx.cfg.appKey = DROPBOX_APP_KEY;
-const dbxStore = () => store.set('dropbox', dbx.cfg);
-let cloudKind = store.get('cloud', 'github') === 'dropbox' ? 'dropbox' : 'github';
-const isDbx = () => cloudKind === 'dropbox';
-const cloudCfg = () => (isDbx() ? dbx.cfg : gh.cfg);
-const cloudName = () => (isDbx() ? 'Dropbox' : 'GitHub');
-const cloudApi = () => (isDbx() ? dropbox(dbx.cfg, dbxStore) : github(gh.cfg));
-const ghReady = () => (isDbx() ? !!(dbx.cfg.appKey && dbx.cfg.refresh) : !!(gh.cfg.repo && gh.cfg.token));
-const ghPath = (ext, name = room) => (cloudCfg().dir ? cloudCfg().dir + '/' : '') + name + '.' + ext;
-const ghKey = (path) => (isDbx() ? `dropbox:${dbx.cfg.account}/${path}` : `${gh.cfg.repo}@${gh.cfg.branch}/${path}`);
-// Lido e gravado sempre no armazenamento (não só na memória): outra aba do mesmo navegador
-// pode ter gravado nesse meio tempo, e a aba que assume a gravação automática precisa saber.
-const ghRemember = (path, sha) => { gh.shas = { ...store.get('ghsha', null), [ghKey(path)]: sha }; store.set('ghsha', gh.shas); };
-const ghKnownSha = (path) => (store.get('ghsha', null) || {})[ghKey(path)];
-
-// ---- Uma aba só grava sozinha. Com a mesma figura aberta em várias abas deste navegador, a
-// gravação automática (GitHub ou Dropbox) fica com uma delas: a que tem o "turno", um registro
-// no localStorage {id da aba, quando} renovado a cada volta do relógio. Se a aba fecha, ela larga
-// o turno; se morre sem largar, o turno vence em 90 s (abas escondidas só andam ~1 vez por minuto)
-// e outra aba assume. Não usa navigator.locks: ele não existe em http na rede local (o tablet).
-const TAB_ID = Math.random().toString(36).slice(2) + Date.now().toString(36);
-const LEAD_TTL = 90000;
-const leads = {}; // nome do turno ('cloud') -> chave que esta aba tem agora
-function tabLetGo(name) {
-  const k = leads[name];
-  if (!k) return;
-  try { if (store.get(k, null)?.id === TAB_ID) localStorage.removeItem('mexendo.' + k); } catch { /* sem armazenamento */ }
-  leads[name] = '';
-}
-// `active`: esta aba quer gravar sozinha agora? Devolve se ela tem o turno de `key`.
-function tabLead(name, key, active) {
-  if (!active) { tabLetGo(name); return false; }
-  if (leads[name] && leads[name] !== key) tabLetGo(name); // mudou de figura ou de nuvem
-  const now = Date.now(), cur = store.get(key, null);
-  if (cur && cur.id !== TAB_ID && now - cur.t < LEAD_TTL) return false; // outra aba viva tem o turno
-  store.set(key, { id: TAB_ID, t: now });
-  if (store.get(key, null)?.id !== TAB_ID) return false; // outra aba pegou no mesmo instante
-  leads[name] = key;
-  return true;
-}
-addEventListener('pagehide', () => { for (const name in leads) tabLetGo(name); });
-const ghLeadKey = () => (isDbx() ? 'dblead:' : 'ghlead:') + ghKey(ghPath(FILE_EXT));
-const ghLead = () => tabLead('cloud', ghLeadKey(), !!(cloudCfg().auto && ghReady() && !focus));
-
-// Avisa as outras abas que esta figura está gravada na nuvem assim (o hash do desenho), para a
-// bolinha delas ficar verde e o relógio delas recomeçar a contar.
-function ghHash(text) { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36) + ':' + text.length; }
-function ghTellTabs(path, docText) { store.set('ghsaved', { key: ghKey(path), h: ghHash(docText), t: Date.now(), tab: TAB_ID }); }
-addEventListener('storage', (e) => {
-  if (!e.newValue) return;
-  let v;
-  try { v = JSON.parse(e.newValue); } catch { return; }
-  if (e.key === 'mexendo.github' || e.key === 'mexendo.dropbox' || e.key === 'mexendo.cloud') {
-    // ajustes mudados em outra aba (ligar/desligar a gravação automática, trocar de nuvem, chave renovada)
-    if (e.key === 'mexendo.github') gh.cfg = { ...gh.cfg, ...v };
-    else if (e.key === 'mexendo.dropbox') dbx.cfg = { ...dbx.cfg, ...v };
-    else {
-      const kind = v === 'dropbox' ? 'dropbox' : 'github';
-      if (kind === cloudKind) return;
-      cloudKind = kind;
-      Object.assign(gh, { lastText: null, savedRev: -1, known: false, warned: '', lastTry: Date.now() });
-      ghCheck();
-    }
-    actionButtons.github?.setActive(ghReady() && cloudCfg().auto);
-    gh.dotState = '?';
-    ghDot();
-  } else if (e.key === 'mexendo.ghsaved') {
-    if (!v || v.tab === TAB_ID || !ghReady() || focus || v.key !== ghKey(ghPath(FILE_EXT))) return;
-    gh.lastTry = Math.max(gh.lastTry, v.t || 0);
-    if (gh.busy) return;
-    const docText = canonical(S.doc);
-    if (ghHash(docText) === v.h) { gh.lastText = docText; ghSaved(S.rev); }
-  }
-});
-// A bolinha no canto do botão da nuvem diz como a figura está em relação ao GitHub:
-//   verde = gravada lá;  vermelha = há mudanças que ainda não foram gravadas;
-//   laranja = gravando agora;  cinza = ainda não conferiu.  Sem ajustes, não aparece.
-const GH_DOT = {
-  saved: ['#2f9e44', 'Saved to %'],
-  dirty: ['#e03131', 'Changes not saved to % yet'],
-  busy: ['#f08c00', 'Saving to %…'],
-  unknown: ['#868e96', 'Not checked against % yet'],
-};
-function ghDot(flash = false) {
-  const b = actionButtons.github;
-  if (!b) return;
-  const state = !ghReady() || focus ? '' : gh.busy ? 'busy' : !gh.known ? 'unknown' : S.rev === gh.savedRev ? 'saved' : 'dirty';
-  if (state === gh.dotState && !flash) return; // chamada a cada mudança do desenho: só mexe na tela quando o estado muda
-  gh.dotState = state;
-  if (!gh.dot) {
-    gh.dot = el('g', { transform: 'translate(41 9)', 'pointer-events': 'none' }, b.g);
-    gh.dotTip = el('title', null, gh.dot);
-    gh.dotCircle = el('circle', { r: 6.5, stroke: 'white', 'stroke-width': 2 }, gh.dot);
-  }
-  gh.dot.setAttribute('display', state ? 'inline' : 'none');
-  gh.dot.setAttribute('data-state', state);
-  if (!state) return;
-  gh.dotCircle.setAttribute('fill', GH_DOT[state][0]);
-  gh.dotTip.textContent = GH_DOT[state][1].replace('%', cloudName());
-  if (flash) { // acabou de gravar: a bolinha cresce por um instante
-    gh.dotCircle.setAttribute('r', 10);
-    setTimeout(() => gh.dotCircle.setAttribute('r', 6.5), 700);
-  }
-}
-// marca que o desenho de número `rev` é o que está no GitHub
-function ghSaved(rev, flash = false) { gh.savedRev = rev; gh.known = true; ghDot(flash); }
-
-// ao abrir a sala (e ao mudar os ajustes): a figura que está no GitHub é igual a esta?
-async function ghCheck() {
-  if (!ghReady() || focus || gh.busy) return ghDot();
-  const rev = S.rev, docText = canonical(S.doc), path = ghPath(FILE_EXT), kind = cloudKind;
-  try {
-    const remote = await cloudApi().read(path);
-    if (kind !== cloudKind) return null; // trocaram de nuvem enquanto a resposta vinha
-    let same = false;
-    if (remote) try { same = canonical(JSON.parse(remote.text).doc) === docText; } catch { /* não é um arquivo nosso */ }
-    if (same) { gh.lastText = docText; ghRemember(path, remote.sha); ghTellTabs(path, docText); return ghSaved(rev); }
-    gh.known = true; // conferido: o que está lá é diferente (ou não há nada lá)
-    return ghDot();
-  } catch { return ghDot(); } // sem conexão ou token recusado: continua "não conferido"
-}
-
-const ghSpot = () => { const r = actionButtons.github.g.getBoundingClientRect(); return [r.left, r.bottom + 8]; };
-
-// Grava a figura. `auto`: chamada do relógio (não pergunta nada, não insiste);
-// `replace`: a pessoa já respondeu que quer substituir a versão que está lá.
-async function saveToGitHub({ auto = false, replace = false } = {}) {
-  if (focus) return auto ? null : toast(`Go back to the whole drawing to save it to ${cloudName()}`);
-  if (!ghReady()) return auto ? null : openGitHubDialog();
-  if (gh.busy) return null;
-  const rev = S.rev, docText = canonical(S.doc);
-  if (docText === gh.lastText) { ghSaved(rev); return auto ? null : toast(`No changes since the last save to ${cloudName()}`); }
-  // o que vai ser gravado é o desenho deste instante, mesmo que ele mude enquanto o GitHub responde
-  const n = Object.keys(S.doc.objects).length;
-  const fileText = repoFile(room, S.doc, new Date().toISOString()), svgText = cloudCfg().svg ? toSVG(S.doc) : null;
-  gh.busy = true;
-  gh.lastTry = Date.now();
-  ghDot();
-  try {
-    const api = cloudApi(), path = ghPath(FILE_EXT);
-    const remote = await api.read(path);
-    if (remote) {
-      let same = false;
-      try { same = canonical(JSON.parse(remote.text).doc) === docText; } catch { /* arquivo que não é nosso: será substituído se a pessoa quiser */ }
-      if (same) { gh.lastText = docText; ghRemember(path, remote.sha); ghTellTabs(path, docText); gh.busy = false; ghSaved(rev); return auto ? null : toast(`${cloudName()} already has this version`); }
-      // Mudou lá desde a última vez que este navegador gravou (ou nunca gravou): outra pessoa,
-      // outro aparelho, ou uma figura diferente com o mesmo nome. Só a pessoa decide.
-      if (!replace && remote.sha !== ghKnownSha(path)) {
-        if (!auto) return ghAskReplace();
-        if (gh.warned !== remote.sha) { gh.warned = remote.sha; toast(`${cloudName()} has another version of this figure: use "Save to ${cloudName()} now" to decide`); }
-        return null;
-      }
-    }
-    const w = await api.write(path, fileText, `${room}: ${auto ? 'auto-save' : 'save'} (${n} object${n === 1 ? '' : 's'})`, remote ? remote.sha : undefined);
-    ghRemember(path, w.sha);
-    ghTellTabs(path, docText);
-    gh.lastText = docText;
-    gh.warned = '';
-    gh.busy = false;
-    ghSaved(rev, true); // a bolinha fica verde e pisca
-    if (svgText !== null) {
-      try {
-        const sp = ghPath('svg'), old = await api.read(sp);
-        if (!old || old.text !== svgText) await api.write(sp, svgText, `${room}: SVG copy`, old ? old.sha : undefined);
-      } catch (e) { return toast(`Saved to ${cloudName()}, but the SVG copy failed: ${e.message}`); }
-    }
-    return toast(`${auto ? 'Auto-saved' : 'Saved'} to ${cloudName()}${isDbx() ? '' : ` (commit ${w.commit.slice(0, 7)})`}`);
-  } catch (e) {
-    return toast(e.status === 409 || e.status === 422 ? `The figure changed on ${cloudName()} this very moment: try again` : (auto ? `Auto-save to ${cloudName()} failed: ` : '') + e.message);
-  } finally {
-    gh.busy = false;
-    gh.known = true;
-    ghDot();
-  }
-}
-
-function ghAskReplace() {
-  toast(`${cloudName()} has another version of this figure (saved elsewhere). Its history is kept either way.`);
-  openPopup(...ghSpot(), [
-    [`Replace the version on ${cloudName()}`, () => saveToGitHub({ replace: true })],
-    ['Cancel', () => {}],
-  ], 300);
-}
-
-// a cada 5 minutos, se a opção estiver ligada e o desenho tiver mudado; só na aba que tem o turno
-setInterval(() => {
-  const every = Math.max(0.01, +cloudCfg().every || 5) * 60000;
-  if (ghLead() && S.online && Date.now() - gh.lastTry >= every) saveToGitHub({ auto: true });
-}, Math.min(30000, Math.max(250, ((+cloudCfg().every || 5) * 60000) / 4)));
-
-// Abre uma figura do repositório (ou uma versão antiga dela) numa aba nova, numa sala própria.
-// A aba é aberta já no toque (senão o navegador barra) e recebe o endereço quando o arquivo chega.
-// `tag` distingue a sala de cada versão (as revisões do Dropbox começam todas parecidas: lá vai a data).
-// `ext`: os arquivos antigos (.mexendo) abrem também; a figura passa a ser gravada como .zibzo.
-function ghOpen(name, sha, tag = sha ? sha.slice(0, 7) : '', ext = FILE_EXT) {
-  const target = roomName(sha ? `${name}-${tag}` : name);
-  const tab = window.open('', '_blank');
-  cloudApi().read(ghPath(ext, name), sha).then((f) => {
-    if (!f) throw new Error(`That file is no longer on ${cloudName()}`);
-    // a sala nova pega o arquivo daqui ao abrir; se for a própria figura (não uma versão), continua a história dela
-    const pend = { text: f.text, path: sha || ext !== FILE_EXT ? null : ghPath(FILE_EXT, name), sha: f.sha };
-    store.set('pending.' + target, pend);
-    // grande demais para o localStorage (com imagens): a aba nova pede o arquivo a esta por mensagem
-    let big = false;
-    if (!store.get('pending.' + target, null)) { if (!handOver(target, pend)) throw new Error('The figure is too large to hand over to a new tab'); big = true; }
-    const url = pageUrl(big ? { room: target, handoff: 1 } : { room: target });
-    if (tab) tab.location = url; else location.href = url;
-  }).catch((e) => { if (tab) tab.close(); toast(e.message); });
-}
-
-// ao abrir uma sala: há um arquivo do GitHub esperando por ela?
-// a figura grande que outra aba guardou para esta sala (ver ghOpen)
-const handoffs = new Map();
-let handoffCh = null;
-function handOver(target, pend) {
-  if (!('BroadcastChannel' in window)) return false;
-  if (!handoffCh) {
-    handoffCh = new BroadcastChannel('zibzo-handoff');
-    handoffCh.onmessage = (e) => {
-      const m = e.data;
-      if (m && m.ask && handoffs.has(m.ask)) { handoffCh.postMessage({ give: m.ask, p: handoffs.get(m.ask) }); handoffs.delete(m.ask); }
-    };
-  }
-  handoffs.set(target, pend);
-  return true;
-}
-function ghPending() {
-  const p = store.get('pending.' + room, null);
-  if (!p) {
-    if (!new URLSearchParams(location.search).has('handoff') || !('BroadcastChannel' in window)) return;
-    const ch = new BroadcastChannel('zibzo-handoff');
-    const t = setTimeout(() => ch.close(), 10000);
-    ch.onmessage = (e) => { if (e.data && e.data.give === room) { clearTimeout(t); ch.close(); usePending(e.data.p); } };
-    ch.postMessage({ ask: room });
-    return;
-  }
-  store.set('pending.' + room, null);
-  usePending(p);
-}
-function usePending(p) {
-  if (Object.keys(S.doc.objects).length) return toast('This room already has a drawing: the saved figure was not loaded');
-  importDrawing(p.text);
-  if (p.path) { ghRemember(p.path, p.sha); gh.lastText = canonical(S.doc); ghSaved(S.rev); }
-}
-
-const ghWhen = (iso) => { const d = new Date(iso); return Number.isNaN(+d) ? '' : d.toLocaleString('en', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }); };
-
-async function ghHistory() {
-  const at = ghSpot();
-  try {
-    const list = await cloudApi().history(ghPath(FILE_EXT), 10);
-    if (!list.length) return toast(`This figure has no versions on ${cloudName()} yet`);
-    toast('Tap a version to open it in another tab');
-    return openPopup(...at, list.map((c) => [`${ghWhen(c.date)}  ·  ${c.message.replace(room + ': ', '')}`, () => ghOpen(room, c.sha, isDbx() ? c.date.replace(/\D/g, '').slice(0, 14) : undefined)]), 340);
-  } catch (e) { return toast(e.message); }
-}
-
-async function ghList() {
-  const at = ghSpot();
-  try {
-    // .zibzo, e os .mexendo antigos que ainda não têm um .zibzo com o mesmo nome
-    const files = new Map();
-    for (const f of await cloudApi().list(cloudCfg().dir)) {
-      const m = /^(.+)\.(zibzo|mexendo)$/.exec(f.name);
-      if (m && (m[2] === FILE_EXT || !files.has(m[1]))) files.set(m[1], m[2]);
-    }
-    const all = [...files.keys()].sort();
-    if (!all.length) return toast(`No figures in that folder on ${cloudName()} yet`);
-    if (all.length > 12) toast(`Showing 12 of the ${all.length} figures`);
-    return openPopup(...at, all.slice(0, 12).map((name) => [name + (name === room ? '  (this one)' : files.get(name) === OLD_EXT ? '  (.mexendo)' : ''), () => ghOpen(name, undefined, '', files.get(name))]), 300);
-  } catch (e) { return toast(e.message); }
-}
-
-function ghMenu() {
-  if (!ghReady()) return openGitHubDialog();
-  return openPopup(...ghSpot(), [
-    [`Save to ${cloudName()} now`, () => saveToGitHub()],
-    ['Versions of this figure…', ghHistory],
-    [`Open a figure from ${cloudName()}…`, ghList],
-    [`Auto-save every 5 min: ${cloudCfg().auto ? 'on' : 'off'}`, () => { const c = cloudCfg(); c.auto = !c.auto; ghStore(); toast(c.auto ? 'Auto-save on: every 5 minutes, when the drawing has changed' : 'Auto-save off'); }],
-    ['Settings (GitHub or Dropbox)…', openGitHubDialog],
-  ], 290);
-}
-
-function ghStore() {
-  store.set('github', gh.cfg);
-  dbxStore();
-  store.set('cloud', cloudKind);
-  actionButtons.github?.setActive(ghReady() && cloudCfg().auto);
-  gh.dotState = '?'; // o nome da nuvem pode ter mudado: refaz a bolinha e a dica dela
-  ghDot();
-}
-
-// volta ao estado "ainda não conferido" depois de mudar de nuvem ou de ajustes
-function cloudReset() {
-  gh.lastText = null;
-  gh.savedRev = -1;
-  gh.known = false;
-  gh.warned = '';
-  gh.lastTry = Date.now();
-  ghStore();
-  ghCheck();
-}
-
-// Fim da entrada no Dropbox: troca o código pelas chaves e passa a usar o Dropbox.
-// `login` é o que foi guardado no começo (dropboxLoginUrl) mais os ajustes escolhidos.
-async function dbxConnect(code, login) {
-  const cfg = { ...dbx.cfg, appKey: login.appKey, dir: login.dir, svg: !!login.svg, auto: !!login.auto, refresh: '', access: '', expires: 0, who: '' };
-  await dropboxLogin(cfg, code, login);
-  try { cfg.who = (await dropbox(cfg).check()).name; } catch { /* ligou, só não disse o nome */ }
-  dbx.cfg = cfg;
-  cloudKind = 'dropbox';
-  cloudReset();
-  toast(`Dropbox connected${cfg.who ? ' as ' + cfg.who : ''}: figures go to the app's folder${cfg.dir ? ', in ' + cfg.dir : ''}`);
-}
-// ao abrir a página: a pessoa está voltando da entrada no Dropbox?
-async function dbxReturn() {
-  const b = S.ui.dbxBack;
-  if (!b) return null;
-  S.ui.dbxBack = null;
-  store.set('dbxlogin', null);
-  if (!b.code) return toast(`Dropbox was not connected${b.error ? ': ' + b.error : ''}`);
-  try { return await dbxConnect(b.code, b); } catch (e) { return toast(e.message); }
-}
-
-// a janela de ajustes (HTML): qual das nuvens, os campos de cada uma e as duas opções
-const ghDialog = $('ghDialog'), ghForm = $('ghForm'), ghStatus = $('ghStatus');
-let dbxLoginNow = null; // entrada pelo código colado: o que foi pedido ao Dropbox, à espera do código
-function ghShowKind() {
-  const d = ghForm.elements.kind.value === 'dropbox';
-  $('ghPart').style.display = d ? 'none' : '';
-  $('dbxPart').style.display = d ? '' : 'none';
-  ghForm.querySelector('[data-do=connect]').style.display = dropboxCanRedirect() ? '' : 'none';
-  $('dbxCodeRow').style.display = dbxLoginNow ? '' : 'none';
-  // o endereço de volta tem de estar cadastrado no app, letra por letra: mostra qual é
-  $('dbxBack').textContent = dropboxCanRedirect() ? `"Connect to Dropbox" only works if the app's Redirect URIs (Settings tab) has exactly: ${location.origin + location.pathname} — "Connect with a code" needs none.` : '';
-  $('dbxWho').textContent = dbx.cfg.refresh ? `Connected${dbx.cfg.who ? ' as ' + dbx.cfg.who : ''}.` : 'Not connected yet.';
-}
-function openGitHubDialog() {
-  const f = ghForm.elements;
-  f.kind.value = cloudKind;
-  f.repo.value = gh.cfg.repo;
-  f.dir.value = gh.cfg.dir;
-  f.branch.value = gh.cfg.branch;
-  f.token.value = '';
-  f.token.placeholder = gh.cfg.token ? '(saved: leave empty to keep it)' : 'github_pat_...';
-  f.appKey.value = dbx.cfg.appKey;
-  f.dbxDir.value = dbx.cfg.dir;
-  f.code.value = '';
-  dbxLoginNow = null;
-  f.svg.checked = !!cloudCfg().svg;
-  f.auto.checked = !!cloudCfg().auto;
-  ghStatus.textContent = '';
-  ghStatus.className = '';
-  ghShowKind();
-  ghDialog.showModal();
-}
-function ghFormCfg() {
-  const f = ghForm.elements, repo = parseRepo(f.repo.value);
-  if (!repo) return { error: 'Write the repository as user/name' };
-  const token = f.token.value.trim() || gh.cfg.token;
-  if (!token) return { error: 'Paste the access token' };
-  return { cfg: { ...gh.cfg, repo, dir: cleanDir(f.dir.value), branch: f.branch.value.trim(), token, svg: f.svg.checked, auto: f.auto.checked } };
-}
-const ghSay = (text, bad = false) => { ghStatus.textContent = text; ghStatus.className = bad ? 'bad' : ''; };
-ghForm.addEventListener('submit', (e) => e.preventDefault());
-ghForm.addEventListener('change', (e) => { if (e.target.name === 'kind') { ghSay(''); ghShowKind(); } });
-ghForm.addEventListener('click', async (e) => {
-  const what = e.target.closest('button')?.getAttribute('data-do');
-  if (!what) return;
-  if (what === 'cancel') return ghDialog.close();
-  const toDropbox = ghForm.elements.kind.value === 'dropbox';
-  if (what === 'forget') {
-    if (toDropbox) {
-      if (dbx.cfg.refresh) dropbox({ ...dbx.cfg }).revoke().catch(() => {}); // avisa o Dropbox, se der
-      Object.assign(dbx.cfg, { refresh: '', access: '', expires: 0, who: '', auto: false });
-    } else {
-      gh.cfg.token = '';
-      gh.cfg.auto = false;
-    }
-    ghStore();
-    ghDialog.close();
-    return toast(toDropbox ? 'Dropbox disconnected: its keys were removed from this browser' : 'GitHub disconnected: the token was removed from this browser');
-  }
-  if (toDropbox) return dbxDialogDo(what);
-  const r = ghFormCfg();
-  if (r.error) return ghSay(r.error, true);
-  if (what === 'test') {
-    ghSay('Asking GitHub…');
-    try {
-      const info = await github(r.cfg).check();
-      if (info.canPush === false) return ghSay(`${info.name} was found, but this token cannot write to it`, true);
-      return ghSay(`OK: ${info.name} (${info.private ? 'private' : 'public'}), branch ${r.cfg.branch || info.branch}`);
-    } catch (err) { return ghSay(err.message, true); }
-  }
-  gh.cfg = r.cfg;
-  cloudKind = 'github';
-  cloudReset();
-  ghDialog.close();
-  return toast(`GitHub: figures go to ${gh.cfg.repo}${gh.cfg.dir ? '/' + gh.cfg.dir : ''}`);
-});
-
-// os botões da janela quando a nuvem escolhida é o Dropbox
-async function dbxDialogDo(what) {
-  const f = ghForm.elements, appKey = f.appKey.value.trim(), dir = cleanDir(f.dbxDir.value);
-  if (!/^[a-z0-9]{6,40}$/i.test(appKey)) return ghSay('Paste the App key of your Dropbox app', true);
-  const want = { appKey, dir, svg: f.svg.checked, auto: f.auto.checked };
-  if (what === 'connect' || what === 'code') {
-    // 'connect': o Dropbox devolve a pessoa para cá;  'code': ele mostra um código para colar
-    const back = what === 'connect' ? location.origin + location.pathname : '';
-    const tab = back ? null : window.open('', '_blank'); // aberta já no toque, senão o navegador barra
-    let l;
-    try { l = await dropboxLoginUrl({ ...dbx.cfg, appKey }, back); } catch (err) { if (tab) tab.close(); return ghSay(err.message, true); }
-    const login = { ...want, verifier: l.verifier, state: l.state, redirect: l.redirect, room, mode: MODE };
-    if (back) {
-      store.set('dbxlogin', login);
-      net.flush();
-      location.href = l.url;
-      return null;
-    }
-    dbxLoginNow = login;
-    if (tab) { tab.opener = null; tab.location = l.url; }
-    $('dbxLink').href = l.url;
-    f.code.value = '';
-    ghShowKind();
-    f.code.focus();
-    return ghSay(`${tab ? 'Allow the access in the Dropbox tab' : 'Open the Dropbox page (link above) and allow the access'}, then paste the code here and press Save settings`);
-  }
-  if (what === 'test') {
-    if (!dbx.cfg.refresh) return ghSay('Connect to Dropbox first', true);
-    ghSay('Asking Dropbox…');
-    try {
-      const api = dropbox(dbx.cfg, dbxStore), info = await api.check();
-      const n = (await api.list(dir)).filter((i) => /\.(zibzo|mexendo)$/.test(i.name)).length;
-      return ghSay(`OK: ${info.name}, ${n} figure${n === 1 ? '' : 's'} in ${dir ? 'the folder ' + dir : "the app's folder"}`);
-    } catch (err) { return ghSay(err.message, true); }
-  }
-  const code = f.code.value.trim();
-  if (dbxLoginNow && code) {
-    ghSay('Asking Dropbox…');
-    try { await dbxConnect(code, { ...dbxLoginNow, ...want }); } catch (err) { return ghSay(err.message, true); }
-    dbxLoginNow = null;
-    return ghDialog.close();
-  }
-  if (!dbx.cfg.refresh) return ghSay(dbxLoginNow ? 'Paste the code shown by Dropbox' : 'Connect to Dropbox first', true);
-  if (appKey !== dbx.cfg.appKey) return ghSay('The App key changed: connect again', true);
-  Object.assign(dbx.cfg, want);
-  cloudKind = 'dropbox';
-  cloudReset();
-  ghDialog.close();
-  return toast(`Dropbox: figures go to the app's folder${dir ? ', in ' + dir : ''}`);
-}
-
-function exportMenu() {
-  const r = actionButtons.export.g.getBoundingClientRect();
-  openPopup(r.left, r.bottom + 8, [
-    ['zibzo file  (to open again)', exportNative],
-    ['SVG  (vector)', exportSVG],
-    ['PDF  (vector, same size)', exportPDF],
-    ['EPS  (vector)', exportEPS],
-    ['TikZ  (to \\input in LaTeX)', () => exportTikZ(false)],
-    ['LaTeX  (standalone file)', () => exportTikZ(true)],
-    ['LaTeX + PSfrag  (.tex + .eps, zip)', exportPSfrag],
-    ['PNG', () => exportImage('png', 1)],
-    ['PNG  3× resolution', () => exportImage('png', 3)],
-    ['JPG', () => exportImage('jpg', 1)],
-    ['JPG  3× resolution', () => exportImage('jpg', 3)],
-    ['PNG  3×, transparent background', () => exportImage('png', 3, true)],
-  ]);
-}
-
-// ---------------------------------------------------- biblioteca (sem servidor)
-//
-// Os desenhos deste aparelho (library.js): novo, abrir, renomear, duplicar, baixar, lixeira,
-// abrir arquivos como desenhos novos e um backup .zip de todos. Cada desenho é uma sala.
-
-const libDialog = $('libDialog'), libForm = $('libForm'), libPick = $('libPick');
-const libSay = (text, bad = false) => { $('libStatus').textContent = text; $('libStatus').className = bad ? 'bad' : ''; };
-const libWhen = (t) => new Date(t).toLocaleString('en', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
-const libGo = (id) => { net.flush(); location.href = pageUrl({ room: id }); };
-const libThumbs = new Map(); // id -> { updated, url }
-
-function libThumb(r) {
-  const have = libThumbs.get(r.id);
-  if (have && have.updated === r.updated) return have.url;
-  let url = '';
-  try {
-    if (r.doc && Object.keys(r.doc.objects || {}).length) {
-      const doc = cleanDoc(r.doc);
-      url = URL.createObjectURL(new Blob([toSVG(doc)], { type: 'image/svg+xml' }));
-    }
-  } catch { url = ''; }
-  if (have?.url) URL.revokeObjectURL(have.url);
-  libThumbs.set(r.id, { updated: r.updated, url });
-  return url;
-}
-
-function libButton(parent, text, fn, title = '') {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.textContent = text;
-  if (title) b.title = title;
-  b.onclick = (e) => { e.preventDefault(); fn(); };
-  parent.appendChild(b);
-  return b;
-}
-
-function libCard(r, trash) {
-  const card = document.createElement('div');
-  card.className = 'libcard' + (r.id === room ? ' here' : '');
-  const thumb = document.createElement('button');
-  thumb.type = 'button';
-  thumb.className = 'libthumb';
-  const url = libThumb(r);
-  if (url) thumb.style.backgroundImage = `url("${url}")`; else thumb.classList.add('empty');
-  thumb.title = trash ? 'In the trash' : 'Open';
-  if (!trash) thumb.onclick = () => (r.id === room ? libDialog.close() : libGo(r.id));
-  card.appendChild(thumb);
-  const info = document.createElement('div');
-  info.className = 'libinfo';
-  const b = document.createElement('b');
-  b.textContent = r.title || r.id;
-  b.title = r.title || r.id;
-  const n = Object.keys(r.doc?.objects || {}).length;
-  const span = document.createElement('span');
-  span.textContent = trash ? `deleted ${libWhen(r.deleted)}` : `${libWhen(r.updated)} · ${n} object${n === 1 ? '' : 's'}${r.id === room ? ' · open here' : ''}`;
-  info.append(b, span);
-  card.appendChild(info);
-  const acts = document.createElement('div');
-  acts.className = 'libacts';
-  if (trash) {
-    libButton(acts, 'Restore', () => updateDrawing(r.id, { deleted: undefined }).then(libRender));
-    libButton(acts, 'Delete forever', () => {
-      if (!confirm(`Delete "${r.title || r.id}" forever? This cannot be undone.`)) return;
-      removeDrawing(r.id).then(libRender);
-    });
-  } else {
-    libButton(acts, 'Open', () => (r.id === room ? libDialog.close() : libGo(r.id)));
-    libButton(acts, 'New tab', () => window.open(pageUrl({ room: r.id }), '_blank'), 'Open in another tab (the tabs stay in sync)');
-    libButton(acts, 'Rename', () => {
-      const t = prompt('New name of the drawing', r.title || r.id);
-      if (t && t.trim()) updateDrawing(r.id, { title: t.trim().slice(0, 80) }).then(libRender);
-    });
-    libButton(acts, 'Duplicate', async () => {
-      const id = await createDrawing(roomName((r.title || r.id) + '-copy'), `${r.title || r.id} (copy)`, r.doc);
-      libRender();
-      libSay(`Copy created: ${id}`);
-    });
-    libButton(acts, 'Download', () => {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: FILE_FORMAT, version: 1, room: r.id, title: r.title, saved: new Date(r.updated).toISOString(), doc: r.doc })], { type: 'application/json' }));
-      a.download = `${r.id}.${FILE_EXT}`;
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    }, `Download as a .${FILE_EXT} file`);
-    libButton(acts, 'Delete', () => updateDrawing(r.id, { deleted: Date.now() }).then(() => { libRender(); libSay(`"${r.title || r.id}" went to the trash (kept for ${TRASH_DAYS} days)`); }));
-  }
-  card.appendChild(acts);
-  return card;
-}
-
-let libList = [];
-async function libRender() {
-  if (!libDialog.open) return;
-  try { libList = await listDrawings(); } catch (e) { return libSay(e.message, true); }
-  const live = libList.filter((r) => !r.deleted).sort((a, b) => b.updated - a.updated);
-  const gone = libList.filter((r) => r.deleted).sort((a, b) => b.deleted - a.deleted);
-  const list = $('libList'), trash = $('libTrash');
-  list.textContent = '';
-  trash.textContent = '';
-  for (const r of live) list.appendChild(libCard(r, false));
-  for (const r of gone) trash.appendChild(libCard(r, true));
-  if (!live.length) list.textContent = 'No drawings yet.';
-  $('libTrashBox').hidden = !gone.length;
-  $('libTrashBox').querySelector('summary').textContent = `Trash (${gone.length})`;
-}
-
-async function openLibrary() {
-  libSay('');
-  libForm.elements.title.value = '';
-  libDialog.showModal();
-  libRender();
-  const kept = await keepStorage();
-  $('libKeep').textContent = kept === true ? 'The drawings are kept in this browser (it will not erase them to free space). Save to the cloud or back up to keep copies elsewhere.'
-    : 'The browser may erase these drawings if it runs short of space or, on Safari, after 7 days without a visit. Install zibzo as an app, save to the cloud, or back up.';
-  $('libInstall').hidden = !installPrompt;
-}
-
-onLibraryChange(() => libRender());
-
-async function libImport(files) {
-  let made = 0, last = '';
-  for (const file of files) {
-    try {
-      const raw = JSON.parse(await file.text());
-      const src = isDrawingFile(raw) ? raw.doc : raw;
-      if (!src || typeof src !== 'object' || !Array.isArray(src.layers) || !src.objects) throw new Error('not a drawing');
-      const base = file.name.replace(/\.(zibzo|mexendo|json)$/i, '');
-      last = await createDrawing(roomName(base), (isDrawingFile(raw) && raw.title) || base, cleanDoc(src));
-      made++;
-    } catch { libSay(`${file.name} is not a zibzo drawing file`, true); }
-  }
-  if (made) { libRender(); libSay(made === 1 ? `Created the drawing ${last}` : `Created ${made} drawings`); }
-}
-libPick.onchange = () => { if (libPick.files?.length) libImport([...libPick.files]); libPick.value = ''; };
-
-libForm.addEventListener('submit', (e) => e.preventDefault());
-libForm.addEventListener('click', async (e) => {
-  const what = e.target.closest('button')?.getAttribute('data-do');
-  if (!what) return;
-  if (what === 'close') return libDialog.close();
-  if (what === 'import') return libPick.click();
-  if (what === 'install') return installApp();
-  if (what === 'new') {
-    const title = libForm.elements.title.value.trim().slice(0, 80) || 'Untitled';
-    const id = await createDrawing(roomName(title === 'Untitled' ? 'drawing' : title), title, newDoc());
-    return libGo(id);
-  }
-  if (what === 'backup') {
-    const all = libList.filter((r) => !r.deleted);
-    if (!all.length) return libSay('There is nothing to back up yet');
-    const files = all.map((r) => ({ name: `${r.id}.${FILE_EXT}`, data: JSON.stringify({ format: FILE_FORMAT, version: 1, room: r.id, title: r.title, saved: new Date(r.updated).toISOString(), doc: r.doc }) }));
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([zipStore(files)], { type: 'application/zip' }));
-    a.download = `zibzo-backup-${new Date().toISOString().slice(0, 10)}.zip`;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    return libSay(`${a.download}: ${all.length} drawing${all.length === 1 ? '' : 's'}. "Open files as new drawings" brings them back (unzip first).`);
-  }
-  return null;
-});
-
-// ---- app instalável e offline (service worker, só sem servidor)
-let installPrompt = null;
-addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; if (libDialog.open) $('libInstall').hidden = false; });
-async function installApp() {
-  if (!installPrompt) return libSay('Use the browser menu to install (on iPad: Share, then Add to Home Screen)');
-  installPrompt.prompt();
-  const r = await installPrompt.userChoice.catch(() => null);
-  installPrompt = null;
-  $('libInstall').hidden = true;
-  if (r?.outcome === 'accepted') libSay('zibzo is installed: it opens from the dock / home screen and works offline');
-}
-
-if (LOCAL) {
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-    const hadWorker = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.register('sw.js').catch((e) => console.warn('zibzo: no offline mode', e));
-    // versão nova publicada: avisa uma vez (o código novo vale a partir do próximo carregamento)
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadWorker) toast('zibzo was updated: reload the page to use the new version'); });
-  }
-  // voltou do cache de páginas do navegador (botão voltar): recarrega para a sincronização das abas recomeçar
-  addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
-  if (!canSyncTabs) setTimeout(() => toast('Here the tabs of the same drawing do not sync (this needs https or localhost)'), 1500);
-  // Um server.mjs antigo (iniciado antes desta versão) entrega o mode.js de "sem servidor": a página
-  // cairia aqui, com os desenhos do navegador e não os do servidor. Se há um servidor respondendo, avisa.
-  if (!params.has('mode') && location.protocol === 'http:') { // o server.mjs é http; o GitHub Pages, https
-    fetch('api/room/main.json', { cache: 'no-store' }).then((r) => {
-      if (r.ok && /json/.test(r.headers.get('content-type') || '')) {
-        S.stale = S.oldServer = true;
-        updateChips();
-        toast('The zibzo server here runs an old version: stop it (Ctrl+C) and start it again, then reload');
-      }
-    }).catch(() => {});
-  }
-  // o nome dado na biblioteca vai para o título da aba
-  if (!focus) getDrawing(room).then((r) => { if (r?.title && r.title !== room) document.title = `${r.title} — zibzo`; }).catch(() => {});
-}
-
-// ------------------------------------------------------- travar objetos
-// Travado (`lock`), o objeto continua no desenho e sai nas exportações, mas não dá para
-// selecionar, mover nem apagar com a borracha: o toque passa direto para o que está embaixo
-// (bom para um fundo ou um contorno em que se desenha por cima). O botão do cadeado trava a
-// seleção; com nada selecionado, destrava tudo o que está à vista e seleciona o que destravou.
-function lockSelection() {
-  const objs = selected();
-  if (objs.length && objs.every((o) => o.lock)) {
-    exec(objs.map((o) => ({ k: 'set', id: o.id, p: { lock: false } })));
-    select(objs.map((o) => o.id));
-    return toast(objs.length === 1 ? 'Unlocked' : `${objs.length} objects unlocked`);
-  }
-  if (objs.length) {
-    exec(objs.map((o) => ({ k: 'set', id: o.id, p: { lock: true } })));
-    select(objs.map((o) => o.id));
-    return toast(`${objs.length === 1 ? 'Locked' : objs.length + ' objects locked'}: it can be selected but not changed; tap the padlock to unlock`);
-  }
-  const locked = Object.values(S.doc.objects).filter((o) => o.lock && inFocus(o) && usable(layerOf(o.layer)));
-  if (!locked.length) return toast('Nothing is locked. Select objects and tap the padlock to lock them');
-  exec(locked.map((o) => ({ k: 'set', id: o.id, p: { lock: false } })));
-  setTool('select');
-  select(locked.map((o) => o.id));
-  toast(locked.length === 1 ? '1 object unlocked' : `${locked.length} objects unlocked`);
-}
-
-// o grupo inteiro trava e destrava junto
-function lockMates(o) {
-  if (!o.group || o.group === focus?.gid) return [o];
-  return Object.values(S.doc.objects).filter((m) => m.group === o.group && inFocus(m) && usable(layerOf(m.layer)));
-}
-
-// o objeto travado debaixo do ponteiro (o toque atravessa os travados, então vai pela caixa: a menor que contém o ponto)
-function lockedAt(ev) {
-  const p = toWorld(ev.clientX, ev.clientY);
-  let best = null, area = Infinity;
-  for (const o of Object.values(S.doc.objects)) {
-    if (!o.lock || !inFocus(o) || !usable(layerOf(o.layer))) continue;
-    const b = aabb(o), a = b.w * b.h;
-    if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h && a < area) { best = o.id; area = a; }
-  }
-  return best;
-}
-
-// figureAt pula os travados; aqui vale qualquer objeto debaixo do ponteiro (fora das paletas)
-function objectUnderDrag(ev) {
-  const top = document.elementFromPoint(ev.clientX, ev.clientY);
-  if (top && (G.menu.contains(top) || G.top.contains(top))) return null;
-  const id = objectUnder(ev);
-  return id && S.doc.objects[id]?.lock ? id : null;
-}
-
-// arrastar o cadeado da paleta até um objeto: solto num objeto livre, trava; num travado, destrava
-function lockDropAction(e) {
-  const ghost = el('g', { class: 'nohit', color: 'var(--ink)' }, G.top);
-  el('rect', { x: 0, y: 0, width: 50, height: 50, rx: 10, fill: 'url(#gradOff)', 'fill-opacity': 0.9 }, ghost);
-  ghost.appendChild(icon('lockobj'));
-  setCursor('copy');
-  const hi = el('polygon', { fill: 'rgba(6,103,194,0.08)', stroke: BLUE, 'stroke-width': 2, 'stroke-dasharray': '6 4' }, ov.marquee);
-  let id = null, unlock = false;
-  const track = (ev) => {
-    ghost.setAttribute('transform', `translate(${ev.clientX - 25} ${ev.clientY - 40})`);
-    id = dragFigure(ev) || objectUnderDrag(ev);
-    unlock = !!(id && S.doc.objects[id]?.lock);
-    if (!id) {
-      const top = document.elementFromPoint(ev.clientX, ev.clientY);
-      if (!(top && (G.menu.contains(top) || G.top.contains(top)))) { id = lockedAt(ev); unlock = !!id; }
-    }
-    // travar: contorno azul tracejado; destravar: laranja
-    hi.setAttribute('stroke', unlock ? '#e8590c' : BLUE);
-    setCursor(!id ? 'copy' : unlock ? CURSORS.unlockAct : CURSORS.lockAct); // o cursor diz o que soltar aqui faz
-    outlineOn(hi, id && S.doc.objects[id] ? lockMates(S.doc.objects[id]) : []);
-  };
-  const done = () => { ghost.remove(); hi.remove(); };
-  track(e);
-  return {
-    move: track,
-    up(ev) {
-      track(ev);
-      done();
-      const o = id && S.doc.objects[id];
-      if (!o) return toast('Drop the padlock on an object to lock it, or on a locked one to unlock it');
-      const mates = lockMates(o), ids = new Set(mates.map((m) => m.id));
-      exec(mates.map((m) => ({ k: 'set', id: m.id, p: { lock: !unlock } })));
-      if (unlock) { setTool('select'); select([...ids]); }
-      else { setTool('select'); select([...ids]); }
-      toast(unlock ? 'Unlocked' : 'Locked: it can be selected but not changed');
-    },
-    cancel: done,
-  };
-}
-
-// ------------------------------------------------- nomes dos botões e ajuda
-// Nome curto de cada botão, para mostrar embaixo do ícone (opção no menu do tema e na ajuda).
-const SHORT = {
-  select: 'Select', pan: 'Pan', pen: 'Pen', eraser: 'Eraser', line: 'Line', arrow: 'Arrow', rect: 'Rectangle', ellipse: 'Ellipse',
-  polygon: 'Polygon', star: 'Star', polyline: 'Polyline', bezier: 'Curve', text: 'Text', tex: 'Formula', image: 'Image',
-  undo: 'Undo', redo: 'Redo', duplicate: 'Duplicate', copystyle: 'Copy style', copyobject: 'Copy object', group: 'Group', ungroup: 'Ungroup',
-  flipH: 'Flip H', flipV: 'Flip V', unite: 'Unite', intersect: 'Intersect', subtract: 'Subtract', trash: 'Delete',
-  front: 'To front', back: 'To back', lockobj: 'Lock', isolate: 'Open alone', fit: 'Fit', grid: 'Grid', background: 'Background',
-  snap: 'Snap', align: 'Guides', finger: 'Finger', theme: 'Theme', library: 'Library', import: 'Open', github: 'Cloud',
-  export: 'Export', help: 'Help',
-};
-
-function setLabels(on) {
-  S.labels = !!on;
-  store.set('btnNames', S.labels);
-  for (const [name, b] of Object.entries(buttons)) {
-    if (styleDefs.has(name)) styleLabel(b); // botões criados com o Copy style
-    else if (objDefs.has(name)) objectLabel(b); // e com o Copy object
-    else b.setLabel?.(S.labels ? SHORT[name] || '' : '');
-  }
-  const box = document.getElementById('helpLabels');
-  if (box) box.checked = S.labels;
-}
-
-const HELP_KEYS = [
-  ['V H P E', 'Select, pan, pen, eraser'],
-  ['L A R O', 'Line, arrow, rectangle, ellipse'],
-  ['G S Y B', 'Polygon, star, polyline, Bézier curve'],
-  ['T M', 'Text, LaTeX formula'],
-  ['Ctrl+Z / Ctrl+Shift+Z', 'Undo / redo (also Ctrl+Y)'],
-  ['Ctrl+C / Ctrl+X / Ctrl+V / Ctrl+D', 'Copy / cut / paste / duplicate (also with other programs: images, SVG, PDF, text)'],
-  ['Right-click (tablet: hold the finger still)', 'Menu: cut, copy, paste, duplicate, delete, order, group, lock, copy style, copy object, save selection as PDF'],
-  ['Ctrl+V with an image copied', 'Paste the image (a screenshot, or an image or PNG/JPG/PDF file copied in another program)'],
-  ['Ctrl+A', 'Select everything on the levels you can edit'],
-  ['Ctrl+G / Ctrl+Shift+G', 'Group / ungroup'],
-  ['Ctrl+Shift+L', 'Lock the selection (with nothing selected: unlock all)'],
-  ['Delete, Backspace', 'Delete the selection'],
-  ['Arrow keys', 'Move the selection 1 px (Shift: 10 px; with snap on: one grid square)'],
-  ['[ / ]', 'Send back / bring to front'],
-  ['Page Up / Page Down', 'Move the selection one level forward / back'],
-  ['Shift+H / Shift+V', 'Flip horizontally / vertically'],
-  ['Shift+U / Shift+I / Shift+S', 'Unite / intersect / subtract shapes'],
-  ['+ / − / 0', 'Zoom in / out / fit the drawing'],
-  ['Space + drag', 'Pan the canvas'],
-  ['Esc', 'Deselect, cancel'],
-  ['Enter', 'Finish a curve or polyline'],
-  ['Ctrl+B / Ctrl+I', 'Bold / italic while typing a text'],
-  ['Tab', 'Next number field in the Info panel'],
-  ['?', 'This help'],
-];
-const HELP_GESTURES = [
-  ['Mouse pointer', 'Its shape shows what a click will do: pen, eraser, a cross for shapes and lines, an I-beam for text, a hand to pan (also while holding Space), arrows on the handles, a closed padlock over a locked object (while dragging the padlock button: closed = it will lock, open = it will unlock), the eyedropper while copying a style. Only with a mouse, trackpad or a hovering pen'],
-  ['Two fingers', 'Pinch to zoom and drag to pan (tablet)'],
-  ['Pen and finger', 'With a pen, the finger only pans; the Finger button changes that'],
-  ['Double tap', 'On a text or formula: edit it. On a curve, polyline or pen stroke: edit its points'],
-  ['Pen tips', 'Styles > Pen: round pen, fountain pen (with nib angle), brush (tapers; thicker with more pen pressure), marker, pencil, highlighter (wide, see-through, behind the other objects); Smoothing: faithful to the hand or smoother with fewer points'],
-  ['Hold still at the end of a pen stroke', 'A line, circle, ellipse, rectangle or triangle drawn by hand becomes the perfect, editable shape; move on to keep the stroke (switch it off in Styles > Pen)'],
-  ['Drag a shape button', 'Drop that shape (or a sample) right where you let go'],
-  ['Magnets of a line or arrow', 'A selected line or arrow shows a small magnet beyond each end. Drag a magnet onto an object to link that end to it (the line does not move); from then on the end follows the object, keeping its distance, when the object moves, turns or changes size. A linked magnet is green: drag it to another object, or tap it (or drop it on empty space) to unlink'],
-  ['Drop image files', 'PNG, JPG or PDF files dropped on the drawing become images there (a PDF gives its first page)'],
-  ['Drag the padlock button', 'Onto an object: lock it. Onto a locked object: unlock it'],
-  ['Locked object', 'Tap it to select it (it shows a closed padlock); tap the padlock, here or in the Info panel, to unlock it'],
-  ['Hold a button', 'Lift it and drag it to another palette, or to an empty spot for a new palette'],
-  ['Hold a palette end', 'Create or delete palettes, name its tab, restore the default ones'],
-  ['Hold the last end and drag', 'Make a palette longer or shorter: its buttons rearrange in more or fewer columns'],
-  ['Push a palette to an edge', 'Drag a palette or panel against a screen edge and wait: it becomes a tab'],
-  ['Tap a tab', 'Open or close its palette, like a drawer'],
-  ['Drag a Styles section title', 'Change the order of the sections (Colors, Thickness, Fill...); drop it outside the panels for a Styles palette with only that section, or on another Styles palette to join them'],
-  ['Drop a Styles palette on another', 'Drag it by its title bar onto another Styles palette: their sections join in one. Restore the default palettes puts all sections back in one Styles palette'],
-  ['Hold a tab', 'Turn it back into a floating palette and drag it where you want'],
-  ['Shift while dragging', 'Keep proportions, move on one axis, rotate in 15° steps'],
-  ['Padlock on the frame', 'Lock the proportions of the selection (resizing keeps the shape)'],
-  ['Info panel', 'Type position, size and angle; align and distribute several objects'],
-];
-
-function openHelp() {
-  const dlg = document.getElementById('helpDialog');
-  if (!dlg) return;
-  store.set('helpSeen', true);
-  const list = document.getElementById('helpButtons');
-  list.textContent = '';
-  // os botões que existem nesta página, com o ícone, o nome e o que fazem (o mesmo texto da dica)
-  for (const [name, b] of Object.entries(buttons)) {
-    if (!SHORT[name]) continue; // botões de estilo copiado: não são fixos
-    const row = document.createElement('div');
-    row.className = 'hbtn';
-    const ic = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    ic.setAttribute('viewBox', '0 0 50 50');
-    ic.appendChild(icon(name));
-    const tx = document.createElement('div');
-    const strong = document.createElement('b');
-    strong.textContent = SHORT[name];
-    tx.append(strong, ' ' + (b.g.querySelector('title')?.textContent || ''));
-    row.append(ic, tx);
-    list.appendChild(row);
-  }
-  const fill = (id, rows) => {
-    const t = document.getElementById(id);
-    t.textContent = '';
-    for (const [k, v] of rows) {
-      const tr = document.createElement('tr');
-      const a = document.createElement('td'), b = document.createElement('td');
-      a.textContent = k;
-      b.textContent = v;
-      tr.append(a, b);
-      t.appendChild(tr);
-    }
-  };
-  fill('helpKeys', HELP_KEYS);
-  fill('helpGestures', HELP_GESTURES);
-  document.getElementById('helpLabels').checked = S.labels;
-  closePopup();
-  dlg.showModal();
-}
-{
-  const dlg = document.getElementById('helpDialog');
-  dlg?.querySelector('[data-do="close"]')?.addEventListener('click', () => dlg.close());
-  dlg?.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // tocar fora fecha
-  document.getElementById('helpLabels')?.addEventListener('change', (e) => setLabels(e.target.checked));
-}
+// ---- travar objetos, nomes dos botões e a ajuda: ver editor/lock-help.js
+initLockHelp();
 
 // ----------------------------------------------------------------- teclado
 

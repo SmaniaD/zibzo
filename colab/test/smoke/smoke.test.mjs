@@ -28,10 +28,12 @@ async function drag(tool, from, to, steps = 8) {
 }
 
 // toca num botão ou item de menu pelo nome escrito nele (os botões são SVG: o nome fica embaixo do ícone)
-async function tap(label) {
+async function tap(label, { lowest = false } = {}) {
   const words = label.split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  const t = page.locator('#everything text').filter({ hasText: new RegExp(`^\\s*${words.join('\\s+')}\\s*$`) }).last();
-  const b = await t.boundingBox({ timeout: 3000 }).catch(() => null);
+  const t = page.locator('#everything text').filter({ hasText: new RegExp(`^\\s*${words.join('\\s+')}\\s*$`) });
+  let b = await t.last().boundingBox({ timeout: 3000 }).catch(() => null);
+  // lowest: com dois textos iguais na tela, o de mais baixo (os botões das paletas de baixo)
+  if (lowest) for (const h of await t.all()) { const bb = await h.boundingBox(); if (bb && (!b || bb.y > b.y)) b = bb; }
   assert.ok(b, `botão "${label}" não está na tela`);
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
   await settle();
@@ -177,6 +179,86 @@ for (const [item, ext] of EXPORTS) {
     assert.ok(size > 200, `${name} tem só ${size} bytes`);
   });
 }
+
+// ---- as partes que vão sair do app.js: cada uma abre ou faz algo, sem erro
+const popupOpen = () => page.evaluate(() => !!window.zibzo.S.ui.popup);
+const dialogOpen = () => page.locator('dialog[open]').count();
+async function closeAll() {
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  if (await dialogOpen()) { await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
+}
+
+test('Cloud: o menu da nuvem abre', async () => {
+  await closeAll();
+  await tap('Cloud');
+  assert.ok((await popupOpen()) || (await dialogOpen()) > 0, 'abriu um menu ou a janela de ajustes');
+  await closeAll();
+});
+
+test('Library: a biblioteca de desenhos abre', async () => {
+  await tap('Library');
+  await page.waitForSelector('dialog[open]', { timeout: 5000 });
+  await closeAll();
+  assert.equal(await dialogOpen(), 0);
+});
+
+test('Open, Theme e Background abrem os menus deles', async () => {
+  for (const b of ['Open', 'Theme', 'Background']) {
+    await closeAll();
+    await page.waitForTimeout(300);
+    await tap(b, { lowest: true }); // "Background" também é uma aba do painel Styles: o botão é o de baixo
+    assert.ok((await popupOpen()) || (await dialogOpen()) > 0, `${b} abriu algo`);
+  }
+  await closeAll();
+});
+
+test('menu do botão direito no desenho', async () => {
+  await closeAll();
+  await page.mouse.click(640, 300, { button: 'right' });
+  await settle();
+  assert.ok(await popupOpen(), 'menu aberto');
+  await closeAll();
+});
+
+test('travar e destravar a seleção (Ctrl+Shift+L)', async () => {
+  await page.keyboard.press('v');
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Control+Shift+l');
+  await settle();
+  assert.ok((await objects()).every((o) => o.lock), 'tudo travado');
+  await page.keyboard.press('Control+z');
+  await settle();
+  assert.ok((await objects()).every((o) => !o.lock), 'desfazer destrava');
+});
+
+test('copiar e colar (Ctrl+C, Ctrl+V)', async () => {
+  await closeAll();
+  await page.keyboard.press('v');
+  await page.keyboard.press('Control+a');
+  const n = await count();
+  await page.keyboard.press('Control+c');
+  await page.keyboard.press('Control+v');
+  await page.waitForFunction((want) => Object.keys(window.zibzo.S.doc.objects).length === want, 2 * n, { timeout: 3000 });
+  await page.keyboard.press('Control+z');
+  await page.waitForFunction((want) => Object.keys(window.zibzo.S.doc.objects).length === want, n, { timeout: 3000 });
+});
+
+test('trocar o tema da interface', async () => {
+  await closeAll();
+  const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+  await tap('Theme');
+  const names = () => page.evaluate(() => [...document.querySelectorAll('#everything text')].map((t) => t.textContent.trim()).filter((t) => /^[○●]\s/.test(t)));
+  const items = await names();
+  const mine = items.find((t) => t.startsWith('●')), other = items.find((t) => t.startsWith('○'));
+  assert.ok(mine && other, 'o menu mostra o tema atual e outros');
+  await tap(other);
+  const after = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+  assert.notEqual(after, before);
+  await tap('Theme');
+  await tap('○ ' + mine.slice(1).trim());
+  assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-theme')), before);
+});
 
 test('o SVG exportado é um SVG válido com todos os objetos', async () => {
   const r = await page.evaluate(() => {
