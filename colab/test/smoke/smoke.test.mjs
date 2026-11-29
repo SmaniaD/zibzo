@@ -299,6 +299,86 @@ test('Copy style e Copy object criam botões novos', async () => {
   await closeAll();
 });
 
+// ---- ferramentas que saíram do app.js
+test('curva de Bézier, polígono e estrela', async () => {
+  await closeAll();
+  const before = await count();
+  await page.keyboard.press('b');
+  for (const [x, y] of [[460, 140], [540, 200], [620, 140]]) { await page.mouse.click(x, y); await page.waitForTimeout(80); }
+  await page.keyboard.press('Enter');
+  await settle();
+  await drag('g', [660, 130], [720, 190]);
+  await drag('s', [740, 130], [800, 190]);
+  await page.keyboard.press('Escape');
+  const added = (await objects()).slice(-3);
+  assert.equal(await count(), before + 3);
+  assert.ok(added.every((o) => o.type === 'bezier'), 'três curvas');
+  assert.ok(added.some((o) => o.sides >= 3 && !o.star) && added.some((o) => o.star > 0), 'um polígono e uma estrela');
+});
+
+test('borracha apaga o que ela toca', async () => {
+  await closeAll();
+  await drag('l', [460, 250], [620, 250]);
+  await page.keyboard.press('Escape');
+  const n = await count();
+  await drag('e', [540, 230], [540, 270], 10);
+  await page.keyboard.press('v');
+  assert.equal(await count(), n - 1);
+});
+
+test('conector: uma seta de uma forma a outra fica presa às duas', async () => {
+  await closeAll();
+  await drag('r', [460, 300], [520, 350]);
+  await drag('o', [660, 300], [720, 350]);
+  await page.keyboard.press('Escape');
+  await drag('a', [535, 325], [645, 325]);
+  await page.keyboard.press('v'); // os ímãs se arrastam com a seta de selecionar (a seta nova continua selecionada)
+  // a seta nova fica selecionada e mostra um ímã além de cada ponta: arrastar o ímã até a forma liga a ponta
+  for (const [m, to] of [['m1', [470, 342]], ['m2', [710, 342]]]) {
+    const b = await page.locator(`#everything g[data-h="${m}"]`).boundingBox();
+    assert.ok(b, `ímã ${m} na tela`);
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to[0], to[1], { steps: 8 });
+    await page.mouse.up();
+    await settle();
+  }
+  await page.keyboard.press('Escape');
+  const line = (await objects()).filter((o) => o.type === 'line').pop();
+  assert.ok(Array.isArray(line.c1) && Array.isArray(line.c2), 'presa nas duas pontas');
+  // mover a elipse puxa a ponta junto
+  const e = (await objects()).filter((o) => o.type === 'ellipse').pop();
+  await page.keyboard.press('v');
+  await page.evaluate((id) => window.zibzo.select([id]), e.id);
+  await page.keyboard.press('Shift+ArrowDown');
+  await page.keyboard.press('Shift+ArrowDown');
+  await settle();
+  const line2 = (await objects()).find((o) => o.id === line.id);
+  assert.ok(line2.y2 > line.y2, 'a ponta desceu com a elipse');
+});
+
+test('Snap gruda na grade e Guides liga o alinhamento', async () => {
+  await closeAll();
+  const snap0 = await page.evaluate(() => window.zibzo.S.snap);
+  await tap('Snap', { lowest: true });
+  await closeAll();
+  const snap1 = await page.evaluate(() => window.zibzo.S.snap);
+  assert.notEqual(snap1, snap0);
+  if (snap1 !== 'off') {
+    await drag('r', [463, 393], [531, 437]);
+    await page.keyboard.press('Escape');
+    const r = (await objects()).filter((o) => o.type === 'rect').pop();
+    const step = snap1 === 'major' ? 80 : 8;
+    assert.ok([r.x, r.y, r.w, r.h].every((v) => Math.abs(v / step - Math.round(v / step)) < 1e-6), `na grade de ${step}: ${[r.x, r.y, r.w, r.h]}`);
+  }
+  while ((await page.evaluate(() => window.zibzo.S.snap)) !== snap0) { await tap('Snap', { lowest: true }); await closeAll(); }
+  const al0 = await page.evaluate(() => window.zibzo.S.align);
+  await tap('Guides', { lowest: true });
+  assert.notEqual(await page.evaluate(() => window.zibzo.S.align), al0);
+  await tap('Guides', { lowest: true });
+  assert.equal(await page.evaluate(() => window.zibzo.S.align), al0);
+});
+
 test('o SVG exportado é um SVG válido com todos os objetos', async () => {
   const r = await page.evaluate(() => {
     const s = window.zibzo.toSVG();

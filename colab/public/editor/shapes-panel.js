@@ -4,7 +4,8 @@
 import { membersOf } from '../boolean.js';
 import { button, clamp, el, icon, setAttrs, store, ui } from '../ui.js';
 import { BOPS, aabb, boxCenter, localBox, spec } from '../shared.js';
-import { S, breakCompound, buildTree, curLevel, current, drawObject, exec, focus, isLive, isPoly, isStar, nodes, nodesPatch, panels, pick, r2, select, setLevel, toast, uid } from '../app.js';
+import { S, breakCompound, buildTree, curLevel, current, drawObject, exec, focus, isLive, isPoly, isStar, nodes, panels, pick, r2, select, setLevel, toast, uid } from '../app.js';
+import { nodesPatch } from './bezier.js';
 import { label } from './object-buttons.js';
 
 // ---- painel Shapes (só na aba das formas de uma forma combinada)

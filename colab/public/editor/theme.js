@@ -4,7 +4,9 @@
 import { clamp, el, store, ui } from '../ui.js';
 import { setLabels } from './lock-help.js';
 import { aabb, bezBox, docBg } from '../shared.js';
-import { $, G, GRID, S, actionButtons, activeLayerOK, addNew, alignPoint, alignTargets, clearGuides, colorpick, drawGuides, drawObject, exec, focus, lineStyle, net, newProps, pushUndo, r2, regularNodes, select, snapPt, toWorld, toast, transient, uid } from '../app.js';
+import { $, G, S, actionButtons, activeLayerOK, addNew, colorpick, drawObject, exec, focus, net, newProps, pushUndo, r2, regularNodes, select, toWorld, toast, transient, uid } from '../app.js';
+import { lineStyle } from './shape-options.js';
+import { GRID, alignPoint, alignTargets, clearGuides, drawGuides, snapPt } from './snap.js';
 import { openPopup, restoreLayout } from './palettes.js';
 
 // ---- tema da interface (as cores estão em variáveis no index.html; aqui só se troca o nome).

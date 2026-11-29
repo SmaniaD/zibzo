@@ -11,7 +11,12 @@ import { openLibrary } from './library-ui.js';
 import { exportMenu, openMenu } from './files.js';
 import { cloudCfg, ghDot, ghMenu, ghReady } from './cloud.js';
 import { imagepick } from './clipboard.js';
-import { DROPPABLE, G, LOCAL, S, TOOLS, actionButtons, activeLayerOK, buttons, cancelAction, combineSelection, deleteSelection, dropAction, duplicate, finishBezier, fitView, flipSelection, groupSelection, objectAt, openIsolated, pickable, redo, reorder, select, setAlign, setEraseHover, showInfo, svg, toast, toolButtons, undo, ungroupSelection } from '../app.js';
+import { DROPPABLE, G, LOCAL, S, TOOLS, actionButtons, activeLayerOK, buttons, cancelAction, combineSelection, deleteSelection, duplicate, fitView, flipSelection, groupSelection, objectAt, openIsolated, pickable, redo, reorder, select, svg, toast, toolButtons, undo, ungroupSelection } from '../app.js';
+import { showInfo } from './shape-options.js';
+import { setAlign } from './snap.js';
+import { setEraseHover } from './pen.js';
+import { dropAction } from './connectors-ui.js';
+import { finishBezier } from './bezier.js';
 import { liftAction } from './palettes.js';
 
 // ---- cursor do mouse: mostra o que o clique vai fazer. Só mouse, trackpad e caneta

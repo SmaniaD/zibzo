@@ -10,7 +10,8 @@ import { buildLayersPanel } from './levels-panel.js';
 import { buildInfoPanel } from './info-panel.js';
 import { buildResultPanel, buildShapesPanel, resultGrip, resultSize, shapesGrip, shapesSize } from './shapes-panel.js';
 import { loadPaper } from '../boolean.js';
-import { G, S, actionButtons, awayHooks, buttons, focus, panels, toast, uid } from '../app.js';
+import { G, S, actionButtons, buttons, focus, panels, toast, uid } from '../app.js';
+import { awayHooks } from './keep-away.js';
 
 // ---- arranjo das paletas: quais existem, onde estão e que botões cada uma tem.
 // Fica guardado neste navegador (localStorage) e é regravado a cada mudança.

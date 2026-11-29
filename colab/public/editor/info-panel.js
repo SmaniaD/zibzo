@@ -9,7 +9,10 @@ import { dataURLBlob } from '../images.js';
 import { lockSelection } from './lock-help.js';
 import { levelOf } from './levels-panel.js';
 import { curStyle, refreshStyles, secDrag } from './styles-panel.js';
-import { S, SIDES_MAX, addNode, breakCompound, cancelBezier, convertSelection, convertible, drawObject, endSidesDrag, endStyleDrag, enterNodeEdit, exec, finishBezier, focus, infoKind, isLive, isPoly, isStar, isTexty, leaveNodeEdit, mapPatch, movePatch, nextZ, normDeg, openEditor, openShapeTab, panels, popBezier, r2, removeNode, scaleLocked, selFrame, selRot, selected, setArrow, setCorner, setSides, setStyle, setTextStyle, showInfo, smoothNode, textToShapes, toast, toggleClosed } from '../app.js';
+import { S, breakCompound, convertible, drawObject, endStyleDrag, exec, focus, isLive, isPoly, isStar, isTexty, mapPatch, movePatch, nextZ, normDeg, openShapeTab, panels, r2, scaleLocked, selFrame, selRot, selected, setStyle, toast } from '../app.js';
+import { SIDES_MAX, convertSelection, endSidesDrag, infoKind, setArrow, setCorner, setSides, setTextStyle, showInfo, textToShapes } from './shape-options.js';
+import { addNode, cancelBezier, enterNodeEdit, finishBezier, leaveNodeEdit, popBezier, removeNode, smoothNode, toggleClosed } from './bezier.js';
+import { openEditor } from './textbox.js';
 import { HGAP, label } from './object-buttons.js';
 
 // ---- painel Info (setas)

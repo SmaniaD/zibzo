@@ -380,7 +380,10 @@ public/editor/      parts of the editor split out of app.js (ES modules, importe
                     right-click menu), lock-help.js (lock, button names, help), theme.js (theme,
                     background), palettes.js (palette layout and menu), cursor.js (mouse pointer),
                     style-buttons.js, object-buttons.js, info-panel.js, styles-panel.js,
-                    levels-panel.js, shapes-panel.js (Shapes and Result panels)
+                    levels-panel.js, shapes-panel.js (Shapes and Result panels), keep-away.js (panels
+                    move off the selection); tools: pen.js (pen and eraser), bezier.js, connectors-ui.js,
+                    textbox.js, snap.js (grid and smart guides), shape-options.js (arrows, corners,
+                    text font, polygon sides, text to shapes)
 public/room.js      a room: the protocol and the operations (used by the server and by localhub.js)
 public/localhub.js  the mode without a server: tabs in sync through a leader tab (Web Locks + BroadcastChannel)
 public/library.js   the drawings on this device (IndexedDB)

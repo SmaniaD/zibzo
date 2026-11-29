@@ -1,0 +1,408 @@
+// bezier.js — curva de Bézier: criar, editar os pontos e os botões dos pontos no Info
+// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+
+import { bezBox, bezierNodes, bezierPath, bezierRings, bezierSegRefs, bezierSegments, boxCenter, cubicAt, localBox, pathPoints, rotatePoint, spec } from '../shared.js';
+import { el } from '../ui.js';
+import { snapAngle } from './theme.js';
+import { strokeToNodes } from '../fit.js';
+import { refreshStyles } from './styles-panel.js';
+import { BLUE, G, S, activeLayerOK, addNew, beginTx, curveOps, draftOp, exec, focus, isLive, isPointTool, isPoly, net, newProps, openShapeTab, ov, panels, pick, queueOverlay, r2, select, selectionChanged, setLevel, styleFor, toScreen, toWorld, toast, transient, uid } from '../app.js';
+import { showInfo } from './shape-options.js';
+import { snapN, snapPt, snapStep } from './snap.js';
+
+// ----------------------------------------------------------- curva de Bézier
+// Desenhar: cada toque põe um ponto; arrastar ao pôr o ponto puxa as alças (ponto curvo).
+// Tocar de novo no último ponto termina; tocar no primeiro fecha a curva.
+
+// (S.ui.bez: ver o estado, lá em cima)
+
+let bezHint = false;
+
+export function drawBezier() {
+  const n = S.ui.bez.nodes, count = n.length / 6;
+  let d = count ? bezierPath(n, false) : '';
+  if (count && S.ui.bez.hover && !S.ui.action) {
+    const i = 6 * (count - 1);
+    d += `C${n[i + 4]} ${n[i + 5]} ${r2(S.ui.bez.hover.x)} ${r2(S.ui.bez.hover.y)} ${r2(S.ui.bez.hover.x)} ${r2(S.ui.bez.hover.y)}`;
+  }
+  S.ui.bez.path.setAttribute('d', d);
+  queueOverlay();
+  if (count >= 2) net.draft({ type: 'bezier', ...styleFor('path'), nodes: n.slice(), closed: false, ...bezBox(n.slice(), false) });
+}
+
+function nodeMark(parent, p, key, { round = false, on = false, big = false } = {}) {
+  const g = el('g', { transform: `translate(${r2(p.x)} ${r2(p.y)})`, 'data-n': key }, parent);
+  el('circle', { r: 15, fill: 'transparent' }, g); // área de toque
+  if (round) el('circle', { r: 5, fill: on ? BLUE : 'white', stroke: '#1b1b1b', 'stroke-width': 1.5 }, g);
+  else el('rect', { x: -5, y: -5, width: 10, height: 10, fill: on ? BLUE : 'white', stroke: '#1b1b1b', 'stroke-width': 1.5 }, g);
+  if (big) el('circle', { r: 11, fill: 'none', stroke: BLUE, 'stroke-width': 2 }, g);
+}
+
+function handleLines(W, i) {
+  const a = toScreen({ x: W[i], y: W[i + 1] });
+  for (const k of [2, 4]) {
+    const h = toScreen({ x: W[i + k], y: W[i + k + 1] });
+    el('line', { x1: a.x, y1: a.y, x2: h.x, y2: h.y, stroke: BLUE, 'stroke-width': 1.3, class: 'nohit' }, ov.sel);
+  }
+}
+
+// marcas na tela: da curva em construção, ou dos pontos de uma curva em edição
+export function drawBezierMarks() {
+  if (S.ui.bez) {
+    const n = S.ui.bez.nodes, count = n.length / 6, g = el('g', { class: 'nohit' }, ov.sel);
+    if (count) {
+      const last = 6 * (count - 1);
+      handleLines(n, last);
+      for (const k of [2, 4]) nodeMark(g, toScreen({ x: n[last + k], y: n[last + k + 1] }), 'x', { round: true });
+    }
+    for (let i = 0; i < count; i++) nodeMark(g, toScreen({ x: n[6 * i], y: n[6 * i + 1] }), 'x', { on: i === count - 1, big: i === 0 && count >= 2 });
+  }
+  if (!S.ui.nodeEdit) return;
+  const o = S.doc.objects[S.ui.nodeEdit.id];
+  if (!o || o.type !== 'bezier') { S.ui.nodeEdit = null; return; }
+  const W = bezierWorld(o), count = W.length / 6;
+  el('path', {
+    d: bezierSegments(W, o.closed, o.parts).map((s) => { const p = [0, 2, 4, 6].map((k) => toScreen({ x: s[k], y: s[k + 1] })); return `M${r2(p[0].x)} ${r2(p[0].y)}C${r2(p[1].x)} ${r2(p[1].y)} ${r2(p[2].x)} ${r2(p[2].y)} ${r2(p[3].x)} ${r2(p[3].y)}`; }).join(''),
+    fill: 'none', stroke: BLUE, 'stroke-width': 1, class: 'nohit',
+  }, ov.sel);
+  const act = S.ui.nodeEdit.active;
+  if (act !== null && act < count) {
+    handleLines(W, 6 * act);
+    nodeMark(ov.sel, toScreen({ x: W[6 * act + 2], y: W[6 * act + 3] }), 'i' + act, { round: true });
+    nodeMark(ov.sel, toScreen({ x: W[6 * act + 4], y: W[6 * act + 5] }), 'o' + act, { round: true });
+  }
+  for (let i = 0; i < count; i++) nodeMark(ov.sel, toScreen({ x: W[6 * i], y: W[6 * i + 1] }), 'a' + i, { on: i === act });
+  if (act !== null && act < count) {
+    // ao lado do ponto em destaque, a bolinha vermelha com "−": tocar nela remove o ponto.
+    // Fica para o lado de fora da curva (longe dos vizinhos), onde não cobre as alças.
+    const P = (j) => toScreen({ x: W[6 * j], y: W[6 * j + 1] });
+    const rg = ringOf(o, act), shut = o.closed || !!o.parts, j = act - rg.s;
+    const p = P(act), prev = j > 0 ? P(act - 1) : shut ? P(rg.s + rg.c - 1) : null, next = j < rg.c - 1 ? P(act + 1) : shut ? P(rg.s) : null;
+    const un = (a) => { const l = Math.hypot(p.x - a.x, p.y - a.y); return l > 0.5 ? { x: (p.x - a.x) / l, y: (p.y - a.y) / l } : { x: 0, y: 0 }; };
+    const a = prev ? un(prev) : { x: 0, y: 0 }, b = next ? un(next) : { x: 0, y: 0 };
+    let dx = a.x + b.x, dy = a.y + b.y;
+    if (Math.hypot(dx, dy) < 0.35) { // vizinhos em lados opostos (ponto no meio de um trecho reto ou suave): sai de lado
+      const t = prev && next ? { x: next.x - prev.x, y: next.y - prev.y } : { x: 1, y: 1 };
+      dx = t.y; dy = -t.x;
+      if (dy > 0) { dx = -dx; dy = -dy; } // de preferência para cima
+    }
+    const l = Math.hypot(dx, dy) || 1;
+    const g = el('g', { transform: `translate(${r2(p.x + (dx / l) * 26)} ${r2(p.y + (dy / l) * 26)})`, 'data-n': 'd' + act }, ov.sel);
+    el('title', null, g).textContent = 'Remove this point';
+    el('circle', { r: 14, fill: 'transparent' }, g); // área de toque
+    el('circle', { r: 9, fill: '#e03131', stroke: 'white', 'stroke-width': 1.5 }, g);
+    el('path', { d: 'M-4.5 0 H4.5', stroke: 'white', 'stroke-width': 2.4, 'stroke-linecap': 'round' }, g);
+  }
+}
+
+export function bezierAction(e) {
+  if (!S.ui.bez) {
+    if (!activeLayerOK()) return null;
+    S.ui.bez = { nodes: [], hover: null, g: el('g', null, G.drafts), tool: isPointTool(S.tool) ? S.tool : 'bezier' };
+    const st = styleFor('path');
+    S.ui.bez.path = el('path', { ...spec({ id: 'x', type: 'line', x1: 0, y1: 0, x2: 0, y2: 0, layer: 'x', z: 0, ...st, op: 1 }).els[0].a, d: '' }, S.ui.bez.g);
+    if (draftOp(st) < 1) S.ui.bez.g.setAttribute('opacity', draftOp(st));
+    if (!bezHint) { bezHint = true; toast('Tap the last point again to finish; tap the first one to close'); }
+    showInfo(); // o painel Info ganha os botões de terminar (tablet não tem Enter)
+  }
+  const corners = S.ui.bez.tool !== 'bezier';
+  const n = S.ui.bez.nodes, count = n.length / 6;
+  const near = (i) => { const p = toScreen({ x: n[6 * i], y: n[6 * i + 1] }); return Math.hypot(p.x - e.clientX, p.y - e.clientY) < 14; };
+  const idle = (up) => ({ move() {}, up, cancel() {} });
+  if (count >= 2 && near(0)) return idle(() => finishBezier(true));
+  if (count >= 1 && near(count - 1)) return idle(() => finishBezier(false));
+  // onde o ponto cai: na grade, se ligada; com Shift na polilinha, em ângulos de 15° a partir do anterior
+  const spot = (ev) => {
+    const q = toWorld(ev.clientX, ev.clientY);
+    return corners && ev.shiftKey && i >= 6 ? snapAngle({ x: n[i - 6], y: n[i - 5] }, q) : snapPt(q);
+  };
+  const i = n.length, p = spot(e), x = r2(p.x), y = r2(p.y);
+  n.push(x, y, x, y, x, y);
+  S.ui.bez.hover = null;
+  drawBezier();
+  return {
+    move(ev) {
+      if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 5) return;
+      if (corners) { // canto: arrastar só ajusta onde o ponto fica
+        const q = spot(ev), qx = r2(q.x), qy = r2(q.y);
+        for (let k = 0; k < 6; k += 2) { n[i + k] = qx; n[i + k + 1] = qy; }
+        return drawBezier();
+      }
+      const q = toWorld(ev.clientX, ev.clientY);
+      n[i + 4] = r2(q.x); n[i + 5] = r2(q.y); // alça de saída segue o dedo
+      n[i + 2] = r2(2 * x - q.x); n[i + 3] = r2(2 * y - q.y); // a de entrada espelha
+      drawBezier();
+    },
+    up() { drawBezier(); },
+    cancel() { n.length = i; if (n.length) drawBezier(); else cancelBezier(); },
+  };
+}
+
+export function cancelBezier() {
+  if (!S.ui.bez) return;
+  S.ui.bez.g.remove();
+  S.ui.bez = null;
+  net.draft(null);
+  queueOverlay();
+  showInfo();
+}
+
+export function popBezier() {
+  S.ui.bez.nodes.length = Math.max(0, S.ui.bez.nodes.length - 6);
+  if (S.ui.bez.nodes.length) drawBezier(); else cancelBezier();
+}
+
+export function finishBezier(closed) {
+  if (!S.ui.bez) return;
+  const nodes = S.ui.bez.nodes.slice();
+  if (nodes.length < 18) closed = false; // com dois pontos não há o que fechar
+  cancelBezier();
+  if (nodes.length < 12) return; // um ponto só não é curva
+  const st = styleFor(closed ? 'rect' : 'path');
+  const o = { id: uid(), type: 'bezier', ...newProps(), ...st, nodes, closed, ...bezBox(nodes, closed) };
+  if (addNew([o])) select([o.id]); // a curva nova fica selecionada, com os dados no Info
+}
+
+// ---- edição dos pontos (dois toques numa curva, com a seta)
+
+// (S.ui.nodeEdit: ver o estado, lá em cima)
+let lastNodeTap = { t: 0, key: '' };
+
+// objetos que têm pontos para editar: curvas e polilinhas ("bezier") e traços de caneta
+export const hasPoints = (o) => !!o && (o.type === 'bezier' || (o.type === 'path' && o.pts.length >= 4));
+
+// Um traço de caneta tem centenas de pontos; para editar, ele vira uma curva com poucos
+// (ajuste de Schneider, com a folga de 1,5 px na tela). Fica quase igual, e é um passo do desfazer.
+function strokeToCurve(o) {
+  const W = pathPoints(o);
+  if (o.rot) {
+    const c = boxCenter(localBox(o));
+    for (let i = 0; i < W.length; i += 2) { const p = rotatePoint({ x: W[i], y: W[i + 1] }, c, o.rot); W[i] = p.x; W[i + 1] = p.y; }
+  }
+  const nodes = strokeToNodes(W, 1.5 / S.view.k);
+  if (!nodes || nodes.length > 11994) return false;
+  const next = { id: o.id, type: 'bezier', closed: false, ...pick(o, ['layer', 'z', 'stroke', 'sw', 'dash', 'dl', 'dg', 'op', 'so']), fill: 'none', ...nodesPatch(nodes, false) };
+  if (o.group) next.group = o.group;
+  return exec([{ k: 'del', id: o.id }, { k: 'add', o: next }]) && S.doc.objects[o.id]?.type === 'bezier';
+}
+
+export function enterNodeEdit(id) {
+  const o = S.doc.objects[id];
+  if (!hasPoints(o)) return;
+  if (isLive(o) && focus?.shape) return setLevel(id); // já na aba das formas: abre aquele nível aqui mesmo
+  if (isLive(o)) return openShapeTab(id); // forma combinada: as formas dela se editam na aba própria
+  let converted = false;
+  if (o.type === 'path') {
+    if (!strokeToCurve(o)) return toast('This stroke cannot be turned into an editable curve');
+    converted = true;
+  }
+  if (isPoly(o)) exec(curveOps(o)); // mexer nos pontos desfaz o "regular": vira curva comum
+  select([]);
+  S.ui.nodeEdit = { id, active: null };
+  S.sel = new Set([id]); // só ela, mesmo que pertença a um grupo
+  selectionChanged();
+  toast(converted ? 'The pen stroke is now a curve with few points: drag them, add or remove' : 'Drag the points; the Info panel adds and removes them');
+}
+
+export function leaveNodeEdit() {
+  if (!S.ui.nodeEdit) return;
+  const id = S.ui.nodeEdit.id;
+  S.ui.nodeEdit = null;
+  select(S.doc.objects[id] ? [id] : []);
+}
+
+// os nós em coordenadas do desenho, já com o tamanho e a rotação aplicados
+function bezierWorld(o) {
+  const n = bezierNodes(o);
+  if (!o.rot) return n;
+  const c = boxCenter(localBox(o));
+  for (let i = 0; i < n.length; i += 2) {
+    const p = rotatePoint({ x: n[i], y: n[i + 1] }, c, o.rot);
+    n[i] = p.x; n[i + 1] = p.y;
+  }
+  return n;
+}
+
+// grava nós novos: a caixa é recalculada e a rotação fica embutida nos pontos
+export const nodesPatch = (W, closed, parts) => {
+  const nodes = W.map(r2);
+  return { nodes, ...(parts ? { parts } : {}), ...bezBox(nodes, closed, parts), rot: 0 };
+};
+const NODE_KEYS = (o) => (o.parts ? ['nodes', 'parts', 'x', 'y', 'w', 'h', 'rot'] : ['nodes', 'x', 'y', 'w', 'h', 'rot']);
+// o contorno ({ s: primeiro nó, c: quantos }) a que pertence o nó i
+const ringOf = (o, i) => bezierRings(o.nodes.length / 6, o.parts).find((r) => i >= r.s && i < r.s + r.c) || { s: 0, c: o.nodes.length / 6 };
+
+// reto ↔ curvo
+function toggleSmooth(W, i, closed, parts) {
+  const a = 6 * i, x = W[a], y = W[a + 1];
+  const corner = Math.hypot(W[a + 2] - x, W[a + 3] - y) < 0.01 && Math.hypot(W[a + 4] - x, W[a + 5] - y) < 0.01;
+  if (!corner) { W[a + 2] = W[a + 4] = x; W[a + 3] = W[a + 5] = y; return; }
+  // vizinhos dentro do mesmo contorno
+  const rg = bezierRings(W.length / 6, parts).find((r) => i >= r.s && i < r.s + r.c), count = rg.c, li = i - rg.s;
+  const at = (j) => (closed || parts ? ((j % count) + count) % count : j);
+  const pi = at(li - 1), ni = at(li + 1);
+  const prev = pi >= 0 && pi < count && pi !== li ? { x: W[6 * (rg.s + pi)], y: W[6 * (rg.s + pi) + 1] } : null;
+  const next = ni >= 0 && ni < count && ni !== li ? { x: W[6 * (rg.s + ni)], y: W[6 * (rg.s + ni) + 1] } : null;
+  const from = prev || { x, y }, to = next || { x, y };
+  const len = Math.hypot(to.x - from.x, to.y - from.y) || 1, ux = (to.x - from.x) / len, uy = (to.y - from.y) / len;
+  const hi = prev ? Math.hypot(x - prev.x, y - prev.y) / 3 : 0, lo = next ? Math.hypot(next.x - x, next.y - y) / 3 : 0;
+  W[a + 2] = x - ux * hi; W[a + 3] = y - uy * hi;
+  W[a + 4] = x + ux * lo; W[a + 5] = y + uy * lo;
+}
+
+export function nodeAction(kind, i, e) {
+  const o = S.doc.objects[S.ui.nodeEdit.id];
+  if (!o) return null;
+  const tx = beginTx([o.id], NODE_KEYS);
+  const W0 = bezierWorld(o), a = 6 * i, start = toWorld(e.clientX, e.clientY);
+  S.ui.nodeEdit.active = i;
+  queueOverlay();
+  let moved = false;
+  return {
+    move(ev) {
+      if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 4) return;
+      moved = true;
+      const p = toWorld(ev.clientX, ev.clientY);
+      let dx = p.x - start.x, dy = p.y - start.y;
+      const W = W0.slice();
+      if (kind === 'a') {
+        if (snapStep()) { dx = snapN(W0[a] + dx) - W0[a]; dy = snapN(W0[a + 1] + dy) - W0[a + 1]; } // a âncora gruda na grade
+        for (let k = 0; k < 6; k += 2) { W[a + k] += dx; W[a + k + 1] += dy; }
+      } else {
+        const me = kind === 'i' ? 2 : 4, other = kind === 'i' ? 4 : 2;
+        W[a + me] += dx; W[a + me + 1] += dy;
+        // a alça oposta fica alinhada (ponto suave), mantendo o próprio comprimento; Alt solta
+        const ol = Math.hypot(W0[a + other] - W0[a], W0[a + other + 1] - W0[a + 1]);
+        const ml = Math.hypot(W[a + me] - W[a], W[a + me + 1] - W[a + 1]);
+        if (!ev.altKey && ol > 0.01 && ml > 0.01) {
+          W[a + other] = W[a] - ((W[a + me] - W[a]) / ml) * ol;
+          W[a + other + 1] = W[a + 1] - ((W[a + me + 1] - W[a + 1]) / ml) * ol;
+        }
+      }
+      if (S.doc.objects[o.id]) transient([{ k: 'set', id: o.id, p: nodesPatch(W, o.closed, o.parts) }]);
+    },
+    up() {
+      if (moved) return tx.commit();
+      const now = performance.now(), key = kind + i;
+      if (kind === 'a' && lastNodeTap.key === key && now - lastNodeTap.t < 450) {
+        lastNodeTap = { t: 0, key: '' };
+        const W = W0.slice();
+        toggleSmooth(W, i, o.closed, o.parts);
+        exec([{ k: 'set', id: o.id, p: nodesPatch(W, o.closed, o.parts) }]);
+      } else lastNodeTap = { t: now, key };
+    },
+    cancel() { tx.revert(); },
+  };
+}
+
+// toque na própria curva em edição: dois toques criam um ponto ali
+export function curveTapAction(e) {
+  return {
+    move() {},
+    up(ev) {
+      const now = performance.now();
+      if (lastNodeTap.key !== 'curve' || now - lastNodeTap.t > 450) { lastNodeTap = { t: now, key: 'curve' }; return; }
+      lastNodeTap = { t: 0, key: '' };
+      const o = S.doc.objects[S.ui.nodeEdit.id];
+      if (!o || o.nodes.length >= 11994) return;
+      const W = bezierWorld(o), p = toWorld(ev.clientX, ev.clientY), segs = bezierSegments(W, o.closed, o.parts);
+      let best = { d: Infinity, s: 0, t: 0.5 };
+      segs.forEach((s, si) => {
+        for (let k = 1; k < 40; k++) {
+          const t = k / 40, d = Math.hypot(cubicAt(s[0], s[2], s[4], s[6], t) - p.x, cubicAt(s[1], s[3], s[5], s[7], t) - p.y);
+          if (d < best.d) best = { d, s: si, t };
+        }
+      });
+      splitSegment(o, W, segs, best.s, best.t);
+    },
+    cancel() {},
+  };
+}
+
+// põe um ponto novo no trecho `si`, na posição t, sem mudar a forma (de Casteljau)
+function splitSegment(o, W, segs, si, t) {
+  const s = segs[si], L = (u, v) => u + (v - u) * t;
+  const ax = L(s[0], s[2]), ay = L(s[1], s[3]), bx = L(s[2], s[4]), by = L(s[3], s[5]), cx = L(s[4], s[6]), cy = L(s[5], s[7]);
+  const dx = L(ax, bx), dy = L(ay, by), ex = L(bx, cx), ey = L(by, cy), fx = L(dx, ex), fy = L(dy, ey);
+  const ref = bezierSegRefs(W.length / 6, o.closed, o.parts)[si], i0 = 6 * ref.a, i1 = 6 * ref.b;
+  W[i0 + 4] = ax; W[i0 + 5] = ay;
+  W[i1 + 2] = cx; W[i1 + 3] = cy;
+  W.splice(i0 + 6, 0, fx, fy, dx, dy, ex, ey); // o ponto novo entra logo depois de ref.a, no mesmo contorno
+  S.ui.nodeEdit.active = ref.a + 1;
+  const parts = o.parts && o.parts.map((n, k) => (k === ref.r ? n + 1 : n));
+  exec([{ k: 'set', id: o.id, p: nodesPatch(W, o.closed, parts) }]);
+}
+
+// ---- os botões do painel Info para os pontos (no tablet não há tecla de apagar nem dois cliques fáceis)
+
+// ponto novo no meio do trecho que sai do ponto em destaque (sem destaque: no trecho mais comprido)
+export function addNode() {
+  const o = S.ui.nodeEdit && S.doc.objects[S.ui.nodeEdit.id];
+  if (!o) return;
+  if (o.nodes.length >= 11994) return toast('This curve already has too many points');
+  const W = bezierWorld(o), segs = bezierSegments(W, o.closed, o.parts), act = S.ui.nodeEdit.active;
+  if (!segs.length) return;
+  const refs = bezierSegRefs(W.length / 6, o.closed, o.parts);
+  let si = 0;
+  if (act !== null) { si = refs.findIndex((r) => r.a === act); if (si < 0) si = Math.max(0, refs.findIndex((r) => r.b === act)); }
+  if (act === null) {
+    let best = -1;
+    segs.forEach((s, i) => { const d = Math.hypot(s[6] - s[0], s[7] - s[1]); if (d > best) { best = d; si = i; } });
+  }
+  splitSegment(o, W, segs, si, 0.5);
+}
+
+// tira o nó i. Numa curva de vários contornos, um contorno que ficaria com menos de três
+// pontos sai inteiro (um furo some, por exemplo). Devolve o patch, ou null se não dá.
+function dropNode(o, i) {
+  const W = bezierWorld(o), rings = bezierRings(W.length / 6, o.parts);
+  if (rings.length > 1) {
+    const k = rings.findIndex((r) => i >= r.s && i < r.s + r.c), r = rings[k], parts = o.parts.slice();
+    if (r.c <= 3) { W.splice(6 * r.s, 6 * r.c); parts.splice(k, 1); toast('That outline was removed'); }
+    else { W.splice(6 * i, 6); parts[k]--; }
+    return nodesPatch(W, o.closed, parts);
+  }
+  if (W.length / 6 <= (o.closed ? 3 : 2)) { toast(o.closed ? 'A closed shape needs at least three points' : 'A line needs at least two points'); return null; }
+  W.splice(6 * i, 6);
+  return nodesPatch(W, o.closed, o.parts);
+}
+
+export function removeNode() {
+  const o = S.ui.nodeEdit && S.doc.objects[S.ui.nodeEdit.id];
+  if (!o) return;
+  if (S.ui.nodeEdit.active === null) return toast('Tap a point first, then remove it');
+  const p = dropNode(o, S.ui.nodeEdit.active);
+  if (!p) return;
+  S.ui.nodeEdit.active = null;
+  exec([{ k: 'set', id: o.id, p }]);
+}
+
+export function smoothNode() {
+  const o = S.ui.nodeEdit && S.doc.objects[S.ui.nodeEdit.id];
+  if (!o) return;
+  if (S.ui.nodeEdit.active === null) return toast('Tap a point first');
+  const W = bezierWorld(o);
+  toggleSmooth(W, S.ui.nodeEdit.active, o.closed, o.parts);
+  exec([{ k: 'set', id: o.id, p: nodesPatch(W, o.closed, o.parts) }]);
+}
+
+// abrir ↔ fechar a forma (fechada, ela aceita preenchimento)
+export function toggleClosed() {
+  const o = S.ui.nodeEdit && S.doc.objects[S.ui.nodeEdit.id];
+  if (!o) return;
+  if (bezierRings(o.nodes.length / 6, o.parts).length > 1) return toast('A shape with holes or several pieces stays closed');
+  if (!o.closed && o.nodes.length < 18) return toast('A closed shape needs at least three points');
+  exec([{ k: 'set', id: o.id, p: { closed: !o.closed, ...nodesPatch(bezierWorld(o), !o.closed) } }]);
+  panels.info.refresh();
+  refreshStyles();
+}
+
+export function deleteNode() {
+  const o = S.doc.objects[S.ui.nodeEdit.id];
+  if (!o) return;
+  if (S.ui.nodeEdit.active === null || o.nodes.length <= 12) { exec([{ k: 'del', id: o.id }]); return select([]); } // sem ponto em destaque (ou só 2 pontos): apaga a curva
+  const p = dropNode(o, S.ui.nodeEdit.active);
+  if (!p) return;
+  S.ui.nodeEdit.active = null;
+  exec([{ k: 'set', id: o.id, p }]);
+}

@@ -1,0 +1,183 @@
+// textbox.js — caixa de texto: o <textarea> por cima do desenho enquanto se digita
+// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+
+import { FONT_FAMILIES, textFont } from '../shared.js';
+import { setTool } from './cursor.js';
+import { el, setAttrs } from '../ui.js';
+import { renderTex } from '../tex.js';
+import { G, S, addNew, drawObject, editor, exec, newProps, nodes, opGaps, queueOverlay, r2, select, styleFor, toScreen, toast, uid } from '../app.js';
+import { showInfo, textStyleNew } from './shape-options.js';
+
+// --------------------------------------------------------- caixa de texto
+// Único pedaço que não é SVG: um <textarea> por cima, só enquanto se digita.
+
+// (S.ui.editing: ver o estado, lá em cima)
+
+// anchorBottom: em vez de crescer para baixo a partir de y, a caixa fica com a base presa nessa altura
+
+export function openEditor({ x, y = 0, size, color = '#1e1e1e', value = '', single = false, width = null, mono = false, font = null, placeholder = '', anchorBottom = null, onInput = null, onTab = null, done }) {
+  if (S.ui.editing) closeEditor(true);
+  S.ui.editing = { done, single, width, anchorBottom, onInput, onTab, font: font && { ...font } };
+  if (S.tool === 'text') showInfo(false); // texto novo: o Info mostra a letra enquanto se digita
+  Object.assign(editor.style, {
+    display: 'block', left: x + 'px', top: y + 'px', fontSize: size + 'px',
+    color: color === '#ffffff' ? '#888' : color,
+    fontFamily: mono ? 'ui-monospace, Menlo, Consolas, monospace' : font ? FONT_FAMILIES[font.family] : '',
+    fontWeight: font?.bold ? 'bold' : '', fontStyle: font?.italic ? 'italic' : '',
+    borderColor: '',
+  });
+  editor.placeholder = placeholder;
+  editor.rows = 1;
+  editor.value = value;
+  fitEditor();
+  editor.focus({ preventScroll: true });
+  if (single) editor.select();
+  queueOverlay();
+}
+
+function fitEditor() {
+  const size = parseFloat(editor.style.fontSize);
+  if (S.ui.editing.width) editor.style.width = S.ui.editing.width + 'px';
+  else { editor.style.width = '10px'; editor.style.width = Math.max(editor.scrollWidth + size, size * 3) + 'px'; }
+  editor.style.height = '10px';
+  editor.style.height = editor.scrollHeight + 2 + 'px';
+  if (S.ui.editing.anchorBottom !== null) editor.style.top = Math.max(4, S.ui.editing.anchorBottom - editor.offsetHeight) + 'px';
+}
+
+export function closeEditor(commit) {
+  if (!S.ui.editing) return;
+  const e = S.ui.editing;
+  S.ui.editing = null;
+  if (S.tool === 'text') showInfo(false);
+  editor.style.display = 'none';
+  editor.blur();
+  e.done(commit ? editor.value : null, e.font);
+  queueOverlay();
+}
+
+export function editText(o, at) {
+  const size = o ? o.size : S.text.size;
+  const st = o || styleFor('text');
+  const pos = toScreen(o || at);
+  const node = o && nodes.get(o.id);
+  if (node) node.setAttribute('visibility', 'hidden');
+  openEditor({
+    x: pos.x - 3, y: pos.y - size * S.view.k * 0.1, size: size * S.view.k, color: st.stroke, value: o ? o.text : '',
+    font: o ? textFont(o) : { family: S.text.font, bold: S.text.bold, italic: S.text.italic },
+    done(value, font) {
+      if (node) node.removeAttribute('visibility');
+      if (value === null) return;
+      const text = value.replace(/\s+$/, '');
+      const f0 = o ? textFont(o) : null;
+      if (o) {
+        if (!S.doc.objects[o.id]) return;
+        const p = {};
+        if (text !== o.text) p.text = text;
+        if (font.bold !== f0.bold) p.bold = font.bold;
+        if (font.italic !== f0.italic) p.italic = font.italic;
+        if (!text.trim()) { exec([{ k: 'del', id: o.id }]); select([]); }
+        else if (Object.keys(p).length) exec([{ k: 'set', id: o.id, p }]);
+      } else if (text.trim()) {
+        const n = { id: uid(), type: 'text', ...newProps(), x: r2(at.x), y: r2(at.y), size, text, ...styleFor('text'), ...textStyleNew(), ...(font.bold ? { bold: true } : {}), ...(font.italic ? { italic: true } : {}) };
+        if (!font.bold) delete n.bold;
+        if (!font.italic) delete n.italic;
+        if (addNew([n])) { leaveTextTool(); select([n.id], false); }
+      }
+    },
+  });
+}
+
+// depois de criar um texto ou fórmula, a ferramenta volta para a seleção (a próxima tecla não
+// vai parar num texto novo)
+function leaveTextTool() { if (S.tool === 'text' || S.tool === 'tex') setTool('select'); }
+
+// Fórmula LaTeX: digita-se o código numa caixa acima; a fórmula aparece desenhada
+// embaixo, no lugar onde vai ficar, e é refeita a cada tecla.
+export function editTex(o, at, initial) {
+  const size = o ? o.size : S.text.size;
+  const st = o || styleFor('tex');
+  const origin = o ? { x: o.x, y: o.y } : at;
+  const node = o && nodes.get(o.id);
+  if (node) node.setAttribute('visibility', 'hidden');
+  const g = el('g', null, G.drafts);
+  const fg = el('g', null, g);
+  const errText = el('text', { fill: '#e03131', 'font-size': 13 / S.view.k }, g);
+  const preview = { id: 'preview', type: 'tex', layer: S.layer, z: 0, x: origin.x, y: origin.y, size, rot: o?.rot || 0, stroke: st.stroke, fill: 'none', sw: 1, dash: 'solid', op: st.op, ...opGaps(st, false) };
+  let last = o ? { src: o.tex, mj: o.mj } : { src: '' };
+  let seq = 0, timer = 0;
+  const show = (r) => {
+    if (r.mj) { drawObject({ ...preview, tex: r.src, mj: r.mj }, fg); preview.mj = r.mj; }
+    else if (!r.src) { fg.textContent = ''; fg._sig = null; preview.mj = null; }
+    // com erro (fórmula pela metade), fica a última versão boa e o aviso em vermelho
+    const h = preview.mj ? (preview.mj.vb[3] * size) / 1000 : 0;
+    setAttrs(errText, { x: origin.x, y: origin.y + h + 18 / S.view.k });
+    errText.textContent = r.error ? `LaTeX: ${r.error}` : '';
+    if (S.ui.editing) editor.style.borderColor = r.error ? '#e03131' : '';
+  };
+  const render = async (value) => {
+    const src = value.trim(), mine = ++seq;
+    const r = src ? { src, ...(await renderTex(src)) } : { src };
+    if (mine === seq) { last = r; if (g.isConnected) show(r); }
+    return r;
+  };
+  if (o) show(last);
+  const pos = toScreen(origin);
+  openEditor({
+    x: pos.x, anchorBottom: pos.y - 10, size: 16, mono: true, value: initial ?? (o ? o.tex : ''), placeholder: '\\frac{a}{b}',
+    onInput(value) {
+      clearTimeout(timer);
+      timer = setTimeout(() => render(value), 120);
+    },
+    done(value) {
+      clearTimeout(timer);
+      const close = () => { g.remove(); if (node) node.removeAttribute('visibility'); };
+      if (value === null) return close();
+      const src = value.trim();
+      if (!src) {
+        close();
+        if (o && S.doc.objects[o.id]) { exec([{ k: 'del', id: o.id }]); select([]); }
+        return;
+      }
+      if (o && src === o.tex) return close();
+      const commit = (r) => {
+        close();
+        if (!r.mj) {
+          // código com erro: reabre a caixa para corrigir (Esc desiste)
+          toast(`LaTeX: ${r.error}`);
+          setTimeout(() => { if (!S.ui.editing) editTex(o, at, src); }, 0);
+          return;
+        }
+        if (o) {
+          if (S.doc.objects[o.id]) exec([{ k: 'set', id: o.id, p: { tex: src, mj: r.mj } }]);
+        } else {
+          const n = { id: uid(), type: 'tex', ...newProps(), x: r2(at.x), y: r2(at.y), size, tex: src, mj: r.mj, ...styleFor('tex') };
+          if (addNew([n])) { leaveTextTool(); select([n.id], false); }
+        }
+      };
+      if (last.src === src && (last.mj || last.error)) commit(last);
+      else render(src).then(commit);
+    },
+  });
+  if (initial !== undefined) render(initial);
+}
+
+// o que rodava no app.js ao carregar, no lugar onde este código estava
+export function initTextbox() {
+  editor.addEventListener('input', () => { fitEditor(); S.ui.editing?.onInput?.(editor.value); });
+  editor.addEventListener('blur', () => closeEditor(true));
+  editor.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Escape') closeEditor(false);
+    else if (e.key === 'Tab' && S.ui.editing?.onTab) { e.preventDefault(); const go = S.ui.editing.onTab; closeEditor(true); go(e.shiftKey); }
+    else if (e.key === 'Enter' && (S.ui.editing?.single || e.ctrlKey || e.metaKey)) { e.preventDefault(); closeEditor(true); }
+    else if (S.ui.editing?.font && (e.ctrlKey || e.metaKey) && !e.altKey && /^[bi]$/i.test(e.key)) {
+      // negrito / itálico do texto inteiro enquanto se digita
+      e.preventDefault();
+      const key = e.key.toLowerCase() === 'b' ? 'bold' : 'italic';
+      S.ui.editing.font[key] = !S.ui.editing.font[key];
+      editor.style.fontWeight = S.ui.editing.font.bold ? 'bold' : '';
+      editor.style.fontStyle = S.ui.editing.font.italic ? 'italic' : '';
+      fitEditor();
+    }
+  });
+}

@@ -3,7 +3,8 @@
 
 import { Panel, el, setAttrs, slider, store, ui } from '../ui.js';
 import { dashArray, fillLayers, hatchWidth, nibOf, nibOutline, ptsBox, smoothPath } from '../shared.js';
-import { G, HL_COLOR, HL_OP, NIB_NAMES, NIB_PRESET, S, beginTx, bottomZ, endStyleDrag, exec, fillable, panels, r2, savePen, setStyle, styleTargets, toast, transient, uid } from '../app.js';
+import { G, S, beginTx, endStyleDrag, exec, fillable, panels, r2, setStyle, styleTargets, toast, transient, uid } from '../app.js';
+import { HL_COLOR, HL_OP, NIB_NAMES, NIB_PRESET, bottomZ, savePen } from './pen.js';
 import { PW, panelHomes } from './palettes.js';
 import { setCursor } from './cursor.js';
 import { HGAP, colorTargets, fillTarget, gradRow, hatchRow, label, swFromT, swatchRow, tFromSw } from './object-buttons.js';
