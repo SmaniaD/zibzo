@@ -862,10 +862,14 @@ summary of its value (Figure~\ref{fig:styles}). Which sections are collapsed is 
 \caption{The \ui{Styles} panel.}\label{fig:styles}
 \end{figure}
 
-\section{Stroke and thickness}\index{stroke}\index{thickness}\index{color}
-\ui{Stroke} is the color of lines and outlines: \emph{none} (the tile with a red bar), black, white, seven
-colors, and the rainbow tile with a \textbf{+} for any other color. \ui{Thickness} is the width of the stroke,
-with a sample line beside it. For text and formulas, the thickness is the width of the \emph{outline} of the letters
+\section{Colors and thickness}\index{stroke}\index{thickness}\index{color}
+\ui{Colors} has one color grid --- \emph{none} (the tile with a red bar), black, white, seven colors, and the
+rainbow tile with a \textbf{+} for any other color --- and tabs that choose which color it changes:
+\ui{Stroke}, the color of lines and outlines; \ui{Background}, the fill color of the shape; and \ui{Pattern},
+the color of the pattern on top, when there is one. With a gradient, \ui{Background} becomes two tabs,
+\ui{Start} and \ui{End}, with the swap button between them (Section~\ref{sec:fill}). Each tab shows its current
+color, and the section title shows all of them. When only lines or pen strokes are selected, there is just the
+stroke color, without tabs. \ui{Thickness} is the width of the stroke, with a sample line beside it. For text and formulas, the thickness is the width of the \emph{outline} of the letters
 (Section~\ref{sec:textstyle}).
 
 \section{Fill: color and gradients}\label{sec:fill}\index{fill|textbf}\index{gradient|textbf}
@@ -873,15 +877,14 @@ Closed shapes --- rectangles, ellipses, polygons, stars, closed curves, thick ar
 have a fill in two layers: a \emph{background} and, on top of it, a \emph{pattern}.
 
 The background is one of three tiles: a solid color, a \term{linear gradient} or a \term{radial gradient}.
-For a gradient, the tabs \ui{Start} and \ui{End} choose which of the two colors the color grid changes, and
-the button with two arrows swaps them. On the selected object, \textbf{two dots} set the gradient: for a linear one,
+For a gradient, the tabs \ui{Start} and \ui{End} of \ui{Colors} choose which of the two colors the color grid
+changes, and the button with two arrows between them swaps them. On the selected object, \textbf{two dots} set the gradient: for a linear one,
 where it starts and where it ends; for a radial one, the centre and a point on the edge. Drag them to place the
 light where you want it (Figure~\ref{fig:select}).
 
 \section{Patterns}\label{sec:patterns}\index{pattern|textbf}\index{hatching|see{pattern}}
 \ui{Pattern on top} adds lines or dots over the background: hatching leaning either way, horizontal, vertical,
-cross hatch, grid, checkerboard, dots or zigzag. The pattern has its own color (the \ui{Pattern} tab of the color
-grid) and a \ui{Pattern spacing} slider from 3 to 60\,px. It moves and rotates with the object, and it is exported as
+cross hatch, grid, checkerboard, dots or zigzag. The pattern has its own color (the \ui{Pattern} tab of \ui{Colors}) and a \ui{Pattern spacing} slider from 3 to 60\,px. It moves and rotates with the object, and it is exported as
 a real pattern in SVG and PDF.
 
 \section{Line types and opacity}\index{line type}\index{dashes}\index{opacity}
@@ -891,8 +894,8 @@ dash-dot-dot; and long-short dashes. When the line is not solid, two sliders set
 \ui{Gap} the empty space between them. Both go from $\times0.2$ to $\times5$ of the line type's own pattern,
 with $\times1$ in the middle of the slider; the section title shows the values that are not $\times1$. The
 pattern is measured in multiples of the thickness, so it keeps its proportions when the line gets thicker, and
-every export (SVG, PNG, PDF, EPS, TikZ, PSfrag) uses the same dashes. \ui{Opacity}\index{opacity!stroke, fill, pattern} has one slider and up to three tabs, like the color tabs of
-\ui{Fill}: \ui{Stroke}, \ui{Fill} (the background: solid color or gradient) and \ui{Pattern} (the pattern on top). Each
+every export (SVG, PNG, PDF, EPS, TikZ, PSfrag) uses the same dashes. \ui{Opacity}\index{opacity!stroke, fill, pattern} has one slider and up to three tabs, like the tabs of
+\ui{Colors}: \ui{Stroke}, \ui{Fill} (the background: solid color or gradient) and \ui{Pattern} (the pattern on top). Each
 part gets its own opacity, from 5\% to 100\%: a fully opaque outline around a see-through fill, or a faint pattern over a
 solid background. The \ui{Fill} and \ui{Pattern} tabs appear only when there is a fill or a pattern; the section title shows
 one value when all are equal (\ui{50\%}) and each one otherwise (\ui{S 100\% · F 40\% · P 70\%}). A line, an arrow, a pen

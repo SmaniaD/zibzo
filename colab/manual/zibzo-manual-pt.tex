@@ -868,9 +868,13 @@ resumo do seu valor (Figura~\ref{fig:styles}). O navegador lembra quais seções
 \caption{O painel \ui{Styles}.}\label{fig:styles}
 \end{figure}
 
-\section{Traço e espessura}\index{traço}\index{espessura}\index{cor}
-\ui{Stroke} é a cor das linhas e contornos: \emph{nenhuma} (o quadrinho com uma barra vermelha), preto, branco, sete
-cores, e o quadrinho de arco-íris com um \textbf{+} para qualquer outra cor. \ui{Thickness} é a largura do traço,
+\section{Cores e espessura}\index{traço}\index{espessura}\index{cor}
+\ui{Colors} tem uma grade de cores só (\emph{nenhuma}, o quadrinho com uma barra vermelha; preto, branco, sete cores,
+e o quadrinho de arco-íris com um \textbf{+} para qualquer outra cor) e abas que escolhem qual cor ela muda:
+\ui{Stroke}, a cor das linhas e contornos; \ui{Background}, a cor de preenchimento da forma; e \ui{Pattern}, a cor
+do padrão por cima, quando há um. Com degradê, \ui{Background} vira duas abas, \ui{Start} e \ui{End}, com o botão
+de trocar entre elas (Seção~\ref{sec:fill}). Cada aba mostra a cor atual, e o título da seção mostra todas. Com só
+linhas ou traços de caneta selecionados, há apenas a cor do traço, sem abas. \ui{Thickness} é a largura do traço,
 com uma linha de amostra ao lado. Para textos e fórmulas, a espessura é a largura do \emph{contorno} das letras
 (Seção~\ref{sec:textstyle}).
 
@@ -879,15 +883,14 @@ Formas fechadas (retângulos, elipses, polígonos, estrelas, curvas fechadas, se
 têm um preenchimento em duas camadas: um \emph{fundo} e, por cima dele, um \emph{padrão}.
 
 O fundo é um de três quadrinhos: uma cor sólida, um \term{degradê linear} ou um \term{degradê radial}.
-Num degradê, as abas \ui{Start} e \ui{End} escolhem qual das duas cores a grade de cores muda, e
-o botão com duas setas as troca. No objeto selecionado, \textbf{dois pontos} definem o degradê: no linear,
+Num degradê, as abas \ui{Start} e \ui{End} de \ui{Colors} escolhem qual das duas cores a grade muda, e
+o botão com duas setas entre elas as troca. No objeto selecionado, \textbf{dois pontos} definem o degradê: no linear,
 onde ele começa e onde termina; no radial, o centro e um ponto na borda. Arraste-os para pôr a
 luz onde quiser (Figura~\ref{fig:select}).
 
 \section{Padrões}\label{sec:patterns}\index{padrão|textbf}\index{hachura|see{padrão}}
 \ui{Pattern on top} acrescenta linhas ou pontos sobre o fundo: hachuras inclinadas para um lado ou para o outro, horizontais, verticais,
-hachura cruzada, grade, xadrez, pontos ou zigue-zague. O padrão tem cor própria (a aba \ui{Pattern} da grade
-de cores) e um controle \ui{Pattern spacing} de 3 a 60\,px. Ele se move e gira com o objeto, e é exportado como
+hachura cruzada, grade, xadrez, pontos ou zigue-zague. O padrão tem cor própria (a aba \ui{Pattern} de \ui{Colors}) e um controle \ui{Pattern spacing} de 3 a 60\,px. Ele se move e gira com o objeto, e é exportado como
 um padrão de verdade em SVG e PDF.
 
 \section{Tipos de linha e opacidade}\index{tipo de linha}\index{tracejado}\index{opacidade}
@@ -897,8 +900,8 @@ traço-ponto-ponto; e traços longos e curtos. Quando a linha não é contínua,
 \ui{Gap} o espaço vazio entre eles. Os dois vão de $\times0{,}2$ a $\times5$ do padrão do próprio tipo de linha,
 com $\times1$ no meio do controle; o título da seção mostra os valores diferentes de $\times1$. O
 padrão é medido em múltiplos da espessura, então mantém as proporções quando a linha fica mais grossa, e
-todas as exportações (SVG, PNG, PDF, EPS, TikZ, PSfrag) usam os mesmos traços. \ui{Opacity}\index{opacidade!traço, preenchimento, padrão} tem um controle só e até três abas, como as abas de cor de
-\ui{Fill}: \ui{Stroke} (o traço), \ui{Fill} (o fundo: cor lisa ou degradê) e \ui{Pattern} (o padrão por cima). Cada parte
+todas as exportações (SVG, PNG, PDF, EPS, TikZ, PSfrag) usam os mesmos traços. \ui{Opacity}\index{opacidade!traço, preenchimento, padrão} tem um controle só e até três abas, como as abas de
+\ui{Colors}: \ui{Stroke} (o traço), \ui{Fill} (o fundo: cor lisa ou degradê) e \ui{Pattern} (o padrão por cima). Cada parte
 tem a sua opacidade, de 5\% a 100\%: um contorno opaco em volta de um preenchimento transparente, ou um padrão suave sobre um
 fundo cheio. As abas \ui{Fill} e \ui{Pattern} só aparecem quando há preenchimento ou padrão; o título da seção mostra um valor
 só quando são todos iguais (\ui{50\%}) e cada um quando não são (\ui{S 100\% · F 40\% · P 70\%}). Uma linha, uma seta, um

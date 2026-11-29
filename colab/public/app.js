@@ -5612,7 +5612,7 @@ function setHatch(kind) {
 const GRAD_BUTTONS = [['none', 'Solid color'], ['linear', 'Linear gradient'], ['radial', 'Radial gradient']];
 // qual cor a grade de cores do preenchimento está mudando: 'fill' (fundo ou começo do degradê) ou
 // 'fill2' (fim do degradê) ou 'hcol' (padrão)
-let fillTarget = 'fill';
+let fillTarget = 'stroke';
 
 function setGrad(kind) {
   // degradê sem cor de começo não apareceria: usa a cor do traço
@@ -5658,21 +5658,22 @@ function gradRow(body, y, pad) {
 }
 
 // Abas da grade de cores do preenchimento (só quando há mais de uma cor para escolher)
-function fillTargets(body, y, pad, inner) {
-  const st = S.style, list = [['fill', st.grad !== 'none' ? 'Start' : 'Background']];
-  if (st.grad !== 'none') list.push(['fill2', 'End']);
-  if (st.hatch !== 'solid') list.push(['hcol', 'Pattern']);
-  if (!list.some(([k]) => k === fillTarget)) fillTarget = 'fill';
+// Abas da seção Colors: qual cor a grade muda. O traço sempre; com preenchimento, o fundo (ou, com
+// degradê, o começo e o fim, com o botão de inverter entre eles) e o padrão, se houver.
+function colorTargets(body, y, pad, inner, withFill) {
+  const st = S.style, grad = withFill && st.grad !== 'none', pat = withFill && st.hatch !== 'solid';
+  const list = [['stroke', 'Stroke'], ...(withFill ? [['fill', grad ? 'Start' : 'Background']] : []), ...(grad ? [['fill2', 'End']] : []), ...(pat ? [['hcol', 'Pattern']] : [])];
+  if (!list.some(([k]) => k === fillTarget)) fillTarget = 'stroke';
   if (list.length < 2) return y;
-  // Com degradê, o botão de inverter fica entre as abas de começo e fim (perto das duas cores), e a
-  // aba do padrão, se houver, vai para uma linha só dela: três abas e o botão numa linha só não cabiam.
-  const GAP = 4, INV = 26, grad = st.grad !== 'none';
-  const rows = grad ? [list.slice(0, 2), ...(list.length > 2 ? [list.slice(2)] : [])] : [list];
-  const w = grad ? (inner - INV - 2 * GAP) / 2 : (inner - GAP * (list.length - 1)) / list.length;
-  const tab = ([key, text], x, ty) => {
+  // duas abas por linha (os nomes não cabem em três); com degradê, a segunda linha é começo, inverter
+  // e fim, perto das duas cores, e o padrão vai ao lado do traço
+  const GAP = 4, INV = 26;
+  const find = (k) => list.find((it) => it[0] === k);
+  const rows = grad ? [[find('stroke'), ...(pat ? [find('hcol')] : [])], [find('fill'), find('fill2')]] : [list.slice(0, 2), ...(list.length > 2 ? [list.slice(2)] : [])];
+  const tab = ([key, text], x, ty, w) => {
     const on = key === fillTarget, c = st[key];
     const g = el('g', { transform: `translate(${r2(x)} ${ty})` }, body);
-    el('title', null, g).textContent = key === 'fill' ? (grad ? 'Gradient start color' : 'Fill color') : key === 'fill2' ? 'Gradient end color' : 'Pattern color';
+    el('title', null, g).textContent = key === 'stroke' ? 'Stroke color (lines, outlines, pen, plain text)' : key === 'fill' ? (grad ? 'Gradient start color' : 'Fill background color') : key === 'fill2' ? 'Gradient end color' : 'Pattern color';
     el('rect', { width: r2(w), height: 26, rx: 6, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 3 : 1 }, g);
     el('rect', { x: 6, y: 7, width: 12, height: 12, rx: 3, fill: c === 'none' ? 'white' : c, stroke: '#868e96', 'stroke-width': 1 }, g);
     if (c === 'none') el('path', { d: 'M7 18L17 8', stroke: '#e03131', 'stroke-width': 1.5 }, g);
@@ -5681,16 +5682,20 @@ function fillTargets(body, y, pad, inner) {
   };
   rows.forEach((row, r) => {
     const ty = y + r * (26 + GAP);
-    if (grad && r === 0) {
-      tab(row[0], pad, ty);
+    if (grad && r === 1) {
+      const w = (inner - INV - 2 * GAP) / 2;
+      tab(row[0], pad, ty, w);
       const g = el('g', { transform: `translate(${r2(pad + w + GAP)} ${ty})` }, body);
       el('title', null, g).textContent = 'Swap the gradient colors (start <-> end)';
       el('rect', { width: INV, height: 26, rx: 6, fill: 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, g);
       // duas setas em sentidos opostos
       el('path', { d: 'M5 10H19M15 6L19 10L15 14M19 17H5M9 13L5 17L9 21', fill: 'none', stroke: '#1b1b1b', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }, g);
       ui(g, { tap: invertGrad });
-      tab(row[1], pad + w + INV + 2 * GAP, ty);
-    } else row.forEach((it, i) => tab(it, pad + i * (w + GAP), ty));
+      tab(row[1], pad + w + INV + 2 * GAP, ty, w);
+    } else {
+      const w = (inner - GAP * (row.length - 1)) / row.length;
+      row.forEach((it, i) => tab(it, pad + i * (w + GAP), ty, w));
+    }
   });
   return y + rows.length * (26 + GAP) + 4;
 }
@@ -6504,12 +6509,26 @@ function buildStylePanel(body, width) {
   const pad = 8, inner = width - 2 * pad, st = S.style;
   let y = 18, sec;
 
-  // traço: a cor e a espessura (num texto, a do contorno das letras)
-  const strokeSum = () => `${colorName(S.style.stroke)} · ${S.style.sw} px`;
-  sec = styleSection(body, y, width, 'stroke', 'Stroke', { colors: [st.stroke], text: strokeSum() });
+  // só imagens selecionadas: elas não têm preenchimento (nem fundo, degradê ou padrão)
+  const noFill = (() => { const t = styleTargets(); return t.length > 0 && t.every((o) => o.type === 'image'); })();
+
+  // cores: uma grade só; as abas escolhem qual cor ela muda (traço, fundo ou começo e fim do
+  // degradê, padrão), como as abas da opacidade
+  const colorList = [st.stroke, ...(noFill ? [] : [st.fill, ...(st.grad !== 'none' ? [st.fill2] : []), ...(st.hatch !== 'solid' ? [st.hcol] : [])])];
+  sec = styleSection(body, y, width, 'colors', 'Colors', { colors: colorList });
+  if (sec.open) {
+    // (só traços sem preenchimento possível selecionados, como linhas finas: só a aba do traço)
+    const t = styleTargets();
+    y = colorTargets(body, sec.y, pad, inner, !noFill && (!t.length || t.some(fillable)));
+    y = swatchRow(body, y, fillTarget, pad, fillTarget === 'fill2' || fillTarget === 'hcol') + 16;
+  } else y = sec.y + 10;
+
+  // traço: a espessura (num texto, a do contorno das letras)
+  const strokeSum = () => `${S.style.sw} px`;
+  sec = styleSection(body, y, width, 'stroke', 'Thickness', { text: strokeSum() });
   const strokeText = sec.text;
   if (sec.open) {
-    y = swatchRow(body, sec.y, 'stroke', pad) + 16;
+    y = sec.y + 16;
     // espessura, com amostra do traço ao lado do nome
     const swLabel = label(body, pad, y, `Thickness ${st.sw} px`);
     const sample = el('line', { x1: pad + 110, x2: width - pad - 6, 'stroke-linecap': 'round', 'pointer-events': 'none' }, body);
@@ -6551,22 +6570,17 @@ function buildStylePanel(body, width) {
     const base = s.grad === 'linear' ? (pat ? 'Linear' : `Linear ${s.gang}°`) : s.grad === 'radial' ? 'Radial' : pat ? '' : colorName(s.fill);
     return [base, pat].filter(Boolean).join(' · ');
   };
-  const fillColors = [st.fill, ...(st.grad !== 'none' ? [st.fill2] : []), ...(st.hatch !== 'solid' ? [st.hcol] : [])];
-  // só imagens selecionadas: elas não têm preenchimento, a seção não aparece
-  const noFill = (() => { const t = styleTargets(); return t.length > 0 && t.every((o) => o.type === 'image'); })();
-  sec = noFill ? { open: false, y: y - 10 } : styleSection(body, y, width, 'fill', 'Fill', { colors: fillColors, text: fillSum() });
+  sec = noFill ? { open: false, y: y - 10 } : styleSection(body, y, width, 'fill', 'Fill', { text: fillSum() });
   if (sec.open) {
     const fillText = sec.text;
     y = gradRow(body, sec.y, pad) + 14;
     label(body, pad, y, 'Pattern on top');
-    y = hatchRow(body, y + 7, pad) + 6;
-    y = fillTargets(body, y, pad, inner);
-    y = swatchRow(body, y, fillTarget, pad, fillTarget !== 'fill') + 14;
+    y = hatchRow(body, y + 7, pad) + 14;
     if (st.grad !== 'none') {
       // a direção e o tamanho do degradê se ajustam no próprio desenho, pelas bolinhas
       const t = label(body, pad, y, 'Drag the gradient dots on the drawing');
       t.setAttribute('opacity', 0.75);
-      y += 16;
+      y += st.hatch !== 'solid' ? 16 : 26;
     }
     if (st.hatch !== 'solid') {
       const gapText = label(body, pad, y, `Pattern spacing ${st.hgap} px`);
