@@ -594,7 +594,7 @@ export class Strip extends Movable {
     this.tagR = el('rect', { rx: 4, fill: 'var(--panel)', stroke: 'var(--cap-edge)', 'stroke-width': 1 }, this.tag);
     this.tagT = el('text', {
       'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 11, 'font-weight': 'bold',
-      'font-family': 'Helvetica, Arial, sans-serif', fill: 'var(--ink)', 'pointer-events': 'none',
+      'font-family': 'Helvetica, Arial, sans-serif', fill: 'var(--panel-text)', 'pointer-events': 'none', // letra clara/escura conforme o fundo do painel
     }, this.tag);
     ui(this.tag, this.dragHandler(() => this.toggle(), hold));
     this.dock = validDock(dock);
