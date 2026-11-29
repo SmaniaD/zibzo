@@ -21,7 +21,7 @@ import { DROPBOX_APP_KEY, dropbox, dropboxCanRedirect, dropboxLogin, dropboxLogi
 import { renderTex } from './tex.js';
 import { LocalSocket, canSyncTabs } from './localhub.js';
 import { TRASH_DAYS, createDrawing, getDrawing, keepStorage, listDrawings, onLibraryChange, removeDrawing, updateDrawing } from './library.js';
-import { Panel, Strip, animate, button, clamp, el, findUI, icon, setAttrs, slider, store, ui } from './ui.js';
+import { Panel, Strip, animate, button, clamp, el, findUI, icon, setAttrs, slider, spreadTabs, store, ui } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 const svg = $('everything');
@@ -4325,7 +4325,16 @@ svg.addEventListener('pointerdown', (e) => {
   const h = findUI(e.target);
   if (h) {
     e.preventDefault();
-    if (uiDrag) return;
+    if (uiDrag) {
+      // um gesto anterior que nunca terminou (o "soltar" se perdeu: outra janela, menu do sistema,
+      // tela cheia...) deixaria todas as paletas e aletas surdas. O mesmo ponteiro descendo de novo,
+      // ou um primeiro dedo novo, prova que aquele gesto acabou: ele é cancelado e este segue.
+      if (e.pointerId !== uiDrag.id && !e.isPrimary) return; // segundo dedo enquanto o primeiro arrasta
+      clearTimeout(uiDrag.timer);
+      const old = uiDrag;
+      uiDrag = null;
+      old.h.cancel?.();
+    }
     const d = (uiDrag = { id: e.pointerId, h, x: e.clientX, y: e.clientY, moved: false, held: false, ev: e });
     if (h.hold) {
       d.timer = setTimeout(() => {
@@ -4359,7 +4368,37 @@ svg.addEventListener('pointerdown', (e) => {
   if (action) { actionPointer = e.pointerId; actionType = e.pointerType; }
 });
 
+// Salto impossível do ponteiro: com o app em tela cheia no macOS, perto do alto da tela, chega às
+// vezes um "pointermove" falso centenas de pixels longe, e logo depois o ponteiro volta. Esse
+// salto transformava o toque numa aleta em arrasto (a aleta não abria) e fazia a paleta pular.
+// Um salto grande só vale quando o movimento seguinte confirma que o ponteiro está mesmo lá.
+const JUMP = 200;
+const lastPos = new Map(); // ponteiro apertado → { x, y, odd: salto ainda não confirmado }
+window.addEventListener('pointerdown', (e) => lastPos.set(e.pointerId, { x: e.clientX, y: e.clientY, odd: null }), true);
+for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, (e) => {
+  const q = lastPos.get(e.pointerId);
+  // soltou lá onde o salto tinha levado: o salto era de verdade (movimento muito rápido) e entra antes do soltar
+  if (q?.odd && t === 'pointerup' && Math.hypot(e.clientX - q.odd.x, e.clientY - q.odd.y) < JUMP) {
+    svg.dispatchEvent(new PointerEvent('pointermove', { pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, clientX: q.odd.x, clientY: q.odd.y, buttons: 1, pressure: e.pressure || 0.5, tiltX: e.tiltX, tiltY: e.tiltY }));
+  }
+  lastPos.delete(e.pointerId);
+}, true);
+function bogusMove(e) {
+  const q = lastPos.get(e.pointerId);
+  if (!q) return false;
+  const x = e.clientX, y = e.clientY;
+  if (q.odd) {
+    const ok = Math.hypot(x - q.odd.x, y - q.odd.y) < JUMP; // o ponteiro continuou lá: o salto era de verdade
+    q.odd = null;
+    if (!ok && Math.hypot(x - q.x, y - q.y) > JUMP) { q.odd = { x, y }; return true; }
+  } else if (Math.hypot(x - q.x, y - q.y) > JUMP) { q.odd = { x, y }; return true; }
+  q.x = x;
+  q.y = y;
+  return false;
+}
+
 svg.addEventListener('pointermove', (e) => {
+  if (bogusMove(e)) return;
   if (uiDrag && e.pointerId === uiDrag.id) {
     const dx = e.clientX - uiDrag.x, dy = e.clientY - uiDrag.y;
     uiDrag.ev = e;
@@ -4418,6 +4457,8 @@ function pointerEnd(e, cancelled) {
 svg.addEventListener('pointerleave', () => setEraseHover(new Set()));
 svg.addEventListener('pointerup', (e) => pointerEnd(e, false));
 svg.addEventListener('pointercancel', (e) => pointerEnd(e, true));
+// o "soltar" que caiu fora do svg (a captura do ponteiro se perdeu): termina o gesto do mesmo jeito
+for (const [t, c] of [['pointerup', false], ['pointercancel', true]]) window.addEventListener(t, (e) => { if (!svg.contains(e.target) && (uiDrag?.id === e.pointerId || actionPointer === e.pointerId || pointers.has(e.pointerId))) pointerEnd(e, c); });
 for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, (e) => e.preventDefault());
 
 svg.addEventListener('wheel', (e) => {
@@ -4988,6 +5029,7 @@ function panelHomes() {
 function layoutPalettes() {
   for (const s of strips) { s.layout(); s.clampToView(); }
   for (const p of Object.values(panels)) { p.refresh(); p.clampToView(); }
+  spreadTabs(); // aletas que ficariam umas em cima das outras na janela deste tamanho
 }
 
 // Segurar um botão e arrastar: ele descola da paleta e segue o dedo. Solto em cima de

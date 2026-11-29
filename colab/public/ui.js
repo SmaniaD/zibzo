@@ -295,6 +295,7 @@ class Movable {
     this.open = !!open;
     this.t = this.open ? 1 : 0; // fração aberta (animação de recolher)
     this.g = el('g', null, parent);
+    raiseTabs(parent); // as aletas ficam na frente das paletas que vão sendo criadas
     this.dock = null; // aleta (ver acima)
     this.k = 0; // quanto a gaveta da aleta está aberta (animação)
     this.tab = null;
@@ -317,7 +318,7 @@ class Movable {
     const p = this.g.parentNode;
     if (!p) return;
     p.appendChild(this.g);
-    if (this.tab) p.appendChild(this.tab.g);
+    raiseTabs(p, this);
   }
   dragHandler(tap, hold) {
     let x0 = 0, y0 = 0;
@@ -534,6 +535,31 @@ class Movable {
   }
 }
 
+// a janela mudou de tamanho (maximizar, voltar ao normal, girar o tablet) ou o desenho acabou de abrir:
+// as aletas de cada borda se espalham para nenhuma ficar em cima da outra (uma aleta coberta por
+// outra não recebe o toque e parece travada)
+export function spreadTabs() {
+  const W = window.innerWidth, H = window.innerHeight;
+  for (const s of 'lrtb') {
+    const list = [...movables].filter((m) => m.dock && m.dock.s === s && m.shown !== false).sort((a, b) => a.dock.p - b.dock.p);
+    if (!list.length) continue;
+    const lim = s === 'l' || s === 'r' ? H : W, len = list.map((m) => m.tabLen());
+    let cur = 0;
+    list.forEach((m, i) => { m.dock.p = Math.max(m.dock.p, cur); cur = m.dock.p + len[i] + 4; });
+    let end = lim;
+    for (let i = list.length - 1; i >= 0; i--) { list[i].dock.p = Math.max(0, Math.min(list[i].dock.p, end - len[i])); end = list[i].dock.p - 4; }
+    for (const m of list) m.place();
+  }
+}
+
+// as aletas ficam sempre na frente das paletas soltas: são finas, presas na borda, e uma aleta
+// coberta por uma paleta (a Modify, no alto) não recebe o toque e parece travada.
+// first: a aleta que acabou de ser tocada fica por cima das outras
+function raiseTabs(parent, first = null) {
+  for (const m of movables) if (m.tab && m !== first && m.tab.g.parentNode === parent) parent.appendChild(m.tab.g);
+  if (first?.tab) parent.appendChild(first.tab.g);
+}
+
 function showEdgeHint(m, side) {
   const parent = m.g.parentNode;
   if (!parent) return;
@@ -645,7 +671,8 @@ export class Strip extends Movable {
   }
   tabFace(face, w, h, s) {
     if (this.name) return this.tabText(face, w, h, s, this.name);
-    const ic = this.buttons[0]?.g.querySelector(':scope > g');
+    // o desenho do primeiro botão: o ícone, ou a amostra de um botão de estilo (que não tem ícone)
+    const ic = [...(this.buttons[0]?.g.querySelectorAll(':scope > g') || [])].find((n) => n.childNodes.length);
     if (ic) {
       const c = ic.cloneNode(true);
       c.setAttribute('transform', `translate(${w / 2 - 11} ${h / 2 - 11}) scale(0.44)`);
@@ -802,6 +829,7 @@ export class Panel extends Movable {
   setShown(on) {
     if (this.shown === on) return false;
     this.shown = on;
+    if (on && this.dock) spreadTabs(); // a aleta que reaparece não cai em cima de outra
     this.sync();
     return true;
   }
