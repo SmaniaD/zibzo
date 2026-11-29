@@ -869,7 +869,11 @@ rainbow tile with a \textbf{+} for any other color --- and tabs that choose whic
 the color of the pattern on top, when there is one. With a gradient, \ui{Background} becomes two tabs,
 \ui{Start} and \ui{End}, with the swap button between them (Section~\ref{sec:fill}). Each tab shows its current
 color, and the section title shows all of them. When only lines or pen strokes are selected, there is just the
-stroke color, without tabs. \ui{Thickness} is the width of the stroke, with a sample line beside it. For text and formulas, the thickness is the width of the \emph{outline} of the letters
+stroke color, without tabs. \ui{Thickness} is the width of the stroke, with a sample line beside it. When there
+is a pattern of lines or dots, \ui{Thickness} gets two tabs, like \ui{Colors}: \ui{Stroke} and \ui{Pattern}, the width
+of the pattern lines (the dots grow with it)\index{pattern!line thickness}. By default the pattern lines follow the
+pattern spacing; once you move the slider they keep the width you chose, and \ui{Automatic} below the slider brings
+back the default. Copy style carries it with the pattern. For text and formulas, the thickness is the width of the \emph{outline} of the letters
 (Section~\ref{sec:textstyle}).
 
 \section{Fill: color and gradients}\label{sec:fill}\index{fill|textbf}\index{gradient|textbf}

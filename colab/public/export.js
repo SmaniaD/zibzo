@@ -20,7 +20,7 @@
 //
 // Usado pelo servidor (/api/room/<nome>.pdf, .eps, .tikz e .tex) e pelo navegador (botão de baixar).
 
-import { FONTS, UNI2SYM, charWidth, docBg, drawingBox, faceId, fillLayers, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textPaint } from './shared.js';
+import { FONTS, UNI2SYM, charWidth, docBg, drawingBox, faceId, fillLayers, hatchDot, hatchWidth, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textPaint } from './shared.js';
 import { unzlibSync, zlibSync } from './vendor/fflate/fflate.js';
 
 const PT = 0.75;
@@ -579,7 +579,7 @@ function objectNode(o, img) {
     if (e.tag === 'pattern') {
       const g = +e.a.width, fl = fillLayers(o);
       // (kind e color servem ao TikZ, que redesenha a hachura linha por linha)
-      paints[e.a.id] = { pat: { g, m: parseTransform(e.a.patternTransform), kids: e.tree.flatMap((k) => treeNode(k, SVG_DEFAULT)), kind: fl.pat, color: parseColor(fl.pcol) || [0, 0, 0] } };
+      paints[e.a.id] = { pat: { g, m: parseTransform(e.a.patternTransform), kids: e.tree.flatMap((k) => treeNode(k, SVG_DEFAULT)), kind: fl.pat, hw: o.hw, color: parseColor(fl.pcol) || [0, 0, 0] } };
       continue;
     }
     if (e.grad) {
@@ -1184,11 +1184,11 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
           if (!(cells > 0) || (heavy ? cells : Math.sqrt(cells)) > 20000) {
             s += `${pad}% hatch too dense to draw piece by piece: shown as a tint\n${pad}\\fill[fill=${texColor(p.color)}, fill opacity=0.3] ${d};\n`;
           } else {
-            const sh = hatchShapes(p.kind, p.g, x0, y0, x1, y1), lw = Math.min(4, Math.max(1, p.g * 0.14)), c = texColor(p.color), in2 = pad + '  ';
+            const sh = hatchShapes(p.kind, p.g, x0, y0, x1, y1), lw = hatchWidth(p.g, p.hw), c = texColor(p.color), in2 = pad + '  ';
             s += `${pad}\\begin{scope}\n${in2}\\clip ${d};\n`;
             for (let i = 0; i < sh.lines.length; i += 60) s += `${in2}\\draw[draw=${c}, line width=${bp(lw * k)}] ${sh.lines.slice(i, i + 60).map((l) => l.map((q) => at(pm, q[0], q[1])).join(' -- ')).join(' ')};\n`;
             for (let i = 0; i < sh.polys.length; i += 60) s += `${in2}\\fill[fill=${c}] ${sh.polys.slice(i, i + 60).map((l) => l.map((q) => at(pm, q[0], q[1])).join(' -- ') + ' -- cycle').join(' ')};\n`;
-            const r = Math.max(0.8, p.g * 0.16);
+            const r = hatchDot(p.g, p.hw);
             for (let i = 0; i < sh.dots.length; i += 60) s += `${in2}\\fill[fill=${c}] ${sh.dots.slice(i, i + 60).map((q) => `${at(pm, q[0], q[1])} circle[radius=${bp(r * k)}]`).join(' ')};\n`;
             s += `${pad}\\end{scope}\n`;
           }

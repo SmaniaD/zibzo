@@ -6,7 +6,7 @@
 //   #Top      avisos e indicadores
 
 import {
-  DASHES, GEO, MAX_OBJECTS, aabb, applyOp, cleanDoc, bezBox, dashArray, lineCurve, lineFrame, lineHeads, scaleLine, bezierNodes, bezierPath, bezierRings, bezierSegRefs, bezierSegments, boxCenter, corners, cubicAt, hatchTile, layerIndex,
+  DASHES, GEO, MAX_OBJECTS, aabb, applyOp, cleanDoc, bezBox, dashArray, lineCurve, lineFrame, lineHeads, scaleLine, bezierNodes, bezierPath, bezierRings, bezierSegRefs, bezierSegments, boxCenter, corners, cubicAt, hatchTile, hatchWidth, layerIndex,
   imageId, imageOf,
   NIBS, nibOf, nibOutline, smoothPath,
   BOPS, FONTS, FONT_FAMILIES, LINE_HEIGHT, fontFaceCSS, fontsUsed, textFont, textPaint, docBg, drawingBox, fillLayers, flipPatch, gradBox, gradPts, localBox, rectRadius, newDoc, pathPoints, ptsBox, rotatePoint, setTextMeasurer, sortedObjects, spec, toSVG, unionBox,
@@ -98,7 +98,7 @@ const S = {
   view: store.get(viewKey, null) || { x: 0, y: 0, k: 1 },
   hadView: !!store.get(viewKey, null),
   tool: 'select', // abre sempre na ferramenta de selecionar e mover
-  style: { stroke: '#1e1e1e', fill: 'none', sw: 4, dash: 'solid', dl: 1, dg: 1, op: 1, so: 1, fa: 1, pa: 1, hatch: 'solid', hgap: 10, hcol: '#1e1e1e', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], ...store.get('style', null) },
+  style: { stroke: '#1e1e1e', fill: 'none', sw: 4, dash: 'solid', dl: 1, dg: 1, op: 1, so: 1, fa: 1, pa: 1, hw: 0, hatch: 'solid', hgap: 10, hcol: '#1e1e1e', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], ...store.get('style', null) },
   layer: 'base',
   sel: new Set(),
   peers: new Map(),
@@ -630,7 +630,7 @@ function imgOps(objs) {
 }
 // valor atual de uma propriedade, com o padrão das opcionais (seta no formato antigo: ponta aberta no fim)
 const current = (o, k) => o[k] ?? (k === 'h2' && o.arrow ? 'open' : UNSET[k]);
-const UNSET = { flip: false, fo: 1, so: 1, fa: 1, pa: 1, dl: 1, dg: 1, rot: 0, grot: 0, slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', c1: '', c2: '', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false, nib: 'round', nang: 45 }; // valor de uma propriedade opcional que o objeto ainda não tem
+const UNSET = { flip: false, fo: 1, so: 1, fa: 1, pa: 1, hw: 0, dl: 1, dg: 1, rot: 0, grot: 0, slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', c1: '', c2: '', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false, nib: 'round', nang: 45 }; // valor de uma propriedade opcional que o objeto ainda não tem
 
 // a op que desfaz `op`, calculada ANTES de aplicá-la
 function inverse(op) {
@@ -1290,7 +1290,7 @@ function selectionChanged(adopt = true) {
       else Object.assign(S.style, { op: 1, ...opacities(o) });
       if (fillable(o)) {
         const fl = fillLayers(o);
-        Object.assign(S.style, { fill: fl.base, grad: o.grad || 'none', gang: o.gang || 0, gpts: o.gpts || [], hatch: o.hatch || 'solid', hgap: o.hgap || 10 });
+        Object.assign(S.style, { fill: fl.base, grad: o.grad || 'none', gang: o.gang || 0, gpts: o.gpts || [], hatch: o.hatch || 'solid', hgap: o.hgap || 10, hw: o.hw || 0 });
         if (o.fill2) S.style.fill2 = o.fill2;
         if (fl.pat) S.style.hcol = fl.pcol;
       }
@@ -1875,7 +1875,7 @@ async function textShapeOps(o, perLetter = false) {
   const paint = tp.legacy
     ? { stroke: 'none', fill: tp.color, sw: DEFAULTS_SW }
     : {
-      fill: o.fill, ...pick(o, ['grad', 'fill2', 'gang', 'hatch', 'hgap', 'hcol']),
+      fill: o.fill, ...pick(o, ['grad', 'fill2', 'gang', 'hatch', 'hgap', 'hcol', 'hw']),
       stroke: tp.outline ? o.stroke : 'none', sw: tp.outline ? Math.max(0.1, r2(tp.ow * o.size)) : DEFAULTS_SW,
     };
   // degradê: as pontas, em px no espaço do texto (para ficar no mesmo lugar em cada pedaço)
@@ -2112,7 +2112,7 @@ function styleFor(type) {
     if (stroke === 'none' && fill === 'none' && !pat) stroke = '#1e1e1e';
     const out = { stroke, fill, sw, dash, op, ...dashGaps(st), ...opGaps(st, true) };
     if (fill !== 'none' && st.grad !== 'none') Object.assign(out, { grad: st.grad, fill2: st.fill2, gang: st.gang, ...(st.gpts?.length === 4 ? { gpts: st.gpts } : {}) });
-    if (pat) Object.assign(out, { hatch: st.hatch, hgap: st.hgap, hcol: st.hcol });
+    if (pat) Object.assign(out, { hatch: st.hatch, hgap: st.hgap, hcol: st.hcol, ...(st.hw > 0 ? { hw: st.hw } : {}) });
     return out;
   } else {
     if (stroke === 'none') stroke = '#1e1e1e';
@@ -2156,7 +2156,7 @@ function stylePatch(o, key, val) {
     const p = {};
     // formato antigo (hachura na cor do preenchimento, sem fundo): passa para o de duas camadas,
     // com o mesmo desenho, antes de mudar uma das cores ou o tipo
-    if (key !== 'hgap' && key !== 'gang' && o.hatch && o.hatch !== 'solid' && !o.hcol) { p.hcol = o.fill; p.fill = 'none'; }
+    if (key !== 'hgap' && key !== 'gang' && key !== 'hw' && o.hatch && o.hatch !== 'solid' && !o.hcol) { p.hcol = o.fill; p.fill = 'none'; }
     p[key] = val;
     if (key === 'hatch' && val !== 'solid' && !(p.hcol || o.hcol)) p.hcol = S.style.hcol === 'none' ? '#1e1e1e' : S.style.hcol;
     if (key === 'grad' && val !== 'none' && !o.fill2) p.fill2 = S.style.fill2;
@@ -2183,7 +2183,7 @@ function textOutline(o, px) {
   return p;
 }
 
-const FILL_KEYS = new Set(['fill', 'grad', 'fill2', 'gang', 'hatch', 'hcol', 'hgap']);
+const FILL_KEYS = new Set(['fill', 'grad', 'fill2', 'gang', 'hatch', 'hcol', 'hgap', 'hw']);
 
 let styleTx = null;
 // o que os botões de estilo mudam: a seleção; sem seleção, na aba de um objeto isolado, o próprio
@@ -2207,7 +2207,7 @@ function setStyle(key, val, phase = 'set') {
     panels.style?.refresh();
     return;
   }
-  if (!styleTx) styleTx = beginTx(targets.map((o) => o.id), (o) => [...(isTexty(o) ? ['ow', 'fill', 'hgap', 'gang', 'dl', 'dg'] : fillable(o) ? ['sw', 'hgap', 'gang', 'dl', 'dg'] : o.type === 'image' ? ['sw', 'dl', 'dg', 'fo'] : ['sw', 'dl', 'dg']), 'op', 'so', 'fa', 'pa']);
+  if (!styleTx) styleTx = beginTx(targets.map((o) => o.id), (o) => [...(isTexty(o) ? ['ow', 'fill', 'hgap', 'gang', 'dl', 'dg'] : fillable(o) ? ['sw', 'hgap', 'gang', 'dl', 'dg'] : o.type === 'image' ? ['sw', 'dl', 'dg', 'fo'] : ['sw', 'dl', 'dg']), 'op', 'so', 'fa', 'pa', 'hw']);
   transient(ops);
   if (phase === 'end') endStyleDrag();
 }
@@ -2363,7 +2363,7 @@ async function combineSelection(kind) {
   const parts = r.parts.length > 1 ? r.parts : undefined;
   const o = {
     id: uid(), type: 'bezier', layer: top.layer, z: top.z, closed: true,
-    ...pick(back, ['stroke', 'fill', 'sw', 'dash', 'dl', 'dg', 'op', 'so', 'fa', 'pa', 'hatch', 'hgap', 'hcol', 'grad', 'fill2', 'gang', 'gpts']),
+    ...pick(back, ['stroke', 'fill', 'sw', 'dash', 'dl', 'dg', 'op', 'so', 'fa', 'pa', 'hatch', 'hgap', 'hcol', 'hw', 'grad', 'fill2', 'gang', 'gpts']),
     ...nodesPatch(r.nodes, true, parts),
   };
   if (back.type === 'line' && o.fill === 'none') o.fill = back.stroke; // seta grossa sem cor de dentro
@@ -5143,7 +5143,7 @@ function captureStyle(o) {
   if (fillable(o)) {
     // o preenchimento em duas camadas (fundo e padrão), já no formato novo
     const fl = fillLayers(o);
-    Object.assign(s, { fill: fl.base, grad: fl.grad || 'none', fill2: o.fill2 && o.fill2 !== 'none' ? o.fill2 : '#ffffff', gang: o.gang || 0, gpts: o.gpts || [], hatch: fl.pat || 'solid', hgap: o.hgap || 10, hcol: fl.pat ? fl.pcol : '#1e1e1e' });
+    Object.assign(s, { fill: fl.base, grad: fl.grad || 'none', fill2: o.fill2 && o.fill2 !== 'none' ? o.fill2 : '#ffffff', gang: o.gang || 0, gpts: o.gpts || [], hatch: fl.pat || 'solid', hgap: o.hgap || 10, hw: o.hw || 0, hcol: fl.pat ? fl.pcol : '#1e1e1e' });
     a.push('fill', 'grad', 'hatch');
   }
   if (o.type === 'line') {
@@ -5214,7 +5214,7 @@ function styleOnto(o, s, a) {
       const gp = s.grad !== 'none' && s.gpts?.length === 4 ? s.gpts : [];
       if (gp.length || o.gpts?.length) p.gpts = gp;
     }
-    if (on('hatch')) { p.hatch = s.hatch; if (s.hatch !== 'solid') Object.assign(p, { hgap: s.hgap, hcol: s.hcol }); }
+    if (on('hatch')) { p.hatch = s.hatch; if (s.hatch !== 'solid') Object.assign(p, { hgap: s.hgap, hcol: s.hcol, ...('hw' in s ? { hw: s.hw } : {}) }); }
   }
   if (o.type === 'line' && on('heads')) Object.assign(p, { h1: s.h1, h2: s.h2, hs: s.hs });
   if (o.type === 'text' && on('font')) Object.assign(p, { font: s.font, bold: !!s.bold, italic: !!s.italic });
@@ -5461,7 +5461,7 @@ function styleValue(s, k) {
     }
     case 'fill': return { text: colorName(s.fill), colors: [s.fill] };
     case 'grad': return s.grad === 'none' ? { text: 'None' } : { text: (s.grad === 'linear' ? (s.gpts?.length === 4 ? 'Linear' : `Linear ${s.gang}°`) : 'Radial') + (s.gpts?.length === 4 ? ' · own dots' : ''), colors: [s.fill, s.fill2] };
-    case 'hatch': return s.hatch === 'solid' ? { text: 'None' } : { text: `${nameOf(HATCH_BUTTONS, s.hatch)} · ${s.hgap} px`, colors: [s.hcol] };
+    case 'hatch': return s.hatch === 'solid' ? { text: 'None' } : { text: `${nameOf(HATCH_BUTTONS, s.hatch)} · ${s.hgap} px${s.hw > 0 ? ` · lines ${s.hw} px` : ''}`, colors: [s.hcol] };
     case 'heads': return { text: `Start ${HEAD_NAME[s.h1] || s.h1} · End ${HEAD_NAME[s.h2] || s.h2}${s.hs !== 1 ? ` · ×${s.hs}` : ''}` };
     case 'thick': return { text: s.thick > 0 ? `${r2(s.thick)} px` : 'Thin arrow' };
     case 'rr': return { text: s.rr > 0 ? `Radius ${r2(s.rr)} px` : 'Square corners' };
@@ -6523,24 +6523,42 @@ function buildStylePanel(body, width) {
     y = swatchRow(body, y, fillTarget, pad, fillTarget === 'fill2' || fillTarget === 'hcol') + 16;
   } else y = sec.y + 10;
 
-  // traço: a espessura (num texto, a do contorno das letras)
-  const strokeSum = () => `${S.style.sw} px`;
+  // espessura: uma barra só, com abas como as de Colors e Opacity: a do traço (num texto, a do
+  // contorno das letras) e, havendo um padrão de linhas ou bolinhas, a das linhas do padrão
+  const swList = [['sw', 'Stroke', 'Thickness of the stroke (text: letter outline)'], ...(patLines() ? [['hw', 'Pattern', 'Thickness of the pattern lines (and size of its dots)']] : [])];
+  if (!swList.some(([k]) => k === swTarget)) swTarget = 'sw';
+  const hwNow = () => r2(hatchWidth(S.style.hgap || 10, S.style.hw));
+  const swVal = (k) => (k === 'hw' ? hwNow() : S.style.sw);
+  const strokeSum = () => `${S.style.sw} px${swList.length > 1 ? ` · P ${S.style.hw > 0 ? '' : 'auto '}${hwNow()} px` : ''}`;
   sec = styleSection(body, y, width, 'stroke', 'Thickness', { text: strokeSum() });
   const strokeText = sec.text;
   if (sec.open) {
-    y = sec.y + 16;
-    // espessura, com amostra do traço ao lado do nome
-    const swLabel = label(body, pad, y, `Thickness ${st.sw} px`);
-    const sample = el('line', { x1: pad + 110, x2: width - pad - 6, 'stroke-linecap': 'round', 'pointer-events': 'none' }, body);
+    y = sec.y;
+    if (swList.length > 1) {
+      const GAP = 4, w = (inner - GAP) / 2;
+      swList.forEach(([key, text, tip], i) => {
+        const on = key === swTarget;
+        const g = el('g', { transform: `translate(${r2(pad + i * (w + GAP))} ${y})` }, body);
+        el('title', null, g).textContent = tip;
+        el('rect', { width: r2(w), height: 26, rx: 6, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 3 : 1 }, g);
+        el('text', { x: r2(w / 2), y: 17.5, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': on ? 'bold' : 'normal', fill: '#1b1b1b', 'pointer-events': 'none' }, g).textContent = text;
+        ui(g, { tap: () => { swTarget = key; panels.style?.refresh(); } });
+      });
+      y += 26 + 16;
+    } else y += 16;
+    // espessura, com amostra ao lado do nome (do traço, ou de uma linha do padrão na cor dele)
+    const swName = () => (swTarget === 'hw' ? `Pattern lines ${S.style.hw > 0 ? '' : '(auto) '}${hwNow()} px` : `Thickness ${S.style.sw} px`);
+    const swLabel = label(body, pad, y, swName());
+    const sample = el('line', { x1: pad + 130, x2: width - pad - 6, 'stroke-linecap': 'round', 'pointer-events': 'none' }, body);
     const showSw = () => {
-      const s = S.style;
-      swLabel.textContent = `Thickness ${s.sw} px`;
+      const s = S.style, pat = swTarget === 'hw', c = pat ? s.hcol : s.stroke;
+      swLabel.textContent = swName();
       strokeText.textContent = strokeSum();
       setAttrs(sample, {
-        y1: y - 4, y2: y - 4, stroke: s.stroke === 'none' || s.stroke === '#1e1e1e' ? 'var(--panel-text)' : s.stroke, 'stroke-opacity': s.stroke === 'none' ? 0.25 : 1,
+        y1: y - 4, y2: y - 4, stroke: c === 'none' || c === '#1e1e1e' ? 'var(--panel-text)' : c, 'stroke-opacity': c === 'none' ? 0.25 : 1,
         // amostra: com linha interrompida a espessura é limitada, para o desenho dela caber
-        'stroke-width': Math.min(s.sw, s.dash === 'solid' ? 10 : 4),
-        'stroke-dasharray': s.dash === 'solid' ? null : dashArray({ dash: s.dash, dl: s.dl, dg: s.dg, sw: Math.min(s.sw, 4) }),
+        'stroke-width': pat ? Math.min(hwNow(), 10) : Math.min(s.sw, s.dash === 'solid' ? 10 : 4),
+        'stroke-dasharray': pat || s.dash === 'solid' ? null : dashArray({ dash: s.dash, dl: s.dl, dg: s.dg, sw: Math.min(s.sw, 4) }),
       });
     };
     showSw();
@@ -6548,14 +6566,23 @@ function buildStylePanel(body, width) {
       w: inner,
       set: (t, phase) => {
         if (t === null) return endStyleDrag();
-        setStyle('sw', swFromT(t), phase);
+        setStyle(swTarget, swFromT(t), phase);
         showSw();
       },
     });
     s1.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
-    s1.render(tFromSw(st.sw));
+    s1.render(tFromSw(swVal(swTarget)));
     body.appendChild(s1.g);
     y += 52;
+    // padrão com a espessura escolhida: volta à automática (acompanha o espaçamento)
+    if (swTarget === 'hw' && S.style.hw > 0) {
+      const g = el('g', { transform: `translate(${pad} ${y - 14})`, class: 'fold' }, body);
+      el('title', null, g).textContent = 'The pattern lines follow the pattern spacing again';
+      el('rect', { width: inner, height: 20, fill: 'transparent' }, g);
+      label(g, 0, 14, '↺ Automatic (follows the spacing)').setAttribute('opacity', 0.8);
+      ui(g, { tap: () => setStyle('hw', 0) });
+      y += 26;
+    }
   } else y = sec.y + 10;
 
   // caneta: com a ferramenta Pen ou com traços de caneta selecionados
@@ -6671,6 +6698,14 @@ function buildStylePanel(body, width) {
   s2.render(opVal(opTarget));
   body.appendChild(s2.g);
   return y + 38;
+}
+
+// A aba Pattern da espessura: há um padrão de linhas ou bolinhas (o xadrez não tem espessura)
+let swTarget = 'sw';
+function patLines() {
+  const t = styleTargets(), ok = (k) => !!k && k !== 'solid' && k !== 'checker';
+  if (t.length) return t.some((o) => fillable(o) && ok(fillLayers(o).pat));
+  return ok(S.style.hatch) && S.style.hcol !== 'none';
 }
 
 // As abas da opacidade: o traço sempre; o fundo e o padrão quando há (na seleção ou, sem

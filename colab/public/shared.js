@@ -189,6 +189,9 @@ const COMMON = {
   // na cor `hcol`. `hcol` = '' é o formato antigo: o padrão usa a cor `fill` e não há fundo.
   hatch: (v) => HATCHES.includes(v),
   hgap: num(2, 200),
+  // espessura das linhas do padrão (px; o raio das bolinhas acompanha). 0 ou ausente = automática,
+  // proporcional ao espaçamento (ver hatchWidth)
+  hw: num(0, 100),
   hcol: (v) => v === '' || paint(v),
   grad: (v) => GRADS.includes(v),
   fill2: paint,
@@ -989,8 +992,12 @@ const r2 = (v) => Math.round(v * 100) / 100;
 
 // O ladrilho (g × g) que, repetido, forma a hachura. Mesma forma de árvore das fórmulas:
 // [tag, atributos, filhos].
-export function hatchTile(kind, g, color) {
-  const line = (d) => ['path', { d, stroke: color, 'stroke-width': r2(Math.min(4, Math.max(1, g * 0.14))), fill: 'none', 'stroke-linecap': 'square' }, []];
+// Espessura das linhas de um padrão com espaçamento g: a escolhida (hw, no máximo o espaçamento)
+// ou a automática. Raio das bolinhas: proporcional a ela.
+export const hatchWidth = (g, hw) => (hw > 0 ? Math.min(hw, g) : Math.min(4, Math.max(1, g * 0.14)));
+export const hatchDot = (g, hw) => (hw > 0 ? Math.min(g * 0.48, hw * 1.15) : Math.max(0.8, g * 0.16));
+export function hatchTile(kind, g, color, hw = 0) {
+  const line = (d) => ['path', { d, stroke: color, 'stroke-width': r2(hatchWidth(g, hw)), fill: 'none', 'stroke-linecap': 'square' }, []];
   const q = g / 4;
   const up = `M0 ${g}L${g} 0M${-q} ${q}L${q} ${-q}M${3 * q} ${5 * q}L${5 * q} ${3 * q}`; // ╱ (com as pontas que vazam dos cantos)
   const down = `M0 0L${g} ${g}M${-q} ${3 * q}L${q} ${5 * q}M${3 * q} ${-q}L${5 * q} ${q}`; // ╲
@@ -1001,7 +1008,7 @@ export function hatchTile(kind, g, color) {
     case 'vert': return [line(`M${g / 2} 0V${g}`)];
     case 'cross': return [line(up + down)];
     case 'grid': return [line(`M0 ${g / 2}H${g}M${g / 2} 0V${g}`)];
-    case 'dots': return [['circle', { cx: g / 2, cy: g / 2, r: r2(Math.max(0.8, g * 0.16)), fill: color }, []]];
+    case 'dots': return [['circle', { cx: g / 2, cy: g / 2, r: r2(hatchDot(g, hw)), fill: color }, []]];
     case 'checker': // xadrez: dois quadrados cheios por ladrilho
       return [['path', { d: `M0 0H${g / 2}V${g / 2}H0ZM${g / 2} ${g / 2}H${g}V${g}H${g / 2}Z`, fill: color, stroke: 'none' }, []]];
     case 'zig': return [line(`M0 ${3 * q}L${g / 2} ${q}L${g} ${3 * q}`)];
@@ -1279,7 +1286,7 @@ export function spec(o, img = null) {
           id: `h-${o.id}`, patternUnits: 'userSpaceOnUse', width: g, height: g,
           patternTransform: inner ? `matrix(${matMul(inner, [1, 0, 0, 1, o.x, o.y]).map((v) => +v.toFixed(5)).join(' ')})` : `translate(${r2(o.x ?? Math.min(o.x1, o.x2))} ${r2(o.y ?? Math.min(o.y1, o.y2))})`,
         },
-        tree: hatchTile(fl.pat, g, fl.pcol),
+        tree: hatchTile(fl.pat, g, fl.pcol, o.hw),
       });
       if (fl.base !== 'none') under = paintA.fill;
       paintA.fill = `url(#h-${o.id})`;
