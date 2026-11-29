@@ -3,7 +3,7 @@
 
 import { layerIndex } from '../shared.js';
 import { button, clamp, el, icon, slider, store, ui } from '../ui.js';
-import { S, panels, uid } from '../app.js';
+import { S, panels, uid } from './state.js';
 import { applyDim, hl, queueDim } from './render.js';
 import { exec } from './ops.js';
 import { queueOverlay, selected } from './selection.js';

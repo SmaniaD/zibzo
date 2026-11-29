@@ -5,7 +5,7 @@ import { el, store } from '../ui.js';
 import { DROPBOX_APP_KEY, dropbox, dropboxCanRedirect, dropboxLogin, dropboxLoginUrl } from '../dropbox.js';
 import { canonical, cleanDir, github, parseRepo, repoFile } from '../github.js';
 import { toSVG } from '../shared.js';
-import { $, MODE, S, actionButtons, focus, pageUrl, room, roomName } from '../app.js';
+import { $, MODE, S, actionButtons, focus, pageUrl, room, roomName } from './state.js';
 import { net } from './net.js';
 import { toast } from './chips.js';
 import { openPopup } from './palettes.js';
@@ -406,7 +406,7 @@ async function dbxDialogDo(what) {
   return toast(`Dropbox: figures go to the app's folder${dir ? ', in ' + dir : ''}`);
 }
 
-// o que rodava no app.js ao carregar, no lugar onde este código estava
+// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
 export function initCloud() {
   if (!dbx.cfg.appKey) dbx.cfg.appKey = DROPBOX_APP_KEY;
   addEventListener('pagehide', () => { for (const name in leads) tabLetGo(name); });

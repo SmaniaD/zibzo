@@ -4,7 +4,7 @@
 import { clamp, el, store, ui } from '../ui.js';
 import { setLabels } from './lock-help.js';
 import { aabb, bezBox, docBg } from '../shared.js';
-import { $, G, S, actionButtons, colorpick, focus, r2, toWorld, uid } from '../app.js';
+import { $, G, S, actionButtons, colorpick, focus, r2, toWorld, uid } from './state.js';
 import { addNew, drawObject, newProps } from './render.js';
 import { exec, pushUndo, regularNodes, transient } from './ops.js';
 import { net } from './net.js';

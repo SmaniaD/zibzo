@@ -9,7 +9,7 @@ import { deleteNode, leaveNodeEdit, nodesPatch } from './bezier.js';
 import { linkCopies } from './connectors-ui.js';
 import { canCombine, combineSeq, loadPaper, membersOf } from '../boolean.js';
 import { selFrame } from './actions.js';
-import { S, focus, r2, uid } from '../app.js';
+import { S, focus, r2, uid } from './state.js';
 import { addNew, curLevel, focusSlots, isTexty, layerOf, newProps, usable } from './render.js';
 import { beginTx, clone, current, exec, imgOps, isLive, memberSlot, pick, transient } from './ops.js';
 import { queueOverlay, select, selected } from './selection.js';

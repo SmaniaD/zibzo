@@ -11,7 +11,7 @@ import { net } from './net.js';
 import { nextZ } from './commands.js';
 import { toast } from './chips.js';
 import { applyBg } from './theme.js';
-import { G, S, focus, pageUrl, panels, params, r2, room, uid } from '../app.js';
+import { G, S, focus, pageUrl, panels, params, r2, room, uid } from './state.js';
 
 // --------------------------------------------------- objetos -> elementos
 
@@ -370,7 +370,7 @@ export function renderAll() {
   queueOverlay();
 }
 
-// o que rodava no app.js ao carregar, no lugar onde este código estava
+// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
 export function initRender() {
   // As fontes que vêm com o editor (public/fonts): o navegador só baixa as que algum texto usa.
   // Quando uma chega, os textos são medidos de novo (antes, a medida era da fonte de reserva).

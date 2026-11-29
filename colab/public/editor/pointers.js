@@ -13,7 +13,7 @@ import { closePopup } from './palettes.js';
 import { toast } from './chips.js';
 import { refreshCursor } from './cursor.js';
 import { keepAllAway } from './keep-away.js';
-import { S, actionButtons, setView, svg, toWorld, zoomAt } from '../app.js';
+import { S, actionButtons, setView, svg, toWorld, zoomAt } from './state.js';
 import { net } from './net.js';
 import { placePdfHandle } from './selection.js';
 import { panAction } from './actions.js';
@@ -107,7 +107,7 @@ function pointerEnd(e, cancelled) {
   refreshCursor(e);
 }
 
-// o que rodava no app.js ao carregar, no lugar onde este código estava
+// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
 export function initPointers() {
   svg.addEventListener('pointerdown', (e) => {
     if (S.ui.editing) closeEditor(true);

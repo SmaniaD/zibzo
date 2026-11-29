@@ -3,7 +3,7 @@
 
 import { aabb } from '../shared.js';
 import { el, icon, store } from '../ui.js';
-import { BLUE, G, S, buttons, focus, toWorld } from '../app.js';
+import { BLUE, G, S, buttons, focus, toWorld } from './state.js';
 import { inFocus, layerOf, usable } from './render.js';
 import { exec } from './ops.js';
 import { ov, select, selected } from './selection.js';
@@ -221,7 +221,7 @@ export function openHelp() {
   dlg.showModal();
 }
 
-// o que rodava no app.js ao carregar, no lugar onde este código estava
+// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
 export function initLockHelp() {
   {
     const dlg = document.getElementById('helpDialog');

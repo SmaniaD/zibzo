@@ -10,7 +10,7 @@ import { closeEditor, editTex, editText } from './textbox.js';
 import { setCursor, setTool } from './cursor.js';
 import { polyProps } from './theme.js';
 import { renderTex } from '../tex.js';
-import { BLUE, G, S, editor, focus, isPointTool, r2, toScreen, toWorld, uid } from '../app.js';
+import { BLUE, G, S, editor, focus, isPointTool, r2, toScreen, toWorld, uid } from './state.js';
 import { addNew, dimmed, drawObject, inFocus, layerOf, newProps, pickable, usable } from './render.js';
 import { exec } from './ops.js';
 import { net } from './net.js';
@@ -365,7 +365,7 @@ export function dropAction(tool, e) {
   return me;
 }
 
-// o que rodava no app.js ao carregar, no lugar onde este código estava
+// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
 export function initConnectorsUI() {
   linkG = el('g', { class: 'nohit' }, G.overlay);
   document.head.appendChild(Object.assign(document.createElement('style'), { textContent: '.magcut{display:none}[data-h="m1"]:hover .magcut,[data-h="m2"]:hover .magcut{display:inline}' }));

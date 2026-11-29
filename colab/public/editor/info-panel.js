@@ -9,7 +9,7 @@ import { dataURLBlob } from '../images.js';
 import { lockSelection } from './lock-help.js';
 import { levelOf } from './levels-panel.js';
 import { curStyle, refreshStyles, secDrag } from './styles-panel.js';
-import { S, focus, panels, r2 } from '../app.js';
+import { S, focus, panels, r2 } from './state.js';
 import { drawObject, isTexty } from './render.js';
 import { breakCompound, convertible, exec, isLive, isPoly, isStar, openShapeTab } from './ops.js';
 import { normDeg, scaleLocked, selected } from './selection.js';

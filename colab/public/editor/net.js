@@ -7,7 +7,7 @@ import { queueOverlay, selectionChanged, withGroups } from './selection.js';
 import { applyOp, ptsBox } from '../shared.js';
 import { dbxReturn, gh, ghCheck, ghPending } from './cloud.js';
 import { el } from '../ui.js';
-import { G, LOCAL, S, fitView, r2, room } from '../app.js';
+import { G, LOCAL, S, fitView, r2, room } from './state.js';
 import { drawObject, renderAll, syncLayers } from './render.js';
 import { apply } from './ops.js';
 

@@ -8,7 +8,7 @@ import { exportDoc, exportPDF, saveFile } from './files.js';
 import { fontFiles, toPDF } from '../export.js';
 import { clamp, findUI } from '../ui.js';
 import { lockSelection } from './lock-help.js';
-import { G, S, focus, r2, room, svg, toWorld, uid } from '../app.js';
+import { G, S, focus, r2, room, svg, toWorld, uid } from './state.js';
 import { addNew, embeddedFontCSS, fontsReady, inFocus, layerOf, loadFonts, newProps, pickable, usable } from './render.js';
 import { clone, seenImages } from './ops.js';
 import { canDragOut, dragFileURL, select, selected } from './selection.js';
@@ -317,7 +317,7 @@ function onCanvas(x, y) {
 // onde o botão (direito) desceu, antes de a paleta capturar o ponteiro
 let uiDownAt = 0;
 
-// o que rodava no app.js ao carregar, no lugar onde este código estava
+// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
 export function initClipboard() {
   imagepick.style.display = 'none';
   document.body.appendChild(imagepick);

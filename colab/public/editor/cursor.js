@@ -11,7 +11,7 @@ import { openLibrary } from './library-ui.js';
 import { exportMenu, openMenu } from './files.js';
 import { cloudCfg, ghDot, ghMenu, ghReady } from './cloud.js';
 import { imagepick } from './clipboard.js';
-import { DROPPABLE, G, LOCAL, S, TOOLS, actionButtons, buttons, fitView, svg, toolButtons } from '../app.js';
+import { DROPPABLE, G, LOCAL, S, TOOLS, actionButtons, buttons, fitView, svg, toolButtons } from './state.js';
 import { pickable } from './render.js';
 import { redo, undo } from './ops.js';
 import { select } from './selection.js';

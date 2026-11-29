@@ -4,7 +4,7 @@
 import { el, store } from '../ui.js';
 import { rdpKeep, simplify } from './theme.js';
 import { bezBox, ptsBox, spec } from '../shared.js';
-import { G, S, focus, r2, toWorld, uid } from '../app.js';
+import { G, S, focus, r2, toWorld, uid } from './state.js';
 import { addNew, drawObject, newProps, nodes } from './render.js';
 import { exec } from './ops.js';
 import { net } from './net.js';
@@ -305,7 +305,7 @@ export function updateEraseHover(e) {
   setEraseHover(id ? withGroups([id]) : new Set());
 }
 
-// o que rodava no app.js ao carregar, no lugar onde este código estava
+// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
 export function initPen() {
   S.pen = { nib: 'round', nang: 45, smooth: 0.35, shapes: true, mem: {}, ...store.get('pen', null) };
 }

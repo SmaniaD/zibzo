@@ -5,7 +5,7 @@ import { FONT_FAMILIES, textFont } from '../shared.js';
 import { setTool } from './cursor.js';
 import { el, setAttrs } from '../ui.js';
 import { renderTex } from '../tex.js';
-import { G, S, editor, r2, toScreen, uid } from '../app.js';
+import { G, S, editor, r2, toScreen, uid } from './state.js';
 import { addNew, drawObject, newProps, nodes } from './render.js';
 import { exec } from './ops.js';
 import { queueOverlay, select } from './selection.js';
@@ -166,7 +166,7 @@ export function editTex(o, at, initial) {
   if (initial !== undefined) render(initial);
 }
 
-// o que rodava no app.js ao carregar, no lugar onde este código estava
+// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
 export function initTextbox() {
   editor.addEventListener('input', () => { fitEditor(); S.ui.editing?.onInput?.(editor.value); });
   editor.addEventListener('blur', () => closeEditor(true));

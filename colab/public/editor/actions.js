@@ -8,7 +8,7 @@ import { alignBox, alignTargets, clearGuides, drawGuides, snapN, snapPt, snapSte
 import { aabb, boxCenter, corners, lineCurve, lineFrame, localBox, rotatePoint, scaleLine, unionBox } from '../shared.js';
 import { clamp } from '../ui.js';
 import { snapAngle } from './theme.js';
-import { G, S, panels, r2, setView, toWorld } from '../app.js';
+import { G, S, panels, r2, setView, toWorld } from './state.js';
 import { isTexty } from './render.js';
 import { beginTx, pick, transient } from './ops.js';
 import { LINE_KEYS, framePad, geoKeys, normDeg, queueOverlay, scaleLocked, select, selected, withGroups } from './selection.js';

@@ -4,7 +4,7 @@
 import { membersOf } from '../boolean.js';
 import { button, clamp, el, icon, setAttrs, store, ui } from '../ui.js';
 import { BOPS, aabb, boxCenter, localBox, spec } from '../shared.js';
-import { S, focus, panels, r2, uid } from '../app.js';
+import { S, focus, panels, r2, uid } from './state.js';
 import { buildTree, curLevel, drawObject, nodes, setLevel } from './render.js';
 import { breakCompound, current, exec, isLive, isPoly, isStar, pick } from './ops.js';
 import { select } from './selection.js';

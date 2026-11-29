@@ -14,7 +14,7 @@ import { toast } from './chips.js';
 import { clamp } from '../ui.js';
 import { nodesPatch } from './bezier.js';
 import { compoundShape, loadPaper, membersOf } from '../boolean.js';
-import { S, focus, pageUrl, r2, room } from '../app.js';
+import { S, focus, pageUrl, r2, room } from './state.js';
 import { curLevel, drawObject, inFocus, layerOf, metrics, nodeFor, nodes, placeObject, setLevel, showHide, syncFocus, syncLayers } from './render.js';
 
 // ------------------------------------------------------------- operações

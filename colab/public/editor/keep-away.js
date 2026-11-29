@@ -3,7 +3,7 @@
 
 import { aabb, unionBox } from '../shared.js';
 import { clamp } from '../ui.js';
-import { S, panels, toScreen } from '../app.js';
+import { S, panels, toScreen } from './state.js';
 import { selected } from './selection.js';
 
 // ---- Info, Shapes e Result não ficam por cima do que está selecionado

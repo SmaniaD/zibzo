@@ -5,7 +5,7 @@ import { TRASH_DAYS, createDrawing, getDrawing, keepStorage, listDrawings, onLib
 import { cleanDoc, newDoc, toSVG } from '../shared.js';
 import { zipStore } from '../export.js';
 import { canSyncTabs } from '../localhub.js';
-import { $, LOCAL, S, focus, pageUrl, params, room, roomName } from '../app.js';
+import { $, LOCAL, S, focus, pageUrl, params, room, roomName } from './state.js';
 import { net } from './net.js';
 import { toast, updateChips } from './chips.js';
 import { FILE_EXT, FILE_FORMAT, isDrawingFile } from './files.js';
@@ -154,7 +154,7 @@ async function installApp() {
   if (r?.outcome === 'accepted') libSay('zibzo is installed: it opens from the dock / home screen and works offline');
 }
 
-// o que rodava no app.js ao carregar, no lugar onde este código estava
+// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
 export function initLibrary() {
   libDialog = $('libDialog');
   libForm = $('libForm');

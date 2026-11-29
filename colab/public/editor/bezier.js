@@ -6,7 +6,7 @@ import { el } from '../ui.js';
 import { snapAngle } from './theme.js';
 import { strokeToNodes } from '../fit.js';
 import { refreshStyles } from './styles-panel.js';
-import { BLUE, G, S, focus, isPointTool, panels, r2, toScreen, toWorld, uid } from '../app.js';
+import { BLUE, G, S, focus, isPointTool, panels, r2, toScreen, toWorld, uid } from './state.js';
 import { addNew, newProps, setLevel } from './render.js';
 import { beginTx, curveOps, exec, isLive, isPoly, openShapeTab, pick, transient } from './ops.js';
 import { net } from './net.js';

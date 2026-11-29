@@ -14,7 +14,7 @@ import { updateGeoFields } from './info-panel.js';
 import { drawBezierMarks } from './bezier.js';
 import { selFrame } from './actions.js';
 import { magnets } from './connectors-ui.js';
-import { BLUE, G, S, focus, panels, r2, room, toScreen, toWorld } from '../app.js';
+import { BLUE, G, S, focus, panels, r2, room, toScreen, toWorld } from './state.js';
 import { fontsReady, isTexty, layerOf, loadFonts, usable } from './render.js';
 import { beginTx, exec, isPoly, transient } from './ops.js';
 
@@ -429,7 +429,7 @@ function renderOverlay() {
   }
 }
 
-// o que rodava no app.js ao carregar, no lugar onde este código estava
+// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
 export function initSelection() {
   ov = { guides: el('g', { class: 'nohit' }, G.overlay), sel: el('g', null, G.overlay), marquee: el('g', { class: 'nohit' }, G.overlay), cursors: el('g', { class: 'nohit' }, G.overlay) };
 }

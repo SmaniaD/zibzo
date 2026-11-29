@@ -4,7 +4,7 @@
 import { el, icon, setAttrs, store, ui } from '../ui.js';
 import { applyBg } from './theme.js';
 import { openEditor } from './textbox.js';
-import { G, LOCAL, S, focus, pageUrl, room, zoomAt } from '../app.js';
+import { G, LOCAL, S, focus, pageUrl, room, zoomAt } from './state.js';
 import { inFocus } from './render.js';
 import { net } from './net.js';
 import { selected } from './selection.js';

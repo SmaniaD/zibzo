@@ -10,7 +10,7 @@ import { buildLayersPanel } from './levels-panel.js';
 import { buildInfoPanel } from './info-panel.js';
 import { buildResultPanel, buildShapesPanel, resultGrip, resultSize, shapesGrip, shapesSize } from './shapes-panel.js';
 import { loadPaper } from '../boolean.js';
-import { G, S, actionButtons, buttons, focus, panels, uid } from '../app.js';
+import { G, S, actionButtons, buttons, focus, panels, uid } from './state.js';
 import { toast } from './chips.js';
 import { awayHooks } from './keep-away.js';
 

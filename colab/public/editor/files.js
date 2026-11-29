@@ -8,7 +8,7 @@ import { cloudName, ghList, ghReady, handOver } from './cloud.js';
 import { createDrawing } from '../library.js';
 import { store } from '../ui.js';
 import { isImageFile } from '../images.js';
-import { LOCAL, S, actionButtons, filepick, fitView, focus, pageUrl, room, roomName, toWorld, uid } from '../app.js';
+import { LOCAL, S, actionButtons, filepick, fitView, focus, pageUrl, room, roomName, toWorld, uid } from './state.js';
 import { embeddedFontCSS, fontsReady, inFocus, layerOf, loadFonts, usable } from './render.js';
 import { clone, exec, seenImages } from './ops.js';
 import { net } from './net.js';
@@ -205,7 +205,7 @@ export function exportMenu() {
   ]);
 }
 
-// o que rodava no app.js ao carregar, no lugar onde este código estava
+// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
 export function initFiles() {
   filepick.onchange = () => {
     const file = filepick.files && filepick.files[0];

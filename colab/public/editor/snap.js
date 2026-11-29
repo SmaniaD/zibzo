@@ -3,7 +3,7 @@
 
 import { aabb, unionBox } from '../shared.js';
 import { el, store } from '../ui.js';
-import { S, actionButtons, r2, toScreen } from '../app.js';
+import { S, actionButtons, r2, toScreen } from './state.js';
 import { inFocus, layerOf } from './render.js';
 import { ov } from './selection.js';
 import { toast } from './chips.js';

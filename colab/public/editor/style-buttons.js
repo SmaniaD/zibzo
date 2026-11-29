@@ -6,7 +6,7 @@ import { HATCH_BUTTONS, setPickObject } from './object-buttons.js';
 import { FONT_FAMILIES, aabb, dashArray, fillLayers, hatchTile, lineHeads, nibOf, textFont } from '../shared.js';
 import { nibSample } from './styles-panel.js';
 import { LINE_BUTTONS, colorName, nameOf, spacingText } from './info-panel.js';
-import { BLUE, G, S, actionButtons, buttons, panels, r2, toScreen, toWorld, uid } from '../app.js';
+import { BLUE, G, S, actionButtons, buttons, panels, r2, toScreen, toWorld, uid } from './state.js';
 import { buildTree, isTexty, layerOf, nodes, pickable, usable } from './render.js';
 import { current, exec } from './ops.js';
 import { frameCorners, ov, selectionChanged, withGroups } from './selection.js';

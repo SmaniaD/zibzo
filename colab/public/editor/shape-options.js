@@ -7,7 +7,7 @@ import { enterNodeEdit, hasPoints } from './bezier.js';
 import { formulaPieces, textGlyphs } from '../export.js';
 import { selUnits } from './info-panel.js';
 import { keepAllAway, panelBack } from './keep-away.js';
-import { S, panels, r2, uid } from '../app.js';
+import { S, panels, r2, uid } from './state.js';
 import { isTexty, loadFont } from './render.js';
 import { beginTx, clone, convertible, curveOps, exec, isPoly, isStar, pick, sidesPatch, transient } from './ops.js';
 import { select, selected } from './selection.js';
@@ -326,7 +326,7 @@ export function showInfo(refresh = true) {
   if (sk !== infoSel || (on && toggled)) { infoSel = sk; keepAllAway(); }
 }
 
-// o que rodava no app.js ao carregar, no lugar onde este código estava
+// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
 export function initShapeOptions() {
   S.arrow = { sides: 'end', head: 'open', thick: false, tw: 14, bend: 0, hs: 1, ...store.get('arrow', null) };
 

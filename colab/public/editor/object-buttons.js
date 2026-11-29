@@ -6,7 +6,7 @@ import { pasteZibzo, selectionDoc, selectionObjects } from './clipboard.js';
 import { drawingBox, fillLayers, hatchTile, imageOf, toSVG } from '../shared.js';
 import { button, clamp, el, icon, store, ui } from '../ui.js';
 import { refreshStyles } from './styles-panel.js';
-import { $, BLUE, COLORS, G, S, actionButtons, buttons, colorpick, panels, r2, toWorld, uid } from '../app.js';
+import { $, BLUE, COLORS, G, S, actionButtons, buttons, colorpick, panels, r2, toWorld, uid } from './state.js';
 import { buildTree, embeddedFontCSS, fontsReady } from './render.js';
 import { clone, exec, seenImages } from './ops.js';
 import { ov, selected, withGroups } from './selection.js';

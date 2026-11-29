@@ -11,7 +11,7 @@ import { setPickObject } from './object-buttons.js';
 import { snapStep } from './snap.js';
 import { shiftLevel } from './levels-panel.js';
 import { updateChips } from './chips.js';
-import { S, fitView, zoomAt } from '../app.js';
+import { S, fitView, zoomAt } from './state.js';
 import { layerOf, pickable, usable } from './render.js';
 import { clone, exec, redo, undo } from './ops.js';
 import { net } from './net.js';
@@ -23,7 +23,7 @@ import { cancelAction } from './pointers.js';
 
 const KEY_TOOLS = { v: 'select', h: 'pan', p: 'pen', e: 'eraser', l: 'line', a: 'arrow', r: 'rect', o: 'ellipse', t: 'text', m: 'tex', b: 'bezier', y: 'polyline', g: 'polygon', s: 'star' };
 
-// o que rodava no app.js ao carregar, no lugar onde este código estava
+// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
 export function initKeyboard() {
   window.addEventListener('keydown', (e) => {
     if (S.ui.editing || document.querySelector('dialog[open]')) return; // digitando num campo: as teclas não são atalhos
