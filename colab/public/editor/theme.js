@@ -4,7 +4,13 @@
 import { clamp, el, store, ui } from '../ui.js';
 import { setLabels } from './lock-help.js';
 import { aabb, bezBox, docBg } from '../shared.js';
-import { $, G, S, actionButtons, activeLayerOK, addNew, colorpick, drawObject, exec, focus, net, newProps, pushUndo, r2, regularNodes, select, toWorld, toast, transient, uid } from '../app.js';
+import { $, G, S, actionButtons, colorpick, focus, r2, toWorld, uid } from '../app.js';
+import { addNew, drawObject, newProps } from './render.js';
+import { exec, pushUndo, regularNodes, transient } from './ops.js';
+import { net } from './net.js';
+import { select } from './selection.js';
+import { activeLayerOK } from './commands.js';
+import { toast } from './chips.js';
 import { lineStyle } from './shape-options.js';
 import { GRID, alignPoint, alignTargets, clearGuides, drawGuides, snapPt } from './snap.js';
 import { openPopup, restoreLayout } from './palettes.js';

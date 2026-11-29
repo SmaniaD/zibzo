@@ -3,7 +3,8 @@
 
 import { aabb, unionBox } from '../shared.js';
 import { clamp } from '../ui.js';
-import { S, panels, selected, toScreen } from '../app.js';
+import { S, panels, toScreen } from '../app.js';
+import { selected } from './selection.js';
 
 // ---- Info, Shapes e Result não ficam por cima do que está selecionado
 // Flutuando, o painel vai para o lugar livre mais perto de onde a pessoa o deixou (P.user); esse

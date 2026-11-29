@@ -3,7 +3,10 @@
 
 import { aabb, unionBox } from '../shared.js';
 import { el, store } from '../ui.js';
-import { S, actionButtons, inFocus, layerOf, ov, r2, toScreen, toast } from '../app.js';
+import { S, actionButtons, r2, toScreen } from '../app.js';
+import { inFocus, layerOf } from './render.js';
+import { ov } from './selection.js';
+import { toast } from './chips.js';
 
 // ---- grudar na grade: com a opção ligada, os vértices só param nos cruzamentos da grade
 // miúda (8) ou da graúda (80). É uma preferência de quem desenha, guardada neste navegador.

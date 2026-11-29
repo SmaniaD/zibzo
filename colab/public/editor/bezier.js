@@ -6,7 +6,13 @@ import { el } from '../ui.js';
 import { snapAngle } from './theme.js';
 import { strokeToNodes } from '../fit.js';
 import { refreshStyles } from './styles-panel.js';
-import { BLUE, G, S, activeLayerOK, addNew, beginTx, curveOps, draftOp, exec, focus, isLive, isPointTool, isPoly, net, newProps, openShapeTab, ov, panels, pick, queueOverlay, r2, select, selectionChanged, setLevel, styleFor, toScreen, toWorld, toast, transient, uid } from '../app.js';
+import { BLUE, G, S, focus, isPointTool, panels, r2, toScreen, toWorld, uid } from '../app.js';
+import { addNew, newProps, setLevel } from './render.js';
+import { beginTx, curveOps, exec, isLive, isPoly, openShapeTab, pick, transient } from './ops.js';
+import { net } from './net.js';
+import { ov, queueOverlay, select, selectionChanged } from './selection.js';
+import { activeLayerOK, draftOp, styleFor } from './commands.js';
+import { toast } from './chips.js';
 import { showInfo } from './shape-options.js';
 import { snapN, snapPt, snapStep } from './snap.js';
 

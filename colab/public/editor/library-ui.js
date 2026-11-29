@@ -5,7 +5,9 @@ import { TRASH_DAYS, createDrawing, getDrawing, keepStorage, listDrawings, onLib
 import { cleanDoc, newDoc, toSVG } from '../shared.js';
 import { zipStore } from '../export.js';
 import { canSyncTabs } from '../localhub.js';
-import { $, LOCAL, S, focus, net, pageUrl, params, room, roomName, toast, updateChips } from '../app.js';
+import { $, LOCAL, S, focus, pageUrl, params, room, roomName } from '../app.js';
+import { net } from './net.js';
+import { toast, updateChips } from './chips.js';
 import { FILE_EXT, FILE_FORMAT, isDrawingFile } from './files.js';
 
 // ---------------------------------------------------- biblioteca (sem servidor)

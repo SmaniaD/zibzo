@@ -5,7 +5,12 @@ import { FONT_FAMILIES, textFont } from '../shared.js';
 import { setTool } from './cursor.js';
 import { el, setAttrs } from '../ui.js';
 import { renderTex } from '../tex.js';
-import { G, S, addNew, drawObject, editor, exec, newProps, nodes, opGaps, queueOverlay, r2, select, styleFor, toScreen, toast, uid } from '../app.js';
+import { G, S, editor, r2, toScreen, uid } from '../app.js';
+import { addNew, drawObject, newProps, nodes } from './render.js';
+import { exec } from './ops.js';
+import { queueOverlay, select } from './selection.js';
+import { opGaps, styleFor } from './commands.js';
+import { toast } from './chips.js';
 import { showInfo, textStyleNew } from './shape-options.js';
 
 // --------------------------------------------------------- caixa de texto

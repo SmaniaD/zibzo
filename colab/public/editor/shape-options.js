@@ -7,7 +7,12 @@ import { enterNodeEdit, hasPoints } from './bezier.js';
 import { formulaPieces, textGlyphs } from '../export.js';
 import { selUnits } from './info-panel.js';
 import { keepAllAway, panelBack } from './keep-away.js';
-import { S, beginTx, clone, convertible, curveOps, exec, isPoly, isStar, isTexty, loadFont, panels, pick, r2, select, selected, sidesPatch, styleFor, toast, transient, uid } from '../app.js';
+import { S, panels, r2, uid } from '../app.js';
+import { isTexty, loadFont } from './render.js';
+import { beginTx, clone, convertible, curveOps, exec, isPoly, isStar, pick, sidesPatch, transient } from './ops.js';
+import { select, selected } from './selection.js';
+import { styleFor } from './commands.js';
+import { toast } from './chips.js';
 
 // ---- setas: o que o painel Info escolhe
 // sides: 'end' | 'start' | 'both' | 'none'; head: formato da ponta; thick: seta grossa (corpo

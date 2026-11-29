@@ -4,7 +4,13 @@
 import { el, store } from '../ui.js';
 import { rdpKeep, simplify } from './theme.js';
 import { bezBox, ptsBox, spec } from '../shared.js';
-import { G, S, activeLayerOK, addNew, draftOp, drawObject, exec, focus, net, newProps, nextZ, nodes, objectAt, r2, samples, styleFor, toWorld, uid, withGroups } from '../app.js';
+import { G, S, focus, r2, toWorld, uid } from '../app.js';
+import { addNew, drawObject, newProps, nodes } from './render.js';
+import { exec } from './ops.js';
+import { net } from './net.js';
+import { withGroups } from './selection.js';
+import { activeLayerOK, draftOp, nextZ, samples, styleFor } from './commands.js';
+import { objectAt } from './actions.js';
 import { lineStyle } from './shape-options.js';
 import { clearGuides } from './snap.js';
 

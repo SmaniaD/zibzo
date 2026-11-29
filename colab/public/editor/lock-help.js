@@ -3,7 +3,12 @@
 
 import { aabb } from '../shared.js';
 import { el, icon, store } from '../ui.js';
-import { BLUE, G, S, buttons, exec, focus, inFocus, layerOf, objectUnder, ov, select, selected, toWorld, toast, usable } from '../app.js';
+import { BLUE, G, S, buttons, focus, toWorld } from '../app.js';
+import { inFocus, layerOf, usable } from './render.js';
+import { exec } from './ops.js';
+import { ov, select, selected } from './selection.js';
+import { objectUnder } from './actions.js';
+import { toast } from './chips.js';
 import { closePopup } from './palettes.js';
 import { CURSORS, setCursor, setTool } from './cursor.js';
 import { dragFigure, outlineOn, styleDefs, styleLabel } from './style-buttons.js';

@@ -3,7 +3,12 @@
 
 import { layerIndex } from '../shared.js';
 import { button, clamp, el, icon, slider, store, ui } from '../ui.js';
-import { S, activeLayerOK, applyDim, exec, hl, nextZ, panels, queueDim, queueOverlay, selected, toast, uid } from '../app.js';
+import { S, panels, uid } from '../app.js';
+import { applyDim, hl, queueDim } from './render.js';
+import { exec } from './ops.js';
+import { queueOverlay, selected } from './selection.js';
+import { activeLayerOK, nextZ } from './commands.js';
+import { toast } from './chips.js';
 import { label } from './object-buttons.js';
 
 let layerScroll = 0, layerShown = null;

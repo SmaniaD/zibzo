@@ -6,7 +6,13 @@ import { HATCH_BUTTONS, setPickObject } from './object-buttons.js';
 import { FONT_FAMILIES, aabb, dashArray, fillLayers, hatchTile, lineHeads, nibOf, textFont } from '../shared.js';
 import { nibSample } from './styles-panel.js';
 import { LINE_BUTTONS, colorName, nameOf, spacingText } from './info-panel.js';
-import { BLUE, G, S, actionButtons, buildTree, buttons, current, exec, fillable, frameCorners, isTexty, layerOf, nodes, objectUnder, ov, panels, pickable, r2, selFrame, selectionChanged, textOutline, toScreen, toWorld, toast, uid, usable, withGroups } from '../app.js';
+import { BLUE, G, S, actionButtons, buttons, panels, r2, toScreen, toWorld, uid } from '../app.js';
+import { buildTree, isTexty, layerOf, nodes, pickable, usable } from './render.js';
+import { current, exec } from './ops.js';
+import { frameCorners, ov, selectionChanged, withGroups } from './selection.js';
+import { fillable, textOutline } from './commands.js';
+import { objectUnder, selFrame } from './actions.js';
+import { toast } from './chips.js';
 import { addStrip, closePopup, freeSpot, liftAction, openPopup, removeStrip, saveLayout, stripLen } from './palettes.js';
 import { handOff, refreshCursor, setCursor } from './cursor.js';
 

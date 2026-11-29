@@ -10,7 +10,14 @@ import { closeEditor, editTex, editText } from './textbox.js';
 import { setCursor, setTool } from './cursor.js';
 import { polyProps } from './theme.js';
 import { renderTex } from '../tex.js';
-import { BLUE, G, S, activeLayerOK, addNew, bendAction, dimmed, drawObject, editor, endpointAction, exec, focus, gradAction, inFocus, isPointTool, layerOf, moveAction, net, newProps, objectAt, objectUnder, ov, pickable, queueOverlay, r2, resizeAction, rotateAction, select, selected, tapSelect, toScreen, toWorld, toast, toggleScaleLock, uid, usable } from '../app.js';
+import { BLUE, G, S, editor, focus, isPointTool, r2, toScreen, toWorld, uid } from '../app.js';
+import { addNew, dimmed, drawObject, inFocus, layerOf, newProps, pickable, usable } from './render.js';
+import { exec } from './ops.js';
+import { net } from './net.js';
+import { gradAction, ov, queueOverlay, select, selected, toggleScaleLock } from './selection.js';
+import { activeLayerOK } from './commands.js';
+import { bendAction, endpointAction, moveAction, objectAt, objectUnder, resizeAction, rotateAction, tapSelect } from './actions.js';
+import { toast } from './chips.js';
 import { lineStyle, textStyleNew } from './shape-options.js';
 import { alignBox, alignTargets, clearGuides, drawGuides, snapN, snapStep } from './snap.js';
 

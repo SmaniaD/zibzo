@@ -373,17 +373,14 @@ public/index.html   the page: one <svg> and the prototype's gradients
 public/shared.js    drawing model, validation, operations, object -> SVG (used by server and browser)
 public/export.js    vector PDF, EPS, TikZ and LaTeX from the same drawing description (used by server and browser)
 public/ui.js        strips, panels, buttons, icons — all SVG
-public/app.js       the editor: tools, selection, undo, network, pen/touch, palettes and panels
-public/editor/      parts of the editor split out of app.js (ES modules, imported by app.js):
-                    cloud.js (GitHub, Dropbox, single-tab auto-save), library-ui.js (drawing library,
-                    install), files.js (downloads, .zibzo, Open), clipboard.js (images, copy/paste,
-                    right-click menu), lock-help.js (lock, button names, help), theme.js (theme,
-                    background), palettes.js (palette layout and menu), cursor.js (mouse pointer),
-                    style-buttons.js, object-buttons.js, info-panel.js, styles-panel.js,
-                    levels-panel.js, shapes-panel.js (Shapes and Result panels), keep-away.js (panels
-                    move off the selection); tools: pen.js (pen and eraser), bezier.js, connectors-ui.js,
-                    textbox.js, snap.js (grid and smart guides), shape-options.js (arrows, corners,
-                    text font, polygon sides, text to shapes)
+public/app.js       the editor's state (S, room, view) and startup: imports the parts in editor/
+public/editor/      the editor, in parts (ES modules): render.js (drawing on screen), ops.js (changes,
+                    undo, live combined shapes), net.js (server or other tabs), selection.js,
+                    actions.js (gestures), pointers.js, keyboard.js, commands.js, chips.js (toasts);
+                    tools: pen.js, bezier.js, connectors-ui.js, textbox.js, snap.js, shape-options.js;
+                    panels: palettes.js, info-panel.js, styles-panel.js, levels-panel.js,
+                    shapes-panel.js, style-buttons.js, object-buttons.js, cursor.js, keep-away.js;
+                    and files.js, clipboard.js, cloud.js, library-ui.js, lock-help.js, theme.js
 public/room.js      a room: the protocol and the operations (used by the server and by localhub.js)
 public/localhub.js  the mode without a server: tabs in sync through a leader tab (Web Locks + BroadcastChannel)
 public/library.js   the drawings on this device (IndexedDB)

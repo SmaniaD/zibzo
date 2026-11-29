@@ -3,7 +3,10 @@
 
 import { Panel, el, setAttrs, slider, store, ui } from '../ui.js';
 import { dashArray, fillLayers, hatchWidth, nibOf, nibOutline, ptsBox, smoothPath } from '../shared.js';
-import { G, S, beginTx, endStyleDrag, exec, fillable, panels, r2, setStyle, styleTargets, toast, transient, uid } from '../app.js';
+import { G, S, panels, r2, uid } from '../app.js';
+import { beginTx, exec, transient } from './ops.js';
+import { endStyleDrag, fillable, setStyle, styleTargets } from './commands.js';
+import { toast } from './chips.js';
 import { HL_COLOR, HL_OP, NIB_NAMES, NIB_PRESET, bottomZ, savePen } from './pen.js';
 import { PW, panelHomes } from './palettes.js';
 import { setCursor } from './cursor.js';

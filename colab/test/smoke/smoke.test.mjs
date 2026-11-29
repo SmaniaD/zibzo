@@ -50,7 +50,7 @@ async function open(query = '?room=smoke&mode=local') {
 before(async () => {
   ({ server, url } = await serve());
   browser = await chromium.launch();
-  page = await browser.newPage({ viewport: { width: 1280, height: 800 }, acceptDownloads: true });
+  page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true })).newPage();
   page.on('pageerror', (e) => problems.push(`erro de JavaScript: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
   page.on('response', (r) => { if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`); });
@@ -395,6 +395,21 @@ test('o desenho continua lá depois de recarregar a página', async () => {
   await open();
   await page.waitForFunction((want) => Object.keys(window.zibzo.S.doc.objects).length === want, n, { timeout: 10000 });
   assert.equal(await count(), n);
+});
+
+test('duas abas do mesmo desenho ficam iguais (sincronização sem servidor)', async () => {
+  const other = await page.context().newPage();
+  other.on('pageerror', (e) => problems.push(`erro de JavaScript (outra aba): ${e.message}`));
+  await other.goto(url + '?room=smoke&mode=local');
+  await other.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
+  const n = await count();
+  await other.waitForFunction((want) => Object.keys(window.zibzo.S.doc.objects).length === want, n, { timeout: 10000 });
+  await page.bringToFront();
+  await closeAll();
+  await drag('r', [470, 420], [520, 470]);
+  await page.keyboard.press('Escape');
+  await other.waitForFunction((want) => Object.keys(window.zibzo.S.doc.objects).length === want, n + 1, { timeout: 10000 });
+  await other.close();
 });
 
 test('nenhum erro no console do começo ao fim', () => {
