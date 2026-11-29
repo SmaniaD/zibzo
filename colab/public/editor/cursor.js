@@ -1,0 +1,185 @@
+// cursor.js — cursor do mouse: mostra o que o clique vai fazer
+// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+
+import { button, findUI } from '../ui.js';
+import { refreshStyles } from './styles-panel.js';
+import { loadStyles, pickDropAction, setPickStyle } from './style-buttons.js';
+import { copyObjectFrom, loadObjects, objectPickDropAction, setGrid, setPickObject } from './object-buttons.js';
+import { bgMenu, setSnap, setTheme, themeMenu } from './theme.js';
+import { lockDropAction, lockSelection, openHelp, setLabels } from './lock-help.js';
+import { openLibrary } from './library-ui.js';
+import { exportMenu, openMenu } from './files.js';
+import { cloudCfg, ghDot, ghMenu, ghReady } from './cloud.js';
+import { imagepick } from './clipboard.js';
+import { DROPPABLE, G, LOCAL, S, TOOLS, actionButtons, activeLayerOK, buttons, cancelAction, combineSelection, deleteSelection, dropAction, duplicate, finishBezier, fitView, flipSelection, groupSelection, objectAt, openIsolated, pickable, redo, reorder, select, setAlign, setEraseHover, showInfo, svg, toast, toolButtons, undo, ungroupSelection } from '../app.js';
+import { liftAction } from './palettes.js';
+
+// ---- cursor do mouse: mostra o que o clique vai fazer. Só mouse, trackpad e caneta
+// pairando (no toque não há cursor). Desenhos no estilo dos ícones dos botões: traço
+// escuro sobre contorno branco, para aparecer nos temas claros e no Dark. O ponto quente
+// (hx, hy) fica na ponta da caneta, da borracha, do conta-gotas e da seta.
+
+function makeCursor(body, [vx, vy, vs], [hx, hy], fallback, [wo, wi] = [6, 2.5]) {
+  const ink = (w, c) => `<g color="${c}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${body}</g>`;
+  const s = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="${vx} ${vy} ${vs} ${vs}">${ink(wo, '#fff')}${ink(wi, '#1b1b1b')}</svg>`;
+  const k = 32 / vs;
+  return `url("data:image/svg+xml,${encodeURIComponent(s)}") ${Math.round((hx - vx) * k)} ${Math.round((hy - vy) * k)}, ${fallback}`;
+}
+const curFill = (d) => `<path d="${d}" fill="currentColor"/>`; // cheio: escuro (branco no contorno)
+const curPaper = (d) => `<path d="${d}" fill="#fff"/>`; // miolo branco
+const curLine = (d) => `<path d="${d}"/>`;
+export const CURSORS = {
+  pen: makeCursor(curPaper('M13 38 L15 29 L31 13 L37 19 L21 35 Z') + curFill('M13 38 L15 29 L21 35 Z') + curLine('M27 17 L33 23'), [9, 9, 32], [13, 38], 'crosshair'),
+  eraser: makeCursor(curPaper('M12 31 L26 13 L38 22 L27 37 H18 Z') + curFill('M12 31 L19 22 L31 31 L27 37 H18 Z'), [9, 9, 32], [15, 34], 'cell'),
+  dropper: makeCursor(curPaper('M29.5 18.5 L15.5 32.5 L13.5 38.5 L19.5 36.5 L33.5 22.5') + curFill('M31 11.5 a4.3 4.3 0 0 1 6.5 6.5 l-4.2 4.2 l-6.5 -6.5 Z'), [8, 8, 34], [13.5, 38.5], 'copy'),
+  cross: makeCursor(curLine('M16 2 V12 M16 20 V30 M2 16 H12 M20 16 H30') + '<circle cx="16" cy="16" r="1" fill="currentColor"/>', [0, 0, 32], [16, 16], 'crosshair', [4.5, 1.5]),
+  // cruz fina para pegar pontos com precisão (o centro fica livre para ver o ponto)
+  fine: makeCursor(curLine('M16 1 V13 M16 19 V31 M1 16 H13 M19 16 H31'), [0, 0, 32], [16, 16], 'crosshair', [3, 1]),
+  // arrastando o cadeado: mostra o que soltar faz (fechado = trava, aberto = destrava)
+  lockAct: makeCursor('<rect x="8" y="15" width="16" height="13" rx="2.5" fill="currentColor"/>' + curLine('M11.5 15 V11 A4.5 4.5 0 0 1 20.5 11 V15'), [0, 0, 32], [16, 21], 'copy', [5, 2.4]),
+  unlockAct: makeCursor('<rect x="8" y="15" width="16" height="13" rx="2.5" fill="currentColor"/>' + curLine('M11.5 15 V7.5 A4.5 4.5 0 0 1 20.5 7.5 V9'), [0, 0, 32], [16, 21], 'copy', [5, 2.4]),
+  rotate: makeCursor(`<g transform="translate(16 16) scale(1.15) translate(-12 -12)">${curLine('M23 4 V10 H17 M20.49 15 a9 9 0 1 1 -2.12 -9.36 L23 10')}</g>`, [0, 0, 32], [16, 16], 'grab', [5.2, 2.2]),
+  // sobre objeto travado: seta com cadeado fechado (mostra o estado; o toque seleciona)
+  locked: makeCursor(curFill('M4 3 V21.4 L8.8 17.3 L11.8 24.1 L14.9 22.7 L11.8 16.3 L18.3 15.9 Z') + '<rect x="18" y="21" width="11" height="8" rx="1.5" fill="currentColor"/>' + curLine('M20.5 21 V18 A3 3 0 0 1 26.5 18 V21'), [0, 0, 32], [4, 3], 'pointer', [4, 1.6]),
+};
+const RESIZE_CURSORS = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'];
+const HANDLE_DIR = { e: 0, se: 45, s: 90, sw: 135, w: 180, nw: 225, n: 270, ne: 315 }; // graus, y para baixo
+let cursorNow = '', hoverAt = null;
+export function setCursor(c) { if (c !== cursorNow) { cursorNow = c; svg.style.cursor = c; } }
+function selectCursor(t) {
+  const n = t.closest?.('[data-n]')?.getAttribute('data-n');
+  if (n && S.ui.nodeEdit) return n[0] === 'd' ? 'pointer' : CURSORS.fine; // pontos e pontos de controle: cruz fina
+  const hg = t.closest?.('[data-h]'), h = hg?.getAttribute('data-h');
+  if (h === 'rot') return CURSORS.rotate;
+  if (h === 'lock' || h === 'unlock') return 'pointer';
+  if (h && h in HANDLE_DIR) { // seta de redimensionar que acompanha a moldura girada
+    const r = +(/rotate\(([-\d.e]+)/.exec(hg.getAttribute('transform') || '')?.[1] || 0);
+    return RESIZE_CURSORS[Math.round((((HANDLE_DIR[h] + r) % 180) + 180) % 180 / 45) % 4];
+  }
+  if (h) return h === 'move' ? 'move' : CURSORS.fine; // pontas da linha, curvar, alças do degradê
+  const o = S.doc.objects[objectAt(t)];
+  if (!o) return 'default';
+  if (o.lock) return CURSORS.locked;
+  return pickable(o) ? 'move' : 'default';
+}
+function cursorAt(t, penEraser) {
+  if (!t || findUI(t) || G.menu.contains(t) || G.top.contains(t)) return 'default'; // paletas e menus
+  if (S.ui.spaceDown) return 'grab';
+  if (S.ui.pickingStyle) return CURSORS.dropper;
+  if (S.ui.pickingObject) return 'copy';
+  switch (penEraser ? 'eraser' : S.tool) {
+    case 'select': return selectCursor(t);
+    case 'pan': return 'grab';
+    case 'pen': return CURSORS.pen;
+    case 'eraser': return S.doc.objects[objectAt(t)]?.lock ? 'not-allowed' : CURSORS.eraser; // travado: a borracha não apaga
+    case 'text': case 'tex': return 'text';
+    default: return CURSORS.cross;
+  }
+}
+// sem evento: refaz no último lugar do ponteiro (troca de ferramenta, espaço, fim de gesto)
+export function refreshCursor(e) {
+  if (e) {
+    if (e.pointerType === 'touch') return;
+    hoverAt = { x: e.clientX, y: e.clientY, pen: e.pointerType === 'pen' && !!(e.buttons & 32), t: e.target !== svg ? e.target : null };
+  } else if (hoverAt) hoverAt.t = null;
+  if (S.ui.action || S.ui.pinch || S.ui.uiDrag || S.ui.styleMove) return; // durante o gesto fica o cursor de quando começou
+  const t = hoverAt ? hoverAt.t || document.elementFromPoint(hoverAt.x, hoverAt.y) : svg;
+  setCursor(cursorAt(t, hoverAt?.pen));
+}
+
+export function setTool(tool) {
+  if (S.ui.bez && tool !== S.ui.bez.tool) finishBezier(false);
+  const wasPen = S.tool === 'pen';
+  S.tool = tool;
+  if (wasPen !== (tool === 'pen')) refreshStyles(); // a seção Pen do painel Styles
+  setEraseHover(new Set());
+  for (const k in toolButtons) toolButtons[k].setActive(k === tool);
+  if (S.ui.pickingStyle) setPickStyle(false);
+  if (S.ui.pickingObject) setPickObject(false);
+  refreshCursor();
+  if (tool !== 'select') select([]);
+  showInfo();
+}
+
+// o ponteiro que estava num botão (ou tampa) passa a comandar uma ação no lugar dele
+export function handOff(e, make) {
+  clearTimeout(S.ui.uiDrag?.timer);
+  S.ui.uiDrag = null;
+  cancelAction();
+  S.ui.action = make();
+  if (S.ui.action) { S.ui.actionPointer = e.pointerId; S.ui.actionType = e.pointerType; }
+}
+
+export function makeButtons() {
+  const add = (name, opts) => {
+    const b = button({ icon: name, ...opts, hold: (e) => handOff(e, () => liftAction(b, e)) });
+    b.name = name;
+    return (buttons[name] = b);
+  };
+  for (const [tool, title] of TOOLS) {
+    toolButtons[tool] = add(tool, {
+      title,
+      tap: () => setTool(tool),
+      dragOut: DROPPABLE.has(tool) ? (e) => handOff(e, () => dropAction(tool, e)) : null,
+    });
+  }
+  const act = (name, title, tap) => (actionButtons[name] = add(name, { title, tap }));
+  act('undo', 'Undo (Ctrl+Z)', undo);
+  act('redo', 'Redo (Ctrl+Shift+Z)', redo);
+  act('duplicate', 'Duplicate selection (Ctrl+D)', duplicate);
+  // o conta-gotas também pode ser arrastado até a figura (como os botões de figura); segurar parado continua movendo o botão
+  actionButtons.copystyle = add('copystyle', {
+    title: 'Copy style: tap this and then a figure, or drag this onto a figure; its style becomes a button (tap the button to apply, drag it onto a figure, hold for options)',
+    tap: () => setPickStyle(!S.ui.pickingStyle),
+    dragOut: (e) => handOff(e, () => pickDropAction(e)),
+  });
+  // "Copy object": a seleção (ou a figura tocada / onde ele é solto) vira um botão que põe cópias dela
+  actionButtons.copyobject = add('copyobject', {
+    title: 'Copy object: tap this with objects selected (or tap this and then a figure, or drag this onto a figure); a copy becomes a button named Object, showing it in miniature (tap the button to add an identical copy, drag it, or hold and drag it, onto the drawing to put the copy there, hold without moving for options)',
+    tap: () => (S.sel.size ? copyObjectFrom([...S.sel]) : setPickObject(!S.ui.pickingObject)),
+    dragOut: (e) => handOff(e, () => objectPickDropAction(e)),
+  });
+  act('group', 'Group selection (Ctrl+G)', groupSelection);
+  act('ungroup', 'Ungroup (Ctrl+Shift+G)', ungroupSelection);
+  act('flipH', 'Flip horizontally (Shift+H)', () => flipSelection('x'));
+  act('flipV', 'Flip vertically (Shift+V)', () => flipSelection('y'));
+  act('unite', 'Unite shapes (Shift+U)', () => combineSelection('unite'));
+  act('intersect', 'Keep only the overlap (Shift+I)', () => combineSelection('intersect'));
+  act('subtract', 'Cut the front shapes out of the back one (Shift+S)', () => combineSelection('subtract'));
+  act('trash', 'Delete selection (Delete)', deleteSelection);
+  act('front', 'Bring to front', () => reorder(true));
+  act('back', 'Send to back', () => reorder(false));
+  act('fit', 'Fit drawing to screen', fitView);
+  act('grid', 'Show / hide grid', () => setGrid(!S.grid));
+  act('background', 'Background color of the drawing (or transparent)', bgMenu);
+  act('snap', 'Snap to grid: off, small squares, large squares', () => setSnap(S.snap === 'off' ? 'minor' : S.snap === 'minor' ? 'major' : 'off', true));
+  act('align', 'Align: snap to the edges and centers of other objects, with guides showing the distances', () => setAlign(!S.align, true));
+  act('finger', 'Finger draws (on) or only pans the canvas (off)', () => {
+    S.fingerDraws = !S.fingerDraws;
+    actionButtons.finger.setActive(S.fingerDraws);
+    toast(S.fingerDraws ? 'Finger draws' : 'Finger only pans; the pen draws');
+  });
+  act('theme', 'Interface theme (and restore the default palettes)', themeMenu);
+  act('isolate', 'Open the selected object or group alone in another tab', openIsolated);
+  // o cadeado também pode ser arrastado até um objeto: trava esse (ou destrava, se já estava travado)
+  actionButtons.lockobj = add('lockobj', {
+    title: 'Lock / unlock the selection (Ctrl+Shift+L): a locked object can still be selected, but not moved, resized, restyled or erased. With nothing selected: unlock everything. Or drag this onto an object to lock it, or onto a locked one to unlock it',
+    tap: lockSelection,
+    dragOut: (e) => handOff(e, () => lockDropAction(e)),
+  });
+  if (LOCAL) act('library', 'Drawings on this device: new, open, rename, duplicate, delete, backup', openLibrary);
+  act('import', 'Open a drawing: a file instead of this one or in a new tab, add a file into this drawing, or one kept on this device or in the cloud', openMenu);
+  act('image', 'Add an image (PNG, JPG or the first page of a PDF). You can also paste one (Ctrl+V) or drop image files on the drawing', () => { if (activeLayerOK()) imagepick.click(); });
+  act('github', 'Save to the cloud (GitHub or Dropbox): versions, auto-save, open a saved figure', ghMenu);
+  act('export', 'Download the drawing: SVG, PDF, EPS, PNG or JPG', exportMenu);
+  act('help', 'Help: what each button does, keyboard shortcuts and gestures (?)', openHelp);
+  loadStyles(); // os botões de estilo vêm depois dos outros
+  loadObjects(); // e os de objeto, depois deles
+  setLabels(S.labels);
+  actionButtons.finger.setActive(S.fingerDraws);
+  setSnap(S.snap);
+  setAlign(S.align);
+  setTheme(S.theme);
+  actionButtons.github.setActive(ghReady() && cloudCfg().auto);
+  ghDot();
+}

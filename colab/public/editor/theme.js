@@ -4,7 +4,8 @@
 import { clamp, el, store, ui } from '../ui.js';
 import { setLabels } from './lock-help.js';
 import { aabb, bezBox, docBg } from '../shared.js';
-import { $, G, GRID, S, actionButtons, activeLayerOK, addNew, alignPoint, alignTargets, clearGuides, colorpick, drawGuides, drawObject, exec, focus, lineStyle, net, newProps, openPopup, pushUndo, r2, regularNodes, restoreLayout, select, snapPt, toWorld, toast, transient, uid } from '../app.js';
+import { $, G, GRID, S, actionButtons, activeLayerOK, addNew, alignPoint, alignTargets, clearGuides, colorpick, drawGuides, drawObject, exec, focus, lineStyle, net, newProps, pushUndo, r2, regularNodes, select, snapPt, toWorld, toast, transient, uid } from '../app.js';
+import { openPopup, restoreLayout } from './palettes.js';
 
 // ---- tema da interface (as cores estão em variáveis no index.html; aqui só se troca o nome).
 // O tema muda botões, painéis e etiquetas; papel, grade e desenho são iguais em todos.

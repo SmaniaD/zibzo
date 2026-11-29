@@ -28,6 +28,14 @@ import { initLockHelp, lockDropAction, lockSelection, openHelp, setLabels } from
 import { FILE_EXT, FILE_FORMAT, OLD_EXT, exportDoc, exportMenu, exportPDF, importDrawing, initFiles, isDrawingFile, openMenu, saveFile } from './editor/files.js';
 import { cutSelection, imagepick, initClipboard, insertImages, pasteZibzo, selectionDoc, selectionObjects } from './editor/clipboard.js';
 import { applyBg, bgMenu, polyProps, rdpKeep, setSnap, setTheme, shapeAction, simplify, snapAngle, themeMenu } from './editor/theme.js';
+import { buildResultPanel, buildShapesPanel, memberLook, queueShapesPanel, resultGrip, resultSize, shapesGrip, shapesSize } from './editor/shapes-panel.js';
+import { buildLayersPanel, levelOf, shiftLevel } from './editor/levels-panel.js';
+import { curStyle, makeStylePanels, nibSample, refreshStyles, resetStyleGroups, secDrag } from './editor/styles-panel.js';
+import { LINE_BUTTONS, buildInfoPanel, colorName, dashSum, dspaceAt, dspaceT, fmtX, hasDashes, nameOf, selUnits, spacingText, styleSection, updateGeoFields } from './editor/info-panel.js';
+import { HATCH_BUTTONS, HGAP, colorTargets, copyObjectFrom, fillTarget, gradRow, hatchRow, label, loadObjects, objDefs, objectLabel, objectPickDropAction, pickObjectAction, setGrid, setPickObject, swFromT, swatchRow, tFromSw } from './editor/object-buttons.js';
+import { copyStyleFrom, dragFigure, figureAt, finishStyleMove, loadStyles, outlineOn, pickDropAction, pickStyleAction, setPickStyle, styleDefs, styleLabel } from './editor/style-buttons.js';
+import { CURSORS, handOff, makeButtons, refreshCursor, setCursor, setTool } from './editor/cursor.js';
+import { PW, addStrip, buildPalettes, closePopup, freeSpot, layoutPalettes, liftAction, openPopup, panelHomes, removeStrip, restoreLayout, saveLayout, stripLen } from './editor/palettes.js';
 
 export const $ = (id) => document.getElementById(id);
 export const svg = $('everything');
@@ -36,7 +44,7 @@ const editor = $('editor');
 export const colorpick = $('colorpick');
 export const filepick = $('filepick');
 
-const COLORS = ['#1e1e1e', '#ffffff', '#e03131', '#f08c00', '#ffd43b', '#2f9e44', '#1971c2', '#9c36b5'];
+export const COLORS = ['#1e1e1e', '#ffffff', '#e03131', '#f08c00', '#ffd43b', '#2f9e44', '#1971c2', '#9c36b5'];
 export const BLUE = 'var(--accent)'; // cor da seleção: vem do tema
 export const r2 = (v) => Math.round(v * 100) / 100;
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -157,7 +165,7 @@ export const buttons = {}; // todos os botões, pelo nome; cada um mora em algum
 // ------------------------------------------------------------------ vista
 
 export const toWorld = (cx, cy) => ({ x: (cx - S.view.x) / S.view.k, y: (cy - S.view.y) / S.view.k });
-const toScreen = (p) => ({ x: p.x * S.view.k + S.view.x, y: p.y * S.view.k + S.view.y });
+export const toScreen = (p) => ({ x: p.x * S.view.k + S.view.x, y: p.y * S.view.k + S.view.y });
 
 let viewSave = 0;
 function setView(v) {
@@ -203,7 +211,7 @@ export function fitView() {
 
 // --------------------------------------------------- objetos -> elementos
 
-const nodes = new Map(); // id do objeto -> <g>
+export const nodes = new Map(); // id do objeto -> <g>
 const layerNodes = new Map(); // id da camada -> <g>
 const metrics = new Map(); // medidas reais dos textos, relativas ao tamanho da fonte
 const fontSig = (o) => { const f = textFont(o); return `${f.family}${f.bold ? 'b' : ''}${f.italic ? 'i' : ''}`; };
@@ -263,7 +271,7 @@ setTextMeasurer((o) => {
   return { x: o.x + m.rx * o.size, y: o.y + m.ry * o.size, w: m.rw * o.size, h: m.rh * o.size };
 });
 
-function buildTree(list, parent) {
+export function buildTree(list, parent) {
   for (const [tag, attrs, kids] of list) {
     const node = el(tag, attrs, parent);
     if (typeof kids === 'string') node.textContent = kids;
@@ -271,14 +279,14 @@ function buildTree(list, parent) {
   }
 }
 
-const isTexty = (o) => o.type === 'text' || o.type === 'tex'; // tamanho de letra em vez de espessura
+export const isTexty = (o) => o.type === 'text' || o.type === 'tex'; // tamanho de letra em vez de espessura
 
 // ---- destaque de nível
 // Só nesta tela: o nível ativo fica normal e os outros aparecem apagados (mais transparentes
 // e mais cinzas, na medida do ajuste: de totalmente visíveis a invisíveis) e não respondem ao toque. Não muda o desenho nem trava nada para os outros
 // colaboradores; desligar volta tudo como estava.
 
-const hl = { on: false, amount: clamp(store.get('dim', 0.6), 0, 1) };
+export const hl = { on: false, amount: clamp(store.get('dim', 0.6), 0, 1) };
 const dimmed = (layerId) => hl.on && layerId !== S.layer;
 export const usable = (l) => l.visible && !l.locked && !dimmed(l.id); // dá para selecionar o que há nele?
 
@@ -293,7 +301,7 @@ function grayer(c, a) {
 
 let dimKey = '', dimQueued = false;
 // aplica (ou tira) o destaque; refaz as cores só quando algo mudou
-function applyDim(force = false) {
+export function applyDim(force = false) {
   const key = hl.on ? `${S.layer}|${hl.amount}` : '';
   if (!force && key === dimKey) return;
   const changed = key !== dimKey;
@@ -311,7 +319,7 @@ function applyDim(force = false) {
   for (const id of [...S.sel]) if (dimmed(S.doc.objects[id]?.layer)) S.sel.delete(id);
   queueOverlay();
 }
-function queueDim() {
+export function queueDim() {
   if (dimQueued) return;
   dimQueued = true;
   requestAnimationFrame(() => { dimQueued = false; applyDim(); });
@@ -393,13 +401,13 @@ export const inFocus = (o) => {
 };
 // Na aba das formas, o nível aberto: a forma combinada cujas formas aparecem para editar. Começa
 // na de fora (focus.id); escolher na árvore uma forma de dentro de outra abre aquele nível.
-function curLevel() {
+export function curLevel() {
   let c = focus.cur && S.doc.objects[focus.cur];
   // só vale se for uma forma combinada que está (em qualquer profundidade) dentro da aberta
   for (let o = c, n = 0; o && n < 50; o = S.doc.objects[o.cmp], n++) if (o.id === focus.id) return isLive(c) ? c.id : focus.id;
   return focus.id;
 }
-function setLevel(id) {
+export function setLevel(id) {
   if (curLevel() === id) return;
   focus.cur = id;
   select([]);
@@ -660,7 +668,7 @@ function imgOps(objs) {
   return out;
 }
 // valor atual de uma propriedade, com o padrão das opcionais (seta no formato antigo: ponta aberta no fim)
-const current = (o, k) => o[k] ?? (k === 'h2' && o.arrow ? 'open' : UNSET[k]);
+export const current = (o, k) => o[k] ?? (k === 'h2' && o.arrow ? 'open' : UNSET[k]);
 const UNSET = { flip: false, fo: 1, so: 1, fa: 1, pa: 1, hw: 0, dl: 1, dg: 1, rot: 0, grot: 0, slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', c1: '', c2: '', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false, nib: 'round', nang: 45 }; // valor de uma propriedade opcional que o objeto ainda não tem
 
 // a op que desfaz `op`, calculada ANTES de aplicá-la
@@ -754,13 +762,13 @@ function replay(ops) {
   for (const id of [...S.sel]) if (!S.doc.objects[id]) S.sel.delete(id);
   selectionChanged();
 }
-function undo() {
+export function undo() {
   const e = undoStack.pop();
   if (!e) return toast('Nothing to undo');
   redoStack.push(e);
   replay(e.undo);
 }
-function redo() {
+export function redo() {
   const e = redoStack.pop();
   if (!e) return toast('Nothing to redo');
   undoStack.push(e);
@@ -774,7 +782,7 @@ function redo() {
 // mudança; os outros só recebem as ops. O que é derivado não entra no desfazer: desfazer
 // repete a mudança ao contrário, e ela deriva o resto de novo.
 
-const isLive = (o) => !!o && o.type === 'bezier' && !!o.live;
+export const isLive = (o) => !!o && o.type === 'bezier' && !!o.live;
 const FRAME_KEYS = ['x', 'y', 'w', 'h', 'rot', 'layer'];
 const amul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
 const ainv = (m) => { const d = m[0] * m[3] - m[1] * m[2]; return [m[3] / d, -m[1] / d, -m[2] / d, m[0] / d, (m[2] * m[5] - m[3] * m[4]) / d, (m[1] * m[4] - m[0] * m[5]) / d]; };
@@ -814,8 +822,8 @@ function boxNodes(o) {
 // ---- polígono regular: uma curva fechada só de cantos, com `sides` = número de lados.
 // Os nós de um polígono novo formam um polígono de raio 100 em volta de (0, 0); a caixa
 // (x, y, w, h) diz onde e de que tamanho ele aparece, como em qualquer curva.
-const isPoly = (o) => !!o && o.type === 'bezier' && o.sides > 0;
-const isStar = (o) => isPoly(o) && o.star > 0;
+export const isPoly = (o) => !!o && o.type === 'bezier' && o.sides > 0;
+export const isStar = (o) => isPoly(o) && o.star > 0;
 // ângulo do 1º canto: no polígono, o lado de baixo fica deitado; na estrela, uma ponta para cima
 const polyBase = (n, star) => -Math.PI / 2 + (star || n % 2 ? 0 : Math.PI / n);
 // s = 1 normal, -1 espelhado; phi = giro em relação à posição de fábrica; k = raio de dentro da
@@ -856,7 +864,7 @@ function sidesPatch(o, n, k = o.star || 0) {
 // ---- converter em forma: retângulo, elipse e polígono regular viram uma curva fechada comum
 // (mesmo id, mesmo lugar na pilha, mesmos traço, preenchimento, hachura, giro e grupo), cujos
 // pontos se editam: acrescentar, tirar, mover, canto ↔ suave.
-const convertible = (o) => !!o && (o.type === 'rect' || o.type === 'ellipse' || isPoly(o));
+export const convertible = (o) => !!o && (o.type === 'rect' || o.type === 'ellipse' || isPoly(o));
 function curveOps(o) {
   if (isPoly(o)) return [{ k: 'set', id: o.id, p: { sides: 0, ...(o.star ? { star: 0 } : {}) } }];
   const n = { ...clone(o), type: 'bezier', closed: true, nodes: boxNodes(o).map(r2) };
@@ -990,7 +998,7 @@ function refreshOp(rid) {
 }
 
 // abre a aba das formas de uma forma combinada
-function openShapeTab(id) {
+export function openShapeTab(id) {
   const url = pageUrl({ room, focus: id, shape: '1' });
   net.flush();
   if (!window.open(url, '_blank')) location.href = url;
@@ -1005,7 +1013,7 @@ function memberSlot() {
 
 // Desfaz a combinação: 'release' = as formas voltam a ser objetos comuns, no lugar do resultado;
 // 'flatten' = fica só o resultado, como curva comum.
-function breakCompound(rid, how) {
+export function breakCompound(rid, how) {
   const R = S.doc.objects[rid];
   if (!isLive(R)) return;
   const ms = membersOf(S.doc, rid);
@@ -1025,7 +1033,7 @@ function breakCompound(rid, how) {
   toast('The shapes are separate again');
 }
 
-const pick = (o, keys) => {
+export const pick = (o, keys) => {
   const p = {};
   for (const k of keys) p[k] = current(o, k);
   return p;
@@ -1033,7 +1041,7 @@ const pick = (o, keys) => {
 const same = (a, b) => Object.keys(a).every((k) => a[k] === b[k]);
 
 // Transação de arrasto: lembra o "antes"; no fim vira UMA entrada de desfazer.
-function beginTx(ids, keysOf = (o) => GEO[o.type]) {
+export function beginTx(ids, keysOf = (o) => GEO[o.type]) {
   const before = new Map();
   for (const id of ids) {
     const o = S.doc.objects[id];
@@ -1281,7 +1289,7 @@ function dropPeer(p) {
 // --------------------------------------------------------------- seleção
 
 // Quem é de um grupo traz o grupo inteiro: tocar em um seleciona todos.
-function withGroups(ids) {
+export function withGroups(ids) {
   const out = new Set(ids), groups = new Set();
   for (const id of out) {
     const g = S.doc.objects[id]?.group;
@@ -1307,7 +1315,7 @@ export function select(ids, adopt = true) {
 }
 
 // quando a seleção muda, o painel de traço passa a mostrar o estilo dela
-function selectionChanged(adopt = true) {
+export function selectionChanged(adopt = true) {
   if (focus?.shape) queueShapesPanel();
   if (adopt && S.sel.size) {
     const o = S.doc.objects[[...S.sel][0]];
@@ -1367,7 +1375,7 @@ function selectionChanged(adopt = true) {
 export const selected = () => [...S.sel].map((id) => S.doc.objects[id]).filter(Boolean);
 
 let overlayQueued = false;
-function queueOverlay() {
+export function queueOverlay() {
   if (overlayQueued) return;
   overlayQueued = true;
   requestAnimationFrame(renderOverlay);
@@ -1507,7 +1515,7 @@ function lockHandle(p, locked) {
   el('circle', { r: 1.2, cy: 2.6, fill: locked ? BLUE : 'white' }, g);
 }
 
-const scaleLocked = (objs) => objs.length > 0 && objs.every((o) => o.slock);
+export const scaleLocked = (objs) => objs.length > 0 && objs.every((o) => o.slock);
 
 function toggleScaleLock() {
   const objs = selected();
@@ -1619,8 +1627,8 @@ const LINE_KEYS = ['x1', 'y1', 'x2', 'y2', 'bend', 'thick', 'c1', 'c2'];
 const geoKeys = (o) => (o.type === 'line' ? LINE_KEYS : GEO[o.type]);
 
 const boxCorners = (b) => [{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }, { x: b.x + b.w, y: b.y + b.h }, { x: b.x, y: b.y + b.h }];
-const frameCorners = (F) => boxCorners({ x: F.c.x - F.w / 2, y: F.c.y - F.h / 2, w: F.w, h: F.h }).map((p) => rotatePoint(p, F.c, F.rot));
-const normDeg = (r) => ((((r + 180) % 360) + 360) % 360) - 180;
+export const frameCorners = (F) => boxCorners({ x: F.c.x - F.w / 2, y: F.c.y - F.h / 2, w: F.w, h: F.h }).map((p) => rotatePoint(p, F.c, F.rot));
+export const normDeg = (r) => ((((r + 180) % 360) + 360) % 360) - 180;
 
 // enquanto se gira uma seleção solta, a moldura gira junto (ela não tem onde guardar o ângulo)
 // (S.ui.liveFrame: ver o estado, lá em cima)
@@ -1691,7 +1699,7 @@ function renderOverlay() {
 // ------------------------------------------------------- estilo e criação
 
 // formas fechadas aceitam preenchimento
-const fillable = (o) => o.type === 'text' || o.type === 'tex' || o.type === 'rect' || o.type === 'ellipse' || (o.type === 'bezier' && o.closed) || (o.type === 'line' && o.thick > 0);
+export const fillable = (o) => o.type === 'text' || o.type === 'tex' || o.type === 'rect' || o.type === 'ellipse' || (o.type === 'bezier' && o.closed) || (o.type === 'line' && o.thick > 0);
 
 // ---- setas: o que o painel Info escolhe
 // sides: 'end' | 'start' | 'both' | 'none'; head: formato da ponta; thick: seta grossa (corpo
@@ -1718,7 +1726,7 @@ export function lineStyle(tool, type) {
 }
 
 // (S.ui.arrowTx: ver o estado, lá em cima)
-function setArrow(key, val, phase = 'set') {
+export function setArrow(key, val, phase = 'set') {
   S.arrow[key] = val;
   store.set('arrow', S.arrow);
   const all = arrowProps();
@@ -1737,7 +1745,7 @@ function setArrow(key, val, phase = 'set') {
 S.rect = { rr: 0, ...store.get('rect', null) };
 
 // (S.ui.rectTx: ver o estado, lá em cima)
-function setCorner(rr, phase = 'set') {
+export function setCorner(rr, phase = 'set') {
   S.rect.rr = rr;
   store.set('rect', S.rect);
   const rects = selected().filter((o) => o.type === 'rect');
@@ -1753,7 +1761,7 @@ function setCorner(rr, phase = 'set') {
 S.text = { font: 'sans', bold: false, italic: false, size: 24, ...store.get('text', null) };
 // só o que foge do padrão vai para o objeto novo
 export const textStyleNew = () => ({ ...(S.text.font !== 'sans' ? { font: S.text.font } : {}), ...(S.text.bold ? { bold: true } : {}), ...(S.text.italic ? { italic: true } : {}) });
-function setTextStyle(key, val) {
+export function setTextStyle(key, val) {
   S.text[key] = val;
   store.set('text', S.text);
   const ops = selected().filter((o) => o.type === 'text' && textFont(o)[key === 'font' ? 'family' : key] !== val).map((o) => ({ k: 'set', id: o.id, p: { [key]: val } }));
@@ -1763,7 +1771,7 @@ function setTextStyle(key, val) {
 
 // ---- polígono regular: número de lados (o painel Info mostra a barra)
 S.poly = { n: 5, ...store.get('poly', null) };
-const SIDES_MAX = 24; // a barra vai até aqui
+export const SIDES_MAX = 24; // a barra vai até aqui
 
 // estrela: número de pontas e profundidade (raio de dentro ÷ raio de fora)
 S.star = { n: 5, k: 0.5, ...store.get('star', null) };
@@ -1771,7 +1779,7 @@ const starMode = () => infoKind() === 'star';
 
 let polyTx = null, polyBase0 = null;
 // what: 'n' = lados/pontas, 'k' = profundidade da estrela
-function setSides(n, phase = 'set', what = 'n') {
+export function setSides(n, phase = 'set', what = 'n') {
   const st = starMode();
   if (st) { S.star[what] = n; store.set('star', S.star); } else { S.poly.n = n; store.set('poly', S.poly); }
   const polys = selected().filter(st ? isStar : isPoly);
@@ -1785,13 +1793,13 @@ function setSides(n, phase = 'set', what = 'n') {
   transient(ops);
   if (phase === 'end') endSidesDrag();
 }
-function endSidesDrag() {
+export function endSidesDrag() {
   if (polyTx) polyTx.commit();
   polyTx = null; polyBase0 = null;
 }
 
 // botão "Convert to shape" do painel Info
-function convertSelection() {
+export function convertSelection() {
   const list = selected().filter(convertible);
   if (!list.length) return;
   if (!exec(list.flatMap(curveOps))) return;
@@ -1949,7 +1957,7 @@ async function textShapeOps(o, perLetter = false) {
 }
 const DEFAULTS_SW = 4;
 
-async function textToShapes(perLetter = false) {
+export async function textToShapes(perLetter = false) {
   const list = selected().filter(isTexty);
   if (!list.length) return;
   let ops = [];
@@ -1975,7 +1983,7 @@ async function textToShapes(perLetter = false) {
 //   'poly'   ferramenta de polígono, ou um polígono regular selecionado: o número de lados
 //   'shape'  uma elipse selecionada: o botão de converter em forma editável
 // ('rect', 'poly' e 'shape' têm o botão de converter em forma, quando há o que converter)
-function infoKind() {
+export function infoKind() {
   if (S.ui.bez) return 'draw';
   if (S.ui.nodeEdit) return 'nodes';
   const sel = selected();
@@ -2006,7 +2014,7 @@ function geoKey() {
 
 let infoShown = null; // o que o painel está mostrando agora
 let infoSel = ''; // a seleção para a qual o Info já procurou lugar
-function showInfo(refresh = true) {
+export function showInfo(refresh = true) {
   if (!panels.info) return;
   const kind = infoKind(), geo = geoKey(), on = kind !== null || geo !== '';
   const key = kind + '/' + geo;
@@ -2026,7 +2034,7 @@ function showInfo(refresh = true) {
 const awayPanels = () => [panels.info, panels.shapes, panels.result].filter(Boolean);
 function keepAllAway(drag = null) { for (const P of awayPanels()) keepAway(P, drag); }
 // liga um painel a esse comportamento: o lugar guardado é sempre o da pessoa, não o do desvio
-function awayHooks(P) {
+export function awayHooks(P) {
   const persist = P.persist.bind(P), reset = P.reset.bind(P), moved = P.onMoved;
   P.persist = () => {
     if (!P.user || P.dock) return persist();
@@ -2208,7 +2216,7 @@ function stylePatch(o, key, val) {
 // Espessura num texto = contorno das letras (`ow`, guardado em fração do tamanho da letra). Texto
 // no formato de sempre (letra inteira na cor do traço): o miolo passa a ser essa mesma cor, para
 // ele não ficar vazado.
-function textOutline(o, px) {
+export function textOutline(o, px) {
   const p = { ow: Math.min(0.5, Math.max(0, Math.round((px / o.size) * 10000) / 10000)) };
   if (textPaint(o).legacy) p.fill = o.stroke === 'none' ? '#1e1e1e' : o.stroke;
   return p;
@@ -2219,13 +2227,13 @@ const FILL_KEYS = new Set(['fill', 'grad', 'fill2', 'gang', 'hatch', 'hcol', 'hg
 let styleTx = null;
 // o que os botões de estilo mudam: a seleção; sem seleção, na aba de um objeto isolado, o próprio
 // objeto (na aba das formas, a forma combinada que está aberta)
-function styleTargets() {
+export function styleTargets() {
   if (S.sel.size || !focus || focus.missing) return selected();
   const o = S.doc.objects[focus.shape ? curLevel() : focus.id];
   return o && usable(layerOf(o.layer)) ? [o] : [];
 }
 // phase: 'set' (clique), 'drag' (arrastando a barra), 'end'
-function setStyle(key, val, phase = 'set') {
+export function setStyle(key, val, phase = 'set') {
   S.style[key] = val;
   store.set('style', S.style);
   const ops = [], targets = styleTargets();
@@ -2242,7 +2250,7 @@ function setStyle(key, val, phase = 'set') {
   transient(ops);
   if (phase === 'end') endStyleDrag();
 }
-function endStyleDrag() {
+export function endStyleDrag() {
   if (!styleTx) return;
   styleTx.commit();
   styleTx = null;
@@ -2350,7 +2358,7 @@ export function ungroupSelection() {
 // Espelhar a seleção (axis 'x' = horizontal, 'y' = vertical). A reta do espelho passa pelo
 // centro da moldura que aparece na tela e segue os eixos dela: num grupo girado (grot) ou num
 // objeto girado, o espelho é no referencial da própria moldura, que fica onde está.
-function flipSelection(axis) {
+export function flipSelection(axis) {
   if (S.ui.nodeEdit) leaveNodeEdit();
   const objs = selected();
   if (!objs.length) return toast('Select something to flip');
@@ -2371,7 +2379,7 @@ function flipSelection(axis) {
 // é uma curva fechada (com furos e pedaços soltos, se houver) que fica no lugar da de cima, com
 // a cor e o traço da de trás; as formas usadas saem. Tudo num passo só do desfazer.
 let combining = false;
-async function combineSelection(kind) {
+export async function combineSelection(kind) {
   if (combining) return;
   if (S.ui.nodeEdit) leaveNodeEdit();
   // o que não tem "dentro" (texto, traço de caneta, linha, curva aberta) fica de fora e continua como está
@@ -2431,14 +2439,14 @@ export function reorder(front) {
   exec(objs.map((o, i) => ({ k: 'set', id: o.id, p: { z: front ? nextZ() : zmin - objs.length + i } })));
 }
 
-function movePatch(type, b, dx, dy) {
+export function movePatch(type, b, dx, dy) {
   return type === 'line'
     ? { x1: r2(b.x1 + dx), y1: r2(b.y1 + dy), x2: r2(b.x2 + dx), y2: r2(b.y2 + dy) }
     : { x: r2(b.x + dx), y: r2(b.y + dy) };
 }
 
 // leva o objeto da caixa b0 para a caixa b1 (esticar)
-function mapPatch(o, b0, b1) {
+export function mapPatch(o, b0, b1) {
   const fx = b0.w > 0 ? b1.w / b0.w : 1, fy = b0.h > 0 ? b1.h / b0.h : 1;
   const X = (x) => b1.x + (x - b0.x) * fx, Y = (y) => b1.y + (y - b0.y) * fy;
   if (o.type === 'line') {
@@ -2728,7 +2736,7 @@ export function drawGuides(b, targets) {
   for (const p of refs) { g = el('g', { opacity: 0.9 }, ov.guides); measure(p, false); }
 }
 
-function setAlign(on, say) {
+export function setAlign(on, say) {
   S.align = !!on;
   store.set('align', S.align);
   actionButtons.align?.setActive(S.align);
@@ -2743,10 +2751,10 @@ function setAlign(on, say) {
 // liso); shapes: segurar parado no fim do traço troca o rabisco pela forma perfeita;
 // mem: a espessura (e a cor) de cada ponta, para voltar a ela ao trocar de ponta
 S.pen = { nib: 'round', nang: 45, smooth: 0.35, shapes: true, mem: {}, ...store.get('pen', null) };
-const savePen = () => store.set('pen', S.pen);
-const NIB_NAMES = [['round', 'Round pen'], ['fountain', 'Fountain pen'], ['brush', 'Brush'], ['marker', 'Marker'], ['pencil', 'Pencil'], ['hl', 'Highlighter']];
-const NIB_PRESET = { round: 4, fountain: 8, brush: 8, marker: 10, pencil: 1.5, hl: 18 };
-const HL_OP = 0.4, HL_COLOR = '#ffd43b';
+export const savePen = () => store.set('pen', S.pen);
+export const NIB_NAMES = [['round', 'Round pen'], ['fountain', 'Fountain pen'], ['brush', 'Brush'], ['marker', 'Marker'], ['pencil', 'Pencil'], ['hl', 'Highlighter']];
+export const NIB_PRESET = { round: 4, fountain: 8, brush: 8, marker: 10, pencil: 1.5, hl: 18 };
+export const HL_OP = 0.4, HL_COLOR = '#ffd43b';
 const penPressure = (ev) => Math.round(Math.min(1, Math.max(0, ev.pressure || 0.5)) * 100);
 
 // Traço pronto: reamostrado a cada 2 px da tela, alisado (média com os vizinhos, tantas vezes
@@ -2900,7 +2908,7 @@ function recognizeShape(pts, k) {
 }
 
 // o fundo de tudo (o marca-texto nasce atrás dos outros objetos)
-function bottomZ() {
+export function bottomZ() {
   let zmin = Infinity;
   for (const id in S.doc.objects) zmin = Math.min(zmin, S.doc.objects[id].z);
   return zmin === Infinity ? nextZ() : zmin - 1;
@@ -3017,7 +3025,7 @@ function eraserAction(e) {
 // Borracha parada em cima de um objeto (antes do clique): ele, e o grupo inteiro, fica
 // esmaecido, igual ao que some ao passar a borracha. Só nesta aba; não vai para o documento.
 let eraseHover = new Set();
-function setEraseHover(ids) {
+export function setEraseHover(ids) {
   for (const id of eraseHover) if (!ids.has(id)) nodes.get(id)?.classList.remove('erase-hover');
   for (const id of ids) nodes.get(id)?.classList.add('erase-hover');
   eraseHover = ids;
@@ -3221,7 +3229,7 @@ function lineResizeAction(h, o) {
 // ---- moldura de vários objetos / de um grupo
 
 // Ângulo da moldura: o `grot` do grupo, quando a seleção é um grupo só; senão, reta.
-function selRot(objs) {
+export function selRot(objs) {
   const g = objs[0].group;
   if (!g || !objs.every((o) => o.group === g)) return 0;
   const m = objs.find((o) => Object.hasOwn(o, 'grot'));
@@ -3238,7 +3246,7 @@ function outline(o) {
 }
 
 // a caixa que envolve todos, no referencial girado da moldura: { c, w, h, rot }
-function selFrame(objs, rot = selRot(objs)) {
+export function selFrame(objs, rot = selRot(objs)) {
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
   const O = { x: 0, y: 0 };
   for (const o of objs) {
@@ -3639,7 +3647,7 @@ const DROP_SAMPLE = {
 // Arrastar um botão de figura para fora da tira (ideia do protótipo): a figura
 // segue o dedo e é criada onde for solta. Curva, polilinha, texto e fórmula nascem como um
 // exemplo simples, já aberto para editar (os pontos, ou o texto todo selecionado).
-function dropAction(tool, e) {
+export function dropAction(tool, e) {
   if (!activeLayerOK()) return null;
   const type = tool === 'arrow' ? 'line' : tool === 'polygon' || tool === 'star' || isPointTool(tool) ? 'bezier' : tool;
   const o = { id: uid(), type, ...newProps(), ...lineStyle(tool, type) };
@@ -3841,7 +3849,7 @@ function bezierAction(e) {
   };
 }
 
-function cancelBezier() {
+export function cancelBezier() {
   if (!S.ui.bez) return;
   S.ui.bez.g.remove();
   S.ui.bez = null;
@@ -3850,12 +3858,12 @@ function cancelBezier() {
   showInfo();
 }
 
-function popBezier() {
+export function popBezier() {
   S.ui.bez.nodes.length = Math.max(0, S.ui.bez.nodes.length - 6);
   if (S.ui.bez.nodes.length) drawBezier(); else cancelBezier();
 }
 
-function finishBezier(closed) {
+export function finishBezier(closed) {
   if (!S.ui.bez) return;
   const nodes = S.ui.bez.nodes.slice();
   if (nodes.length < 18) closed = false; // com dois pontos não há o que fechar
@@ -3889,7 +3897,7 @@ function strokeToCurve(o) {
   return exec([{ k: 'del', id: o.id }, { k: 'add', o: next }]) && S.doc.objects[o.id]?.type === 'bezier';
 }
 
-function enterNodeEdit(id) {
+export function enterNodeEdit(id) {
   const o = S.doc.objects[id];
   if (!hasPoints(o)) return;
   if (isLive(o) && focus?.shape) return setLevel(id); // já na aba das formas: abre aquele nível aqui mesmo
@@ -3907,7 +3915,7 @@ function enterNodeEdit(id) {
   toast(converted ? 'The pen stroke is now a curve with few points: drag them, add or remove' : 'Drag the points; the Info panel adds and removes them');
 }
 
-function leaveNodeEdit() {
+export function leaveNodeEdit() {
   if (!S.ui.nodeEdit) return;
   const id = S.ui.nodeEdit.id;
   S.ui.nodeEdit = null;
@@ -3927,7 +3935,7 @@ function bezierWorld(o) {
 }
 
 // grava nós novos: a caixa é recalculada e a rotação fica embutida nos pontos
-const nodesPatch = (W, closed, parts) => {
+export const nodesPatch = (W, closed, parts) => {
   const nodes = W.map(r2);
   return { nodes, ...(parts ? { parts } : {}), ...bezBox(nodes, closed, parts), rot: 0 };
 };
@@ -4039,7 +4047,7 @@ function splitSegment(o, W, segs, si, t) {
 // ---- os botões do painel Info para os pontos (no tablet não há tecla de apagar nem dois cliques fáceis)
 
 // ponto novo no meio do trecho que sai do ponto em destaque (sem destaque: no trecho mais comprido)
-function addNode() {
+export function addNode() {
   const o = S.ui.nodeEdit && S.doc.objects[S.ui.nodeEdit.id];
   if (!o) return;
   if (o.nodes.length >= 11994) return toast('This curve already has too many points');
@@ -4070,7 +4078,7 @@ function dropNode(o, i) {
   return nodesPatch(W, o.closed, o.parts);
 }
 
-function removeNode() {
+export function removeNode() {
   const o = S.ui.nodeEdit && S.doc.objects[S.ui.nodeEdit.id];
   if (!o) return;
   if (S.ui.nodeEdit.active === null) return toast('Tap a point first, then remove it');
@@ -4080,7 +4088,7 @@ function removeNode() {
   exec([{ k: 'set', id: o.id, p }]);
 }
 
-function smoothNode() {
+export function smoothNode() {
   const o = S.ui.nodeEdit && S.doc.objects[S.ui.nodeEdit.id];
   if (!o) return;
   if (S.ui.nodeEdit.active === null) return toast('Tap a point first');
@@ -4090,7 +4098,7 @@ function smoothNode() {
 }
 
 // abrir ↔ fechar a forma (fechada, ela aceita preenchimento)
-function toggleClosed() {
+export function toggleClosed() {
   const o = S.ui.nodeEdit && S.doc.objects[S.ui.nodeEdit.id];
   if (!o) return;
   if (bezierRings(o.nodes.length / 6, o.parts).length > 1) return toast('A shape with holes or several pieces stays closed');
@@ -4316,7 +4324,7 @@ svg.addEventListener('wheel', (e) => {
 // (S.ui.editing: ver o estado, lá em cima)
 
 // anchorBottom: em vez de crescer para baixo a partir de y, a caixa fica com a base presa nessa altura
-function openEditor({ x, y = 0, size, color = '#1e1e1e', value = '', single = false, width = null, mono = false, font = null, placeholder = '', anchorBottom = null, onInput = null, onTab = null, done }) {
+export function openEditor({ x, y = 0, size, color = '#1e1e1e', value = '', single = false, width = null, mono = false, font = null, placeholder = '', anchorBottom = null, onInput = null, onTab = null, done }) {
   if (S.ui.editing) closeEditor(true);
   S.ui.editing = { done, single, width, anchorBottom, onInput, onTab, font: font && { ...font } };
   if (S.tool === 'text') showInfo(false); // texto novo: o Info mostra a letra enquanto se digita
@@ -4482,7 +4490,7 @@ function editTex(o, at, initial) {
 
 // ---------------------------------------------------------------- paletas
 
-const TOOLS = [
+export const TOOLS = [
   ['select', 'Select and move (V)'],
   ['pan', 'Pan the canvas (H)'],
   ['pen', 'Pen (P)'],
@@ -4498,3199 +4506,27 @@ const TOOLS = [
   ['text', 'Text (T) — or drag the button onto the drawing'],
   ['tex', 'LaTeX formula (M) — or drag the button onto the drawing for a sample formula'],
 ];
-const DROPPABLE = new Set(['line', 'arrow', 'rect', 'ellipse', 'polygon', 'star', 'polyline', 'bezier', 'text', 'tex']);
+export const DROPPABLE = new Set(['line', 'arrow', 'rect', 'ellipse', 'polygon', 'star', 'polyline', 'bezier', 'text', 'tex']);
 // ferramentas que põem ponto a ponto (as duas fazem um objeto "bezier"; na polilinha os
 // pontos são sempre cantos, e fechada ela é um polígono)
 const isPointTool = (t) => t === 'bezier' || t === 'polyline';
 
-// ---- cursor do mouse: mostra o que o clique vai fazer. Só mouse, trackpad e caneta
-// pairando (no toque não há cursor). Desenhos no estilo dos ícones dos botões: traço
-// escuro sobre contorno branco, para aparecer nos temas claros e no Dark. O ponto quente
-// (hx, hy) fica na ponta da caneta, da borracha, do conta-gotas e da seta.
-function makeCursor(body, [vx, vy, vs], [hx, hy], fallback, [wo, wi] = [6, 2.5]) {
-  const ink = (w, c) => `<g color="${c}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${body}</g>`;
-  const s = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="${vx} ${vy} ${vs} ${vs}">${ink(wo, '#fff')}${ink(wi, '#1b1b1b')}</svg>`;
-  const k = 32 / vs;
-  return `url("data:image/svg+xml,${encodeURIComponent(s)}") ${Math.round((hx - vx) * k)} ${Math.round((hy - vy) * k)}, ${fallback}`;
-}
-const curFill = (d) => `<path d="${d}" fill="currentColor"/>`; // cheio: escuro (branco no contorno)
-const curPaper = (d) => `<path d="${d}" fill="#fff"/>`; // miolo branco
-const curLine = (d) => `<path d="${d}"/>`;
-export const CURSORS = {
-  pen: makeCursor(curPaper('M13 38 L15 29 L31 13 L37 19 L21 35 Z') + curFill('M13 38 L15 29 L21 35 Z') + curLine('M27 17 L33 23'), [9, 9, 32], [13, 38], 'crosshair'),
-  eraser: makeCursor(curPaper('M12 31 L26 13 L38 22 L27 37 H18 Z') + curFill('M12 31 L19 22 L31 31 L27 37 H18 Z'), [9, 9, 32], [15, 34], 'cell'),
-  dropper: makeCursor(curPaper('M29.5 18.5 L15.5 32.5 L13.5 38.5 L19.5 36.5 L33.5 22.5') + curFill('M31 11.5 a4.3 4.3 0 0 1 6.5 6.5 l-4.2 4.2 l-6.5 -6.5 Z'), [8, 8, 34], [13.5, 38.5], 'copy'),
-  cross: makeCursor(curLine('M16 2 V12 M16 20 V30 M2 16 H12 M20 16 H30') + '<circle cx="16" cy="16" r="1" fill="currentColor"/>', [0, 0, 32], [16, 16], 'crosshair', [4.5, 1.5]),
-  // cruz fina para pegar pontos com precisão (o centro fica livre para ver o ponto)
-  fine: makeCursor(curLine('M16 1 V13 M16 19 V31 M1 16 H13 M19 16 H31'), [0, 0, 32], [16, 16], 'crosshair', [3, 1]),
-  // arrastando o cadeado: mostra o que soltar faz (fechado = trava, aberto = destrava)
-  lockAct: makeCursor('<rect x="8" y="15" width="16" height="13" rx="2.5" fill="currentColor"/>' + curLine('M11.5 15 V11 A4.5 4.5 0 0 1 20.5 11 V15'), [0, 0, 32], [16, 21], 'copy', [5, 2.4]),
-  unlockAct: makeCursor('<rect x="8" y="15" width="16" height="13" rx="2.5" fill="currentColor"/>' + curLine('M11.5 15 V7.5 A4.5 4.5 0 0 1 20.5 7.5 V9'), [0, 0, 32], [16, 21], 'copy', [5, 2.4]),
-  rotate: makeCursor(`<g transform="translate(16 16) scale(1.15) translate(-12 -12)">${curLine('M23 4 V10 H17 M20.49 15 a9 9 0 1 1 -2.12 -9.36 L23 10')}</g>`, [0, 0, 32], [16, 16], 'grab', [5.2, 2.2]),
-  // sobre objeto travado: seta com cadeado fechado (mostra o estado; o toque seleciona)
-  locked: makeCursor(curFill('M4 3 V21.4 L8.8 17.3 L11.8 24.1 L14.9 22.7 L11.8 16.3 L18.3 15.9 Z') + '<rect x="18" y="21" width="11" height="8" rx="1.5" fill="currentColor"/>' + curLine('M20.5 21 V18 A3 3 0 0 1 26.5 18 V21'), [0, 0, 32], [4, 3], 'pointer', [4, 1.6]),
-};
-const RESIZE_CURSORS = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'];
-const HANDLE_DIR = { e: 0, se: 45, s: 90, sw: 135, w: 180, nw: 225, n: 270, ne: 315 }; // graus, y para baixo
-let cursorNow = '', hoverAt = null;
-export function setCursor(c) { if (c !== cursorNow) { cursorNow = c; svg.style.cursor = c; } }
-function selectCursor(t) {
-  const n = t.closest?.('[data-n]')?.getAttribute('data-n');
-  if (n && S.ui.nodeEdit) return n[0] === 'd' ? 'pointer' : CURSORS.fine; // pontos e pontos de controle: cruz fina
-  const hg = t.closest?.('[data-h]'), h = hg?.getAttribute('data-h');
-  if (h === 'rot') return CURSORS.rotate;
-  if (h === 'lock' || h === 'unlock') return 'pointer';
-  if (h && h in HANDLE_DIR) { // seta de redimensionar que acompanha a moldura girada
-    const r = +(/rotate\(([-\d.e]+)/.exec(hg.getAttribute('transform') || '')?.[1] || 0);
-    return RESIZE_CURSORS[Math.round((((HANDLE_DIR[h] + r) % 180) + 180) % 180 / 45) % 4];
-  }
-  if (h) return h === 'move' ? 'move' : CURSORS.fine; // pontas da linha, curvar, alças do degradê
-  const o = S.doc.objects[objectAt(t)];
-  if (!o) return 'default';
-  if (o.lock) return CURSORS.locked;
-  return pickable(o) ? 'move' : 'default';
-}
-function cursorAt(t, penEraser) {
-  if (!t || findUI(t) || G.menu.contains(t) || G.top.contains(t)) return 'default'; // paletas e menus
-  if (S.ui.spaceDown) return 'grab';
-  if (S.ui.pickingStyle) return CURSORS.dropper;
-  if (S.ui.pickingObject) return 'copy';
-  switch (penEraser ? 'eraser' : S.tool) {
-    case 'select': return selectCursor(t);
-    case 'pan': return 'grab';
-    case 'pen': return CURSORS.pen;
-    case 'eraser': return S.doc.objects[objectAt(t)]?.lock ? 'not-allowed' : CURSORS.eraser; // travado: a borracha não apaga
-    case 'text': case 'tex': return 'text';
-    default: return CURSORS.cross;
-  }
-}
-// sem evento: refaz no último lugar do ponteiro (troca de ferramenta, espaço, fim de gesto)
-function refreshCursor(e) {
-  if (e) {
-    if (e.pointerType === 'touch') return;
-    hoverAt = { x: e.clientX, y: e.clientY, pen: e.pointerType === 'pen' && !!(e.buttons & 32), t: e.target !== svg ? e.target : null };
-  } else if (hoverAt) hoverAt.t = null;
-  if (S.ui.action || S.ui.pinch || S.ui.uiDrag || S.ui.styleMove) return; // durante o gesto fica o cursor de quando começou
-  const t = hoverAt ? hoverAt.t || document.elementFromPoint(hoverAt.x, hoverAt.y) : svg;
-  setCursor(cursorAt(t, hoverAt?.pen));
-}
+// ---- cursor do mouse: mostra o que o clique vai fazer: ver editor/cursor.js
 
-export function setTool(tool) {
-  if (S.ui.bez && tool !== S.ui.bez.tool) finishBezier(false);
-  const wasPen = S.tool === 'pen';
-  S.tool = tool;
-  if (wasPen !== (tool === 'pen')) refreshStyles(); // a seção Pen do painel Styles
-  setEraseHover(new Set());
-  for (const k in toolButtons) toolButtons[k].setActive(k === tool);
-  if (S.ui.pickingStyle) setPickStyle(false);
-  if (S.ui.pickingObject) setPickObject(false);
-  refreshCursor();
-  if (tool !== 'select') select([]);
-  showInfo();
-}
+// ---- paletas: o arranjo (quais existem, onde, que botões), arrastar botões e o menu: ver editor/palettes.js
 
-// o ponteiro que estava num botão (ou tampa) passa a comandar uma ação no lugar dele
-function handOff(e, make) {
-  clearTimeout(S.ui.uiDrag?.timer);
-  S.ui.uiDrag = null;
-  cancelAction();
-  S.ui.action = make();
-  if (S.ui.action) { S.ui.actionPointer = e.pointerId; S.ui.actionType = e.pointerType; }
-}
+// ---- botões de estilo (Copy style, conta-gotas): ver editor/style-buttons.js
 
-function makeButtons() {
-  const add = (name, opts) => {
-    const b = button({ icon: name, ...opts, hold: (e) => handOff(e, () => liftAction(b, e)) });
-    b.name = name;
-    return (buttons[name] = b);
-  };
-  for (const [tool, title] of TOOLS) {
-    toolButtons[tool] = add(tool, {
-      title,
-      tap: () => setTool(tool),
-      dragOut: DROPPABLE.has(tool) ? (e) => handOff(e, () => dropAction(tool, e)) : null,
-    });
-  }
-  const act = (name, title, tap) => (actionButtons[name] = add(name, { title, tap }));
-  act('undo', 'Undo (Ctrl+Z)', undo);
-  act('redo', 'Redo (Ctrl+Shift+Z)', redo);
-  act('duplicate', 'Duplicate selection (Ctrl+D)', duplicate);
-  // o conta-gotas também pode ser arrastado até a figura (como os botões de figura); segurar parado continua movendo o botão
-  actionButtons.copystyle = add('copystyle', {
-    title: 'Copy style: tap this and then a figure, or drag this onto a figure; its style becomes a button (tap the button to apply, drag it onto a figure, hold for options)',
-    tap: () => setPickStyle(!S.ui.pickingStyle),
-    dragOut: (e) => handOff(e, () => pickDropAction(e)),
-  });
-  // "Copy object": a seleção (ou a figura tocada / onde ele é solto) vira um botão que põe cópias dela
-  actionButtons.copyobject = add('copyobject', {
-    title: 'Copy object: tap this with objects selected (or tap this and then a figure, or drag this onto a figure); a copy becomes a button named Object, showing it in miniature (tap the button to add an identical copy, drag it, or hold and drag it, onto the drawing to put the copy there, hold without moving for options)',
-    tap: () => (S.sel.size ? copyObjectFrom([...S.sel]) : setPickObject(!S.ui.pickingObject)),
-    dragOut: (e) => handOff(e, () => objectPickDropAction(e)),
-  });
-  act('group', 'Group selection (Ctrl+G)', groupSelection);
-  act('ungroup', 'Ungroup (Ctrl+Shift+G)', ungroupSelection);
-  act('flipH', 'Flip horizontally (Shift+H)', () => flipSelection('x'));
-  act('flipV', 'Flip vertically (Shift+V)', () => flipSelection('y'));
-  act('unite', 'Unite shapes (Shift+U)', () => combineSelection('unite'));
-  act('intersect', 'Keep only the overlap (Shift+I)', () => combineSelection('intersect'));
-  act('subtract', 'Cut the front shapes out of the back one (Shift+S)', () => combineSelection('subtract'));
-  act('trash', 'Delete selection (Delete)', deleteSelection);
-  act('front', 'Bring to front', () => reorder(true));
-  act('back', 'Send to back', () => reorder(false));
-  act('fit', 'Fit drawing to screen', fitView);
-  act('grid', 'Show / hide grid', () => setGrid(!S.grid));
-  act('background', 'Background color of the drawing (or transparent)', bgMenu);
-  act('snap', 'Snap to grid: off, small squares, large squares', () => setSnap(S.snap === 'off' ? 'minor' : S.snap === 'minor' ? 'major' : 'off', true));
-  act('align', 'Align: snap to the edges and centers of other objects, with guides showing the distances', () => setAlign(!S.align, true));
-  act('finger', 'Finger draws (on) or only pans the canvas (off)', () => {
-    S.fingerDraws = !S.fingerDraws;
-    actionButtons.finger.setActive(S.fingerDraws);
-    toast(S.fingerDraws ? 'Finger draws' : 'Finger only pans; the pen draws');
-  });
-  act('theme', 'Interface theme (and restore the default palettes)', themeMenu);
-  act('isolate', 'Open the selected object or group alone in another tab', openIsolated);
-  // o cadeado também pode ser arrastado até um objeto: trava esse (ou destrava, se já estava travado)
-  actionButtons.lockobj = add('lockobj', {
-    title: 'Lock / unlock the selection (Ctrl+Shift+L): a locked object can still be selected, but not moved, resized, restyled or erased. With nothing selected: unlock everything. Or drag this onto an object to lock it, or onto a locked one to unlock it',
-    tap: lockSelection,
-    dragOut: (e) => handOff(e, () => lockDropAction(e)),
-  });
-  if (LOCAL) act('library', 'Drawings on this device: new, open, rename, duplicate, delete, backup', openLibrary);
-  act('import', 'Open a drawing: a file instead of this one or in a new tab, add a file into this drawing, or one kept on this device or in the cloud', openMenu);
-  act('image', 'Add an image (PNG, JPG or the first page of a PDF). You can also paste one (Ctrl+V) or drop image files on the drawing', () => { if (activeLayerOK()) imagepick.click(); });
-  act('github', 'Save to the cloud (GitHub or Dropbox): versions, auto-save, open a saved figure', ghMenu);
-  act('export', 'Download the drawing: SVG, PDF, EPS, PNG or JPG', exportMenu);
-  act('help', 'Help: what each button does, keyboard shortcuts and gestures (?)', openHelp);
-  loadStyles(); // os botões de estilo vêm depois dos outros
-  loadObjects(); // e os de objeto, depois deles
-  setLabels(S.labels);
-  actionButtons.finger.setActive(S.fingerDraws);
-  setSnap(S.snap);
-  setAlign(S.align);
-  setTheme(S.theme);
-  actionButtons.github.setActive(ghReady() && cloudCfg().auto);
-  ghDot();
-}
+// ---- botões de objeto (Copy object): ver editor/object-buttons.js
 
-// ---- arranjo das paletas: quais existem, onde estão e que botões cada uma tem.
-// Fica guardado neste navegador (localStorage) e é regravado a cada mudança.
+// ---- painel Info: setas, cantos, letras, polígono e os campos de posição, tamanho e ângulo: ver editor/info-panel.js
 
-function saveLayout() {
-  store.set('layout', {
-    v: 1,
-    strips: S.ui.strips.map((s) => ({
-      id: s.id, x: Math.round(s.x), y: Math.round(s.y), h: s.horizontal, o: s.open, b: s.buttons.map((b) => b.name),
-      d: s.dock ? { s: s.dock.s, p: Math.round(s.dock.p), o: s.dock.o } : undefined, // aleta na borda da tela
-      n: s.name || undefined, // nome da aleta
-      c: s.cols > 1 ? s.cols : undefined, // mínimo de colunas
-    })),
-  });
-}
 
-// O arranjo de fábrica (desenhado pelo Daniel em 2026-11-27) tem três paletas, cada uma com nome
-// (que aparece quando ela vira aleta ou está recolhida): Objects na vertical à esquerda, Modify na
-// horizontal em cima e Config na horizontal embaixo; o painel Styles começa aberto à direita.
-//  - Objects: selecionar, mover a vista, borracha e o que cria figuras;
-//  - Modify: desfazer e o que age sobre a seleção, terminando no conta-gotas de estilo (os estilos copiados vão numa paleta ao lado);
-//  - Config: o que configura o desenho e a tela (grade, fundo, salvar, abrir, baixar, ajuda, tema).
-// Um botão novo que não esteja nestas listas vai para a Modify (antes do conta-gotas).
-const DEFAULT_OBJECTS = ['select', 'pan', 'eraser', 'pen', 'ellipse', 'line', 'arrow', 'rect', 'polygon', 'star', 'polyline', 'bezier', 'text', 'tex', 'image'];
-const DEFAULT_TOP = ['undo', 'redo', 'trash', 'duplicate', 'group', 'ungroup', 'flipH', 'flipV', 'unite', 'subtract', 'intersect', 'front', 'back', 'isolate', 'lockobj', 'copystyle', 'copyobject'];
-const DEFAULT_BOTTOM = ['fit', 'grid', 'snap', 'align', 'background', 'finger', 'library', 'github', 'import', 'export', 'help', 'theme'];
+// ---- painel Styles: seção Pen e as paletas Styles (seções, ordem, grupos): ver editor/styles-panel.js
 
-// tamanho de uma paleta com n botões, como Strip.layout calcula: [comprimento, largura]
-function stripSize(n, horizontal, cols = 1) {
-  const avail = (horizontal ? window.innerWidth : window.innerHeight) - 16;
-  let per = Math.min(cols, Math.max(n, 1));
-  while (per < 4 && 55 + 55 * Math.ceil(Math.max(n, 1) / per) > avail) per++;
-  return [55 + 55 * Math.ceil(Math.max(n, 1) / per), 55 * per - 5];
-}
-const stripLen = (s) => stripSize(s.buttons.length, s.horizontal, s.cols)[0];
+// ---- níveis: o painel Levels e levar a seleção para outro nível: ver editor/levels-panel.js
 
-function defaultLayout() {
-  const acts = Object.keys(actionButtons), all = Object.keys(buttons);
-  const listed = new Set([...DEFAULT_OBJECTS, ...DEFAULT_TOP, ...DEFAULT_BOTTOM]);
-  const objects = DEFAULT_OBJECTS.filter((n) => all.includes(n));
-  const config = DEFAULT_BOTTOM.filter((n) => all.includes(n));
-  const modify = DEFAULT_TOP.filter((n) => all.includes(n));
-  // botões que não estão nas listas (de uma versão mais nova): ferramentas vão para Objects,
-  // ações para a Modify, antes do conta-gotas
-  const extra = all.filter((n) => !listed.has(n) && !n.startsWith('style:') && Object.hasOwn(buttons, n) && !styleDefs.has(n) && !objDefs.has(n));
-  for (const n of extra) {
-    if (acts.includes(n)) modify.splice(modify.includes('copystyle') ? modify.indexOf('copystyle') : modify.length, 0, n);
-    else objects.push(n);
-  }
-  const W = window.innerWidth, H = window.innerHeight;
-  // Config embaixo, na horizontal: numa tela larga, na mesma linha da etiqueta da sala e do zoom;
-  // senão, logo acima da etiqueta da sala (e aí a Objects termina antes dela)
-  const [bLen, bSpan] = stripSize(config.length, true);
-  let bx = Math.max(360, Math.round((W - bLen) / 2)), by = H - 10 - bSpan;
-  const inline = !focus && bx + bLen <= W - 152 && bSpan <= 50;
-  if (!inline) { bx = 10; by = H - 44 - 12 - bSpan; }
-  // Objects à esquerda, na vertical; duas colunas se não couber numa só
-  const floor = inline ? H - 45 : by - 15;
-  const two = 65 + 55 * objects.length > floor;
-  const x0 = two ? 140 : 75;
-  // Modify em cima, na horizontal; numa tela estreita, em mais de uma fila
-  const per = Math.max(4, Math.floor((W - x0 - 65) / 55));
-  const rows = [];
-  for (let i = 0; i < modify.length; i += per) rows.push(modify.slice(i, i + per));
-  const out = [
-    { id: 'tools', x: 10, y: 10, h: false, o: true, b: objects, n: 'Objects', c: two ? 2 : 1 },
-    ...rows.map((b, i) => ({ id: i ? 'actions' + (i + 1) : 'actions', x: x0, y: 10 + 65 * i, h: true, o: true, b, n: i ? 'Modify ' + (i + 1) : 'Modify' })),
-  ];
-  // os estilos copiados: ao lado do conta-gotas, se couber antes dos painéis; senão, embaixo
-  if (styleDefs.size) {
-    const st = [...styleDefs.keys()], [sLen] = stripSize(st.length, true);
-    const last = rows.length - 1, end = x0 + stripSize(rows[last].length, true)[0] + 15;
-    const room = end + sLen <= W - 232;
-    out.push({ id: 'styles', x: room ? end : x0, y: 10 + 65 * (room ? last : rows.length), h: true, o: true, b: st });
-  }
-  // os botões de objeto: numa paleta embaixo da Modify (e da dos estilos, se ela também ficou embaixo)
-  if (objDefs.size) {
-    const below = out.filter((p) => p.h && p.x === x0).length;
-    out.push({ id: 'objbtns', x: x0, y: 10 + 65 * below, h: true, o: true, b: [...objDefs.keys()] });
-  }
-  out.push({ id: 'view', x: bx, y: by, h: true, o: true, b: config, n: 'Config' });
-  return out;
-}
-
-// onde ficam, no arranjo atual, as paletas de cima e de baixo (para os painéis não ficarem por cima)
-function stripBounds() {
-  const H = window.innerHeight, W = window.innerWidth;
-  let top = 60, bottom = H - 45;
-  // à direita das paletas verticais encostadas no lado esquerdo
-  const left = Math.max(75, ...S.ui.strips.filter((s) => !s.horizontal && !s.dock && s.x < W / 3).map((s) => s.x + s.span + 15));
-  for (const s of S.ui.strips) {
-    if (!s.horizontal) continue;
-    if (s.y < H / 3) top = Math.max(top, s.y + s.span);
-    // uma paleta de baixo que passa por cima da faixa do painel Info
-    else if (s.x < left + 232 && s.x + stripLen(s) > left) bottom = Math.min(bottom, s.y - 10);
-  }
-  return { top, bottom, left, W, H };
-}
-
-// Confere o arranjo guardado: cada botão aparece uma vez só, e um botão que não
-// estiver em nenhuma paleta (por exemplo, criado numa versão mais nova) volta para a primeira.
-function loadLayout() {
-  const saved = store.get('layout', null);
-  if (!saved || !Array.isArray(saved.strips)) return defaultLayout();
-  const seen = new Set(), out = [];
-  for (const st of saved.strips.slice(0, 30)) {
-    if (!st || typeof st.id !== 'string' || !Number.isFinite(st.x) || !Number.isFinite(st.y) || !Array.isArray(st.b)) continue;
-    const b = st.b.filter((n) => typeof n === 'string' && Object.hasOwn(buttons, n) && !seen.has(n) && seen.add(n));
-    out.push({ id: st.id.slice(0, 40), x: st.x, y: st.y, h: !!st.h, o: st.o !== false, b, d: st.d, n: typeof st.n === 'string' ? st.n : '', c: st.c });
-  }
-  if (!out.length) return defaultLayout();
-  // Botões que o arranjo guardado não conhece (criados numa versão mais nova): cada um entra
-  // logo depois do vizinho que tem na ordem de fábrica (a polilinha depois da elipse, por
-  // exemplo); sem vizinho à vista, vai para a primeira paleta.
-  const order = Object.keys(buttons);
-  order.forEach((n, i) => {
-    if (seen.has(n)) return;
-    seen.add(n);
-    for (let k = i - 1; k >= 0; k--) {
-      const st = out.find((s) => s.b.includes(order[k]));
-      if (st) { st.b.splice(st.b.indexOf(order[k]) + 1, 0, n); return; }
-    }
-    out[0].b.unshift(n);
-  });
-  return out;
-}
-
-function addStrip(st) {
-  const s = new Strip(G.menu, { id: st.id, x: st.x ?? 0, y: st.y, horizontal: st.h, open: st.o, dock: st.d, name: st.n, cols: st.c, onChange: saveLayout, onHold: stripMenu });
-  for (const name of st.b) s.insert(buttons[name]);
-  s.layout();
-  S.ui.strips.push(s);
-  return s;
-}
-
-function applyLayout(list) {
-  for (const s of S.ui.strips) s.destroy();
-  S.ui.strips = [];
-  list.forEach((st, i) => {
-    const s = addStrip(st);
-    if (st.x === null && i > 0) { s.x = S.ui.strips[i - 1].x + S.ui.strips[i - 1].span + 15; s.place(); }
-  });
-  for (const s of S.ui.strips) s.clampToView();
-}
-
-function removeStrip(s) {
-  s.destroy();
-  S.ui.strips = S.ui.strips.filter((x) => x !== s);
-}
-
-function buildPalettes() {
-  makeButtons();
-  applyLayout(loadLayout());
-  const h = panelHomes();
-  makeStylePanels(h); // a paleta Styles e as que saíram dela (seções arrastadas para fora)
-  panels.layers = new Panel(G.menu, { id: 'layers', title: 'Levels', width: PW, ...h.layers, build: buildLayersPanel });
-  panels.layers.onMoved = () => panels.layers.refresh(); // quantas linhas cabem depende de onde o painel está
-  // painel de contexto (opções da seta): embaixo à esquerda, fora do caminho de quem desenha
-  panels.info = new Panel(G.menu, { id: 'info', title: 'Info', width: PW, ...h.info, build: buildInfoPanel });
-  panels.info.setShown(false);
-  awayHooks(panels.info); // o desvio para não cobrir a seleção não é guardado
-  if (focus?.shape) {
-    panels.shapes = new Panel(G.menu, { id: 'shapes', title: 'Shapes', width: shapesSize.w, ...h.shapes, build: buildShapesPanel });
-    shapesGrip();
-    panels.result = new Panel(G.menu, { id: 'result', title: 'Result', width: resultSize.w, ...h.result, build: buildResultPanel });
-    resultGrip();
-    awayHooks(panels.shapes);
-    awayHooks(panels.result);
-    loadPaper().catch(() => toast('Could not load the shape tools'));
-  }
-
-  layoutPalettes();
-  setTool(S.tool);
-  setGrid(S.grid);
-}
-
-// Posições iniciais dos painéis, conforme o arranjo das paletas (depois cada pessoa arrasta para
-// onde quiser; o navegador lembra):
-//  - tela alta: à direita, Traço em cima e Níveis embaixo;
-//  - tela larga mas não tão alta: lado a lado, para os níveis não ficarem espremidos;
-//  - tela pequena: Traço começa recolhido e Níveis logo abaixo.
-// Se as paletas de cima chegam até onde os painéis ficam, eles começam abaixo delas.
-const PW = 212, STYLE_H = 630;
-function panelHomes() {
-  const W = window.innerWidth, H = window.innerHeight;
-  const wide = W >= 940;
-  const stack = H >= 70 + STYLE_H + 275; // sobra altura para uns cinco níveis embaixo
-  const side = !stack && wide;
-  const reach = side ? 2 * PW + 30 : PW + 20;
-  const top = Math.max(wide ? 10 : 70, ...S.ui.strips.filter((s) => s.horizontal && s.y < H / 3 && s.x + stripLen(s) > W - reach).map((s) => s.y + s.span + 10));
-  const B = stripBounds();
-  // tela de celular: o Info não cabe ao lado dos painéis da direita; aí Níveis também começa
-  // recolhido e o Info fica logo abaixo das duas tampas
-  const narrow = B.left + PW + 10 > W - PW - 10;
-  const h = {
-    style: { x: W - PW - 10, y: top, open: W >= 600 }, // aberto, menos no celular
-    layers: { x: side ? W - 2 * PW - 20 : W - PW - 10, y: stack ? top + STYLE_H : side ? top : top + 35, open: !narrow },
-    info: { x: B.left, y: narrow ? top + 80 : Math.max(B.top + 15, B.bottom - 410), open: true },
-  };
-  if (focus?.shape) {
-    const sy = Math.max(140, B.top + 15);
-    h.shapes = { x: B.left, y: sy, open: true };
-    h.result = { x: B.left + shapesSize.w + 10, y: sy, open: true };
-    // o painel Info vai para o lado, embaixo da miniatura, para não cobrir a árvore
-    h.info = { x: B.left + shapesSize.w + 10, y: sy + 215, open: true };
-  }
-  return h;
-}
-
-function layoutPalettes() {
-  for (const s of S.ui.strips) { s.layout(); s.clampToView(); }
-  for (const p of Object.values(panels)) { p.refresh(); p.clampToView(); }
-  spreadTabs(); // aletas que ficariam umas em cima das outras na janela deste tamanho
-}
-
-// Segurar um botão e arrastar: ele descola da paleta e segue o dedo. Solto em cima de
-// outra paleta, entra nela (no lugar tracejado); solto no vazio, vira uma paleta nova.
-function liftAction(btn, e, stay = null) {
-  const from = btn.strip, wasH = from.horizontal, x0 = e.clientX, y0 = e.clientY;
-  const home = from.remove(btn);
-  const ghost = el('g', { class: 'nohit' }, G.menu);
-  setCursor('grabbing');
-  const ring = el('rect', { x: -25, y: -25, width: 50, height: 50, rx: 10, fill: 'none', stroke: 'white', 'stroke-width': 3 }, ghost);
-  ghost.appendChild(btn.g);
-  btn.g.setAttribute('transform', 'scale(1.15) translate(-25 -25)');
-  // pulso de destaque, como o do protótipo ao segurar o menu
-  animate(500, (k) => setAttrs(ring, { transform: `scale(${1.15 + k})`, 'stroke-opacity': 0.9 * (1 - k) }));
-  let target = null;
-  const track = (ev) => {
-    ghost.setAttribute('transform', `translate(${ev.clientX} ${ev.clientY})`);
-    target = [...S.ui.strips].reverse().find((s) => s.near(ev.clientX, ev.clientY)) || null;
-    for (const s of S.ui.strips) s.setGap(s === target ? s.indexAt(ev.clientX, ev.clientY) : null);
-  };
-  const settle = () => {
-    ghost.remove();
-    for (const s of S.ui.strips) s.setGap(null);
-  };
-  track(e);
-  return {
-    move: track,
-    up(ev) {
-      track(ev);
-      // segurou e soltou sem arrastar (botão de estilo): volta para o lugar e abre o menu dele
-      if (stay && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 12) { settle(); from.insert(btn, home); return stay(ev); }
-      const index = target ? target.indexAt(ev.clientX, ev.clientY) : 0;
-      const overPanel = Object.values(panels).some((p) => p.g.contains(document.elementFromPoint(ev.clientX, ev.clientY)));
-      settle();
-      if (target) target.insert(btn, index);
-      else if (overPanel) from.insert(btn, home); // em cima de um painel não é lugar: volta
-      else addStrip({ id: 'p' + uid(), x: ev.clientX - (wasH ? 55 : 25), y: ev.clientY - (wasH ? 25 : 55), h: wasH, o: true, b: [btn.name] }).clampToView();
-      if (!from.buttons.length && S.ui.strips.length > 1) removeStrip(from); // paleta que ficou vazia some
-      saveLayout();
-    },
-    cancel() { settle(); from.insert(btn, home); },
-  };
-}
-
-// ---- menu das paletas (segurar o dedo numa tampa)
-
-// (S.ui.popup: ver o estado, lá em cima)
-
-export function closePopup() {
-  S.ui.popup?.remove();
-  S.ui.popup = null;
-}
-
-export function openPopup(x, y, items, RW = 250) {
-  closePopup();
-  const RH = 44;
-  S.ui.popup = el('g', null, G.top);
-  ui(el('rect', { width: RW, height: items.length * RH + 12, rx: 10, fill: 'var(--popup)', stroke: 'var(--panel-edge)', 'stroke-width': 1 }, S.ui.popup), {});
-  items.forEach(([text, run], i) => {
-    const row = el('g', { transform: `translate(6 ${6 + i * RH})` }, S.ui.popup);
-    el('rect', { width: RW - 12, height: RH - 4, rx: 7, fill: 'url(#gradOff)', 'fill-opacity': 0.9 }, row);
-    el('text', { x: 14, y: 25, 'font-size': 14, fill: 'var(--ink)', 'pointer-events': 'none' }, row).textContent = text;
-    ui(row, { tap() { closePopup(); run(); } });
-  });
-  const px = clamp(x, 6, window.innerWidth - RW - 6), py = clamp(y, 6, window.innerHeight - items.length * RH - 18);
-  S.ui.popup.setAttribute('transform', `translate(${px} ${py})`);
-}
-
-// procura, a partir de (x0, y0), um lugar onde a paleta nova não fique em cima de outra
-function freeSpot(x0, y0, w, h) {
-  const taken = [...S.ui.strips.map((s) => s.back), ...Object.values(panels).map((p) => p.g)].map((n) => n.getBoundingClientRect());
-  const free = (x, y) => !taken.some((r) => x < r.right + 10 && x + w > r.left - 10 && y < r.bottom + 10 && y + h > r.top - 10);
-  const W = window.innerWidth, H = window.innerHeight;
-  for (let y = y0, row = 0; row < 14; row++, y = 10 + ((y - 10 + 65) % Math.max(65, H - h - 60))) {
-    for (let x = row ? 10 : x0; x + w < W; x += 65) if (free(x, y)) return { x, y };
-  }
-  return { x: x0, y: y0 };
-}
-
-function stripMenu(s, e) {
-  openPopup(e.clientX + 14, e.clientY + 14, [
-    ['New palette', () => {
-      const [w, h] = s.horizontal ? [110, 50] : [50, 110]; // tamanho de uma paleta vazia
-      const spot = freeSpot(s.x + (s.horizontal ? 0 : s.span + 15), s.y + (s.horizontal ? s.span + 15 : 0), w, h);
-      addStrip({ id: 'p' + uid(), ...spot, h: s.horizontal, o: true, b: [] }).clampToView();
-      saveLayout();
-      toast('Palette created: hold a button and drag it here');
-    }],
-    ['Delete this palette', () => {
-      if (S.ui.strips.length <= 1) return toast('At least one palette must remain');
-      const other = S.ui.strips.find((x) => x !== s);
-      const moved = s.buttons.slice();
-      for (const b of moved) { s.remove(b); other.insert(b); } // nenhum botão se perde
-      removeStrip(s);
-      other.clampToView();
-      saveLayout();
-      if (moved.length) toast(`Its ${moved.length} buttons moved to another palette`);
-    }],
-    // nome que aparece na aleta quando a paleta é guardada na borda da tela
-    [s.name ? `Rename the tab (${s.name.length > 12 ? s.name.slice(0, 11) + '…' : s.name})` : 'Name the tab', () => {
-      const t = prompt('Name shown on the tab when this palette is kept at a screen edge (empty = the icon of its first button)', s.name);
-      if (t === null) return;
-      s.setName(t);
-      if (!s.dock) toast('Push the palette against a screen edge and wait to make it a tab');
-    }],
-    ['Restore the default palettes', restoreLayout],
-  ]);
-}
-
-// volta ao arranjo de fábrica (paletas e painéis); os botões de estilo continuam, na paleta deles
-export function restoreLayout() {
-  store.set('layout', null);
-  applyLayout(defaultLayout());
-  resetStyleGroups();
-  const h = panelHomes();
-  for (const [id, p] of Object.entries(panels)) { if (h[id]) p.home = h[id]; p.reset(); }
-  saveLayout();
-  toast('Default palettes restored');
-}
-
-// ---- botões de estilo
-// O conta-gotas de estilo (botão "copystyle") copia o estilo de uma figura para um botão novo,
-// que mora numa paleta como qualquer outro botão. Tocar no botão aplica o estilo à seleção;
-// arrastá-lo para cima de uma figura aplica a ela (e ao grupo dela); segurá-lo abre o menu:
-// escolher o que ele muda, mover para outra paleta, remover. Segurar e arrastar move o botão,
-// como nos outros. Os botões ficam neste navegador, junto com o arranjo das paletas.
-//   def = { id, s: { stroke, sw | size, dash, dl, dg, op, fill, grad, fill2, gang, hatch, hgap, hcol, h1, h2, hs }, a: [aspectos] }
-
-const STYLE_ASPECTS = [
-  ['stroke', 'Stroke color'], ['sw', 'Thickness (text: letter outline)'], ['dash', 'Line type and dash spacing'], ['op', 'Opacity'],
-  ['fill', 'Fill color'], ['grad', 'Gradient'], ['hatch', 'Pattern and its color'], ['heads', 'Arrowheads'],
-  ['thick', 'Thick arrow body width'], ['rr', 'Rounded corners'], ['font', 'Font, bold and italic'], ['nib', 'Pen tip'],
-];
-export const styleDefs = new Map(); // nome do botão ('style:<id>') -> def
-const saveStyles = () => store.set('styles', [...styleDefs.values()]);
-// os aspectos que um estilo tem como mudar (um traço não tem preenchimento; só a seta tem pontas)
-const styleHas = (s, k) => (k === 'fill' || k === 'grad' || k === 'hatch' ? 'fill' in s : k === 'heads' ? 'h1' in s : k === 'thick' ? 'thick' in s : k === 'rr' ? 'rr' in s : k === 'font' ? 'font' in s : k === 'nib' ? 'nib' in s : k === 'sw' ? 'sw' in s || 'size' in s : true);
-
-// (S.ui.pickingStyle: ver o estado, lá em cima)
-// (S.ui.styleMove: ver o estado, lá em cima)
-
-function setPickStyle(on) {
-  S.ui.pickingStyle = on;
-  if (on && S.ui.pickingObject) setPickObject(false);
-  actionButtons.copystyle?.setActive(on);
-  refreshCursor();
-  if (on) toast('Tap a figure to copy its style');
-}
-
-function captureStyle(o) {
-  const s = { stroke: o.stroke, dash: o.dash || 'solid', dl: o.dl ?? 1, dg: o.dg ?? 1, op: o.op ?? 1, so: o.so ?? 1, fa: o.fa ?? 1, pa: o.pa ?? 1 };
-  if (isTexty(o)) s.size = o.size; else s.sw = o.sw;
-  if (isTexty(o)) s.sw = o.ow > 0 ? Math.round(o.ow * o.size * 100) / 100 : 0; // contorno das letras
-  const a = ['stroke', 'sw', 'dash', 'op'];
-  if (fillable(o)) {
-    // o preenchimento em duas camadas (fundo e padrão), já no formato novo
-    const fl = fillLayers(o);
-    Object.assign(s, { fill: fl.base, grad: fl.grad || 'none', fill2: o.fill2 && o.fill2 !== 'none' ? o.fill2 : '#ffffff', gang: o.gang || 0, gpts: o.gpts || [], hatch: fl.pat || 'solid', hgap: o.hgap || 10, hw: o.hw || 0, hcol: fl.pat ? fl.pcol : '#1e1e1e' });
-    a.push('fill', 'grad', 'hatch');
-  }
-  if (o.type === 'line') {
-    const [h1, h2] = lineHeads(o);
-    Object.assign(s, { h1, h2, hs: o.hs ?? 1, thick: o.thick || 0 });
-    a.push('heads', 'thick');
-  }
-  if (o.type === 'rect') { s.rr = o.rr || 0; a.push('rr'); }
-  if (o.type === 'path') { s.nib = nibOf(o); s.nang = o.nang ?? 45; a.push('nib'); }
-  if (o.type === 'image') s.fo = o.fo ?? 1; // a opacidade da moldura vai junto com a opacidade
-  if (o.type === 'text') {
-    const f = textFont(o);
-    Object.assign(s, { font: f.family, bold: f.bold, italic: f.italic });
-    a.push('font');
-  }
-  return { s, a };
-}
-
-// a figura debaixo do ponteiro; sem acerto no contorno (forma vazada), a menor cuja caixa contém o ponto
-function figureAt(ev) {
-  const id = objectUnder(ev);
-  if (id) return id;
-  const p = toWorld(ev.clientX, ev.clientY);
-  let best = null, area = Infinity;
-  for (const o of Object.values(S.doc.objects)) {
-    const g = nodes.get(o.id);
-    if (!g || g.style.display === 'none' || g.classList.contains('nopick') || !pickable(o) || !usable(layerOf(o.layer))) continue;
-    const b = aabb(o), a = b.w * b.h;
-    if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h && a < area) { best = o.id; area = a; }
-  }
-  return best;
-}
-
-const visible = (o) => isTexty(o) || o.type === 'image' || o.stroke !== 'none' || (fillable(o) && (() => { const fl = fillLayers(o); return fl.base !== 'none' || !!fl.pat; })());
-
-// o que muda no objeto o para ele ficar com o estilo (só os aspectos escolhidos)
-function styleOnto(o, s, a) {
-  const on = (k) => a.includes(k) && styleHas(s, k);
-  const p = {};
-  if (on('stroke')) {
-    p.stroke = s.stroke;
-    // de um texto para outro, o contorno das letras vai junto com a cor do traço
-  }
-  if (on('op')) p.op = s.op;
-  if (on('op') && o.type === 'image' && 'fo' in s) p.fo = s.fo;
-  // as opacidades do traço, do fundo e do padrão (um botão de antes delas só tem o `op`)
-  if (on('op') && o.type !== 'image' && 'so' in s) Object.assign(p, { so: s.so, ...(fillable({ ...o, ...p }) ? { fa: s.fa, pa: s.pa } : {}) });
-  // tipo de linha e espaçamento do tracejado (nos textos e fórmulas, o do contorno das letras)
-  if (on('dash')) Object.assign(p, { dash: s.dash, dl: s.dl ?? 1, dg: s.dg ?? 1 });
-  // espessura de traço vai para traços; tamanho de letra, para textos
-  // espessura: traço nas formas, contorno das letras nos textos, tamanho nas fórmulas
-  if (on('sw')) {
-    if (isTexty(o)) { if ('sw' in s) Object.assign(p, s.sw > 0 ? textOutline({ ...o, ...p }, s.sw) : { ow: 0 }); }
-    else if (s.sw) p.sw = s.sw;
-  }
-  // seta grossa: a largura do corpo (0 = seta fina); retângulo: o raio dos cantos
-  if (o.type === 'line' && on('thick')) p.thick = s.thick;
-  if (o.type === 'rect' && on('rr')) p.rr = s.rr;
-  if (o.type === 'path' && on('nib')) { p.nib = s.nib; if (s.nib === 'fountain') p.nang = s.nang ?? 45; }
-  // (a seta que fica grossa passa a ter preenchimento)
-  if (fillable({ ...o, ...p }) && (on('fill') || on('grad') || on('hatch'))) {
-    // formato antigo (hachura na cor do preenchimento, sem fundo): passa para o de duas camadas
-    if (o.hatch && o.hatch !== 'solid' && !o.hcol) { p.hcol = o.fill; p.fill = 'none'; }
-    if (on('fill')) p.fill = s.fill;
-    if (on('grad')) {
-      p.grad = s.grad;
-      if (s.grad !== 'none') Object.assign(p, { fill2: s.fill2, gang: s.gang });
-      const gp = s.grad !== 'none' && s.gpts?.length === 4 ? s.gpts : [];
-      if (gp.length || o.gpts?.length) p.gpts = gp;
-    }
-    if (on('hatch')) { p.hatch = s.hatch; if (s.hatch !== 'solid') Object.assign(p, { hgap: s.hgap, hcol: s.hcol, ...('hw' in s ? { hw: s.hw } : {}) }); }
-  }
-  if (o.type === 'line' && on('heads')) Object.assign(p, { h1: s.h1, h2: s.h2, hs: s.hs });
-  if (o.type === 'text' && on('font')) Object.assign(p, { font: s.font, bold: !!s.bold, italic: !!s.italic });
-  // não deixa o objeto ficar invisível (sem traço, sem fundo e sem padrão): aí o traço fica como estava
-  if (!visible({ ...o, ...p })) { delete p.stroke; if (!visible({ ...o, ...p })) return null; }
-  for (const k of Object.keys(p)) if (current(o, k) === p[k]) delete p[k];
-  return Object.keys(p).length ? p : null;
-}
-
-// aplica o estilo do botão `name` aos objetos `ids` (um passo só no desfazer)
-function applyStyle(name, ids, adopt) {
-  const d = styleDefs.get(name);
-  if (!d) return false;
-  const ops = [];
-  for (const id of ids) {
-    const o = S.doc.objects[id];
-    if (!o || !usable(layerOf(o.layer))) continue;
-    const p = styleOnto(o, d.s, d.a);
-    if (p) ops.push({ k: 'set', id, p });
-  }
-  if (!ops.length) { toast('Nothing to change: it already has this style'); return false; }
-  exec(ops);
-  if (adopt) selectionChanged(); // o painel de traço mostra o estilo novo
-  return true;
-}
-
-// a miniatura do estilo, numa caixa 50×50 (o desenho do botão)
-function stylePreview(parent, d, key) {
-  const { s, a } = d, on = (k) => a.includes(k) && styleHas(s, k);
-  const g = el('g', { 'pointer-events': 'none' }, parent);
-  el('rect', { x: 5, y: 5, width: 40, height: 40, rx: 8, fill: '#ffffff', stroke: 'rgba(0,0,0,0.3)', 'stroke-width': 1 }, g);
-  const art = el('g', { opacity: on('op') ? s.op * ('fill' in s ? 1 : s.so ?? 1) : 1 }, g);
-  // o que o botão não muda aparece neutro (cinza, fino, contínuo, sem preenchimento)
-  const stroke = on('stroke') ? s.stroke : '#adb5bd';
-  const w = on('sw') && s.sw ? clamp(s.sw, 1, 7) : 2;
-  const line = {
-    fill: 'none', stroke, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
-    'stroke-dasharray': on('dash') && s.dash !== 'solid' ? dashArray({ dash: s.dash, dl: s.dl, dg: s.dg, sw: w }) : null,
-  };
-  if ('fill' in s) {
-    const box = { x: 12, y: 12, width: 26, height: 26, rx: 3 };
-    let base = on('fill') ? s.fill : 'none';
-    if (base !== 'none' && on('grad') && s.grad !== 'none') {
-      const id = `sty-${key}-g`, c = Math.cos((s.gang * Math.PI) / 180), n = Math.sin((s.gang * Math.PI) / 180);
-      const gr = el(s.grad === 'linear' ? 'linearGradient' : 'radialGradient', s.grad === 'linear' ? { id, x1: r2(0.5 - c / 2), y1: r2(0.5 - n / 2), x2: r2(0.5 + c / 2), y2: r2(0.5 + n / 2) } : { id }, g);
-      el('stop', { offset: 0, 'stop-color': base }, gr);
-      el('stop', { offset: 1, 'stop-color': s.fill2 === 'none' ? '#ffffff' : s.fill2 }, gr);
-      base = `url(#${id})`;
-    }
-    const al = (k) => (on('op') && s[k] < 1 ? s[k] : null);
-    el('rect', { ...box, fill: base, 'fill-opacity': al('fa') }, art);
-    if (on('hatch') && s.hatch !== 'solid' && s.hcol !== 'none') {
-      const id = `sty-${key}-p`;
-      buildTree(hatchTile(s.hatch, 6, s.hcol), el('pattern', { id, patternUnits: 'userSpaceOnUse', width: 6, height: 6 }, g));
-      el('rect', { ...box, fill: `url(#${id})`, 'fill-opacity': al('pa') }, art);
-    }
-    el('rect', { ...box, ...line, 'stroke-opacity': al('so') }, art);
-  } else if (s.size) {
-    el('text', { x: 25, y: 32, 'text-anchor': 'middle', 'font-size': 19, 'font-weight': on('font') ? (s.bold ? 'bold' : 'normal') : 'bold', 'font-style': on('font') && s.italic ? 'italic' : 'normal', 'font-family': FONT_FAMILIES[on('font') ? s.font : 'sans'] || FONT_FAMILIES.sans, fill: stroke === 'none' ? '#1e1e1e' : stroke }, art).textContent = 'Aa';
-  } else if (on('nib') && s.nib && s.nib !== 'round') {
-    // traço com ponta: a miniatura da ponta, na cor do traço
-    const box = el('g', { transform: 'translate(5 8)' }, art);
-    nibSample(box, s.nib, 40, 34, stroke, s.nang ?? 45);
-  } else {
-    el('path', { d: 'M13 37 L37 13', ...line }, art);
-    const solid = { ...line, 'stroke-dasharray': null, 'stroke-width': Math.min(w, 3) };
-    if (on('heads') && s.h2 !== 'none') el('path', { d: 'M28 13 H37 V22', ...solid }, art);
-    if (on('heads') && s.h1 !== 'none') el('path', { d: 'M13 28 V37 H22', ...solid }, art);
-  }
-  return g;
-}
-
-function styleTitle(d) {
-  const what = STYLE_ASPECTS.filter(([k]) => d.a.includes(k) && styleHas(d.s, k)).map(([, t]) => t.toLowerCase()).join(', ');
-  return `Style (${what}): tap to apply to the selection, drag onto a figure, hold for options`;
-}
-
-function addStyleButton(d) {
-  const name = 'style:' + d.id;
-  const b = button({
-    icon: null,
-    title: styleTitle(d),
-    tap: () => (S.sel.size ? applyStyle(name, [...S.sel], true) : toast('Select figures first, or drag this style onto a figure')),
-    dragOut: (e) => handOff(e, () => styleDropAction(name, e)),
-    // segurar: o botão descola (dá para levá-lo a outra paleta); soltando no mesmo lugar, abre o menu
-    hold: (e) => handOff(e, () => liftAction(b, e, (ev) => styleMenu(name, ev))),
-  });
-  b.name = name;
-  b.preview = stylePreview(b.g, d, d.id + 'b');
-  styleDefs.set(name, d);
-  buttons[name] = b;
-  styleLabel(b);
-  return b;
-}
-
-// com os nomes dos botões ligados, o botão de estilo se chama "Style" e a amostra encolhe e sobe,
-// como os ícones dos outros botões
-export function styleLabel(b) {
-  b.setLabel(S.labels ? 'Style' : '');
-  b.preview.setAttribute('transform', S.labels ? `translate(${(b.w - 35) / 2} 1) scale(0.7)` : '');
-}
-
-function redrawStyleButton(name) {
-  const b = buttons[name], d = styleDefs.get(name);
-  b.preview.remove();
-  b.preview = stylePreview(b.g, d, d.id + 'b');
-  styleLabel(b);
-  b.g.querySelector('title').textContent = styleTitle(d);
-}
-
-// os botões guardados neste navegador (conferidos: o armazenamento pode ter qualquer coisa)
-function loadStyles() {
-  const list = store.get('styles', []);
-  if (!Array.isArray(list)) return;
-  for (const d of list.slice(0, 200)) {
-    if (!d || typeof d.id !== 'string' || !/^[a-z0-9]{1,30}$/.test(d.id) || !d.s || typeof d.s !== 'object' || !Array.isArray(d.a)) continue;
-    addStyleButton({ id: d.id, s: d.s, a: d.a.filter((k) => STYLE_ASPECTS.some(([x]) => x === k)) });
-  }
-}
-
-// a paleta dos estilos: a do botão de estilo mais recente; se não houver, uma nova perto do conta-gotas
-function styleStrip() {
-  for (const name of [...styleDefs.keys()].reverse()) if (buttons[name]?.strip) return buttons[name].strip;
-  const c = actionButtons.copystyle, r = c.g.getBoundingClientRect(), H = c.strip ? c.strip.horizontal : true;
-  // logo depois da paleta do conta-gotas (na mesma fila); se não couber, procura embaixo
-  const spot = c.strip
-    ? freeSpot(Math.round(c.strip.x + (H ? stripLen(c.strip) + 15 : 0)), Math.round(c.strip.y + (H ? 0 : stripLen(c.strip) + 15)), H ? 110 : 50, H ? 50 : 110)
-    : freeSpot(Math.round(r.left), Math.round(r.bottom + 15), H ? 110 : 50, H ? 50 : 110);
-  return addStrip({ id: 'p' + uid(), ...spot, h: H, o: true, b: [] });
-}
-
-export function copyStyleFrom(o) {
-  const strip = styleStrip();
-  const b = addStyleButton({ id: uid(), ...captureStyle(o) });
-  strip.insert(b);
-  strip.clampToView();
-  saveStyles();
-  saveLayout();
-  toast('Style copied: tap it to apply to the selection, or drag it onto a figure');
-}
-
-// conta-gotas ligado: toque numa figura copia o estilo dela
-function pickStyleAction(e) {
-  return {
-    move() {},
-    up(ev) {
-      if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 10) return;
-      const o = S.doc.objects[figureAt(ev)];
-      if (!o) return toast('Tap a figure to copy its style');
-      setPickStyle(false);
-      copyStyleFrom(o);
-    },
-    cancel() {},
-  };
-}
-
-// contorno, na tela, de um conjunto de objetos (a figura que o arrasto vai atingir)
-export function outlineOn(poly, objs) {
-  if (!objs.length) return poly.setAttribute('visibility', 'hidden');
-  const pts = frameCorners(selFrame(objs)).map(toScreen);
-  setAttrs(poly, { visibility: 'visible', points: pts.map((p) => `${r2(p.x)},${r2(p.y)}`).join(' ') });
-}
-// a figura debaixo do ponteiro durante um arrasto vindo das paletas (nada se o ponteiro está numa paleta)
-export function dragFigure(ev) {
-  const top = document.elementFromPoint(ev.clientX, ev.clientY);
-  return top && (G.menu.contains(top) || G.top.contains(top)) ? null : figureAt(ev);
-}
-
-// arrastar o conta-gotas até uma figura: o estilo dela vira um botão
-function pickDropAction(e) {
-  if (S.ui.pickingStyle) setPickStyle(false);
-  const ghost = el('g', { class: 'nohit', color: 'var(--ink)' }, G.top);
-  el('rect', { x: 0, y: 0, width: 50, height: 50, rx: 10, fill: 'url(#gradOff)', 'fill-opacity': 0.9 }, ghost);
-  ghost.appendChild(icon('copystyle'));
-  setCursor('copy');
-  const hi = el('polygon', { fill: 'rgba(6,103,194,0.08)', stroke: BLUE, 'stroke-width': 2, 'stroke-dasharray': '6 4' }, ov.marquee);
-  let id = null;
-  const track = (ev) => {
-    ghost.setAttribute('transform', `translate(${ev.clientX - 25} ${ev.clientY - 40})`);
-    id = dragFigure(ev);
-    outlineOn(hi, id && S.doc.objects[id] ? [S.doc.objects[id]] : []);
-  };
-  const done = () => { ghost.remove(); hi.remove(); };
-  track(e);
-  return {
-    move: track,
-    up(ev) {
-      track(ev);
-      done();
-      if (id && S.doc.objects[id]) copyStyleFrom(S.doc.objects[id]);
-      else toast('Drop the eyedropper on a figure to copy its style');
-    },
-    cancel: done,
-  };
-}
-
-// arrastar o botão de estilo para uma figura: ela (e o grupo dela) fica com o estilo
-function styleDropAction(name, e) {
-  const d = styleDefs.get(name);
-  if (!d) return null;
-  const ghost = el('g', { class: 'nohit' }, G.top);
-  stylePreview(ghost, d, d.id + 'd');
-  setCursor('copy');
-  const hi = el('polygon', { fill: 'rgba(6,103,194,0.08)', stroke: BLUE, 'stroke-width': 2, 'stroke-dasharray': '6 4' }, ov.marquee);
-  let ids = null;
-  const track = (ev) => {
-    ghost.setAttribute('transform', `translate(${ev.clientX - 25} ${ev.clientY - 40})`);
-    const top = document.elementFromPoint(ev.clientX, ev.clientY);
-    const id = top && (G.menu.contains(top) || G.top.contains(top)) ? null : figureAt(ev);
-    ids = id ? [...withGroups([id])] : null;
-    const objs = ids ? ids.map((i) => S.doc.objects[i]).filter(Boolean) : [];
-    if (!objs.length) return hi.setAttribute('visibility', 'hidden');
-    const pts = frameCorners(selFrame(objs)).map(toScreen);
-    setAttrs(hi, { visibility: 'visible', points: pts.map((p) => `${r2(p.x)},${r2(p.y)}`).join(' ') });
-  };
-  const done = () => { ghost.remove(); hi.remove(); };
-  track(e);
-  return {
-    move: track,
-    up(ev) {
-      track(ev);
-      done();
-      if (ids) applyStyle(name, ids, ids.some((i) => S.sel.has(i)));
-      else toast('Drop the style on a figure');
-    },
-    cancel: done,
-  };
-}
-
-// menu do botão de estilo (segurar o botão e soltar sem arrastar)
-function styleMenu(name, ev) {
-  const items = [];
-  if (S.sel.size) items.push(['Apply to the selection', () => applyStyle(name, [...S.sel], true)]);
-  items.push(
-    ['Choose what it changes…', () => styleEditor(name, ev.clientX + 14, ev.clientY + 14)],
-    ['Move to another palette', () => { S.ui.styleMove = name; toast('Tap the palette where it should go (or an empty spot for a new palette)'); }],
-    ['Remove this style', () => removeStyle(name)],
-  );
-  openPopup(ev.clientX + 14, ev.clientY + 14, items);
-}
-
-// editar: cada aspecto é uma linha com o valor que o botão guarda (cor, espessura, tipo de linha…);
-// as linhas ligadas ficam destacadas, como o nível ativo no painel Levels. Tocar liga/desliga.
-const HEAD_NAME = { none: 'None', open: 'Open', tri: 'Triangle', dot: 'Dot', diamond: 'Diamond', bar: 'Bar' };
-function styleValue(s, k) {
-  const pct = (v) => `${Math.round(v * 100)}%`;
-  switch (k) {
-    case 'stroke': return { text: colorName(s.stroke), colors: [s.stroke] };
-    case 'sw': return { text: s.size ? (s.sw > 0 ? `Letter outline ${s.sw} px` : 'No letter outline') : `${s.sw} px` };
-    case 'dash': return { text: nameOf(LINE_BUTTONS, s.dash) + (s.dash !== 'solid' ? spacingText(s) : ''), dash: s.dash, dl: s.dl, dg: s.dg };
-    case 'op': {
-      const v = ['so', 'fa', 'pa'].map((k) => (s[k] ?? 1) * s.op);
-      return { text: 'fill' in s && (v[1] !== v[0] || v[2] !== v[0]) ? `Stroke ${pct(v[0])} · Fill ${pct(v[1])} · Pattern ${pct(v[2])}` : pct(v[0]) };
-    }
-    case 'fill': return { text: colorName(s.fill), colors: [s.fill] };
-    case 'grad': return s.grad === 'none' ? { text: 'None' } : { text: (s.grad === 'linear' ? (s.gpts?.length === 4 ? 'Linear' : `Linear ${s.gang}°`) : 'Radial') + (s.gpts?.length === 4 ? ' · own dots' : ''), colors: [s.fill, s.fill2] };
-    case 'hatch': return s.hatch === 'solid' ? { text: 'None' } : { text: `${nameOf(HATCH_BUTTONS, s.hatch)} · ${s.hgap} px${s.hw > 0 ? ` · lines ${s.hw} px` : ''}`, colors: [s.hcol] };
-    case 'heads': return { text: `Start ${HEAD_NAME[s.h1] || s.h1} · End ${HEAD_NAME[s.h2] || s.h2}${s.hs !== 1 ? ` · ×${s.hs}` : ''}` };
-    case 'thick': return { text: s.thick > 0 ? `${r2(s.thick)} px` : 'Thin arrow' };
-    case 'rr': return { text: s.rr > 0 ? `Radius ${r2(s.rr)} px` : 'Square corners' };
-    default: return { text: '' };
-  }
-}
-
-function styleEditor(name, x, y) {
-  const d = styleDefs.get(name);
-  if (!d) return;
-  closePopup();
-  const RW = 340, RH = 40, TOP = 30;
-  const list = STYLE_ASPECTS.filter(([k]) => styleHas(d.s, k));
-  const H = TOP + (list.length + 1) * RH + 10;
-  S.ui.popup = el('g', null, G.top);
-  ui(el('rect', { width: RW, height: H, rx: 10, fill: 'var(--popup)', stroke: 'var(--panel-edge)', 'stroke-width': 1 }, S.ui.popup), {});
-  el('text', { x: 14, y: 20, 'font-size': 12, fill: 'var(--popup-text)', opacity: 0.8, 'pointer-events': 'none' }, S.ui.popup).textContent = 'Highlighted = what this style changes (tap to switch)';
-  const toggle = (k) => {
-    if (d.a.includes(k)) {
-      if (d.a.filter((x2) => styleHas(d.s, x2)).length <= 1) return toast('A style must change at least one thing');
-      d.a = d.a.filter((x2) => x2 !== k);
-    } else d.a = STYLE_ASPECTS.map(([x2]) => x2).filter((x2) => x2 === k || d.a.includes(x2));
-    saveStyles();
-    redrawStyleButton(name);
-    styleEditor(name, x, y);
-  };
-  list.forEach(([k, title], i) => {
-    const on = d.a.includes(k), v = styleValue(d.s, k);
-    const row = el('g', { transform: `translate(6 ${TOP + i * RH})`, color: on ? 'var(--ink-on)' : 'var(--row-text)' }, S.ui.popup);
-    el('title', null, row).textContent = `${title}: ${on ? 'changed by this style (tap to leave it alone)' : 'left alone (tap to change it too)'}`;
-    el('rect', { width: RW - 12, height: RH - 4, rx: 7, fill: on ? 'url(#gradOn)' : 'var(--row)', stroke: 'var(--on-edge)', 'stroke-width': on ? 2 : 0 }, row);
-    const fade = on ? 1 : 0.6;
-    el('text', { x: 12, y: 23, 'font-size': 13.5, 'font-weight': on ? 'bold' : 'normal', fill: 'currentColor', opacity: fade, 'pointer-events': 'none' }, row).textContent = title;
-    const val = el('text', { x: RW - 24, y: 23, 'font-size': 13, 'text-anchor': 'end', fill: 'currentColor', opacity: fade, 'pointer-events': 'none' }, row);
-    val.textContent = v.text;
-    let vx = RW - 24 - (val.getComputedTextLength?.() || v.text.length * 7) - 8;
-    if (v.dash) {
-      // amostra do tipo de linha
-      el('line', { x1: vx - 34, y1: 18, x2: vx, y2: 18, stroke: 'currentColor', 'stroke-width': 2.5, 'stroke-linecap': 'round', opacity: fade, 'stroke-dasharray': v.dash === 'solid' ? null : dashArray({ dash: v.dash, dl: v.dl, dg: v.dg, sw: 2.5 }), 'pointer-events': 'none' }, row);
-    }
-    for (const c of (v.colors || []).slice().reverse()) {
-      vx -= 16;
-      el('rect', { x: vx, y: 10, width: 16, height: 16, rx: 3, fill: c === 'none' ? 'white' : c, stroke: '#868e96', 'stroke-width': 1, opacity: on ? 1 : 0.7, 'pointer-events': 'none' }, row);
-      if (c === 'none') el('path', { d: `M${vx + 2} 24 L${vx + 14} 12`, stroke: '#e03131', 'stroke-width': 1.6, 'pointer-events': 'none' }, row);
-      vx -= 4;
-    }
-    ui(row, { tap: () => toggle(k) });
-  });
-  const done = el('g', { transform: `translate(6 ${TOP + list.length * RH})` }, S.ui.popup);
-  el('rect', { width: RW - 12, height: RH - 4, rx: 7, fill: 'url(#gradOff)', 'fill-opacity': 0.9 }, done);
-  el('text', { x: (RW - 12) / 2, y: 23, 'font-size': 14, 'font-weight': 'bold', 'text-anchor': 'middle', fill: 'var(--ink)', 'pointer-events': 'none' }, done).textContent = 'Done';
-  ui(done, { tap: closePopup });
-  const px = clamp(x, 6, window.innerWidth - RW - 6), py = clamp(y, 6, window.innerHeight - H - 6);
-  S.ui.popup.setAttribute('transform', `translate(${px} ${py})`);
-}
-
-function removeStyle(name) {
-  const b = buttons[name];
-  if (!b) return;
-  const from = b.strip;
-  from?.remove(b);
-  b.g.remove();
-  delete buttons[name];
-  styleDefs.delete(name);
-  if (from && !from.buttons.length && S.ui.strips.length > 1) removeStrip(from);
-  saveStyles();
-  saveLayout();
-  toast('Style removed');
-}
-
-// "Move to another palette": o toque seguinte escolhe a paleta (ou um lugar vazio: paleta nova)
-function finishStyleMove(e) {
-  const b = buttons[S.ui.styleMove];
-  S.ui.styleMove = null;
-  if (!b?.strip) return;
-  const from = b.strip, home = from.buttons.indexOf(b);
-  const target = [...S.ui.strips].reverse().find((s) => s.near(e.clientX, e.clientY)) || null;
-  const overPanel = Object.values(panels).some((p) => p.g.contains(document.elementFromPoint(e.clientX, e.clientY)));
-  if (overPanel && !target) return toast('Not moved: tap a palette or an empty spot');
-  const index = target ? target.indexAt(e.clientX, e.clientY) : 0;
-  from.remove(b);
-  if (target) target.insert(b, target === from && index > home ? index - 1 : index);
-  else addStrip({ id: 'p' + uid(), x: e.clientX - 25, y: e.clientY - 25, h: from.horizontal, o: true, b: [b.name] }).clampToView();
-  if (!from.buttons.length && S.ui.strips.length > 1) removeStrip(from);
-  saveLayout();
-}
-
-// ---- botões de objeto
-// O botão "Copy object" (Modify) guarda uma cópia da seleção (ou da figura tocada / onde ele é
-// solto, com o grupo dela) num botão novo, chamado "Object", cujo desenho é a miniatura dela.
-// Tocar no botão põe uma cópia idêntica no meio da tela; arrastá-lo até o desenho põe a cópia
-// onde ele for solto; segurá-lo abre o menu (pôr no meio, trocar pela seleção, mover para outra
-// paleta, remover). Ficam neste navegador: os objetos e a miniatura no localStorage
-// (`mexendo.objbtns`), as imagens que eles usam no IndexedDB (zibzo-objects), pelo hash.
-//   def = { id, objs: [objetos, com as formas guardadas nas combinadas], th: miniatura (PNG), im?: imagens (sem IndexedDB) }
-
-export const objDefs = new Map(); // nome do botão ('obj:<id>') -> def
-// (S.ui.pickingObject: ver o estado, lá em cima)
-
-// as imagens dos botões de objeto, no IndexedDB (uma imagem grande não cabe no localStorage)
-let objDBp = null;
-function objDB() {
-  return (objDBp ||= new Promise((ok, fail) => {
-    if (typeof indexedDB === 'undefined') return fail(new Error('no IndexedDB'));
-    const r = indexedDB.open('zibzo-objects', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('images');
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => fail(r.error);
-  }));
-}
-async function objImages(mode, fn) {
-  const db = await objDB();
-  return new Promise((ok, fail) => {
-    const t = db.transaction('images', mode), out = fn(t.objectStore('images'));
-    t.oncomplete = () => ok(out);
-    t.onerror = t.onabort = () => fail(t.error);
-  });
-}
-const usedImages = (objs) => [...new Set(objs.filter((o) => o.type === 'image' && typeof o.img === 'string').map((o) => o.img))];
-
-function saveObjects() {
-  try { localStorage.setItem('mexendo.objbtns', JSON.stringify([...objDefs.values()])); return true; } catch { return false; }
-}
-
-// a figura e o grupo dela, com as formas guardadas nas combinadas
-function objectsWithMembers(ids) {
-  const out = [], seen = new Set();
-  const add = (o) => { if (!o || seen.has(o.id)) return; seen.add(o.id); out.push(o); for (const m of membersOf(S.doc, o.id)) add(m); };
-  for (const id of ids) add(S.doc.objects[id]);
-  return out;
-}
-
-// a miniatura: o desenho dos objetos num PNG de até 96 px (o botão mostra 40×40)
-async function objectThumb(objs) {
-  await fontsReady();
-  const doc = selectionDoc(objs), box = drawingBox(doc, 4);
-  const k = 96 / Math.max(box.w, box.h);
-  const url = URL.createObjectURL(new Blob([toSVG(doc, { fontCSS: await embeddedFontCSS(doc) })], { type: 'image/svg+xml' }));
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    if (objs.some((o) => o.type === 'image')) await new Promise((r) => setTimeout(r, 250)); // o Safari ainda abrindo as imagens
-    const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(box.w * k));
-    c.height = Math.max(1, Math.round(box.h * k));
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL('image/png');
-  } finally { URL.revokeObjectURL(url); }
-}
-
-// o desenho do botão: a miniatura numa caixa clara de 40×40
-function objectPreview(parent, d) {
-  const g = el('g', { 'pointer-events': 'none' }, parent);
-  el('rect', { x: 5, y: 5, width: 40, height: 40, rx: 8, fill: '#ffffff', stroke: 'rgba(0,0,0,0.3)', 'stroke-width': 1 }, g);
-  if (d.th) el('image', { href: d.th, x: 8, y: 8, width: 34, height: 34, preserveAspectRatio: 'xMidYMid meet' }, g);
-  return g;
-}
-export function objectLabel(b) {
-  b.setLabel(S.labels ? 'Object' : '');
-  b.preview.setAttribute('transform', S.labels ? `translate(${(b.w - 35) / 2} 1) scale(0.7)` : '');
-}
-const OBJ_TITLE = 'Object: tap to add a copy in the middle of the screen; drag it (or hold and drag it) onto the drawing to put the copy there; hold without moving for options';
-
-function addObjectButton(d) {
-  const name = 'obj:' + d.id;
-  const b = button({
-    icon: null,
-    title: OBJ_TITLE,
-    tap: () => dropObjectCopy(name, null),
-    dragOut: (e) => handOff(e, () => objectDropAction(name, e)),
-    // segurar e arrastar também põe a cópia onde soltar; segurar e soltar sem mexer abre o menu
-    hold: (e) => handOff(e, () => objectDropAction(name, e, true)),
-  });
-  b.name = name;
-  b.preview = objectPreview(b.g, d);
-  objDefs.set(name, d);
-  buttons[name] = b;
-  objectLabel(b);
-  return b;
-}
-function redrawObjectButton(name) {
-  const b = buttons[name], d = objDefs.get(name);
-  b.preview.remove();
-  b.preview = objectPreview(b.g, d);
-  objectLabel(b);
-}
-
-function loadObjects() {
-  const list = store.get('objbtns', []);
-  if (!Array.isArray(list)) return;
-  for (const d of list.slice(0, 200)) {
-    if (!d || typeof d.id !== 'string' || !/^[a-z0-9]{1,30}$/.test(d.id) || !Array.isArray(d.objs) || !d.objs.length) continue;
-    const objs = d.objs.filter((o) => o && typeof o === 'object' && typeof o.id === 'string' && typeof o.type === 'string');
-    if (!objs.length) continue;
-    addObjectButton({ id: d.id, objs, th: typeof d.th === 'string' && d.th.startsWith('data:image/') ? d.th : '', ...(d.im && typeof d.im === 'object' ? { im: d.im } : {}) });
-  }
-}
-
-function setPickObject(on) {
-  S.ui.pickingObject = on;
-  if (on && S.ui.pickingStyle) setPickStyle(false);
-  actionButtons.copyobject?.setActive(on);
-  refreshCursor();
-  if (on) toast('Tap a figure to keep a copy of it in a button (or select objects first)');
-}
-
-// a paleta dos botões de objeto: a do mais recente; se não houver, uma nova perto do "Copy object"
-function objectStrip() {
-  for (const name of [...objDefs.keys()].reverse()) if (buttons[name]?.strip) return buttons[name].strip;
-  const c = actionButtons.copyobject, r = c.g.getBoundingClientRect(), H = c.strip ? c.strip.horizontal : true;
-  const spot = c.strip
-    ? freeSpot(Math.round(c.strip.x + (H ? 0 : c.strip.span + 15)), Math.round(c.strip.y + (H ? c.strip.span + 15 : 0)), H ? 110 : 50, H ? 50 : 110)
-    : freeSpot(Math.round(r.left), Math.round(r.bottom + 15), H ? 110 : 50, H ? 50 : 110);
-  return addStrip({ id: 'p' + uid(), ...spot, h: H, o: true, b: [] });
-}
-
-// guarda os objetos (e as imagens deles) no botão `name` (novo, se ele não existir)
-async function storeObject(objs, name = null) {
-  if (!objs.length) return;
-  const copy = objs.map(clone);
-  for (const o of copy) delete o.lock; // a cópia nasce livre
-  if (JSON.stringify(copy).length > 2e6) return toast('Too big for a button: select fewer objects');
-  let th = '';
-  try { th = await objectThumb(copy); } catch { th = ''; }
-  const d = { id: name ? objDefs.get(name).id : uid(), objs: copy, th };
-  const imgs = usedImages(copy).map((id) => [id, imageOf(S.doc, id) || seenImages.get(id)]).filter(([, im]) => im);
-  if (imgs.length) {
-    try { await objImages('readwrite', (st) => { for (const [id, im] of imgs) st.put({ d: im.d, w: im.w, h: im.h }, id); }); }
-    catch { d.im = Object.fromEntries(imgs.map(([id, im]) => [id, { d: im.d, w: im.w, h: im.h }])); } // sem IndexedDB: junto do botão
-  }
-  const old = name && objDefs.get(name);
-  if (old) { objDefs.set(name, d); redrawObjectButton(name); }
-  else {
-    const strip = objectStrip(), b = addObjectButton(d);
-    name = b.name;
-    strip.insert(b);
-    strip.clampToView();
-  }
-  if (!saveObjects()) {
-    // não coube no armazenamento do navegador: desfaz
-    if (old) { objDefs.set(name, old); redrawObjectButton(name); } else removeObject(name, true);
-    saveObjects();
-    return toast('Not enough room in this browser for this object button');
-  }
-  saveLayout();
-  pruneObjectImages();
-  toast(old ? 'Object button replaced' : 'Object kept: tap the new button to add a copy, or drag it onto the drawing');
-}
-
-export function copyObjectFrom(ids) {
-  setPickObject(false);
-  const objs = objectsWithMembers(ids);
-  if (!objs.length) return toast('Select objects first, or tap Copy object and then a figure');
-  storeObject(objs);
-}
-
-// as imagens que nenhum botão usa mais saem do IndexedDB
-function pruneObjectImages() {
-  const keep = new Set([...objDefs.values()].flatMap((d) => usedImages(d.objs)));
-  objImages('readwrite', (st) => {
-    const r = st.getAllKeys();
-    r.onsuccess = () => { for (const k of r.result) if (!keep.has(k)) st.delete(k); };
-  }).catch(() => {});
-}
-
-// as imagens que os objetos usam, para a cópia levar junto (do botão, do IndexedDB ou deste desenho)
-async function objectImages(d) {
-  const out = {}, missing = [];
-  for (const id of usedImages(d.objs)) {
-    const im = d.im?.[id] || imageOf(S.doc, id) || seenImages.get(id);
-    if (im) out[id] = im; else missing.push(id);
-  }
-  if (missing.length) {
-    try {
-      await objImages('readonly', (st) => {
-        for (const id of missing) { const r = st.get(id); r.onsuccess = () => { if (r.result?.d) out[id] = r.result; }; }
-      });
-    } catch { /* sem IndexedDB */ }
-  }
-  return out;
-}
-
-// põe uma cópia dos objetos do botão com o centro em `at` (no mundo; null = meio da tela)
-async function dropObjectCopy(name, at) {
-  const d = objDefs.get(name);
-  if (!d || !activeLayerOK()) return;
-  if (S.ui.pickingObject) setPickObject(false);
-  const images = await objectImages(d);
-  // um objeto cuja imagem se perdeu (armazenamento do navegador limpo) fica de fora
-  const objs = d.objs.filter((o) => o.type !== 'image' || images[o.img]);
-  if (objs.length < d.objs.length) toast(objs.length ? 'Some images of this object were lost in this browser' : 'The image of this object was lost in this browser');
-  if (!objs.length) return;
-  pasteZibzo({ objects: objs, images, room: null }, at || toWorld(window.innerWidth / 2, window.innerHeight / 2));
-}
-
-// arrastar o botão de objeto até o desenho: a cópia fica onde ele for solto
-function objectDropAction(name, e, held = false) {
-  const d = objDefs.get(name);
-  if (!d) return null;
-  const ghost = el('g', { class: 'nohit' }, G.top);
-  objectPreview(ghost, d);
-  setCursor('copy');
-  let at = null;
-  const track = (ev) => {
-    ghost.setAttribute('transform', `translate(${ev.clientX - 25} ${ev.clientY - 25})`);
-    const top = document.elementFromPoint(ev.clientX, ev.clientY);
-    const overPanel = Object.values(panels).some((p) => p.g.contains(top));
-    at = top && (G.menu.contains(top) || G.top.contains(top) || overPanel) ? null : toWorld(ev.clientX, ev.clientY);
-  };
-  const done = () => ghost.remove();
-  track(e);
-  return {
-    move: track,
-    up(ev) {
-      track(ev);
-      done();
-      if (held && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 12) return objectMenu(name, ev);
-      if (at) dropObjectCopy(name, at);
-      else if (!held) toast('Drop the object on the drawing');
-    },
-    cancel: done,
-  };
-}
-
-// "Copy object" ligado: o toque numa figura guarda ela (e o grupo dela)
-function pickObjectAction(e) {
-  return {
-    move() {},
-    up(ev) {
-      if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 10) return;
-      const id = figureAt(ev);
-      if (!id) return toast('Tap a figure to keep a copy of it in a button');
-      copyObjectFrom([...withGroups([id])]);
-    },
-    cancel() {},
-  };
-}
-
-// arrastar o "Copy object" até uma figura: ela (e o grupo dela) vira um botão
-function objectPickDropAction(e) {
-  if (S.ui.pickingObject) setPickObject(false);
-  const ghost = el('g', { class: 'nohit', color: 'var(--ink)' }, G.top);
-  el('rect', { x: 0, y: 0, width: 50, height: 50, rx: 10, fill: 'url(#gradOff)', 'fill-opacity': 0.9 }, ghost);
-  ghost.appendChild(icon('copyobject'));
-  setCursor('copy');
-  const hi = el('polygon', { fill: 'rgba(6,103,194,0.08)', stroke: BLUE, 'stroke-width': 2, 'stroke-dasharray': '6 4' }, ov.marquee);
-  let ids = null;
-  const track = (ev) => {
-    ghost.setAttribute('transform', `translate(${ev.clientX - 25} ${ev.clientY - 40})`);
-    const id = dragFigure(ev);
-    ids = id && S.doc.objects[id] ? [...withGroups([id])] : null;
-    outlineOn(hi, ids ? ids.map((i) => S.doc.objects[i]).filter(Boolean) : []);
-  };
-  const done = () => { ghost.remove(); hi.remove(); };
-  track(e);
-  return {
-    move: track,
-    up(ev) {
-      track(ev);
-      done();
-      if (ids) copyObjectFrom(ids);
-      else toast('Drop Copy object on a figure to keep a copy of it in a button');
-    },
-    cancel: done,
-  };
-}
-
-function objectMenu(name, ev) {
-  const items = [['Add a copy in the middle', () => dropObjectCopy(name, null)]];
-  if (S.sel.size) items.push(['Replace with the selection', () => storeObject(selectionObjects(), name)]);
-  items.push(
-    ['Move to another palette', () => { S.ui.styleMove = name; toast('Tap the palette where it should go (or an empty spot for a new palette)'); }],
-    ['Remove this object button', () => removeObject(name)],
-  );
-  openPopup(ev.clientX + 14, ev.clientY + 14, items);
-}
-
-function removeObject(name, quiet = false) {
-  const b = buttons[name];
-  if (!b) return;
-  const from = b.strip;
-  from?.remove(b);
-  b.g.remove();
-  delete buttons[name];
-  objDefs.delete(name);
-  if (from && !from.buttons.length && S.ui.strips.length > 1) removeStrip(from);
-  if (quiet) return;
-  saveObjects();
-  saveLayout();
-  pruneObjectImages();
-  toast('Object button removed');
-}
-
-function setGrid(on) {
-  S.grid = on;
-  store.set('grid', on);
-  $('gridRect').setAttribute('visibility', on ? 'visible' : 'hidden');
-  actionButtons.grid?.setActive(on);
-}
-
-const label = (parent, x, y, text, attrs) => {
-  const t = el('text', { x, y, 'font-size': 11, fill: 'var(--panel-text)', 'pointer-events': 'none', ...attrs }, parent);
-  t.textContent = text;
-  return t;
-};
-
-// espessura: a barra é quadrática (mais precisão nos traços finos)
-const swFromT = (t) => Math.round((1 + 59 * t * t) * 2) / 2;
-const tFromSw = (sw) => Math.sqrt(clamp((sw - 1) / 59, 0, 1));
-
-function swatchRow(body, y, key, pad, noNone = false) {
-  const SZ = 36, GAP = 4;
-  const current = S.style[key];
-  const items = [noNone ? '#868e96' : 'none', ...COLORS, 'custom']; // cor que não pode faltar: cinza no lugar de "sem cor"
-  const isCustom = !items.includes(current);
-  items.forEach((c, i) => {
-    const g = el('g', { transform: `translate(${pad + (i % 5) * (SZ + GAP)} ${y + Math.floor(i / 5) * (SZ + GAP)})` }, body);
-    const on = c === 'custom' ? isCustom : c === current;
-    el('title', null, g).textContent = c === 'none' ? 'No color' : c === 'custom' ? 'Pick another color' : c;
-    // a cor numa peça e a borda em outra
-    el('rect', { width: SZ, height: SZ, rx: 7, fill: c === 'none' ? 'white' : c === 'custom' ? (isCustom ? current : 'url(#rainbow)') : c }, g);
-    el('rect', { width: SZ, height: SZ, rx: 7, fill: 'none', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
-    if (on) el('rect', { x: 3, y: 3, width: SZ - 6, height: SZ - 6, rx: 5, fill: 'none', stroke: 'white', 'stroke-width': 1.5 }, g);
-    if (c === 'none') el('path', { d: `M6 ${SZ - 6} L${SZ - 6} 6`, stroke: '#e03131', 'stroke-width': 3, 'stroke-linecap': 'round' }, g);
-    if (c === 'custom' && !isCustom) el('path', { d: 'M18 11 V25 M11 18 H25', stroke: 'white', 'stroke-width': 3, 'stroke-linecap': 'round' }, g);
-    ui(g, {
-      tap() {
-        if (c !== 'custom') return setStyle(key, c);
-        colorpick.value = isCustom ? current.slice(0, 7) : '#1971c2';
-        colorpick.oninput = () => setStyle(key, colorpick.value);
-        colorpick.onchange = null; // (o seletor do fundo usa o onchange)
-        colorpick.click();
-      },
-    });
-  });
-  return y + 2 * (SZ + GAP);
-}
-
-const HATCH_BUTTONS = [
-  ['solid', 'No pattern'], ['diag1', 'Hatch /'], ['diag2', 'Hatch \\'], ['horiz', 'Horizontal hatch'], ['vert', 'Vertical hatch'],
-  ['cross', 'Cross hatch'], ['grid', 'Grid'], ['checker', 'Checkerboard'], ['dots', 'Dots'], ['zig', 'Zigzag'],
-];
-
-const HGAP = [3, 60]; // menor e maior espaçamento da barra
-
-function setHatch(kind) {
-  // padrão sem cor não apareceria: usa a cor do traço
-  if (kind !== 'solid' && S.style.hcol === 'none') S.style.hcol = S.style.stroke === 'none' ? '#1e1e1e' : S.style.stroke;
-  if (kind !== 'solid' && S.style.hatch === 'solid') fillTarget = 'hcol'; // a próxima cor escolhida pinta o padrão
-  setStyle('hatch', kind);
-}
-
-// Tipo do fundo: cor lisa ou degradê (linear, radial)
-const GRAD_BUTTONS = [['none', 'Solid color'], ['linear', 'Linear gradient'], ['radial', 'Radial gradient']];
-// qual cor a grade de cores do preenchimento está mudando: 'fill' (fundo ou começo do degradê) ou
-// 'fill2' (fim do degradê) ou 'hcol' (padrão)
-let fillTarget = 'stroke';
-
-function setGrad(kind) {
-  // degradê sem cor de começo não apareceria: usa a cor do traço
-  if (kind !== 'none' && S.style.fill === 'none') setStyle('fill', S.style.stroke === 'none' || S.style.stroke === S.style.fill2 ? '#1971c2' : S.style.stroke);
-  if (kind !== 'none' && S.style.grad === 'none') fillTarget = 'fill2';
-  if (kind !== S.style.grad) S.style.gpts = [];
-  setStyle('grad', kind);
-}
-
-// Inverte as cores do degradê (começo <-> fim) no estilo e nos objetos selecionados
-function invertGrad() {
-  const st = S.style;
-  if (st.fill !== 'none' && st.fill2 !== 'none') [st.fill, st.fill2] = [st.fill2, st.fill];
-  store.set('style', st);
-  const ops = [];
-  for (const o of selected()) {
-    if (!fillable(o)) continue;
-    const fl = fillLayers(o);
-    if (fl.grad) ops.push({ k: 'set', id: o.id, p: { fill: fl.c2, fill2: fl.base } });
-  }
-  if (ops.length) exec(ops);
-  refreshStyles();
-}
-
-function gradRow(body, y, pad) {
-  const SZ = 36, GAP = 4;
-  GRAD_BUTTONS.forEach(([kind, title], i) => {
-    const g = el('g', { transform: `translate(${pad + i * (SZ + GAP)} ${y})` }, body);
-    const on = kind === S.style.grad;
-    el('title', null, g).textContent = title;
-    el('rect', { width: SZ, height: SZ, rx: 7, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
-    let fill = '#1b1b1b';
-    if (kind !== 'none') {
-      const id = 'ui-g-' + kind, grad = el(kind === 'linear' ? 'linearGradient' : 'radialGradient', { id }, g);
-      el('stop', { offset: 0, 'stop-color': '#1b1b1b' }, grad);
-      el('stop', { offset: 1, 'stop-color': '#e9ecef' }, grad);
-      fill = `url(#${id})`;
-    }
-    el('rect', { x: 5, y: 5, width: SZ - 10, height: SZ - 10, rx: 3, fill, stroke: '#1b1b1b', 'stroke-width': 1 }, g);
-    ui(g, { tap: () => setGrad(kind) });
-  });
-  return y + SZ + GAP;
-}
-
-// Abas da grade de cores do preenchimento (só quando há mais de uma cor para escolher)
-// Abas da seção Colors: qual cor a grade muda. O traço sempre; com preenchimento, o fundo (ou, com
-// degradê, o começo e o fim, com o botão de inverter entre eles) e o padrão, se houver.
-function colorTargets(body, y, pad, inner, withFill) {
-  const st = S.style, grad = withFill && st.grad !== 'none', pat = withFill && st.hatch !== 'solid';
-  const list = [['stroke', 'Stroke'], ...(withFill ? [['fill', grad ? 'Start' : 'Background']] : []), ...(grad ? [['fill2', 'End']] : []), ...(pat ? [['hcol', 'Pattern']] : [])];
-  if (!list.some(([k]) => k === fillTarget)) fillTarget = 'stroke';
-  if (list.length < 2) return y;
-  // duas abas por linha (os nomes não cabem em três); com degradê, a segunda linha é começo, inverter
-  // e fim, perto das duas cores, e o padrão vai ao lado do traço
-  const GAP = 4, INV = 26;
-  const find = (k) => list.find((it) => it[0] === k);
-  const rows = grad ? [[find('stroke'), ...(pat ? [find('hcol')] : [])], [find('fill'), find('fill2')]] : [list.slice(0, 2), ...(list.length > 2 ? [list.slice(2)] : [])];
-  const tab = ([key, text], x, ty, w) => {
-    const on = key === fillTarget, c = st[key];
-    const g = el('g', { transform: `translate(${r2(x)} ${ty})` }, body);
-    el('title', null, g).textContent = key === 'stroke' ? 'Stroke color (lines, outlines, pen, plain text)' : key === 'fill' ? (grad ? 'Gradient start color' : 'Fill background color') : key === 'fill2' ? 'Gradient end color' : 'Pattern color';
-    el('rect', { width: r2(w), height: 26, rx: 6, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 3 : 1 }, g);
-    el('rect', { x: 6, y: 7, width: 12, height: 12, rx: 3, fill: c === 'none' ? 'white' : c, stroke: '#868e96', 'stroke-width': 1 }, g);
-    if (c === 'none') el('path', { d: 'M7 18L17 8', stroke: '#e03131', 'stroke-width': 1.5 }, g);
-    el('text', { x: 23, y: 17.5, 'font-size': 11, 'font-weight': on ? 'bold' : 'normal', fill: '#1b1b1b', 'pointer-events': 'none' }, g).textContent = text;
-    ui(g, { tap: () => { fillTarget = key; refreshStyles(); } });
-  };
-  rows.forEach((row, r) => {
-    const ty = y + r * (26 + GAP);
-    if (grad && r === 1) {
-      const w = (inner - INV - 2 * GAP) / 2;
-      tab(row[0], pad, ty, w);
-      const g = el('g', { transform: `translate(${r2(pad + w + GAP)} ${ty})` }, body);
-      el('title', null, g).textContent = 'Swap the gradient colors (start <-> end)';
-      el('rect', { width: INV, height: 26, rx: 6, fill: 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, g);
-      // duas setas em sentidos opostos
-      el('path', { d: 'M5 10H19M15 6L19 10L15 14M19 17H5M9 13L5 17L9 21', fill: 'none', stroke: '#1b1b1b', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }, g);
-      ui(g, { tap: invertGrad });
-      tab(row[1], pad + w + INV + 2 * GAP, ty, w);
-    } else {
-      const w = (inner - GAP * (row.length - 1)) / row.length;
-      row.forEach((it, i) => tab(it, pad + i * (w + GAP), ty, w));
-    }
-  });
-  return y + rows.length * (26 + GAP) + 4;
-}
-
-function hatchRow(body, y, pad) {
-  const SZ = 36, GAP = 4;
-  HATCH_BUTTONS.forEach(([kind, title], i) => {
-    const g = el('g', { transform: `translate(${pad + (i % 5) * (SZ + GAP)} ${y + Math.floor(i / 5) * (SZ + GAP)})` }, body);
-    const on = kind === S.style.hatch;
-    el('title', null, g).textContent = title;
-    el('rect', { width: SZ, height: SZ, rx: 7, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
-    if (kind === 'solid') el('path', { d: `M8 ${SZ - 8} L${SZ - 8} 8`, stroke: '#e03131', 'stroke-width': 3, 'stroke-linecap': 'round' }, g); // sem padrão
-    else {
-      const id = 'ui-h-' + kind;
-      buildTree(hatchTile(kind, 8, '#1b1b1b'), el('pattern', { id, patternUnits: 'userSpaceOnUse', width: 8, height: 8 }, g));
-      el('rect', { x: 5, y: 5, width: SZ - 10, height: SZ - 10, rx: 3, fill: `url(#${id})`, stroke: '#1b1b1b', 'stroke-width': 1 }, g);
-    }
-    ui(g, { tap: () => setHatch(kind) });
-  });
-  return y + 2 * (SZ + GAP);
-}
-
-// ---- painel Info (setas)
-
-const INFO = {
-  sides: [['end', 'Arrowhead at the end'], ['start', 'Arrowhead at the start'], ['both', 'Arrowheads at both ends'], ['none', 'No arrowhead']],
-  head: [['open', 'Open head'], ['tri', 'Filled triangle'], ['diamond', 'Diamond head'], ['dot', 'Dot head'], ['bar', 'Bar head']],
-  body: [[false, 'Thin arrow'], [true, 'Thick arrow: outline and fill come from the Styles panel']],
-  path: [[0, 'Straight'], [0.3, 'Curved'], [1.2, 'Circular']],
-};
-
-// botão com texto, para os painéis
-function textButton(parent, x, y, w, text, tap, title) {
-  const g = el('g', { transform: `translate(${x} ${y})` }, parent);
-  if (title) el('title', null, g).textContent = title;
-  el('rect', { width: w, height: 32, rx: 7, fill: 'url(#gradOff)', 'fill-opacity': 0.88, stroke: 'var(--off-edge)', 'stroke-width': 'var(--off-edge-w)' }, g);
-  el('text', { x: w / 2, y: 21, 'font-size': 13, 'font-weight': 'bold', 'text-anchor': 'middle', fill: 'var(--ink)', 'pointer-events': 'none' }, g).textContent = text;
-  ui(g, { tap });
-  return g;
-}
-
-function buildPointsPanel(body, width, kind) {
-  const pad = 8, inner = width - 2 * pad, half = (inner - 6) / 2;
-  let y = 16;
-  const rows = (title, list) => {
-    label(body, pad, y, title);
-    y += 7;
-    let col = 0; // botões em duas colunas; os marcados como largos ocupam a linha inteira
-    list.forEach(([text, tap, tip, wide], i) => {
-      const full = wide || (col === 0 && i === list.length - 1);
-      if (full && col === 1) { y += 38; col = 0; }
-      textButton(body, pad + (full ? 0 : col * (half + 6)), y, full ? inner : half, text, tap, tip);
-      if (full || col === 1) { y += 38; col = 0; } else col = 1;
-    });
-    if (col === 1) y += 38;
-    y += 8;
-  };
-  if (kind === 'draw') {
-    rows(S.ui.bez.tool === 'polyline' ? 'Polyline' : 'Curve', [
-      ['Finish', () => finishBezier(false), 'Finish here (Enter)'],
-      ['Close shape', () => finishBezier(true), 'Join the last point to the first and finish'],
-      ['Undo point', () => { popBezier(); showInfo(); }, 'Remove the last point (Backspace)'],
-      ['Cancel', cancelBezier, 'Give up this shape (Esc)'],
-    ]);
-    label(body, pad, y + 4, 'Tap the drawing to place the points', { 'fill-opacity': 0.7 });
-    return y + 14;
-  }
-  if (kind === 'points' && isLive(selected()[0])) {
-    const o = selected()[0];
-    rows('Combined shape', [
-      ['Edit shapes', () => openShapeTab(o.id), 'Open the shapes it is made of in another tab, to change them or how they combine (or double-tap it)'],
-      ['Separate', () => breakCompound(o.id, 'release'), 'Undo the combination: the shapes become separate objects again'],
-      ['Make plain curve', () => breakCompound(o.id, 'flatten'), 'Keep only the result, as an ordinary curve (its points can then be edited)'],
-    ]);
-    return y - 8;
-  }
-  if (kind === 'points') {
-    const o = selected()[0];
-    rows(o.type === 'path' ? 'Pen stroke' : 'Points', [
-      ['Edit points', () => enterNodeEdit(o.id), o.type === 'path' ? 'Turn the stroke into a curve with few points and edit them' : 'Show the points of this shape (or double-tap it)'],
-    ]);
-    return y - 8;
-  }
-  const o = S.doc.objects[S.ui.nodeEdit.id];
-  rows('Points', [
-    ['Add point', addNode, 'New point in the middle of the stretch after the highlighted point (or double-tap the line where you want it)'],
-    ['Remove point', removeNode, 'Remove the highlighted point (Delete)'],
-    ['Corner ↔ smooth', smoothNode, 'Make the highlighted point a corner or a smooth point (or double-tap it)', true],
-    [o && o.closed ? 'Open shape' : 'Close shape', toggleClosed, 'Join the last point to the first, or separate them'],
-    ['Done', leaveNodeEdit, 'Stop editing the points (Esc)'],
-  ]);
-  return y - 8;
-}
-
-// raio dos cantos: 0 a 120 px, com mais precisão nos valores pequenos
-const rrFromT = (t) => Math.round(120 * t * t);
-const tFromRr = (r) => Math.sqrt(clamp(r / 120, 0, 1));
-
-function buildRectPanel(body, width) {
-  const pad = 8, inner = width - 2 * pad;
-  let y = 16;
-  const text = () => (S.rect.rr > 0 ? `Corner radius ${S.rect.rr} px` : 'Corner radius: square corners');
-  const t = label(body, pad, y, text());
-  const sl = slider({
-    w: inner,
-    set: (v, phase) => {
-      if (v === null) { if (S.ui.rectTx) { S.ui.rectTx.commit(); S.ui.rectTx = null; } return; }
-      setCorner(rrFromT(v), phase);
-      t.textContent = text();
-    },
-  });
-  sl.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
-  sl.render(tFromRr(S.rect.rr));
-  body.appendChild(sl.g);
-  y += 54;
-  // atalhos: cantos vivos e alguns raios comuns
-  const presets = [[0, 'Square'], [8, '8'], [16, '16'], [32, '32']], bw = (inner - 6 * (presets.length - 1)) / presets.length;
-  presets.forEach(([rr, name], i) => textButton(body, pad + i * (bw + 6), y - 6, bw, name, () => { setCorner(rr); panels.info.refresh(); }, rr ? `Corner radius ${rr} px` : 'Square corners'));
-  return convertButton(body, width, y + 34) - 6;
-}
-
-// Imagem: o tamanho original em pixels, voltar às proporções dela e baixar o arquivo
-function buildImagePanel(body, width) {
-  const pad = 8, inner = width - 2 * pad, list = selected().filter((o) => o.type === 'image');
-  const one = list.length === 1 ? imageOf(S.doc, list[0].img) : null;
-  let y = 16;
-  const bytes = one ? one.d.length * 0.75 : 0, size = bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
-  label(body, pad, y, one ? `Image ${one.w} × ${one.h} px (${one.d.startsWith('data:image/jpeg') ? 'JPEG' : 'PNG'}, ${size})` : `${list.length} images`);
-  y += 10;
-  textButton(body, pad, y, inner, 'Original proportions', () => {
-    // mantém a largura e o centro; a altura volta à proporção da imagem
-    const ops = [];
-    for (const o of list) {
-      const im = imageOf(S.doc, o.img);
-      if (!im) continue;
-      const h = r2((o.w * im.h) / im.w);
-      if (Math.abs(h - o.h) > 0.01) ops.push({ k: 'set', id: o.id, p: { h, y: r2(o.y + (o.h - h) / 2) } });
-    }
-    if (ops.length) exec(ops); else toast('Already in the original proportions');
-  }, 'Make the height match the width as in the original image (the center stays)');
-  y += 40;
-  if (one) {
-    textButton(body, pad, y, inner, 'Save image file', () => {
-      const f = imageFile(one);
-      saveFile([dataURLBlob(one.d)], f.kind === 'jpeg' ? 'image/jpeg' : 'image/png', f.kind === 'jpeg' ? 'jpg' : 'png');
-    }, 'Download the image as it is stored in the drawing');
-    y += 40;
-  }
-  return y - 6;
-}
-
-// botão de converter em forma editável, embaixo das opções (só com algo convertível selecionado)
-function convertButton(body, width, y) {
-  const list = selected().filter(convertible);
-  if (!list.length) return y;
-  const name = list.every(isStar) ? 'star' : list.every(isPoly) ? 'polygon' : list.every((o) => o.type === 'ellipse') ? 'ellipse' : list.every((o) => o.type === 'rect') ? 'rectangle' : 'shape';
-  textButton(body, 8, y, width - 16, 'Convert to shape', convertSelection,
-    `Turn the ${name}${list.length > 1 ? 's' : ''} into an ordinary closed curve whose points you can move, add and remove`);
-  return y + 40;
-}
-
-// sides: barra de 3 a 24 lados, e atalhos
-function buildPolyPanel(body, width) {
-  const pad = 8, inner = width - 2 * pad;
-  let y = 16;
-  const text = () => `Sides: ${S.poly.n}${S.poly.n === 3 ? ' (triangle)' : S.poly.n === 4 ? ' (square)' : ''}`;
-  const t = label(body, pad, y, text());
-  const sl = slider({
-    w: inner,
-    set: (v, phase) => {
-      if (v === null) return endSidesDrag();
-      setSides(3 + Math.round(v * (SIDES_MAX - 3)), phase);
-      t.textContent = text();
-    },
-  });
-  sl.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
-  sl.render((clamp(S.poly.n, 3, SIDES_MAX) - 3) / (SIDES_MAX - 3));
-  body.appendChild(sl.g);
-  y += 54;
-  const presets = [3, 4, 5, 6, 8], bw = (inner - 6 * (presets.length - 1)) / presets.length;
-  presets.forEach((n, i) => textButton(body, pad + i * (bw + 6), y - 6, bw, String(n), () => { setSides(n); panels.info.refresh(); }, `${n} sides`));
-  return convertButton(body, width, y + 34) - 6;
-}
-
-// estrela: pontas (3 a 24) e profundidade (raio de dentro de 10% a 90% do de fora)
-function buildStarPanel(body, width) {
-  const pad = 8, inner = width - 2 * pad;
-  let y = 16;
-  const bar = (text, t0, set, end) => {
-    const t = label(body, pad, y, text());
-    const sl = slider({ w: inner, set: (v, phase) => { if (v === null) return end(); set(v, phase); t.textContent = text(); } });
-    sl.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
-    sl.render(t0);
-    body.appendChild(sl.g);
-    y += 54;
-  };
-  bar(() => `Points: ${S.star.n}`, (clamp(S.star.n, 3, SIDES_MAX) - 3) / (SIDES_MAX - 3), (v, ph) => setSides(3 + Math.round(v * (SIDES_MAX - 3)), ph), endSidesDrag);
-  const presets = [4, 5, 6, 8, 12], bw = (inner - 6 * (presets.length - 1)) / presets.length;
-  presets.forEach((n, i) => textButton(body, pad + i * (bw + 6), y - 6, bw, String(n), () => { setSides(n); panels.info.refresh(); }, `${n} points`));
-  y += 42;
-  bar(() => `Inner radius ${Math.round(S.star.k * 100)}% (lower = sharper)`, (clamp(S.star.k, 0.1, 0.9) - 0.1) / 0.8,
-    (v, ph) => setSides(Math.round((0.1 + v * 0.8) * 100) / 100, ph, 'k'), endSidesDrag);
-  return convertButton(body, width, y - 6) - 6;
-}
-
-// texto: três famílias (cada botão escreve "Aa" na própria letra) e os botões de negrito e itálico
-function buildTextPanel(body, width) {
-  const pad = 8, inner = width - 2 * pad, T = S.text, H = 40;
-  let y = 16;
-  const tile = (x, w, on, tip, txt, attrs, tap) => {
-    const g = el('g', { transform: `translate(${x} ${y})` }, body);
-    el('title', null, g).textContent = tip;
-    el('rect', { width: w, height: H, rx: 7, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
-    el('text', { x: w / 2, y: 27, 'font-size': 20, 'text-anchor': 'middle', fill: '#1b1b1b', 'pointer-events': 'none', ...attrs }, g).textContent = txt;
-    ui(g, { tap });
-  };
-  label(body, pad, y, 'Font');
-  y += 7;
-  // uma peça por família, três por linha: "Aa" na própria letra e o nome embaixo
-  const fams = Object.keys(FONTS), fw = (inner - 12) / 3;
-  const SAMPLE = { symbol: 'Ab', dingbats: '4n' }; // na Symbol, "Ab" é Αβ; na Dingbats, "4n" é ✔■
-  const SHORT = { sans: 'Helvetica', serif: 'Times', mono: 'Courier', schoolbook: 'Schoolbook', avantgarde: 'Avant Garde', chancery: 'Chancery', lmodern: 'Latin Mod.', dingbats: 'Dingbats' };
-  fams.forEach((f, i) => {
-    if (i && i % 3 === 0) y += H + 6;
-    tile(pad + (i % 3) * (fw + 6), fw, T.font === f, FONTS[f].name + (FONTS[f].sym ? ' (symbols: each letter is a symbol)' : ''), SAMPLE[f] || 'Aa', { 'font-family': FONT_FAMILIES[f], 'font-size': 17, y: 21 }, () => setTextStyle('font', f));
-    el('text', { x: pad + (i % 3) * (fw + 6) + fw / 2, y: y + 35, 'font-size': 9.5, 'text-anchor': 'middle', fill: '#52606d', 'pointer-events': 'none' }, body).textContent = SHORT[f] || FONTS[f].name;
-  });
-  y += H + 20;
-  label(body, pad, y, 'Style');
-  y += 7;
-  // família de uma face só (Zapf Chancery, Symbol, Zapf Dingbats): sem negrito nem itálico
-  const one = (FONTS[T.font] || FONTS.sans).faces === 1;
-  const sw = (inner - 6) / 2, fam = FONT_FAMILIES[T.font] || FONT_FAMILIES.sans, dim = one ? { opacity: 0.35 } : {};
-  const why = one ? ` — ${(FONTS[T.font] || FONTS.sans).name} has a single style` : '';
-  tile(pad, sw, !one && T.bold, 'Bold (Ctrl+B while typing)' + why, 'Bold', { 'font-family': one ? FONT_FAMILIES.sans : fam, 'font-weight': 'bold', ...dim }, () => !one && setTextStyle('bold', !T.bold));
-  tile(pad + sw + 6, sw, !one && T.italic, 'Italic (Ctrl+I while typing)' + why, 'Italic', { 'font-family': one ? FONT_FAMILIES.sans : fam, 'font-style': 'italic', ...dim }, () => !one && setTextStyle('italic', !T.italic));
-  y += H + 14;
-  if (selected().some((o) => o.type === 'text')) y = convertTextButtons(body, pad, inner, y, 'text');
-  return y - 6;
-}
-
-// texto/fórmula -> formas: tudo numa forma só, ou uma por letra/símbolo (agrupadas)
-function convertTextButtons(body, pad, inner, y, what) {
-  y += 6;
-  label(body, pad, y, 'Convert to shapes');
-  const bw = (inner - 6) / 2, why = `with the same fill, gradient, pattern and outline. The ${what} can no longer be edited as ${what}.`;
-  textButton(body, pad, y + 6, bw, 'One shape', () => textToShapes(false), `Turn the whole ${what} into a single shape ${why}`);
-  textButton(body, pad + bw + 6, y + 6, bw, what === 'text' ? 'Each letter' : 'Each symbol', () => textToShapes(true), `Turn each ${what === 'text' ? 'letter' : 'symbol'} into its own shape, all in one group, ${why}`);
-  return y + 52;
-}
-
-// fórmula selecionada: os botões de converter em formas
-function buildTexPanel(body, width) {
-  return convertTextButtons(body, 8, width - 16, 10, 'formula') - 6;
-}
-
-function buildInfoPanel(body, width) {
-  geoFields = new Map();
-  const objs = !S.ui.bez && !S.ui.nodeEdit ? selected() : [];
-  if (objs.length && objs.every((o) => o.lock)) return buildLockedInfo(body, width, objs);
-  const top = objs.length ? buildGeoSection(body, width, objs) : 0;
-  const kind = infoKind();
-  if (kind === null) return top;
-  if (!top) return buildInfoKind(body, width);
-  el('line', { x1: 8, x2: width - 8, y1: top + 2, y2: top + 2, stroke: 'var(--tile-edge)', 'stroke-width': 1 }, body);
-  return top + buildInfoKind(el('g', { transform: `translate(0 ${top})` }, body), width);
-}
-
-// seleção travada: os números só para ver, e o cadeado fechado que destrava
-function buildLockedInfo(body, width, objs) {
-  const pad = 8, inner = width - 2 * pad;
-  const g = el('g', { transform: `translate(${pad} 8)`, color: 'white' }, body);
-  el('title', null, g).textContent = 'Locked: nothing can be changed. Tap to unlock';
-  el('rect', { width: inner, height: 40, rx: 8, fill: '#e8590c' }, g);
-  const ic = icon('lockobj', { width: 3 });
-  ic.setAttribute('transform', 'translate(4 1) scale(0.76)');
-  g.appendChild(ic);
-  el('text', { x: 46, y: 17, 'font-size': 12.5, 'font-weight': 'bold', fill: 'white', 'pointer-events': 'none' }, g).textContent = objs.length === 1 ? 'Locked' : `${objs.length} objects locked`;
-  el('text', { x: 46, y: 32, 'font-size': 11, fill: 'white', 'pointer-events': 'none' }, g).textContent = 'Tap to unlock';
-  ui(g, { tap: lockSelection });
-  const G0 = geoOf(objs);
-  const row = (y, items) => items.forEach(([k, name], i) => {
-    const t = label(body, pad + i * (inner / 3), y, `${name} ${fmtGeo(k, G0[k])}`, { opacity: 0.75 });
-    geoFields.set(k, { set textContent(v) { t.textContent = `${name} ${v}`; }, get textContent() { return t.textContent.slice(name.length + 1); } });
-  });
-  row(66, [['x', 'X'], ['y', 'Y'], ['rot', '∠']]);
-  row(84, G0.line ? [['w', 'L'], ['lvl', 'Lv']] : [['w', 'W'], ['h', 'H'], ['lvl', 'Lv']]);
-  return 94;
-}
-
-// ---- posição, tamanho e ângulo digitados
-// X e Y: o canto de cima à esquerda da caixa reta que envolve a seleção (a que as guias usam).
-// Largura e altura: as da caixa do objeto antes de girar (vários objetos, ou um grupo: a moldura
-// do conjunto). Ângulo: o do objeto, ou o da moldura do grupo; numa seleção solta, a moldura é
-// sempre reta, então o ângulo digitado gira tudo esse tanto. Linha/seta: comprimento e ângulo.
-let geoFields = new Map(); // chave -> <text> com o valor (atualizado ao mover, ver renderOverlay)
-
-// nível da seleção (1 = o da frente); NaN se estiver em níveis diferentes
-function selLevel(objs) {
-  const s = new Set(objs.map((o) => levelOf(o.layer)));
-  return s.size === 1 ? [...s][0] : NaN;
-}
-function geoOf(objs) {
-  const g = geoBox(objs);
-  if (g) g.lvl = selLevel(objs);
-  return g;
-}
-function geoBox(objs) {
-  if (!objs.length) return null;
-  let bb = null;
-  for (const o of objs) bb = unionBox(bb, aabb(o));
-  if (objs.length === 1 && objs[0].type === 'line') {
-    const o = objs[0];
-    return { line: true, x: bb.x, y: bb.y, w: Math.hypot(o.x2 - o.x1, o.y2 - o.y1), h: 0, rot: (Math.atan2(o.y2 - o.y1, o.x2 - o.x1) * 180) / Math.PI };
-  }
-  if (objs.length === 1) { const b = localBox(objs[0]); return { x: bb.x, y: bb.y, w: b.w, h: b.h, rot: objs[0].rot || 0 }; }
-  const F = selFrame(objs);
-  return { x: bb.x, y: bb.y, w: F.w, h: F.h, rot: F.rot };
-}
-
-const fmtNum = (v) => String(Math.round(v * 100) / 100 + 0); // + 0: sem "-0"
-const fmtGeo = (k, v) => (k === 'lvl' ? (Number.isFinite(v) ? String(v) : '–') : k === 'rot' ? fmtNum(v) + '°' : fmtNum(v));
-
-// conta simples digitada no campo ("120+15", "1,5*40"); null se não for número
-function evalNum(text) {
-  const t = String(text).trim().replace(/,/g, '.').replace(/°|px|\s/g, '');
-  if (!t || !/^[-+*/().\d]+$/.test(t)) return null;
-  try {
-    const v = Function(`"use strict"; return (${t});`)();
-    return typeof v === 'number' && Number.isFinite(v) ? v : null;
-  } catch { return null; }
-}
-
-function setGeo(key, v) {
-  const objs = selected(), G0 = geoOf(objs);
-  if (!G0) return;
-  if (key === 'lvl') return setSelLevel(objs, v);
-  const set = (ops) => { if (ops.length) exec(ops); };
-  if (key === 'x' || key === 'y') {
-    const dx = key === 'x' ? v - G0.x : 0, dy = key === 'y' ? v - G0.y : 0;
-    if (Math.abs(dx) < 0.005 && Math.abs(dy) < 0.005) return;
-    return set(objs.map((o) => ({ k: 'set', id: o.id, p: movePatch(o.type, o, dx, dy) })));
-  }
-  if (key === 'rot') {
-    const d = v - G0.rot;
-    if (Math.abs(d) < 0.005) return;
-    if (G0.line) {
-      const o = objs[0], c = lineFrame(o).c, a = rotatePoint({ x: o.x1, y: o.y1 }, c, d), b = rotatePoint({ x: o.x2, y: o.y2 }, c, d);
-      return set([{ k: 'set', id: o.id, p: { x1: r2(a.x), y1: r2(a.y), x2: r2(b.x), y2: r2(b.y) } }]);
-    }
-    if (objs.length === 1) return set([{ k: 'set', id: objs[0].id, p: { rot: Math.round(normDeg(v) * 100) / 100 } }]);
-    // como girar a moldura (groupRotateAction): cada um gira em torno do centro do conjunto
-    const c = selFrame(objs).c;
-    const isGroup = !!objs[0].group && objs.every((o) => o.group === objs[0].group);
-    const grot = Math.round(normDeg(v) * 100) / 100;
-    return set(objs.map((o) => {
-      let p;
-      if (o.type === 'line') {
-        const a = rotatePoint({ x: o.x1, y: o.y1 }, c, d), b = rotatePoint({ x: o.x2, y: o.y2 }, c, d);
-        p = { x1: r2(a.x), y1: r2(a.y), x2: r2(b.x), y2: r2(b.y) };
-      } else {
-        const oc = boxCenter(localBox(o)), nc = rotatePoint(oc, c, d);
-        p = { x: r2(o.x + nc.x - oc.x), y: r2(o.y + nc.y - oc.y), rot: Math.round(normDeg((o.rot || 0) + d) * 100) / 100 };
-      }
-      if (isGroup) p.grot = grot;
-      return { k: 'set', id: o.id, p };
-    }));
-  }
-  // largura / altura (ou o comprimento da linha)
-  if (!(v > 0)) return toast('Type a size larger than 0');
-  if (G0.line) {
-    const o = objs[0], L = G0.w;
-    if (!(L > 0)) return;
-    const f = v / L;
-    return set([{ k: 'set', id: o.id, p: { x2: r2(o.x1 + (o.x2 - o.x1) * f), y2: r2(o.y1 + (o.y2 - o.y1) * f) } }]);
-  }
-  const single = objs.length === 1;
-  const F = single ? null : selFrame(objs);
-  const rot = single ? objs[0].rot || 0 : F.rot;
-  const b0 = single ? localBox(objs[0]) : { x: F.c.x - F.w / 2, y: F.c.y - F.h / 2, w: F.w, h: F.h };
-  const old = key === 'w' ? b0.w : b0.h;
-  if (!(old > 0)) return toast(key === 'w' ? 'This has no width to stretch' : 'This has no height to stretch');
-  // como nas alças: texto, cadeado fechado e conjunto com algo girado só mudam por igual
-  const uniform = objs.some(isTexty) || scaleLocked(objs) || (!single && (rot || objs.some((o) => o.rot)));
-  let w = b0.w, h = b0.h;
-  if (key === 'w') { w = v; if (uniform) h = b0.h * (v / b0.w); } else { h = v; if (uniform) w = b0.w * (v / b0.h); }
-  // o canto de cima à esquerda (no referencial do objeto) fica parado
-  const c = rotatePoint({ x: b0.x + w / 2, y: b0.y + h / 2 }, boxCenter(b0), rot);
-  const b1 = { x: c.x - w / 2, y: c.y - h / 2, w, h };
-  set(objs.map((o) => ({ k: 'set', id: o.id, p: mapPatch(o, b0, b1) })));
-}
-
-// leva a seleção para o nível n (1 = o da frente), por cima do que já está lá
-function setSelLevel(objs, n) {
-  const L = S.doc.layers;
-  if (!Number.isInteger(n) || n < 1 || n > L.length) return toast(L.length === 1 ? 'There is only level 1 (create levels in the Levels panel)' : `Type a level from 1 to ${L.length}`);
-  const target = L[L.length - n];
-  if (target.locked || !target.visible) return toast(`Level ${n} is hidden or locked`);
-  const ops = objs.filter((o) => o.layer !== target.id).sort((a, b) => a.z - b.z).map((o) => ({ k: 'set', id: o.id, p: { layer: target.id, z: nextZ() } }));
-  if (!ops.length) return;
-  exec(ops);
-  S.layer = target.id;
-  panels.layers?.refresh();
-  toast(`${objs.length === 1 ? 'Object' : objs.length + ' objects'} moved to level ${n}`);
-}
-
-function editGeo(key) {
-  const t = geoFields.get(key);
-  if (!t) return;
-  const r = t.parentNode.querySelector('rect').getBoundingClientRect();
-  const order = [...geoFields.keys()];
-  openEditor({
-    x: r.left + 2, y: r.top + 3, size: 13, value: t.textContent.replace('°', ''), single: true, width: r.width - 6,
-    // Tab / Shift+Tab: o próximo campo (o painel já foi refeito com o valor novo)
-    onTab: (back) => editGeo(order[(order.indexOf(key) + (back ? order.length - 1 : 1)) % order.length]),
-    done(value) {
-      if (value === null) return;
-      const n = evalNum(value);
-      if (n === null) { if (value.trim()) toast('Type a number'); return; }
-      setGeo(key, n);
-      panels.info?.refresh();
-    },
-  });
-}
-
-function updateGeoFields() {
-  if (!geoFields.size || !panels.info?.shown) return;
-  const G0 = geoOf(selected());
-  if (!G0) return;
-  for (const [k, t] of geoFields) { const s = fmtGeo(k, G0[k]); if (t.textContent !== s) t.textContent = s; }
-}
-
-// as peças da seleção: um grupo inteiro conta como uma peça só
-function selUnits() {
-  const m = new Map();
-  for (const o of selected()) {
-    const key = o.group && o.group !== focus?.gid ? 'g:' + o.group : o.id;
-    if (!m.has(key)) m.set(key, []);
-    m.get(key).push(o);
-  }
-  return [...m.values()].map((objs) => {
-    let b = null;
-    for (const o of objs) b = unionBox(b, aabb(o));
-    return { objs, b };
-  });
-}
-
-// alinhar as peças pela caixa que envolve todas: 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom'
-function alignSelection(how) {
-  const U = selUnits();
-  if (U.length < 2) return toast('Select two or more objects to align them');
-  let B = null;
-  for (const u of U) B = unionBox(B, u.b);
-  const ops = [];
-  for (const u of U) {
-    const b = u.b;
-    const dx = how === 'left' ? B.x - b.x : how === 'right' ? B.x + B.w - b.x - b.w : how === 'hcenter' ? B.x + B.w / 2 - b.x - b.w / 2 : 0;
-    const dy = how === 'top' ? B.y - b.y : how === 'bottom' ? B.y + B.h - b.y - b.h : how === 'vcenter' ? B.y + B.h / 2 - b.y - b.h / 2 : 0;
-    if (Math.abs(dx) < 0.005 && Math.abs(dy) < 0.005) continue;
-    for (const o of u.objs) ops.push({ k: 'set', id: o.id, p: movePatch(o.type, o, dx, dy) });
-  }
-  if (!ops.length) return toast('Already aligned');
-  exec(ops);
-}
-
-// distribuir: a primeira e a última peça ficam; as do meio passam a ter o mesmo vão entre si
-function distributeSelection(axis) {
-  const U = selUnits();
-  if (U.length < 3) return toast('Select three or more objects to distribute them');
-  const X = axis === 'x', pos = (u) => (X ? u.b.x : u.b.y), size = (u) => (X ? u.b.w : u.b.h);
-  U.sort((a, c) => pos(a) + size(a) / 2 - pos(c) - size(c) / 2);
-  const first = U[0], last = U[U.length - 1];
-  const gap = (pos(last) + size(last) - pos(first) - U.reduce((t, u) => t + size(u), 0)) / (U.length - 1);
-  const ops = [];
-  let at = pos(first) + size(first) + gap;
-  for (const u of U.slice(1, -1)) {
-    const d = at - pos(u);
-    at += size(u) + gap;
-    if (Math.abs(d) < 0.005) continue;
-    for (const o of u.objs) ops.push({ k: 'set', id: o.id, p: movePatch(o.type, o, X ? d : 0, X ? 0 : d) });
-  }
-  if (!ops.length) return toast('Already evenly spaced');
-  exec(ops);
-}
-
-const ALIGNS = [['alLeft', 'left', 'Align left edges'], ['alCenter', 'hcenter', 'Align centers (vertical line)'], ['alRight', 'right', 'Align right edges'],
-  ['alTop', 'top', 'Align top edges'], ['alMiddle', 'vcenter', 'Align middles (horizontal line)'], ['alBottom', 'bottom', 'Align bottom edges']];
-
-function buildGeoSection(body, width, objs) {
-  const pad = 8, inner = width - 2 * pad, col = (inner - 12) / 3;
-  const G0 = geoOf(objs), units = selUnits().length;
-  let y = 16;
-  label(body, pad, y, objs.length === 1 ? 'Position and size' : units > 1 ? `Position and size (${units} objects)` : 'Position and size (group)');
-  y += 7;
-  const field = (key, i, name, tip) => {
-    const g = el('g', { transform: `translate(${pad + i * (col + 6)} ${y})` }, body);
-    el('title', null, g).textContent = tip + ' — tap to type a number (or a sum like 120+15); Tab goes to the next field';
-    el('text', { x: 0, y: 17, 'font-size': name.length > 1 ? 9 : 12, 'font-weight': 'bold', fill: 'var(--panel-text)', 'pointer-events': 'none' }, g).textContent = name;
-    el('rect', { x: 13, y: 0, width: col - 13, height: 25, rx: 5, fill: 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, g);
-    const t = el('text', { x: 18, y: 17, 'font-size': 12, fill: '#1b1b1b', 'pointer-events': 'none' }, g);
-    t.textContent = fmtGeo(key, G0[key]);
-    geoFields.set(key, t);
-    ui(g, { tap: () => editGeo(key) });
-  };
-  field('x', 0, 'X', 'Left edge (px)');
-  field('y', 1, 'Y', 'Top edge (px; grows downward)');
-  field('rot', 2, '∠', objs.length > 1 && !selRot(objs) && units > 1 ? 'Rotate the selection by this angle (degrees)' : 'Angle (degrees, clockwise)');
-  y += 31;
-  if (G0.line) field('w', 0, 'L', 'Length of the line (px)');
-  else { field('w', 0, 'W', 'Width (px)'); field('h', 1, 'H', 'Height (px)'); }
-  field('lvl', 2, 'Lv', `Level (1 = the front one, ${S.doc.layers.length} = the back one); type a number to move the selection there`);
-  y += 25 + 8;
-  if (units < 2) return y;
-  // alinhar e distribuir (várias peças; um grupo conta como uma)
-  y += 10;
-  label(body, pad, y, units > 2 ? 'Align and distribute' : 'Align');
-  y += 7;
-  const S6 = (inner - 5 * 4) / 6;
-  const tile = (x, w, ic, tip, tap) => {
-    const g = el('g', { transform: `translate(${x} ${y})`, color: '#1b1b1b' }, body);
-    el('title', null, g).textContent = tip;
-    el('rect', { width: w, height: 30, rx: 6, fill: 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, g);
-    const i = icon(ic, { width: 2 });
-    i.setAttribute('transform', `translate(${(w - 24) / 2} 3)`);
-    g.appendChild(i);
-    ui(g, { tap });
-  };
-  ALIGNS.forEach(([ic, how, tip], i) => tile(pad + i * (S6 + 4), S6, ic, tip, () => alignSelection(how)));
-  y += 30;
-  if (units > 2) {
-    y += 6;
-    const half = (inner - 4) / 2;
-    tile(pad, half, 'distH', 'Distribute horizontally: the same gap between neighbours (the leftmost and rightmost stay)', () => distributeSelection('x'));
-    tile(pad + half + 4, half, 'distV', 'Distribute vertically: the same gap between neighbours (the top and bottom ones stay)', () => distributeSelection('y'));
-    y += 30;
-  }
-  return y + 8;
-}
-
-function buildInfoKind(body, width) {
-  const kindNow = infoKind();
-  if (kindNow === 'star') return buildStarPanel(body, width);
-  if (kindNow === 'poly') return buildPolyPanel(body, width);
-  if (kindNow === 'shape') { label(body, 8, 16, 'Shape'); return convertButton(body, width, 23) - 6; }
-  if (kindNow === 'rect') return buildRectPanel(body, width);
-  if (kindNow === 'text') return buildTextPanel(body, width);
-  if (kindNow === 'tex') return buildTexPanel(body, width);
-  if (kindNow === 'image') return buildImagePanel(body, width);
-  if (kindNow && kindNow !== 'arrow') return buildPointsPanel(body, width, kindNow);
-  const pad = 8, inner = width - 2 * pad, A = S.arrow, SZ = 36;
-  let y = 16;
-  // cada opção é um botão com a miniatura da própria seta
-  const row = (title, items, isOn, pick, sample) => {
-    label(body, pad, y, title);
-    y += 7;
-    items.forEach(([val, tip], i) => {
-      const on = isOn(val);
-      const g = el('g', { transform: `translate(${pad + i * (SZ + 4)} ${y})` }, body);
-      el('title', null, g).textContent = tip;
-      el('rect', { width: SZ, height: SZ, rx: 7, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
-      const o = { id: 'mini', type: 'line', layer: 'x', z: 0, x1: 7, y1: 27, x2: 29, y2: 9, stroke: '#1b1b1b', fill: 'none', sw: 1.6, dash: 'solid', op: 1, h1: 'none', h2: 'none', ...sample(val) };
-      const mini = el('g', { class: 'nohit' }, g);
-      drawObject(o, mini);
-      ui(g, { tap: () => pick(val) });
-    });
-    y += SZ + 20;
-  };
-  const side = (v) => ({ h1: v === 'start' || v === 'both' ? 'open' : 'none', h2: v === 'end' || v === 'both' ? 'open' : 'none' });
-  row('Arrowheads', INFO.sides, (v) => v === A.sides, (v) => setArrow('sides', v), side);
-  if (!A.thick) row('Head shape', INFO.head, (v) => v === A.head, (v) => { if (A.sides === 'none') S.arrow.sides = 'end'; setArrow('head', v); }, (v) => ({ h2: v }));
-  row('Body', INFO.body, (v) => v === A.thick, (v) => setArrow('thick', v), (v) => (v ? { h2: 'tri', thick: 6, fill: '#bbbbbb', sw: 1.2 } : { h2: 'open' }));
-  if (A.thick) {
-    const t = label(body, pad, y, `Body width ${Math.round(A.tw)} px`);
-    const sl = slider({
-      w: inner,
-      set: (v, phase) => {
-        if (v === null) { if (S.ui.arrowTx) { S.ui.arrowTx.commit(); S.ui.arrowTx = null; } return; }
-        setArrow('tw', Math.round(4 + v * 76), phase);
-        t.textContent = `Body width ${Math.round(S.arrow.tw)} px`;
-      },
-    });
-    sl.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
-    sl.render((A.tw - 4) / 76);
-    body.appendChild(sl.g);
-    y += 54;
-  }
-  if (A.sides !== 'none') {
-    // tamanho da ponta em relação ao traço (ou ao corpo, na seta grossa): 40% a 300%
-    const pct = () => `Head size ${Math.round(S.arrow.hs * 100)}%`;
-    const t = label(body, pad, y, pct());
-    const sl = slider({
-      w: inner,
-      set: (v, phase) => {
-        if (v === null) { if (S.ui.arrowTx) { S.ui.arrowTx.commit(); S.ui.arrowTx = null; } return; }
-        setArrow('hs', Math.round((0.4 + v * 2.6) * 20) / 20, phase);
-        t.textContent = pct();
-      },
-    });
-    sl.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
-    sl.render((A.hs - 0.4) / 2.6);
-    body.appendChild(sl.g);
-    y += 54;
-  }
-  const kind = (b) => (Math.abs(b) < 0.02 ? 0 : Math.abs(b) < 0.75 ? 0.3 : 1.2);
-  row('Path', INFO.path, (v) => v === kind(A.bend), (v) => setArrow('bend', v),
-    (v) => (v === 1.2 ? { x1: 12, y1: 10, x2: 24, y2: 10, bend: 1.2, h2: 'open' } : { bend: v, h2: 'open' }));
-  return y - 6;
-}
-
-const LINE_BUTTONS = [
-  ['solid', 'Solid line'], ['dash', 'Dashed'], ['longdash', 'Long dashes'], ['shortdash', 'Short dashes'], ['loose', 'Spaced dashes'],
-  ['dot', 'Dotted'], ['sparse', 'Spaced dots'], ['dashdot', 'Dash-dot'], ['dashdotdot', 'Dash-dot-dot'], ['longshort', 'Long-short dashes'],
-];
-
-// Espaçamento do tracejado (fatores `dl` do traço e `dg` do vão, 0,2 a 5, 1 = o desenho do tipo de
-// linha). A barra é logarítmica: o meio é 1, as pontas dividem ou multiplicam por 5.
-const DSPACE = [0.2, 5];
-const dspaceAt = (t) => {
-  const v = DSPACE[0] * (DSPACE[1] / DSPACE[0]) ** t;
-  return Math.abs(v - 1) < 0.04 ? 1 : Math.round(v * (v < 1 ? 20 : 10)) / (v < 1 ? 20 : 10);
-};
-const dspaceT = (v) => Math.log((v || 1) / DSPACE[0]) / Math.log(DSPACE[1] / DSPACE[0]);
-const fmtX = (v) => `×${+(v || 1).toFixed(2)}`;
-// o tipo de linha tem traços (não só pontos)?
-const hasDashes = (dash) => (DASHES[dash] || []).some((v, i) => i % 2 === 0 && v > 0);
-// resumo no título da seção (pouco espaço): com espaçamento próprio e nome comprido, só os fatores
-const dashSum = (s) => {
-  const name = nameOf(LINE_BUTTONS, s.dash), sp = s.dash !== 'solid' ? spacingText(s).slice(3) : '';
-  return !sp ? name : name.length + sp.length <= 19 ? `${name} · ${sp}` : sp;
-};
-const spacingText = (s) => [hasDashes(s.dash) && (s.dl ?? 1) !== 1 ? `dash ${fmtX(s.dl)}` : '', (s.dg ?? 1) !== 1 ? `gap ${fmtX(s.dg)}` : ''].filter(Boolean).map((t) => ` · ${t}`).join('');
-
-function hatchSpacing(body, y, pad, inner) {
-  const gapText = label(body, pad, y, `Pattern spacing ${S.style.hgap} px`);
-  const s0 = slider({
-    w: inner,
-    set: (t, phase) => {
-      if (t === null) return endStyleDrag();
-      setStyle('hgap', Math.round(HGAP[0] + (HGAP[1] - HGAP[0]) * t), phase);
-      gapText.textContent = `Pattern spacing ${S.style.hgap} px`;
-    },
-  });
-  s0.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
-  s0.render((S.style.hgap - HGAP[0]) / (HGAP[1] - HGAP[0]));
-  body.appendChild(s0.g);
-  return y + 54;
-}
-
-// Seções do painel Styles: cada uma pode ser recolhida (tocar o título). Recolhida, mostra só o
-// título e um resumo do valor atual. Quais estão recolhidas fica guardado no navegador.
-const styleFold = { ...store.get('styleFold', null) };
-const nameOf = (list, key) => (list.find(([k]) => k === key) || [, key])[1];
-
-// título de uma seção: seta (aberta/recolhida), nome, e à direita o resumo (texto e amostras de cor)
-function styleSection(body, y, width, key, title, sum) {
-  const pad = 8, open = !styleFold[key];
-  const g = el('g', { transform: `translate(0 ${y})`, class: 'fold' }, body);
-  el('title', null, g).textContent = `${title}: tap to ${open ? 'collapse' : 'expand'}; drag to change the order, or out of the panel for a palette of its own`;
-  el('rect', { x: pad - 4, y: -14, width: width - 2 * pad + 8, height: 20, rx: 5, fill: 'var(--panel-text)', 'fill-opacity': 0.06 }, g);
-  el('path', {
-    d: open ? `M${pad} -7 L${pad + 4} -3 L${pad + 8} -7` : `M${pad + 2} -9 L${pad + 6} -5 L${pad + 2} -1`,
-    fill: 'none', stroke: 'var(--panel-text)', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none',
-  }, g);
-  label(g, pad + 13, 0, title, { 'font-weight': 'bold' });
-  const s = sum || {};
-  const text = label(g, width - pad, 0, s.text || '', { 'text-anchor': 'end', opacity: 0.85 });
-  // amostras de cor, à esquerda do texto
-  let x = width - pad - (s.text ? text.getComputedTextLength?.() || s.text.length * 6 : 0) - (s.text ? 6 : 0);
-  for (const c of (s.colors || []).slice().reverse()) {
-    x -= 12;
-    el('rect', { x, y: -9, width: 10, height: 10, rx: 2, fill: c === 'none' ? 'white' : c, stroke: '#868e96', 'stroke-width': 1, 'pointer-events': 'none' }, g);
-    if (c === 'none') el('path', { d: `M${x + 1} 0L${x + 9} -8`, stroke: '#e03131', 'stroke-width': 1.5, 'pointer-events': 'none' }, g);
-    x -= 3;
-  }
-  curStyle?.push({ key, g });
-  ui(g, {
-    tap() {
-      if (open) styleFold[key] = true; else delete styleFold[key];
-      store.set('styleFold', styleFold);
-      refreshStyles();
-    },
-    ...secDrag(key, title),
-  });
-  return { open, g, text, y: open ? y + 7 : y + 16 };
-}
-
-const colorName = (c) => (c === 'none' ? 'None' : c);
-
-// ---- seção Pen do painel Styles: a ponta, o ângulo da pena, a suavização e as formas
-// Com traços de caneta selecionados, a ponta e o ângulo mudam neles; sem seleção, valem para os
-// próximos traços (e cada ponta lembra a sua espessura; o marca-texto, a sua cor).
-function setNib(nib, targets) {
-  if (targets.length) {
-    const ops = [];
-    for (const o of targets) {
-      if (nibOf(o) === nib) continue;
-      const p = { nib };
-      if (nib === 'fountain' && o.nang === undefined) p.nang = S.pen.nang;
-      // virar marca-texto: fica semitransparente e vai para trás
-      if (nib === 'hl') { if ((o.op ?? 1) > HL_OP) p.op = HL_OP; p.z = bottomZ(); }
-      ops.push({ k: 'set', id: o.id, p });
-    }
-    S.pen.nib = nib;
-    savePen();
-    if (ops.length) exec(ops);
-    refreshStyles();
-    return;
-  }
-  const old = S.pen.nib;
-  if (nib === old) return;
-  S.pen.mem[old] = { sw: S.style.sw };
-  if (old === 'hl') S.pen.hlc = S.style.stroke;
-  else S.pen.ink = S.style.stroke;
-  S.style.sw = S.pen.mem[nib]?.sw ?? NIB_PRESET[nib];
-  if (nib === 'hl') S.style.stroke = S.pen.hlc || HL_COLOR;
-  else if (old === 'hl') S.style.stroke = S.pen.ink || '#1e1e1e';
-  store.set('style', S.style);
-  S.pen.nib = nib;
-  savePen();
-  refreshStyles();
-}
-
-let nangTx = null;
-function setNang(v, phase, targets) {
-  S.pen.nang = v;
-  savePen();
-  const list = targets.filter((o) => nibOf(o) === 'fountain');
-  const ops = list.map((o) => ({ k: 'set', id: o.id, p: { nang: v } }));
-  if (phase === 'set') { if (ops.length) exec(ops); return; }
-  if (!nangTx) nangTx = beginTx(list.map((o) => o.id), () => ['nang']);
-  transient(ops);
-  if (phase === 'end') { nangTx.commit(); nangTx = null; }
-}
-
-// a miniatura de uma ponta (um S), na caixa w×h
-function nibSample(parent, nib, w, h, color, nang = 45) {
-  const pts = [];
-  for (let i = 0; i <= 12; i++) {
-    const t = i / 12;
-    pts.push(r2(6 + t * (w - 12)), r2(h / 2 - Math.sin(t * Math.PI * 2) * (h / 2 - 8)));
-  }
-  const o = { type: 'path', nib, nang, pts, ...ptsBox(pts), sw: nib === 'hl' ? 9 : nib === 'pencil' ? 1.6 : nib === 'marker' ? 5 : nib === 'round' ? 2.5 : 5.5 };
-  const ink = nib === 'hl' ? HL_COLOR : color;
-  if (nib === 'round') return el('path', { d: smoothPath(pts), fill: 'none', stroke: ink, 'stroke-width': o.sw, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }, parent);
-  return el('path', {
-    d: nibOutline(o), fill: ink, 'fill-opacity': nib === 'hl' ? 0.6 : null, 'pointer-events': 'none',
-    stroke: nib === 'fountain' ? ink : 'none', 'stroke-width': nib === 'fountain' ? 0.5 : null,
-    filter: nib === 'pencil' ? 'url(#pencilTex)' : null,
-  }, parent);
-}
-
-function penSection(body, y, width, targets) {
-  const pad = 8, inner = width - 2 * pad;
-  const cur = targets.length ? nibOf(targets[0]) : S.pen.nib;
-  const nang = targets.find((o) => nibOf(o) === 'fountain')?.nang ?? S.pen.nang;
-  const sec = styleSection(body, y, width, 'pen', 'Pen', { text: nameOf(NIB_NAMES, cur) });
-  if (!sec.open) return sec.y + 10;
-  y = sec.y;
-  const TW = (inner - 8) / 3, TH = 34;
-  NIB_NAMES.forEach(([nib, title], i) => {
-    const on = cur === nib;
-    const g = el('g', { transform: `translate(${pad + (i % 3) * (TW + 4)} ${y + Math.floor(i / 3) * (TH + 4)})` }, body);
-    el('title', null, g).textContent = title;
-    el('rect', { width: TW, height: TH, rx: 7, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
-    nibSample(g, nib, TW, TH, '#1b1b1b', nib === 'fountain' ? nang : 45);
-    ui(g, { tap: () => setNib(nib, targets) });
-  });
-  y += 2 * (TH + 4) + 14;
-  if (cur === 'fountain') {
-    const t = label(body, pad, y, `Nib angle ${Math.round(nang)}°`);
-    const sl = slider({
-      w: inner,
-      set: (v, phase) => {
-        if (v === null) { if (nangTx) { nangTx.commit(); nangTx = null; } return; }
-        setNang(Math.round(v * 180), phase, targets);
-        t.textContent = `Nib angle ${Math.round(S.pen.nang)}°`;
-      },
-    });
-    sl.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
-    sl.render(nang / 180);
-    body.appendChild(sl.g);
-    y += 54;
-  }
-  // suavização dos traços novos: à esquerda fiel à mão, à direita bem liso (e com menos pontos)
-  const smText = () => `Smoothing ${Math.round(S.pen.smooth * 100)}%`;
-  const t2 = label(body, pad, y, smText());
-  el('title', null, t2).textContent = 'For new strokes: left = faithful to the hand, right = smoother, with fewer points';
-  const s2 = slider({
-    w: inner,
-    set: (v, phase) => {
-      if (v === null) return;
-      S.pen.smooth = Math.round(v * 20) / 20;
-      savePen();
-      t2.textContent = smText();
-    },
-  });
-  s2.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
-  s2.render(S.pen.smooth);
-  body.appendChild(s2.g);
-  y += 50;
-  // reconhecimento de formas: liga/desliga
-  const g = el('g', { transform: `translate(${pad} ${y - 12})`, class: 'fold' }, body);
-  el('title', null, g).textContent = 'Draw a line, circle, ellipse, rectangle or triangle and hold still at the end: it becomes the perfect shape';
-  el('rect', { width: inner, height: 22, fill: 'transparent' }, g);
-  el('rect', { x: 0, y: 3, width: 16, height: 16, rx: 4, fill: S.pen.shapes ? 'var(--pick)' : 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, g);
-  if (S.pen.shapes) el('path', { d: 'M4 11 L7 14.5 L12.5 7', fill: 'none', stroke: 'white', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }, g);
-  label(g, 22, 15, 'Hold at the end: perfect shape');
-  ui(g, { tap() { S.pen.shapes = !S.pen.shapes; savePen(); refreshStyles(); } });
-  return y + 20;
-}
-
-// As seções do painel Styles. Cada uma desenha a partir de y (a linha do título dela) e devolve
-// o y do título da seguinte; assim a ordem delas, e em qual paleta Styles cada uma mora, pode ser
-// de cada pessoa (ver styleGroups).
-// só imagens selecionadas: elas não têm preenchimento (nem fundo, degradê ou padrão)
-const styleNoFill = () => { const t = styleTargets(); return t.length > 0 && t.every((o) => o.type === 'image'); };
-const styleSecs = {
-  colors(body, y, width) {
-    const pad = 8, inner = width - 2 * pad, st = S.style, noFill = styleNoFill();
-    let sec;
-    // cores: uma grade só; as abas escolhem qual cor ela muda (traço, fundo ou começo e fim do
-    // degradê, padrão), como as abas da opacidade
-    const colorList = [st.stroke, ...(noFill ? [] : [st.fill, ...(st.grad !== 'none' ? [st.fill2] : []), ...(st.hatch !== 'solid' ? [st.hcol] : [])])];
-    sec = styleSection(body, y, width, 'colors', 'Colors', { colors: colorList });
-    if (sec.open) {
-      // (só traços sem preenchimento possível selecionados, como linhas finas: só a aba do traço)
-      const t = styleTargets();
-      y = colorTargets(body, sec.y, pad, inner, !noFill && (!t.length || t.some(fillable)));
-      y = swatchRow(body, y, fillTarget, pad, fillTarget === 'fill2' || fillTarget === 'hcol') + 16;
-    } else y = sec.y + 10;
-    return y;
-  },
-  stroke(body, y, width) {
-    const pad = 8, inner = width - 2 * pad, st = S.style, noFill = styleNoFill();
-    let sec;
-    // espessura: uma barra só, com abas como as de Colors e Opacity: a do traço (num texto, a do
-    // contorno das letras) e, havendo um padrão de linhas ou bolinhas, a das linhas do padrão
-    const swList = [['sw', 'Stroke', 'Thickness of the stroke (text: letter outline)'], ...(patLines() ? [['hw', 'Pattern', 'Thickness of the pattern lines (and size of its dots)']] : [])];
-    if (!swList.some(([k]) => k === swTarget)) swTarget = 'sw';
-    const hwNow = () => r2(hatchWidth(S.style.hgap || 10, S.style.hw));
-    const swVal = (k) => (k === 'hw' ? hwNow() : S.style.sw);
-    const strokeSum = () => `${S.style.sw} px${swList.length > 1 ? ` · P ${S.style.hw > 0 ? '' : 'auto '}${hwNow()} px` : ''}`;
-    sec = styleSection(body, y, width, 'stroke', 'Thickness', { text: strokeSum() });
-    const strokeText = sec.text;
-    if (sec.open) {
-      y = sec.y;
-      if (swList.length > 1) {
-        const GAP = 4, w = (inner - GAP) / 2;
-        swList.forEach(([key, text, tip], i) => {
-          const on = key === swTarget;
-          const g = el('g', { transform: `translate(${r2(pad + i * (w + GAP))} ${y})` }, body);
-          el('title', null, g).textContent = tip;
-          el('rect', { width: r2(w), height: 26, rx: 6, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 3 : 1 }, g);
-          el('text', { x: r2(w / 2), y: 17.5, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': on ? 'bold' : 'normal', fill: '#1b1b1b', 'pointer-events': 'none' }, g).textContent = text;
-          ui(g, { tap: () => { swTarget = key; refreshStyles(); } });
-        });
-        y += 26 + 16;
-      } else y += 16;
-      // espessura, com amostra ao lado do nome (do traço, ou de uma linha do padrão na cor dele)
-      const swName = () => (swTarget === 'hw' ? `Pattern lines ${S.style.hw > 0 ? '' : '(auto) '}${hwNow()} px` : `Thickness ${S.style.sw} px`);
-      const swLabel = label(body, pad, y, swName());
-      const sample = el('line', { x1: pad + 130, x2: width - pad - 6, 'stroke-linecap': 'round', 'pointer-events': 'none' }, body);
-      const showSw = () => {
-        const s = S.style, pat = swTarget === 'hw', c = pat ? s.hcol : s.stroke;
-        swLabel.textContent = swName();
-        strokeText.textContent = strokeSum();
-        setAttrs(sample, {
-          y1: y - 4, y2: y - 4, stroke: c === 'none' || c === '#1e1e1e' ? 'var(--panel-text)' : c, 'stroke-opacity': c === 'none' ? 0.25 : 1,
-          // amostra: com linha interrompida a espessura é limitada, para o desenho dela caber
-          'stroke-width': pat ? Math.min(hwNow(), 10) : Math.min(s.sw, s.dash === 'solid' ? 10 : 4),
-          'stroke-dasharray': pat || s.dash === 'solid' ? null : dashArray({ dash: s.dash, dl: s.dl, dg: s.dg, sw: Math.min(s.sw, 4) }),
-        });
-      };
-      showSw();
-      const s1 = slider({
-        w: inner,
-        set: (t, phase) => {
-          if (t === null) return endStyleDrag();
-          setStyle(swTarget, swFromT(t), phase);
-          showSw();
-        },
-      });
-      s1.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
-      s1.render(tFromSw(swVal(swTarget)));
-      body.appendChild(s1.g);
-      y += 52;
-      // padrão com a espessura escolhida: volta à automática (acompanha o espaçamento)
-      if (swTarget === 'hw' && S.style.hw > 0) {
-        const g = el('g', { transform: `translate(${pad} ${y - 14})`, class: 'fold' }, body);
-        el('title', null, g).textContent = 'The pattern lines follow the pattern spacing again';
-        el('rect', { width: inner, height: 20, fill: 'transparent' }, g);
-        label(g, 0, 14, '↺ Automatic (follows the spacing)').setAttribute('opacity', 0.8);
-        ui(g, { tap: () => setStyle('hw', 0) });
-        y += 26;
-      }
-    } else y = sec.y + 10;
-    return y;
-  },
-  pen(body, y, width) {
-    // caneta: com a ferramenta Pen ou com traços de caneta selecionados
-    const penTargets = styleTargets().filter((o) => o.type === 'path');
-    return S.tool === 'pen' || penTargets.length ? penSection(body, y, width, penTargets) : y;
-  },
-  fill(body, y, width) {
-    const pad = 8, inner = width - 2 * pad, st = S.style, noFill = styleNoFill();
-    let sec;
-    // preenchimento: o fundo (cor lisa ou degradê) e o padrão por cima, com uma grade de cores só;
-    // as abas escolhem qual cor ela muda (fundo ou começo do degradê, fim do degradê, padrão)
-    const PAT_SHORT = { diag1: 'Hatch /', diag2: 'Hatch \\', horiz: 'Horizontal', vert: 'Vertical', cross: 'Cross', grid: 'Grid', checker: 'Checker', dots: 'Dots', zig: 'Zigzag' };
-    const fillSum = () => {
-      const s = S.style, pat = s.hatch !== 'solid' ? PAT_SHORT[s.hatch] || s.hatch : '';
-      const base = s.grad === 'linear' ? (pat ? 'Linear' : `Linear ${s.gang}°`) : s.grad === 'radial' ? 'Radial' : pat ? '' : colorName(s.fill);
-      return [base, pat].filter(Boolean).join(' · ');
-    };
-    sec = noFill ? { open: false, y: y - 10 } : styleSection(body, y, width, 'fill', 'Fill', { text: fillSum() });
-    if (sec.open) {
-      const fillText = sec.text;
-      y = gradRow(body, sec.y, pad) + 14;
-      label(body, pad, y, 'Pattern on top');
-      y = hatchRow(body, y + 7, pad) + 14;
-      if (st.grad !== 'none') {
-        // a direção e o tamanho do degradê se ajustam no próprio desenho, pelas bolinhas
-        const t = label(body, pad, y, 'Drag the gradient dots on the drawing');
-        t.setAttribute('opacity', 0.75);
-        y += st.hatch !== 'solid' ? 16 : 26;
-      }
-      if (st.hatch !== 'solid') {
-        const gapText = label(body, pad, y, `Pattern spacing ${st.hgap} px`);
-        const s0 = slider({
-          w: inner,
-          set: (t, phase) => {
-            if (t === null) return endStyleDrag();
-            setStyle('hgap', Math.round(HGAP[0] + (HGAP[1] - HGAP[0]) * t), phase);
-            gapText.textContent = `Pattern spacing ${S.style.hgap} px`;
-          },
-        });
-        s0.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
-        s0.render((st.hgap - HGAP[0]) / (HGAP[1] - HGAP[0]));
-        body.appendChild(s0.g);
-        y += 54;
-      }
-      y += 2;
-    } else y = sec.y + 10;
-    return y;
-  },
-  dash(body, y, width) {
-    const pad = 8, inner = width - 2 * pad, st = S.style, noFill = styleNoFill();
-    let sec;
-    // tipos de linha, no mesmo formato dos tipos de preenchimento
-    sec = styleSection(body, y, width, 'dash', 'Line type', { text: dashSum(st) });
-    if (sec.open) {
-      y = sec.y;
-      LINE_BUTTONS.forEach(([dash, title], i) => {
-        const on = st.dash === dash, SZ = 36;
-        const g = el('g', { transform: `translate(${pad + (i % 5) * (SZ + 4)} ${y + Math.floor(i / 5) * (SZ + 4)})` }, body);
-        el('title', null, g).textContent = title;
-        el('rect', { width: SZ, height: SZ, rx: 7, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
-        // amostra em diagonal: cabe mais do desenho da linha no botão
-        el('line', { x1: 6, y1: 30, x2: 30, y2: 6, stroke: '#1b1b1b', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-dasharray': dashArray({ dash, sw: 2 }) }, g);
-        ui(g, { tap: () => setStyle('dash', dash) });
-      });
-      y += 2 * 40 + 16;
-      // espaçamento: comprimento dos traços e dos vãos, em relação ao desenho do tipo de linha
-      if (st.dash !== 'solid') {
-        const dashText = sec.text;
-        const rows = [...(hasDashes(st.dash) ? [['dl', 'Dash length']] : []), ['dg', 'Gap']];
-        for (const [key, name] of rows) {
-          const t0 = label(body, pad, y, `${name} ${fmtX(st[key])}`);
-          const sl = slider({
-            w: inner,
-            set: (t, phase) => {
-              if (t === null) return endStyleDrag();
-              setStyle(key, dspaceAt(t), phase);
-              t0.textContent = `${name} ${fmtX(S.style[key])}`;
-              dashText.textContent = dashSum(S.style);
-            },
-          });
-          sl.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
-          sl.render(dspaceT(st[key]));
-          body.appendChild(sl.g);
-          y += 54;
-        }
-      }
-    } else y = sec.y + 10;
-    return y;
-  },
-  op(body, y, width) {
-    const pad = 8, inner = width - 2 * pad, st = S.style, noFill = styleNoFill();
-    let sec;
-    // opacidade: uma barra só; as abas escolhem o que ela muda (traço, fundo, padrão), como as da
-    // grade de cores do preenchimento. Numa imagem: a imagem e a moldura.
-    const list = opTabs(), pct = (v) => `${Math.round(v * 100)}%`;
-    if (!list.some(([k]) => k === opTarget)) opTarget = list[0][0];
-    const opVal = (k) => (k === 'fo' ? S.style.fo ?? 1 : S.style[k] ?? 1);
-    const opSum = () => (list.every(([k]) => opVal(k) === opVal(list[0][0])) ? pct(opVal(list[0][0])) : list.map(([k, t]) => `${t[0]} ${pct(opVal(k))}`).join(' · '));
-    sec = styleSection(body, y, width, 'op', 'Opacity', { text: opSum() });
-    if (!sec.open) return sec.y + 10;
-    const opText = sec.text;
-    y = sec.y;
-    if (list.length > 1) {
-      const GAP = 4, w = (inner - GAP * (list.length - 1)) / list.length;
-      list.forEach(([key, text, tip], i) => {
-        const on = key === opTarget;
-        const g = el('g', { transform: `translate(${r2(pad + i * (w + GAP))} ${y})` }, body);
-        el('title', null, g).textContent = tip;
-        el('rect', { width: r2(w), height: 26, rx: 6, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 3 : 1 }, g);
-        el('text', { x: r2(w / 2), y: 17.5, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': on ? 'bold' : 'normal', fill: '#1b1b1b', 'pointer-events': 'none' }, g).textContent = text;
-        ui(g, { tap: () => { opTarget = key; refreshStyles(); } });
-      });
-      y += 26 + 14;
-    }
-    const s2 = slider({
-      w: inner,
-      set: (t, phase) => {
-        if (t === null) return endStyleDrag();
-        setStyle(opTarget, Math.max(opTarget === 'fo' ? 0 : 0.05, Math.round(t * 20) / 20), phase);
-        opText.textContent = opSum();
-      },
-    });
-    s2.g.setAttribute('transform', `translate(${pad} ${y})`);
-    s2.render(opVal(opTarget));
-    body.appendChild(s2.g);
-    return y + 44;
-  },
-};
-
-// ---- as paletas Styles: arrastar o título de uma seção muda a ordem dela; solta fora dos painéis,
-// ela vira uma paleta Styles só dela (que pode virar aleta como as outras); solta em outra paleta
-// Styles, entra nela, no lugar marcado. Arrastar uma paleta Styles pela tampa e soltá-la em cima de
-// outra junta as duas. Todas as paletas Styles são iguais: o nome vem das seções que têm
-// ("Styles: Colors and Thickness"), e a que fica vazia some.
-// Guardado no navegador: [{ id: 'style' | 'style-<uid>', s: [seções, na ordem] }];
-// a posição de cada paleta fica com ela (pal.<id>), como a dos outros painéis.
-const STYLE_SECS = [['colors', 'Colors'], ['stroke', 'Thickness'], ['pen', 'Pen'], ['fill', 'Fill'], ['dash', 'Line type'], ['op', 'Opacity']];
-const secName = (k) => nameOf(STYLE_SECS, k);
-const defaultStyleGroups = () => [{ id: 'style', s: STYLE_SECS.map(([k]) => k) }];
-function loadStyleGroups() {
-  const keys = STYLE_SECS.map(([k]) => k), seen = new Set(), out = [];
-  for (const g of store.get('styleGroups', null) || []) {
-    if (!g || typeof g.id !== 'string' || !/^style(-[\w-]+)?$/.test(g.id) || !Array.isArray(g.s) || out.some((x) => x.id === g.id)) continue;
-    const s = g.s.filter((k) => keys.includes(k) && !seen.has(k));
-    for (const k of s) seen.add(k);
-    if (s.length) out.push({ id: g.id, s });
-  }
-  if (!out.length) return defaultStyleGroups();
-  // seção que não está em nenhuma (nova, de uma versão mais nova): entra na primeira paleta, perto
-  // do lugar dela na ordem de fábrica
-  const first = out[0];
-  keys.forEach((k, i) => {
-    if (seen.has(k)) return;
-    const at = first.s.findIndex((x) => keys.indexOf(x) > i);
-    first.s.splice(at < 0 ? first.s.length : at, 0, k);
-  });
-  return out;
-}
-let styleGroups = loadStyleGroups();
-// o nome: "Styles" com todas as seções; senão "Styles: Colors and Thickness" (encurtado na tampa
-// se não couber; a aleta mostra o nome inteiro)
-const styleGroupTitle = (g) => {
-  if (STYLE_SECS.every(([k]) => k === 'pen' || g.s.includes(k))) return 'Styles'; // (a Pen só aparece com a caneta: não conta)
-  const n = g.s.map(secName);
-  return 'Styles: ' + (n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1] : n[0] || '');
-};
-// tudo que muda o estilo refaz todas as paletas Styles
-function refreshStyles() {
-  for (const g of styleGroups) panels[g.id]?.refresh();
-}
-
-let curStyle = null; // a paleta Styles sendo desenhada (os títulos das seções se registram nela)
-function buildStyleGroup(id, body, width) {
-  const g = styleGroups.find((x) => x.id === id) || { id, s: [] }, P = panels[id];
-  curStyle = [];
-  let y = 18;
-  for (const k of g.s) y = styleSecs[k](body, y, width);
-  const heads = curStyle;
-  curStyle = null;
-  if (P) P.heads = heads;
-  // paleta só com seções que agora não aparecem (como a Pen, sem a caneta): some junto
-  if (P?.setShown(heads.length > 0) && heads.length) P.fitTitle();
-  if (!heads.length) return 32;
-  return y - 6;
-}
-
-function makeStylePanel(g, x, y, open = true) {
-  const P = new Panel(G.menu, { id: g.id, title: styleGroupTitle(g), width: PW, x, y, open, build: (body, w) => buildStyleGroup(g.id, body, w) });
-  panels[g.id] = P;
-  P.onMoved = () => joinIfOver(P);
-  return P;
-}
-
-// a primeira fica no lugar de fábrica do painel Styles; as outras, à esquerda dela (até cada uma
-// ter o seu lugar guardado)
-function makeStylePanels(h) {
-  styleGroups.forEach((g, i) => makeStylePanel(g, Math.max(0, h.style.x - i * (PW + 10)), h.style.y, i ? true : h.style.open));
-}
-
-function dropStylePanel(id) {
-  panels[id]?.destroy();
-  delete panels[id];
-  store.set('pal.' + id, null);
-}
-
-function saveStyleGroups() {
-  for (const g of styleGroups.filter((x) => !x.s.length)) dropStylePanel(g.id);
-  styleGroups = styleGroups.filter((x) => x.s.length);
-  store.set('styleGroups', styleGroups);
-  for (const g of styleGroups) panels[g.id]?.setTitle(styleGroupTitle(g));
-  refreshStyles();
-}
-
-// uma paleta Styles solta (pela tampa) em cima de outra: as seções dela vão para o fim da outra
-function joinIfOver(P) {
-  const src = styleGroups.find((g) => panels[g.id] === P);
-  if (!src || P.dock) return;
-  const cx = P.x + P.width / 2, cy = P.y + 12;
-  const dst = [...styleGroups].reverse().find((g) => {
-    const Q = panels[g.id];
-    if (g === src || !Q || !Q.shown || Q.g.style.display === 'none') return false;
-    const r = Q.g.getBoundingClientRect();
-    return cx > r.left + 10 && cx < r.right - 10 && cy > r.top + 4 && cy < r.bottom - 4;
-  });
-  if (!dst) return;
-  dst.s.push(...src.s);
-  src.s = [];
-  saveStyleGroups();
-  toast(`Joined: ${styleGroupTitle(dst)}`);
-}
-
-// "restaurar as paletas": todas as seções voltam para uma paleta Styles só, na ordem de fábrica
-function resetStyleGroups() {
-  for (const g of styleGroups) if (g.id !== 'style') dropStylePanel(g.id);
-  styleGroups = defaultStyleGroups();
-  store.set('styleGroups', null);
-  if (!panels.style) {
-    const h = panelHomes();
-    makeStylePanel(styleGroups[0], h.style.x, h.style.y, h.style.open);
-  }
-  panels.style.setTitle('Styles');
-}
-
-// o arrasto do título de uma seção (o toque, sem arrastar, recolhe ou abre a seção)
-function secDrag(key, title) {
-  let d = null;
-  return {
-    move(e, dx, dy, moved) {
-      if (!moved) return;
-      if (!d) d = startSecDrag(key, title);
-      d.track(e);
-    },
-    up(e) { if (d) { d.track(e); d.drop(e); d = null; } },
-    cancel() { if (d) { d.end(); d = null; } },
-  };
-}
-
-function startSecDrag(key, title) {
-  // o título que vai junto com o ponteiro, com a cara das tampas e dos menus
-  const ghost = el('g', { class: 'nohit' }, G.top);
-  el('rect', { width: PW - 16, height: 24, rx: 6, fill: 'url(#gradOff)', stroke: 'var(--pick)', 'stroke-width': 2 }, ghost);
-  el('text', { x: 12, y: 16.5, 'font-size': 12, 'font-weight': 'bold', 'font-family': 'Helvetica, Arial, sans-serif', fill: 'var(--ink)' }, ghost).textContent = title;
-  const mark = el('line', { class: 'nohit', stroke: 'var(--pick)', 'stroke-width': 3, 'stroke-linecap': 'round', visibility: 'hidden' }, G.top);
-  let at = null; // { g: a paleta (grupo), i: posição } onde a seção entraria
-  const inside = (r, x, y, m = 6) => r.width > 0 && x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m;
-  const track = (ev) => {
-    const x = ev.clientX, y = ev.clientY;
-    ghost.setAttribute('transform', `translate(${x - 30} ${y + 10})`); // embaixo do ponteiro: a marca de onde entra fica à vista
-    setCursor('grabbing');
-    at = null;
-    for (const g of [...styleGroups].reverse()) {
-      const P = panels[g.id];
-      if (!P || !P.shown) continue;
-      const body = P.g.style.display !== 'none' ? P.g.getBoundingClientRect() : null;
-      const tab = P.tab && P.tab.g.style.display !== 'none' ? P.tab.g.getBoundingClientRect() : null;
-      const onBody = body && inside(body, x, y), onTab = tab && inside(tab, x, y);
-      if (!onBody && !onTab) continue;
-      // em cima de uma seção: entra antes dela se o ponteiro está na metade de cima
-      let i = g.s.length, ly = body ? body.bottom - 5 : tab.bottom + 3, r = body || tab;
-      if (onBody && P.t > 0.5) {
-        for (const h of P.heads || []) {
-          const hr = h.g.getBoundingClientRect();
-          if (hr.top + hr.height / 2 > y) { i = g.s.indexOf(h.key); ly = hr.top - 4; break; }
-        }
-      }
-      at = { g, i };
-      setAttrs(mark, { x1: r.left + 8, x2: r.right - 8, y1: ly, y2: ly, visibility: 'visible' });
-      return;
-    }
-    mark.setAttribute('visibility', 'hidden');
-  };
-  const end = () => { ghost.remove(); mark.remove(); };
-  const drop = (ev) => {
-    end();
-    const src = styleGroups.find((g) => g.s.includes(key));
-    if (!src) return;
-    const from = src.s.indexOf(key);
-    if (at) {
-      let i = at.i;
-      if (at.g === src && from < i) i--;
-      if (at.g === src && i === from) return;
-      src.s.splice(from, 1);
-      at.g.s.splice(i, 0, key);
-      return saveStyleGroups();
-    }
-    // fora: em cima de outra paleta ou painel não é lugar
-    const t = document.elementFromPoint(ev.clientX, ev.clientY);
-    if (t && (G.menu.contains(t) || G.top.contains(t))) return toast('Drop the section on an empty spot, or on a Styles palette');
-    const px = ev.clientX - 30, py = ev.clientY - 12;
-    if (src.s.length === 1) {
-      // a única seção da paleta: é a paleta que muda de lugar
-      const P = panels[src.id];
-      P.undock(true);
-      Object.assign(P, { x: px, y: py, open: true, t: 1 });
-      P.layout();
-      P.clampToView();
-      P.save();
-      return;
-    }
-    src.s.splice(from, 1);
-    const g = { id: 'style-' + uid(), s: [key] };
-    styleGroups.push(g);
-    const P = makeStylePanel(g, px, py);
-    saveStyleGroups();
-    P.clampToView();
-    P.save(); // o lugar dela fica guardado, como o dos outros painéis
-    if (!store.get('styleSplitTip', false)) {
-      store.set('styleSplitTip', true);
-      toast('New Styles palette: drag a section title onto another Styles palette to join them');
-    }
-  };
-  return { track, drop, end };
-}
-
-// A aba Pattern da espessura: há um padrão de linhas ou bolinhas (o xadrez não tem espessura)
-let swTarget = 'sw';
-function patLines() {
-  const t = styleTargets(), ok = (k) => !!k && k !== 'solid' && k !== 'checker';
-  if (t.length) return t.some((o) => fillable(o) && ok(fillLayers(o).pat));
-  return ok(S.style.hatch) && S.style.hcol !== 'none';
-}
-
-// As abas da opacidade: o traço sempre; o fundo e o padrão quando há (na seleção ou, sem
-// seleção, no estilo das formas novas). Só imagens: a imagem e a moldura.
-let opTarget = 'so';
-function opTabs() {
-  const t = styleTargets();
-  if (t.length && t.every((o) => o.type === 'image')) return [['op', 'Image', 'Opacity of the image (and its frame)'], ['fo', 'Frame', 'Opacity of the frame, on its own']];
-  const st = S.style, fls = t.filter(fillable).map((o) => fillLayers(o));
-  const base = t.length ? fls.some((f) => f.base !== 'none') : st.fill !== 'none';
-  const pat = t.length ? fls.some((f) => f.pat) : st.hatch !== 'solid' && st.hcol !== 'none';
-  return [
-    ['so', 'Stroke', 'Opacity of the stroke (lines, outlines, pen strokes, plain text)'],
-    ...(base ? [['fa', 'Fill', 'Opacity of the fill background (color or gradient)']] : []),
-    ...(pat ? [['pa', 'Pattern', 'Opacity of the pattern on top of the fill']] : []),
-  ];
-}
-
-let layerScroll = 0, layerShown = null;
-
-// Níveis: 1 é o da frente; quanto maior o número, mais ao fundo. No documento eles são a
-// lista `layers` (do fundo para a frente), então o número é só a posição contada de trás.
-const levelOf = (layerId) => S.doc.layers.length - layerIndex(S.doc, layerId);
-
-// Leva a seleção um nível para o fundo (ou para a frente). Passando do último, cria o nível
-// seguinte. Sem seleção, é o nível ativo inteiro que troca de lugar com o vizinho.
-function shiftLevel(deeper) {
-  const L = S.doc.layers, objs = selected().sort((a, b) => a.z - b.z);
-  if (!objs.length) {
-    const i = layerIndex(S.doc, S.layer), to = deeper ? i - 1 : i + 1;
-    if (to < 0 || to >= L.length) return toast(deeper ? 'This is already the deepest level' : 'This is already level 1');
-    exec([{ k: 'lmove', id: S.layer, to }]);
-    return toast(`This whole level is now level ${levelOf(S.layer)}`);
-  }
-  let zmin = Infinity, fresh = null, blocked = false;
-  for (const id in S.doc.objects) zmin = Math.min(zmin, S.doc.objects[id].z);
-  const sets = [];
-  objs.forEach((o, k) => {
-    const to = layerIndex(S.doc, o.layer) + (deeper ? -1 : 1);
-    if (to >= L.length) return; // já está no nível 1
-    if (to >= 0 && (L[to].locked || !L[to].visible)) { blocked = true; return; }
-    if (to < 0) fresh = fresh || uid();
-    // indo para o fundo, chega por cima do que há no nível de baixo; para a frente, por baixo
-    sets.push({ k: 'set', id: o.id, p: { layer: to < 0 ? fresh : L[to].id, z: deeper ? nextZ() : zmin - objs.length + k } });
-  });
-  if (!sets.length) return toast(blocked ? 'The target level is hidden or locked' : 'The selection is already on level 1');
-  const ops = fresh ? [{ k: 'ladd', l: { id: fresh, name: 'Level', visible: true, locked: false }, at: 0 }, ...sets] : sets;
-  if (!exec(ops)) return toast('Level limit reached');
-  S.layer = sets[0].p.layer;
-  panels.layers.refresh();
-  queueOverlay();
-  toast(`${sets.length === 1 ? 'Object' : sets.length + ' objects'} moved to level ${levelOf(S.layer)}`);
-}
-
-// ---- painel Shapes (só na aba das formas de uma forma combinada)
-// Como o painel de níveis: as formas da frente para trás; cada uma com o olho (entra ou não na
-// conta) e a sua operação com as de baixo (tocar troca: unir → subtrair → cruzar → excluir).
-// Tocar a linha seleciona a forma. "Destacar" apaga as outras e deixa só a escolhida tocável.
-
-const shl = { on: false };
-const BOP_LABEL = { unite: 'Unite', subtract: 'Subtract', intersect: 'Intersect', exclude: 'Exclude' };
-const BOP_ICON = { unite: 'opUnite', subtract: 'opSubtract', intersect: 'opIntersect', exclude: 'opExclude' };
-const shapeName = (o) => (isLive(o) ? 'Combined shape' : o.type === 'rect' ? (o.rr > 0 ? 'Rounded rectangle' : 'Rectangle')
-  : o.type === 'ellipse' ? (Math.abs(o.w - o.h) < 0.5 ? 'Circle' : 'Ellipse') : o.type === 'line' ? 'Thick arrow' : isStar(o) ? `Star (${o.sides} points)` : isPoly(o) ? (o.sides === 3 ? 'Triangle' : `Polygon (${o.sides} sides)`) : o.type === 'bezier' ? 'Curve' : o.type);
-
-// como uma forma guardada aparece na aba das formas: só o contorno (a cor é a do resultado)
-function memberLook(o, g) {
-  const act = S.sel.has(o.id), faded = shl.on && !act;
-  if (g) g.classList.toggle('nopick', faded);
-  return { ...o, fill: 'none', hatch: 'solid', grad: 'none', stroke: o.boff ? '#8a94a0' : act ? '#e8590c' : '#0667C2', sw: act ? 3 : 2, dash: o.boff ? 'dash' : 'solid', op: faded ? 0.15 : 1 };
-}
-
-let shapesQueued = false;
-function queueShapesPanel() {
-  if (shapesQueued) return;
-  shapesQueued = true;
-  requestAnimationFrame(() => {
-    shapesQueued = false;
-    for (const m of membersOf(S.doc, curLevel())) { const g = nodes.get(m.id); if (g) drawObject(m, g); }
-    panels.shapes?.refresh();
-    panels.result?.refresh();
-  });
-}
-
-function toggleButton(body, x, y, w, text, title, on, tap) {
-  const b = el('g', { transform: `translate(${x} ${y})` }, body);
-  el('title', null, b).textContent = title;
-  el('rect', { width: w, height: 32, rx: 7, fill: on ? 'url(#gradOn)' : 'url(#gradOff)', 'fill-opacity': on ? 1 : 0.88, stroke: 'var(--on-edge)', 'stroke-width': on ? 2 : 0 }, b);
-  el('text', { x: w / 2, y: 21, 'font-size': 13, 'font-weight': 'bold', 'text-anchor': 'middle', fill: on ? 'var(--ink-on)' : 'var(--ink)', 'pointer-events': 'none' }, b).textContent = text;
-  ui(b, { tap });
-}
-
-// as linhas da árvore: a forma de fora, e embaixo dela as formas de cada forma combinada aberta
-const shapeOpen = new Set();
-function shapeRows() {
-  const rows = [], root = S.doc.objects[focus.id];
-  // o caminho até o nível aberto fica sempre aberto
-  for (let o = S.doc.objects[curLevel()], n = 0; o && n < 50; o = S.doc.objects[o.cmp], n++) shapeOpen.add(o.id);
-  const walk = (rid, depth) => {
-    const ms = membersOf(S.doc, rid).reverse(); // a da frente primeiro, como nos níveis
-    ms.forEach((m, i) => {
-      rows.push({ m, depth, parent: rid, base: i === ms.length - 1, above: i > 0 ? ms[i - 1] : null });
-      if (isLive(m) && shapeOpen.has(m.id)) walk(m.id, depth + 1);
-    });
-  };
-  rows.push({ m: root, depth: 0, parent: null, base: false, root: true });
-  walk(root.id, 1);
-  return rows;
-}
-
-let shapeScroll = 0, rowHits = [], opPick = null;
-const BOP_SYM = { unite: '∪', subtract: '−', intersect: '∩', exclude: '⊕' };
-
-// Arrastar a forma A sobre a forma B: nasce uma forma combinada nova no lugar de B (mesmo nível,
-// mesma operação), com B embaixo e A em cima, unidas; tocar o símbolo entre elas troca a operação.
-// Soltar sobre "Result" leva A para o topo do nível de fora.
-function forkShapes(A, row) {
-  const B = row.m, from = A.cmp;
-  if (membersOf(S.doc, from).length <= 1) return toast('That would leave a combined shape empty');
-  if (row.root) {
-    if (from === focus.id) return;
-    const top = membersOf(S.doc, focus.id).pop();
-    exec([{ k: 'set', id: A.id, p: { cmp: focus.id, bop: 'unite', z: (top?.z ?? 0) + 1, layer: B.layer } }]);
-    return;
-  }
-  if (isLive(A) && isInside(B.id, A.id)) return toast('A shape cannot go inside itself');
-  const c = boxCenter(localBox(B)), pt = [c.x, c.y, c.x, c.y, c.x, c.y];
-  const C = {
-    id: uid(), type: 'bezier', layer: B.layer, z: B.z, closed: true, live: true, cmp: B.cmp, bop: current(B, 'bop'), boff: false,
-    ...pick(B, ['stroke', 'fill', 'sw', 'dash', 'dl', 'dg', 'op']), ...nodesPatch([...pt, ...pt], true, [2]),
-  };
-  exec([
-    { k: 'add', o: C },
-    { k: 'set', id: B.id, p: { cmp: C.id, bop: 'unite', z: 1 } },
-    { k: 'set', id: A.id, p: { cmp: C.id, bop: 'unite', z: 2, layer: B.layer, group: '' } },
-  ]);
-  shapeOpen.add(C.id);
-  queueShapesPanel();
-  toast('New branch: tap the blue symbol between the two shapes to choose the operation');
-}
-function buildShapesPanel(body, width) {
-  const pad = 8, inner = width - 2 * pad, RH = 38;
-  let y = 8;
-  const R = S.doc.objects[focus.id];
-  if (!isLive(R)) { label(body, pad, y + 14, 'Not a combined shape anymore'); return y + 30; }
-  const cur = curLevel(), rows = shapeRows();
-  const act = Object.values(S.doc.objects).find((o) => S.sel.has(o.id) && o.cmp === cur);
-  const top = panels.shapes ? panels.shapes.y : 140;
-  const maxRows = shapesSize.h ? clamp(Math.floor((shapesSize.h + 4) / RH), 2, 60) : clamp(Math.floor((window.innerHeight - top - 250) / RH), 3, 14), maxScroll = Math.max(0, rows.length - maxRows);
-  shapeScroll = clamp(shapeScroll, 0, maxScroll);
-  if (maxScroll) {
-    const track = maxRows * RH - 4;
-    el('rect', { x: width - 5, y: y + (shapeScroll / rows.length) * track, width: 3, height: (maxRows / rows.length) * track, rx: 1.5, fill: 'var(--panel-text)', 'fill-opacity': 0.6 }, body);
-  }
-  rowHits = [];
-  shapesListH = maxRows * RH;
-  // A árvore: cada nível tem a sua coluna à esquerda (mais larga quando o painel é largo), com
-  // uma linha ligando as formas do nível e, nela, o símbolo da operação entre uma forma e as de baixo.
-  // A largura que sobra além do texto das linhas é dividida entre as profundidades: com o painel
-  // largo, cada nível vai mais para a direita e os símbolos crescem.
-  const maxDepth = Math.max(1, ...rows.map((r) => Math.min(r.depth, 6)));
-  // As formas ficam todas encostadas à direita, com largura fixa; todo o resto da largura é da
-  // árvore, dividida em uma faixa por profundidade (como um dendrograma).
-  const RW = clamp(inner - 34 * maxDepth, 172, 200), B = (inner - RW) / maxDepth, BR = clamp(Math.round(B * 0.3), 9, RH / 2 - 2);
-  const linesG = el('g', { 'pointer-events': 'none' }, body), y0 = y;
-  let pickAt = null;
-  for (const r of rows.slice(shapeScroll, shapeScroll + maxRows)) {
-    r.y = y;
-    const { m } = r, on = r.root ? false : S.sel.has(m.id), level = isLive(m) && m.id === cur;
-    const ind = r.root ? 0 : inner - RW;
-    const row = el('g', { transform: `translate(${pad} ${y})`, color: on ? 'var(--ink-on)' : 'var(--row-text)' }, body);
-    const bg = el('g', null, row);
-    el('rect', { x: ind, width: inner - ind, height: RH - 4, rx: 7, fill: on ? 'url(#gradOn)' : 'var(--row)', stroke: level ? '#e8590c' : 'var(--on-edge)', 'stroke-width': on || level ? 2 : 0 }, bg);
-    const tx = ind + (r.root ? 30 : 48);
-    el('text', { x: tx, y: 15, 'font-size': 12, fill: 'currentColor', 'pointer-events': 'none', 'font-weight': on || level ? 'bold' : 'normal', opacity: m.boff ? 0.45 : 1 }, bg)
-      .textContent = r.root ? 'Result' : shapeName(m);
-    el('text', { x: tx, y: 29, 'font-size': 10.5, fill: 'currentColor', 'pointer-events': 'none', opacity: 0.75 }, bg)
-      .textContent = r.root ? (level ? 'editing its shapes' : 'tap to edit its shapes') : (r.base ? 'base' : 'with the shapes below') + (level ? ' · editing inside' : '');
-    rowHits.push({ y, r });
-    let s0 = 0;
-    ui(bg, {
-      down() { s0 = shapeScroll; },
-      move(e, dx, dy, moved) {
-        const to = clamp(s0 - Math.round(dy / RH), 0, maxScroll);
-        if (moved && to !== shapeScroll) { shapeScroll = to; panels.shapes.refresh(); }
-      },
-      tap() {
-        if (r.root) return setLevel(focus.id);
-        // a forma escolhida pode estar em qualquer profundidade: o nível dela passa a ser o aberto
-        setLevel(r.parent);
-        select([m.id], false);
-      },
-    });
-    const small = (x, ic, title, tap) => {
-      const g = el('g', { transform: `translate(${x} 5)` }, row);
-      el('title', null, g).textContent = title;
-      el('rect', { x: -3, y: -5, width: 28, height: RH - 4, fill: 'transparent' }, g);
-      g.appendChild(icon(ic, { width: 2 }));
-      ui(g, { tap });
-    };
-    if (isLive(m) && !r.root) {
-      // triângulo: abre/fecha as formas de dentro na árvore
-      const g = el('g', { transform: `translate(${ind + 2} 0)` }, row);
-      el('title', null, g).textContent = shapeOpen.has(m.id) ? 'Hide the shapes inside' : 'Show the shapes inside';
-      el('rect', { width: 14, height: RH - 4, fill: 'transparent' }, g);
-      el('path', { d: shapeOpen.has(m.id) ? 'M2 13 L12 13 L7 20 Z' : 'M4 10 L11 16.5 L4 23 Z', fill: 'currentColor' }, g);
-      ui(g, { tap() { if (shapeOpen.has(m.id)) { shapeOpen.delete(m.id); if (curLevel() !== focus.id && isInside(curLevel(), m.id)) setLevel(m.cmp); } else shapeOpen.add(m.id); panels.shapes.refresh(); } });
-    }
-    if (!r.root) {
-      small(ind + 18, m.boff ? 'eyeoff' : 'eye', m.boff ? 'Use this shape again' : 'Leave this shape out for now', () => exec([{ k: 'set', id: m.id, p: { boff: !m.boff } }]));
-      // alça para arrastar a forma sobre outra: as duas viram um par novo, no lugar da de baixo
-      const gr = el('g', { transform: `translate(${inner - 20} 0)` }, row);
-      el('title', null, gr).textContent = 'Drag onto another shape to pair them in a new branch (or onto Result to bring it to the top)';
-      el('rect', { width: 20, height: RH - 4, fill: 'transparent' }, gr);
-      for (const [dx2, dy2] of [[7, 11], [13, 11], [7, 17], [13, 17], [7, 23], [13, 23]]) el('circle', { cx: dx2, cy: dy2, r: 1.6, fill: 'currentColor', 'pointer-events': 'none' }, gr);
-      let ghost = null, start = 0, target = null;
-      ui(gr, {
-        down() { start = rowHits.find((h) => h.r === r)?.y ?? 0; },
-        move(e, dx, dy, moved) {
-          if (!moved) return;
-          if (!ghost) ghost = el('rect', { x: pad, width: inner, height: RH - 4, rx: 7, fill: 'none', stroke: '#e8590c', 'stroke-width': 2.5, 'stroke-dasharray': '5 3', 'pointer-events': 'none' }, body);
-          const yy = start + RH / 2 + dy, hit = rowHits.find((h) => yy >= h.y && yy < h.y + RH);
-          target = hit && hit.r !== r ? hit.r : null;
-          ghost.setAttribute('visibility', target ? 'visible' : 'hidden');
-          if (target) ghost.setAttribute('y', target.y ?? hit.y);
-        },
-        up() {
-          ghost?.remove(); ghost = null;
-          if (target) forkShapes(m, target);
-          target = null;
-        },
-      });
-    }
-    y += RH;
-  }
-  // A árvore, estritamente binária: num nível com as formas A, B, C (A na frente) o resultado é
-  // A op (B op C), então cada símbolo é um nó com exatamente dois ramos — a forma dele em cima e,
-  // embaixo, o nó seguinte (ou a forma da base). Os nós de um nível ocupam a coluna à esquerda das
-  // formas dele, o de fora mais à esquerda.
-  const listTop = y0, listBot = y0 + maxRows * RH - 4, cy = (v) => clamp(v, listTop, listBot);
-  const levels = new Map();
-  rows.forEach((r, k) => { if (!r.root) (levels.get(r.parent) || levels.set(r.parent, []).get(r.parent)).push({ r, yb: y0 + (k - shapeScroll) * RH + 17 }); });
-  const line = { stroke: '#4dabf7', 'stroke-width': Math.max(2.5, BR / 5), 'stroke-linecap': 'round' };
-  const seg = (x1, y1, x2, y2) => { if ((y1 < listTop && y2 < listTop) || (y1 > listBot && y2 > listBot)) return; el('line', { x1, y1: cy(y1), x2, y2: cy(y2), ...line }, linesG); };
-  const ybOf = {};
-  rows.forEach((r, k) => { ybOf[r.m.id] = y0 + (k - shapeScroll) * RH + 17; });
-  const xr = pad + inner - RW; // borda esquerda das formas
-  for (const [pid, list] of levels) {
-    const n = list.length, d = Math.min(list[0].r.depth, 6), bs = pad + (d - 1) * B, off = Math.min(14, B * 0.2);
-    const col = (B - off) / Math.max(1, n - 1), br = clamp(Math.min(BR, col / 2 - 1), 7, BR);
-    let ax = xr, ay = list[n - 1].yb; // a base
-    for (let i = n - 2; i >= 0; i--) {
-      const a = list[i].r.m, x = bs + off + col * (i + 0.5), top = list[i].yb, bot = ay, mid = (top + bot) / 2;
-      seg(x, top, xr, top); seg(x, bot, ax, bot); seg(x, top, x, bot);
-      ax = x; ay = mid;
-      if (mid < listTop || mid > listBot) continue;
-      const c = a.boff ? null : a.bop || 'unite', picking = opPick === a.id;
-      const g = el('g', { transform: `translate(${x} ${mid})` }, body);
-      el('title', null, g).textContent = c ? `${shapeName(a)} ${BOP_LABEL[c].toLowerCase()} the shapes below — tap to choose another operation` : 'The shape above is left out';
-      el('circle', { r: br + 4, fill: 'transparent' }, g); // área de toque
-      el('circle', { r: br, fill: c ? '#0667C2' : '#8a94a0', stroke: picking ? '#e8590c' : 'white', 'stroke-width': picking ? 2.5 : 1.5 }, g);
-      el('text', { y: br * 0.5, 'font-size': br * 1.45, 'font-weight': 'bold', 'text-anchor': 'middle', fill: 'white', 'pointer-events': 'none' }, g).textContent = BOP_SYM[a.bop || 'unite'];
-      ui(g, { tap() { opPick = picking ? null : a.id; panels.shapes.refresh(); } });
-      if (picking) pickAt = { a, x, y: mid };
-    }
-    // o resultado do nível sobe até a forma combinada de que ele é feito (ou até "Result")
-    const xc = bs + off / 2;
-    if (pid in ybOf) { seg(xc, ybOf[pid], xc, ay); seg(xc, ay, ax, ay); }
-  }
-  // escolha da operação: as quatro, lado a lado, ao lado do símbolo tocado
-  if (pickAt) {
-    const pr = Math.max(BR, 13), n = BOPS.length, cw = Math.max(2 * pr + 6, 56), w = n * cw + 6, h = 2 * pr + 24;
-    const px = clamp(pickAt.x + BR + 6, 2, width - w - 2), py = pickAt.y - h / 2;
-    const pg = el('g', { transform: `translate(${px} ${py})` }, body);
-    el('rect', { width: w, height: h, rx: 9, fill: 'var(--panel)', stroke: '#e8590c', 'stroke-width': 2 }, pg);
-    ui(pg.firstChild, {}); // o fundo engole o toque
-    BOPS.forEach((op, i) => {
-      const on = (pickAt.a.bop || 'unite') === op, g = el('g', { transform: `translate(${3 + cw / 2 + i * cw} ${pr + 5})` }, pg);
-      el('title', null, g).textContent = BOP_LABEL[op];
-      el('circle', { r: pr, fill: on ? '#e8590c' : '#0667C2', stroke: 'white', 'stroke-width': 1.5 }, g);
-      el('text', { y: pr * 0.5, 'font-size': pr * 1.45, 'font-weight': 'bold', 'text-anchor': 'middle', fill: 'white', 'pointer-events': 'none' }, g).textContent = BOP_SYM[op];
-      el('text', { y: pr + 13, 'font-size': 11, 'text-anchor': 'middle', fill: 'var(--panel-text)', 'pointer-events': 'none' }, g).textContent = BOP_LABEL[op];
-      ui(g, { tap() { opPick = null; if (!on) exec([{ k: 'set', id: pickAt.a.id, p: { bop: op, boff: false } }]); else panels.shapes.refresh(); } });
-    });
-  }
-  y += 4;
-  // trocar a ordem: a da frente age sobre as de baixo
-  const swap = (dir) => {
-    if (!act) return toast('Tap a shape in the list first');
-    const order = membersOf(S.doc, cur), i = order.findIndex((o) => o.id === act.id), j = i + dir;
-    if (j < 0 || j >= order.length) return;
-    const other = order[j];
-    let za = other.z, zb = act.z;
-    if (za === zb) za += dir * 1e-3;
-    exec([{ k: 'set', id: act.id, p: { z: za } }, { k: 'set', id: other.id, p: { z: zb } }]);
-  };
-  const btns = [
-    ['up', 'Move the selected shape up the list (it then acts on more shapes)', () => swap(1)],
-    ['down', 'Move the selected shape down the list', () => swap(-1)],
-    ['bin', 'Remove the selected shape from the combined shape', () => {
-      if (!act) return toast('Tap a shape in the list first');
-      if (membersOf(S.doc, cur).length <= 1) return toast('A combined shape needs at least one shape');
-      exec([{ k: 'del', id: act.id }]);
-    }],
-  ];
-  const bw = (inner - 2 * 4) / 3;
-  btns.forEach(([name, title, tap], j) => {
-    const b = button({ icon: name, title, tap, w: bw, h: 34, small: true });
-    b.g.setAttribute('transform', `translate(${pad + j * (bw + 4)} ${y})`);
-    body.appendChild(b.g);
-  });
-  y += 34 + 6;
-  toggleButton(body, pad, y, inner, shl.on ? 'Selected shape highlighted' : 'Highlight selected shape',
-    'Only the selected shape stays bright and touchable; the others fade (on this screen only)', shl.on,
-    () => { shl.on = !shl.on; queueShapesPanel(); });
-  y += 38;
-  const nested = cur !== focus.id;
-  toggleButton(body, pad, y, inner, nested ? 'Separate this level' : 'Separate shapes',
-    nested ? 'The shapes of the level being edited move up into the shape that holds it' : 'Undo the combination: the shapes become separate objects again', false, () => breakCompound(cur, 'release'));
-  y += 38;
-  toggleButton(body, pad, y, inner, 'Make plain curve', nested ? 'The level being edited becomes an ordinary curve' : 'Keep only the result, as an ordinary curve', false, () => breakCompound(cur, 'flatten'));
-  y += 32;
-  shapesGripEl?.setAttribute('transform', `translate(${width - 3} ${30 + y + 8 - 3})`); // no canto de baixo à direita
-  // as bordas da direita e de baixo também redimensionam (só na largura / só na altura)
-  if (shapesEdges) {
-    setAttrs(shapesEdges.r, { x: width - 5, y: 30, width: 10, height: y + 8 - 16 });
-    setAttrs(shapesEdges.b, { x: 0, y: 30 + y + 8 - 5, width: width - 16, height: 10 });
-  }
-  return y + 8;
-}
-
-// Tamanho do painel Shapes: largura e altura da lista (quantas linhas aparecem), mudando
-// ao arrastar o cantinho de baixo à direita; fica guardado neste navegador.
-const shapesSize = (() => {
-  const v = store.get('shapesSize', null);
-  return { w: clamp(+v?.w || 340, 190, 900), h: v?.h ? clamp(+v.h, 72, 2000) : null };
-})();
-let shapesGripEl = null, shapesListH = 0, shapesEdges = null;
-function shapesGrip() {
-  const P = panels.shapes;
-  const edge = (cursor, mode) => {
-    const r = el('rect', { fill: 'transparent', style: `cursor:${cursor}` }, P.wrap);
-    el('title', null, r).textContent = mode === 'w' ? 'Drag to make the panel wider or narrower' : 'Drag to show more or fewer rows';
-    let w0 = 0, h0 = 0;
-    ui(r, {
-      down() { w0 = shapesSize.w; h0 = shapesListH; },
-      move(e, dx, dy) { resizeShapes(mode === 'w' ? w0 + dx : w0, mode === 'h' ? h0 + dy : h0); },
-      up() { store.set('shapesSize', shapesSize); panels.result?.save(); },
-    });
-    return r;
-  };
-  shapesEdges = { r: edge('ew-resize', 'w'), b: edge('ns-resize', 'h') };
-  shapesGripEl = el('g', { class: 'grip' }, P.wrap);
-  el('title', null, shapesGripEl).textContent = 'Drag to resize the Shapes panel';
-  el('rect', { x: -22, y: -22, width: 26, height: 26, fill: 'transparent' }, shapesGripEl);
-  el('path', { d: 'M-2 -14 L-14 -2 M-2 -8 L-8 -2', stroke: '#7b8794', 'stroke-width': 2, 'stroke-linecap': 'round', 'pointer-events': 'none' }, shapesGripEl);
-  let w0 = 0, h0 = 0;
-  ui(shapesGripEl, {
-    down() { w0 = shapesSize.w; h0 = shapesListH; },
-    move(e, dx, dy) { resizeShapes(w0 + dx, h0 + dy); },
-    up() { store.set('shapesSize', shapesSize); panels.result?.save(); },
-  });
-  shapesGripEl.style.cursor = 'nwse-resize';
-  P.refresh();
-}
-function resizeShapes(w, h) {
-  const P = panels.shapes;
-  shapesSize.w = Math.round(clamp(w, 190, Math.min(900, window.innerWidth - P.x - 4)));
-  shapesSize.h = Math.round(clamp(h, 72, 2000));
-  P.setWidth(shapesSize.w);
-  // os painéis logo à direita (Result, Info) abrem espaço em vez de ficar por cima
-  for (const Q of [panels.result, panels.info]) {
-    if (Q && Q.x >= P.x && Q.x < P.x + shapesSize.w + 10) { Q.x = P.x + shapesSize.w + 10; Q.clampToView(); }
-  }
-}
-
-// `id` está dentro de `rid` (em qualquer profundidade)?
-function isInside(id, rid) {
-  for (let o = S.doc.objects[id], n = 0; o && n < 50; o = S.doc.objects[o.cmp], n++) if (o.cmp === rid) return true;
-  return false;
-}
-
-// painel Result: o resultado em miniatura, para ver o efeito enquanto mexe nas formas.
-// O tamanho muda arrastando o cantinho de baixo à direita, e fica guardado neste navegador.
-const resultSize = (() => {
-  const v = store.get('resultSize', null);
-  return { w: clamp(+v?.w || 212, 150, 1200), h: clamp(+v?.h || 150, 80, 1000) };
-})();
-let gripEl = null;
-function resultGrip() {
-  const P = panels.result;
-  gripEl = el('g', { class: 'grip' }, P.wrap);
-  el('title', null, gripEl).textContent = 'Drag to resize the preview';
-  el('rect', { x: -22, y: -22, width: 26, height: 26, fill: 'transparent' }, gripEl);
-  el('path', { d: 'M-2 -14 L-14 -2 M-2 -8 L-8 -2', stroke: '#7b8794', 'stroke-width': 2, 'stroke-linecap': 'round', 'pointer-events': 'none' }, gripEl);
-  let w0 = 0, h0 = 0;
-  ui(gripEl, {
-    down() { w0 = resultSize.w; h0 = resultSize.h; },
-    move(e, dx, dy) {
-      resultSize.w = Math.round(clamp(w0 + dx, 150, Math.min(1200, window.innerWidth - P.x - 4)));
-      resultSize.h = Math.round(clamp(h0 + dy, 80, Math.min(1000, window.innerHeight - P.y - 70)));
-      P.setWidth(resultSize.w);
-    },
-    up() { store.set('resultSize', resultSize); },
-  });
-  P.refresh();
-}
-
-function buildResultPanel(body, width) {
-  const pad = 8, inner = width - 2 * pad, H = resultSize.h;
-  // o cantinho de redimensionar fica no canto de baixo à direita da miniatura
-  gripEl?.setAttribute('transform', `translate(${width - pad - 2} ${30 + 8 + H - 2})`);
-  const R = S.doc.objects[focus.id];
-  if (!isLive(R)) { label(body, pad, 22, 'Not a combined shape anymore'); return 38; }
-  el('rect', { x: pad, y: 8, width: inner, height: H, rx: 7, fill: 'var(--paper, #fff)', stroke: 'var(--on-edge)', 'stroke-width': 1 }, body);
-  const b = aabb(R);
-  if (b.w > 0 && b.h > 0) {
-    const sw = R.stroke && R.stroke !== 'none' ? +R.sw || 0 : 0; // o traço grosso também cabe
-    const k = Math.min((inner - 16) / (b.w + sw), (H - 16) / (b.h + sw));
-    const g = el('g', { transform: `translate(${r2(pad + inner / 2)} ${r2(8 + H / 2)}) scale(${k}) translate(${r2(-(b.x + b.w / 2))} ${r2(-(b.y + b.h / 2))})`, 'pointer-events': 'none' }, body);
-    const s = spec(R), inner2 = el('g', { transform: s.transform, opacity: s.opacity }, g);
-    // a miniatura é o resultado como no desenho: degradê, padrão, espessura e tracejado (em
-    // escala). Os degradês/padrões ganham ids próprios para não depender dos da tela.
-    const sfx = '-res', fix = (v) => (typeof v === 'string' ? v.replace(/url\(#([^)]+)\)/g, `url(#$1${sfx})`) : v);
-    for (const e of s.els) {
-      if (e.lines || e.box) continue;
-      const a = {};
-      for (const [k, v] of Object.entries(e.a)) a[k] = k === 'id' ? v + sfx : fix(v);
-      const m = el(e.tag, a, inner2);
-      if (e.tree) buildTree(e.tree, m);
-    }
-  }
-  return 8 + H + 10;
-}
-
-function buildLayersPanel(body, width) {
-  const pad = 8, inner = width - 2 * pad, RH = 38;
-  let y = 8;
-  const all = S.doc.layers.slice().reverse(); // nível 1 (o da frente) aparece primeiro
-  // só cabem algumas linhas até o fim da tela; o resto rola arrastando a lista
-  const top = panels.layers ? panels.layers.y : 440;
-  applyDim(); // o destaque acompanha o nível ativo, e toda troca de nível ativo passa por aqui
-  const maxRows = clamp(Math.floor((window.innerHeight - top - 130 - (hl.on ? 56 : 0)) / RH), 2, 12);
-  const maxScroll = Math.max(0, all.length - maxRows);
-  const ai = all.findIndex((l) => l.id === S.layer);
-  if (layerShown !== S.layer) {
-    // o nível ativo mudou: garante que ele aparece
-    if (ai < layerScroll) layerScroll = ai;
-    if (ai >= layerScroll + maxRows) layerScroll = ai - maxRows + 1;
-    layerShown = S.layer;
-  }
-  layerScroll = clamp(layerScroll, 0, maxScroll);
-  if (maxScroll) {
-    const track = maxRows * RH - 4;
-    el('rect', { x: width - 5, y: y + (layerScroll / all.length) * track, width: 3, height: (maxRows / all.length) * track, rx: 1.5, fill: 'var(--panel-text)', 'fill-opacity': 0.6 }, body);
-  }
-  for (const l of all.slice(layerScroll, layerScroll + maxRows)) {
-    const active = l.id === S.layer;
-    const row = el('g', { transform: `translate(${pad} ${y})`, color: active ? 'var(--ink-on)' : 'var(--row-text)' }, body);
-    const bg = el('g', null, row);
-    el('rect', { width: inner, height: RH - 4, rx: 7, fill: active ? 'url(#gradOn)' : 'var(--row)', stroke: 'var(--on-edge)', 'stroke-width': active ? 2 : 0 }, bg);
-    const name = el('text', {
-      x: 74, y: 22, 'font-size': 13, fill: 'currentColor', 'pointer-events': 'none',
-      'font-weight': active ? 'bold' : 'normal', opacity: l.visible ? 1 : 0.45,
-    }, bg);
-    name.textContent = `Level ${levelOf(l.id)}`;
-    let scroll0 = 0;
-    ui(bg, {
-      down() { scroll0 = layerScroll; },
-      move(e, dx, dy, moved) {
-        const to = clamp(scroll0 - Math.round(dy / RH), 0, maxScroll);
-        if (moved && to !== layerScroll) { layerScroll = to; panels.layers.refresh(); }
-      },
-      tap() { S.layer = l.id; panels.layers.refresh(); },
-    });
-    const small = (x, name2, title, tap) => {
-      const g = el('g', { transform: `translate(${x} 5)` }, row);
-      el('title', null, g).textContent = title;
-      el('rect', { x: -3, y: -5, width: 32, height: RH - 4, fill: 'transparent' }, g);
-      g.appendChild(icon(name2, { width: 2 }));
-      ui(g, { tap });
-    };
-    small(6, l.visible ? 'eye' : 'eyeoff', l.visible ? 'Hide level' : 'Show level', () => exec([{ k: 'lset', id: l.id, p: { visible: !l.visible } }]));
-    small(40, l.locked ? 'lock' : 'unlock', l.locked ? 'Unlock level' : 'Lock level', () => exec([{ k: 'lset', id: l.id, p: { locked: !l.locked } }]));
-    y += RH;
-  }
-  y += 4;
-  const btns = [
-    ['plus', 'New level (deepest)', () => {
-      const id = uid();
-      if (exec([{ k: 'ladd', l: { id, name: 'Level', visible: true, locked: false }, at: 0 }])) S.layer = id;
-      else toast('Level limit reached');
-      panels.layers.refresh();
-    }],
-    ['up', 'One level forward: the selection (with nothing selected, the whole active level) — PageUp', () => shiftLevel(false)],
-    ['down', 'One level back: the selection (with nothing selected, the whole active level) — PageDown', () => shiftLevel(true)],
-    ['into', 'Move selection to the active level', () => {
-      const ops = selected().filter((o) => o.layer !== S.layer).map((o) => ({ k: 'set', id: o.id, p: { layer: S.layer, z: nextZ() } }));
-      if (!ops.length) return toast('Select objects from another level, then tap the target level');
-      if (activeLayerOK()) exec(ops);
-    }],
-    ['bin', 'Delete the active level and everything in it', () => {
-      if (S.doc.layers.length <= 1) return toast('The drawing needs at least one level');
-      exec([{ k: 'ldel', id: S.layer }]);
-    }],
-  ];
-  const bw = (inner - 4 * 4) / 5;
-  btns.forEach(([name, title, tap], j) => {
-    const b = button({ icon: name, title, tap, w: bw, h: 34, small: true });
-    b.g.setAttribute('transform', `translate(${pad + j * (bw + 4)} ${y})`);
-    body.appendChild(b.g);
-  });
-  y += 34 + 6;
-
-  // destaque: só o nível ativo fica vivo; os outros apagam e não respondem ao toque
-  const hb = el('g', { transform: `translate(${pad} ${y})` }, body);
-  el('title', null, hb).textContent = 'Highlight the active level: the others are dimmed and locked, on this screen only';
-  el('rect', { width: inner, height: 32, rx: 7, fill: hl.on ? 'url(#gradOn)' : 'url(#gradOff)', 'fill-opacity': hl.on ? 1 : 0.88, stroke: 'var(--on-edge)', 'stroke-width': hl.on ? 2 : 0 }, hb);
-  el('text', { x: inner / 2, y: 21, 'font-size': 13, 'font-weight': 'bold', 'text-anchor': 'middle', fill: hl.on ? 'var(--ink-on)' : 'var(--ink)', 'pointer-events': 'none' }, hb)
-    .textContent = hl.on ? `Level ${levelOf(S.layer)} highlighted` : 'Highlight this level';
-  ui(hb, { tap() { hl.on = !hl.on; applyDim(); panels.layers.refresh(); } });
-  y += 32;
-  if (hl.on) {
-    y += 20;
-    const text = () => (hl.amount <= 0 ? 'Other levels: fully visible' : hl.amount >= 1 ? 'Other levels: hidden' : `Dim other levels ${Math.round(hl.amount * 100)}%`);
-    const t = label(body, pad, y, text());
-    const sd = slider({
-      w: inner,
-      set: (v, phase) => {
-        if (v === null) return;
-        hl.amount = Math.round(v * 20) / 20;
-        t.textContent = text();
-        queueDim();
-        if (phase === 'end') store.set('dim', hl.amount);
-      },
-    });
-    sd.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
-    sd.render(hl.amount);
-    body.appendChild(sd.g);
-    y += 40;
-  }
-  return y + 8;
-}
+// ---- painéis Shapes e Result (as formas guardadas numa forma combinada): ver editor/shapes-panel.js
 
 // ------------------------------------------------- indicadores e avisos
 
@@ -7819,7 +4655,7 @@ export function toast(text) {
 }
 
 // abre o objeto (ou grupo) selecionado sozinho em outra aba do navegador
-function openIsolated() {
+export function openIsolated() {
   const objs = selected();
   if (!objs.length) return toast('Select an object or a group to open in another tab');
   if (objs.length > 1 && !(objs[0].group && objs.every((o) => o.group === objs[0].group))) {

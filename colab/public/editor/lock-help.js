@@ -3,7 +3,11 @@
 
 import { aabb } from '../shared.js';
 import { el, icon, store } from '../ui.js';
-import { BLUE, CURSORS, G, S, buttons, closePopup, dragFigure, exec, focus, inFocus, layerOf, objDefs, objectLabel, objectUnder, outlineOn, ov, select, selected, setCursor, setTool, styleDefs, styleLabel, toWorld, toast, usable } from '../app.js';
+import { BLUE, G, S, buttons, exec, focus, inFocus, layerOf, objectUnder, ov, select, selected, toWorld, toast, usable } from '../app.js';
+import { closePopup } from './palettes.js';
+import { CURSORS, setCursor, setTool } from './cursor.js';
+import { dragFigure, outlineOn, styleDefs, styleLabel } from './style-buttons.js';
+import { objDefs, objectLabel } from './object-buttons.js';
 
 // ------------------------------------------------------- travar objetos
 // Travado (`lock`), o objeto continua no desenho e sai nas exportações, mas não dá para

@@ -8,7 +8,11 @@ import { exportDoc, exportPDF, saveFile } from './files.js';
 import { fontFiles, toPDF } from '../export.js';
 import { clamp, findUI } from '../ui.js';
 import { lockSelection } from './lock-help.js';
-import { G, S, activeLayerOK, addCopies, addNew, canDragOut, cancelAction, clone, copyObjectFrom, copyStyleFrom, deleteSelection, dragFileURL, duplicate, embeddedFontCSS, focus, fontsReady, groupSelection, inFocus, layerOf, loadFonts, newProps, objectAt, openPopup, pickable, r2, reorder, room, seenImages, select, selected, setTool, styleFor, svg, textStyleNew, toWorld, toast, uid, ungroupSelection, usable } from '../app.js';
+import { G, S, activeLayerOK, addCopies, addNew, canDragOut, cancelAction, clone, deleteSelection, dragFileURL, duplicate, embeddedFontCSS, focus, fontsReady, groupSelection, inFocus, layerOf, loadFonts, newProps, objectAt, pickable, r2, reorder, room, seenImages, select, selected, styleFor, svg, textStyleNew, toWorld, toast, uid, ungroupSelection, usable } from '../app.js';
+import { openPopup } from './palettes.js';
+import { setTool } from './cursor.js';
+import { copyStyleFrom } from './style-buttons.js';
+import { copyObjectFrom } from './object-buttons.js';
 
 // ---- imagens: colar (Ctrl+V), arrastar arquivos para o desenho ou o botão Image
 

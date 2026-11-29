@@ -260,6 +260,45 @@ test('trocar o tema da interface', async () => {
   assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-theme')), before);
 });
 
+test('painéis: Info mostra a posição, Styles muda a cor da seleção', async () => {
+  await closeAll();
+  await page.keyboard.press('v');
+  const r = (await objects()).find((o) => o.type === 'rect');
+  await page.evaluate((id) => window.zibzo.select([id]), r.id);
+  await settle();
+  const texts = () => page.evaluate(() => [...document.querySelectorAll('#everything text')].map((t) => t.textContent.trim()));
+  assert.ok((await texts()).includes('Position and size'), 'Info mostra os campos');
+  // um quadradinho de cor do painel Styles: o vermelho
+  const red = page.locator('#everything rect[fill="#e03131"]').first();
+  const b = await red.boundingBox();
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await settle();
+  const after = (await objects()).find((o) => o.id === r.id);
+  assert.notDeepEqual([after.stroke, after.fill], [r.stroke, r.fill], 'a cor mudou');
+  await page.keyboard.press('Control+z');
+  await settle();
+});
+
+test('Copy style e Copy object criam botões novos', async () => {
+  const r = (await objects()).find((o) => o.type === 'rect');
+  await page.evaluate((id) => window.zibzo.select([id]), r.id);
+  const labels = () => page.evaluate(() => [...document.querySelectorAll('#everything text')].map((t) => t.textContent.trim()));
+  const nStyle = (await labels()).filter((t) => t === 'Style').length;
+  await tap('Copy style');
+  // o conta-gotas: o toque seguinte numa figura copia o estilo dela (aqui, na borda do retângulo)
+  const edge = await page.evaluate(({ x, y, h }) => { const v = window.zibzo.S.view; return [x * v.k + v.x, (y + h / 2) * v.k + v.y]; }, (await objects()).find((o) => o.id === r.id));
+  await page.mouse.click(edge[0], edge[1]);
+  await page.waitForTimeout(300);
+  assert.ok((await labels()).filter((t) => t === 'Style').length > nStyle, 'apareceu um botão Style');
+  await closeAll();
+  await page.evaluate((id) => window.zibzo.select([id]), r.id);
+  const nObj = (await labels()).filter((t) => t === 'Object').length;
+  await tap('Copy object');
+  await page.waitForTimeout(300);
+  assert.ok((await labels()).filter((t) => t === 'Object').length > nObj, 'apareceu um botão Object');
+  await closeAll();
+});
+
 test('o SVG exportado é um SVG válido com todos os objetos', async () => {
   const r = await page.evaluate(() => {
     const s = window.zibzo.toSVG();

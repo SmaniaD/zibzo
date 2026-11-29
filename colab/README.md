@@ -377,7 +377,10 @@ public/app.js       the editor: tools, selection, undo, network, pen/touch, pale
 public/editor/      parts of the editor split out of app.js (ES modules, imported by app.js):
                     cloud.js (GitHub, Dropbox, single-tab auto-save), library-ui.js (drawing library,
                     install), files.js (downloads, .zibzo, Open), clipboard.js (images, copy/paste,
-                    right-click menu), lock-help.js (lock, button names, help), theme.js (theme, background)
+                    right-click menu), lock-help.js (lock, button names, help), theme.js (theme,
+                    background), palettes.js (palette layout and menu), cursor.js (mouse pointer),
+                    style-buttons.js, object-buttons.js, info-panel.js, styles-panel.js,
+                    levels-panel.js, shapes-panel.js (Shapes and Result panels)
 public/room.js      a room: the protocol and the operations (used by the server and by localhub.js)
 public/localhub.js  the mode without a server: tabs in sync through a leader tab (Web Locks + BroadcastChannel)
 public/library.js   the drawings on this device (IndexedDB)

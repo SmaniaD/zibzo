@@ -5,7 +5,8 @@ import { el, store } from '../ui.js';
 import { DROPBOX_APP_KEY, dropbox, dropboxCanRedirect, dropboxLogin, dropboxLoginUrl } from '../dropbox.js';
 import { canonical, cleanDir, github, parseRepo, repoFile } from '../github.js';
 import { toSVG } from '../shared.js';
-import { $, MODE, S, actionButtons, focus, net, openPopup, pageUrl, room, roomName, toast } from '../app.js';
+import { $, MODE, S, actionButtons, focus, net, pageUrl, room, roomName, toast } from '../app.js';
+import { openPopup } from './palettes.js';
 import { FILE_EXT, OLD_EXT, importDrawing } from './files.js';
 
 let ghDialog, ghForm, ghStatus; // valem depois do initCloud()
