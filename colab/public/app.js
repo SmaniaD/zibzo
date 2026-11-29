@@ -98,7 +98,7 @@ const S = {
   view: store.get(viewKey, null) || { x: 0, y: 0, k: 1 },
   hadView: !!store.get(viewKey, null),
   tool: 'select', // abre sempre na ferramenta de selecionar e mover
-  style: { stroke: '#1e1e1e', fill: 'none', sw: 4, dash: 'solid', dl: 1, dg: 1, op: 1, hatch: 'solid', hgap: 10, hcol: '#1e1e1e', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], ...store.get('style', null) },
+  style: { stroke: '#1e1e1e', fill: 'none', sw: 4, dash: 'solid', dl: 1, dg: 1, op: 1, so: 1, fa: 1, pa: 1, hatch: 'solid', hgap: 10, hcol: '#1e1e1e', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], ...store.get('style', null) },
   layer: 'base',
   sel: new Set(),
   peers: new Map(),
@@ -116,6 +116,8 @@ const S = {
   stale: false, // o servidor está rodando código mais antigo que o desta página
   zmax: 0,
 };
+// estilo guardado de antes das opacidades separadas: a opacidade única passa para as três
+if (S.style.op < 1 && (store.get('style', null) || {}).so === undefined) Object.assign(S.style, { so: S.style.op, fa: S.style.op, pa: S.style.op, op: 1 });
 
 const panels = {}, toolButtons = {}, actionButtons = {};
 const buttons = {}; // todos os botões, pelo nome; cada um mora em alguma paleta
@@ -628,7 +630,7 @@ function imgOps(objs) {
 }
 // valor atual de uma propriedade, com o padrão das opcionais (seta no formato antigo: ponta aberta no fim)
 const current = (o, k) => o[k] ?? (k === 'h2' && o.arrow ? 'open' : UNSET[k]);
-const UNSET = { flip: false, fo: 1, dl: 1, dg: 1, rot: 0, grot: 0, slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', c1: '', c2: '', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false, nib: 'round', nang: 45 }; // valor de uma propriedade opcional que o objeto ainda não tem
+const UNSET = { flip: false, fo: 1, so: 1, fa: 1, pa: 1, dl: 1, dg: 1, rot: 0, grot: 0, slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', c1: '', c2: '', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false, nib: 'round', nang: 45 }; // valor de uma propriedade opcional que o objeto ainda não tem
 
 // a op que desfaz `op`, calculada ANTES de aplicá-la
 function inverse(op) {
@@ -1283,8 +1285,9 @@ function selectionChanged(adopt = true) {
       S.style.dash = o.dash;
       S.style.dl = o.dl ?? 1;
       S.style.dg = o.dg ?? 1;
-      S.style.op = o.op;
-      if (o.type === 'image') S.style.fo = o.fo ?? 1;
+      // opacidades: as que o objeto mostra (o `op` antigo, de tudo, entra nas três)
+      if (o.type === 'image') { S.style.op = o.op; S.style.fo = o.fo ?? 1; }
+      else Object.assign(S.style, { op: 1, ...opacities(o) });
       if (fillable(o)) {
         const fl = fillLayers(o);
         Object.assign(S.style, { fill: fl.base, grad: o.grad || 'none', gang: o.gang || 0, gpts: o.gpts || [], hatch: o.hatch || 'solid', hgap: o.hgap || 10 });
@@ -1868,7 +1871,7 @@ async function textShapeOps(o, perLetter = false) {
   }
   // o estilo: o que pinta a letra passa a pintar a forma
   const fl = fillLayers(o), rot = o.rot || 0, ct = boxCenter(localBox(o));
-  const keep = pick(o, ['layer', 'z', 'group', 'grot', 'slock', 'op', 'dash', 'dl', 'dg', 'cmp', 'bop', 'boff']);
+  const keep = pick(o, ['layer', 'z', 'group', 'grot', 'slock', 'op', 'so', 'dash', 'dl', 'dg', 'cmp', 'bop', 'boff']);
   const paint = tp.legacy
     ? { stroke: 'none', fill: tp.color, sw: DEFAULTS_SW }
     : {
@@ -2107,7 +2110,7 @@ function styleFor(type) {
     // preenchimento: fundo (cor lisa ou degradê) e, por cima, o padrão com a cor dele
     const st = S.style, pat = st.hatch !== 'solid' && st.hcol !== 'none';
     if (stroke === 'none' && fill === 'none' && !pat) stroke = '#1e1e1e';
-    const out = { stroke, fill, sw, dash, op, ...dashGaps(st) };
+    const out = { stroke, fill, sw, dash, op, ...dashGaps(st), ...opGaps(st, true) };
     if (fill !== 'none' && st.grad !== 'none') Object.assign(out, { grad: st.grad, fill2: st.fill2, gang: st.gang, ...(st.gpts?.length === 4 ? { gpts: st.gpts } : {}) });
     if (pat) Object.assign(out, { hatch: st.hatch, hgap: st.hgap, hcol: st.hcol });
     return out;
@@ -2115,13 +2118,35 @@ function styleFor(type) {
     if (stroke === 'none') stroke = '#1e1e1e';
     fill = 'none';
   }
-  return { stroke, fill, sw, dash, op, ...dashGaps(S.style) };
+  return { stroke, fill, sw, dash, op, ...dashGaps(S.style), ...opGaps(S.style, false) };
 }
+// opacidades separadas do estilo: só as que fogem de 100% (o fundo e o padrão, só com preenchimento)
+const opGaps = (s, filled) => {
+  const out = {};
+  for (const k of filled ? ['so', 'fa', 'pa'] : ['so']) if (s[k] !== undefined && s[k] < 1) out[k] = s[k];
+  return out;
+};
+// as opacidades que o objeto mostra, separadas: o `op` (formato antigo, o objeto inteiro) multiplicado
+const opacities = (o) => {
+  const op = o.op ?? 1, r = (v) => Math.round(v * 1000) / 1000;
+  return { so: r((o.so ?? 1) * op), fa: r((o.fa ?? 1) * op), pa: r((o.pa ?? 1) * op) };
+};
+// a opacidade com que um rascunho (traço sendo desenhado) aparece
+const draftOp = (st) => (st.op ?? 1) * (st.so ?? 1);
 // espaçamento do tracejado: só vai para o objeto quando foge do desenho do tipo de linha
 const dashGaps = (s) => ({ ...(s.dl && s.dl !== 1 ? { dl: s.dl } : {}), ...(s.dg && s.dg !== 1 ? { dg: s.dg } : {}) });
 
 
 function stylePatch(o, key, val) {
+  // opacidade do traço, do fundo ou do padrão. Objeto com o `op` antigo (um número só, do objeto
+  // inteiro): ele passa para as três, que guardam o que se via, e o `op` volta a 100%
+  if (key === 'so' || key === 'fa' || key === 'pa') {
+    if (o.type === 'image') return key === 'so' ? { fo: val } : null; // na imagem o traço é a moldura
+    if (key !== 'so' && !fillable(o)) return null;
+    const p = o.op < 1 ? { op: 1, ...opacities(o) } : {};
+    p[key] = val;
+    return p;
+  }
   // imagem: só a moldura (cor, espessura, tipo de linha, opacidade dela) e a opacidade
   if (o.type === 'image') return FILL_KEYS.has(key) ? null : { [key]: val };
   if (key === 'fo') return null;
@@ -2182,7 +2207,7 @@ function setStyle(key, val, phase = 'set') {
     panels.style?.refresh();
     return;
   }
-  if (!styleTx) styleTx = beginTx(targets.map((o) => o.id), (o) => (isTexty(o) ? ['ow', 'fill', 'op', 'hgap', 'gang', 'dl', 'dg'] : fillable(o) ? ['sw', 'op', 'hgap', 'gang', 'dl', 'dg'] : o.type === 'image' ? ['sw', 'op', 'dl', 'dg', 'fo'] : ['sw', 'op', 'dl', 'dg']));
+  if (!styleTx) styleTx = beginTx(targets.map((o) => o.id), (o) => [...(isTexty(o) ? ['ow', 'fill', 'hgap', 'gang', 'dl', 'dg'] : fillable(o) ? ['sw', 'hgap', 'gang', 'dl', 'dg'] : o.type === 'image' ? ['sw', 'dl', 'dg', 'fo'] : ['sw', 'dl', 'dg']), 'op', 'so', 'fa', 'pa']);
   transient(ops);
   if (phase === 'end') endStyleDrag();
 }
@@ -2338,7 +2363,7 @@ async function combineSelection(kind) {
   const parts = r.parts.length > 1 ? r.parts : undefined;
   const o = {
     id: uid(), type: 'bezier', layer: top.layer, z: top.z, closed: true,
-    ...pick(back, ['stroke', 'fill', 'sw', 'dash', 'dl', 'dg', 'op', 'hatch', 'hgap', 'hcol', 'grad', 'fill2', 'gang', 'gpts']),
+    ...pick(back, ['stroke', 'fill', 'sw', 'dash', 'dl', 'dg', 'op', 'so', 'fa', 'pa', 'hatch', 'hgap', 'hcol', 'grad', 'fill2', 'gang', 'gpts']),
     ...nodesPatch(r.nodes, true, parts),
   };
   if (back.type === 'line' && o.fill === 'none') o.fill = back.stroke; // seta grossa sem cor de dentro
@@ -3050,7 +3075,7 @@ function penAction(e, start) {
   if (nib !== 'round') base.nib = nib;
   if (nib === 'fountain') base.nang = S.pen.nang;
   if (nib === 'hl') base.op = Math.min(st.op, HL_OP);
-  const g = el('g', { opacity: base.op < 1 ? base.op : null }, G.drafts);
+  const g = el('g', { opacity: draftOp(base) < 1 ? draftOp(base) : null }, G.drafts);
   let path = null, head = '', frame = 0, dg = null;
   const draftObj = () => ({ ...base, id: 'pen-draft', op: 1, pts, ...(pw ? { pw } : {}), ...ptsBox(pts) });
   if (nib === 'round') {
@@ -3077,8 +3102,8 @@ function penAction(e, start) {
     snap = sh;
     holdAt = { x: lastEv.clientX, y: lastEv.clientY };
     g.style.display = 'none';
-    snapG = el('g', { opacity: sh.op < 1 ? sh.op : null }, G.drafts);
-    drawObject({ ...sh, id: 'pen-shape', op: 1 }, snapG);
+    snapG = el('g', { opacity: draftOp(sh) < 1 ? draftOp(sh) : null }, G.drafts);
+    drawObject({ ...sh, id: 'pen-shape', op: 1, so: 1 }, snapG);
     navigator.vibrate?.(12);
     net.draft(sh);
   };
@@ -3940,7 +3965,7 @@ function bezierAction(e) {
     bez = { nodes: [], hover: null, g: el('g', null, G.drafts), tool: isPointTool(S.tool) ? S.tool : 'bezier' };
     const st = styleFor('path');
     bez.path = el('path', { ...spec({ id: 'x', type: 'line', x1: 0, y1: 0, x2: 0, y2: 0, layer: 'x', z: 0, ...st, op: 1 }).els[0].a, d: '' }, bez.g);
-    if (st.op < 1) bez.g.setAttribute('opacity', st.op);
+    if (draftOp(st) < 1) bez.g.setAttribute('opacity', draftOp(st));
     if (!bezHint) { bezHint = true; toast('Tap the last point again to finish; tap the first one to close'); }
     showInfo(); // o painel Info ganha os botões de terminar (tablet não tem Enter)
   }
@@ -4020,7 +4045,7 @@ function strokeToCurve(o) {
   }
   const nodes = strokeToNodes(W, 1.5 / S.view.k);
   if (!nodes || nodes.length > 11994) return false;
-  const next = { id: o.id, type: 'bezier', closed: false, ...pick(o, ['layer', 'z', 'stroke', 'sw', 'dash', 'dl', 'dg', 'op']), fill: 'none', ...nodesPatch(nodes, false) };
+  const next = { id: o.id, type: 'bezier', closed: false, ...pick(o, ['layer', 'z', 'stroke', 'sw', 'dash', 'dl', 'dg', 'op', 'so']), fill: 'none', ...nodesPatch(nodes, false) };
   if (o.group) next.group = o.group;
   return exec([{ k: 'del', id: o.id }, { k: 'add', o: next }]) && S.doc.objects[o.id]?.type === 'bezier';
 }
@@ -4515,7 +4540,7 @@ function editTex(o, at, initial) {
   const g = el('g', null, G.drafts);
   const fg = el('g', null, g);
   const errText = el('text', { fill: '#e03131', 'font-size': 13 / S.view.k }, g);
-  const preview = { id: 'preview', type: 'tex', layer: S.layer, z: 0, x: origin.x, y: origin.y, size, rot: o?.rot || 0, stroke: st.stroke, fill: 'none', sw: 1, dash: 'solid', op: st.op };
+  const preview = { id: 'preview', type: 'tex', layer: S.layer, z: 0, x: origin.x, y: origin.y, size, rot: o?.rot || 0, stroke: st.stroke, fill: 'none', sw: 1, dash: 'solid', op: st.op, ...opGaps(st, false) };
   let last = o ? { src: o.tex, mj: o.mj } : { src: '' };
   let seq = 0, timer = 0;
   const show = (r) => {
@@ -5111,7 +5136,7 @@ function setPickStyle(on) {
 }
 
 function captureStyle(o) {
-  const s = { stroke: o.stroke, dash: o.dash || 'solid', dl: o.dl ?? 1, dg: o.dg ?? 1, op: o.op ?? 1 };
+  const s = { stroke: o.stroke, dash: o.dash || 'solid', dl: o.dl ?? 1, dg: o.dg ?? 1, op: o.op ?? 1, so: o.so ?? 1, fa: o.fa ?? 1, pa: o.pa ?? 1 };
   if (isTexty(o)) s.size = o.size; else s.sw = o.sw;
   if (isTexty(o)) s.sw = o.ow > 0 ? Math.round(o.ow * o.size * 100) / 100 : 0; // contorno das letras
   const a = ['stroke', 'sw', 'dash', 'op'];
@@ -5164,6 +5189,8 @@ function styleOnto(o, s, a) {
   }
   if (on('op')) p.op = s.op;
   if (on('op') && o.type === 'image' && 'fo' in s) p.fo = s.fo;
+  // as opacidades do traço, do fundo e do padrão (um botão de antes delas só tem o `op`)
+  if (on('op') && o.type !== 'image' && 'so' in s) Object.assign(p, { so: s.so, ...(fillable({ ...o, ...p }) ? { fa: s.fa, pa: s.pa } : {}) });
   // tipo de linha e espaçamento do tracejado (nos textos e fórmulas, o do contorno das letras)
   if (on('dash')) Object.assign(p, { dash: s.dash, dl: s.dl ?? 1, dg: s.dg ?? 1 });
   // espessura de traço vai para traços; tamanho de letra, para textos
@@ -5219,7 +5246,7 @@ function stylePreview(parent, d, key) {
   const { s, a } = d, on = (k) => a.includes(k) && styleHas(s, k);
   const g = el('g', { 'pointer-events': 'none' }, parent);
   el('rect', { x: 5, y: 5, width: 40, height: 40, rx: 8, fill: '#ffffff', stroke: 'rgba(0,0,0,0.3)', 'stroke-width': 1 }, g);
-  const art = el('g', { opacity: on('op') ? s.op : 1 }, g);
+  const art = el('g', { opacity: on('op') ? s.op * ('fill' in s ? 1 : s.so ?? 1) : 1 }, g);
   // o que o botão não muda aparece neutro (cinza, fino, contínuo, sem preenchimento)
   const stroke = on('stroke') ? s.stroke : '#adb5bd';
   const w = on('sw') && s.sw ? clamp(s.sw, 1, 7) : 2;
@@ -5237,13 +5264,14 @@ function stylePreview(parent, d, key) {
       el('stop', { offset: 1, 'stop-color': s.fill2 === 'none' ? '#ffffff' : s.fill2 }, gr);
       base = `url(#${id})`;
     }
-    el('rect', { ...box, fill: base }, art);
+    const al = (k) => (on('op') && s[k] < 1 ? s[k] : null);
+    el('rect', { ...box, fill: base, 'fill-opacity': al('fa') }, art);
     if (on('hatch') && s.hatch !== 'solid' && s.hcol !== 'none') {
       const id = `sty-${key}-p`;
       buildTree(hatchTile(s.hatch, 6, s.hcol), el('pattern', { id, patternUnits: 'userSpaceOnUse', width: 6, height: 6 }, g));
-      el('rect', { ...box, fill: `url(#${id})` }, art);
+      el('rect', { ...box, fill: `url(#${id})`, 'fill-opacity': al('pa') }, art);
     }
-    el('rect', { ...box, ...line }, art);
+    el('rect', { ...box, ...line, 'stroke-opacity': al('so') }, art);
   } else if (s.size) {
     el('text', { x: 25, y: 32, 'text-anchor': 'middle', 'font-size': 19, 'font-weight': on('font') ? (s.bold ? 'bold' : 'normal') : 'bold', 'font-style': on('font') && s.italic ? 'italic' : 'normal', 'font-family': FONT_FAMILIES[on('font') ? s.font : 'sans'] || FONT_FAMILIES.sans, fill: stroke === 'none' ? '#1e1e1e' : stroke }, art).textContent = 'Aa';
   } else if (on('nib') && s.nib && s.nib !== 'round') {
@@ -5427,7 +5455,10 @@ function styleValue(s, k) {
     case 'stroke': return { text: colorName(s.stroke), colors: [s.stroke] };
     case 'sw': return { text: s.size ? (s.sw > 0 ? `Letter outline ${s.sw} px` : 'No letter outline') : `${s.sw} px` };
     case 'dash': return { text: nameOf(LINE_BUTTONS, s.dash) + (s.dash !== 'solid' ? spacingText(s) : ''), dash: s.dash, dl: s.dl, dg: s.dg };
-    case 'op': return { text: pct(s.op) };
+    case 'op': {
+      const v = ['so', 'fa', 'pa'].map((k) => (s[k] ?? 1) * s.op);
+      return { text: 'fill' in s && (v[1] !== v[0] || v[2] !== v[0]) ? `Stroke ${pct(v[0])} · Fill ${pct(v[1])} · Pattern ${pct(v[2])}` : pct(v[0]) };
+    }
     case 'fill': return { text: colorName(s.fill), colors: [s.fill] };
     case 'grad': return s.grad === 'none' ? { text: 'None' } : { text: (s.grad === 'linear' ? (s.gpts?.length === 4 ? 'Linear' : `Linear ${s.gang}°`) : 'Radial') + (s.gpts?.length === 4 ? ' · own dots' : ''), colors: [s.fill, s.fill2] };
     case 'hatch': return s.hatch === 'solid' ? { text: 'None' } : { text: `${nameOf(HATCH_BUTTONS, s.hatch)} · ${s.hgap} px`, colors: [s.hcol] };
@@ -6592,41 +6623,56 @@ function buildStylePanel(body, width) {
     }
   } else y = sec.y + 10;
 
-  // opacidade
-  sec = styleSection(body, y, width, 'op', 'Opacity', { text: `${Math.round(st.op * 100)}%` });
-  if (sec.open) {
-    const opText = sec.text;
-    const s2 = slider({
-      w: inner,
-      set: (t, phase) => {
-        if (t === null) return endStyleDrag();
-        setStyle('op', Math.max(0.05, Math.round(t * 20) / 20), phase);
-        opText.textContent = `${Math.round(S.style.op * 100)}%`;
-      },
+  // opacidade: uma barra só; as abas escolhem o que ela muda (traço, fundo, padrão), como as da
+  // grade de cores do preenchimento. Numa imagem: a imagem e a moldura.
+  const list = opTabs(), pct = (v) => `${Math.round(v * 100)}%`;
+  if (!list.some(([k]) => k === opTarget)) opTarget = list[0][0];
+  const opVal = (k) => (k === 'fo' ? S.style.fo ?? 1 : S.style[k] ?? 1);
+  const opSum = () => (list.every(([k]) => opVal(k) === opVal(list[0][0])) ? pct(opVal(list[0][0])) : list.map(([k, t]) => `${t[0]} ${pct(opVal(k))}`).join(' · '));
+  sec = styleSection(body, y, width, 'op', 'Opacity', { text: opSum() });
+  if (!sec.open) return sec.y + 4;
+  const opText = sec.text;
+  y = sec.y;
+  if (list.length > 1) {
+    const GAP = 4, w = (inner - GAP * (list.length - 1)) / list.length;
+    list.forEach(([key, text, tip], i) => {
+      const on = key === opTarget;
+      const g = el('g', { transform: `translate(${r2(pad + i * (w + GAP))} ${y})` }, body);
+      el('title', null, g).textContent = tip;
+      el('rect', { width: r2(w), height: 26, rx: 6, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 3 : 1 }, g);
+      el('text', { x: r2(w / 2), y: 17.5, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': on ? 'bold' : 'normal', fill: '#1b1b1b', 'pointer-events': 'none' }, g).textContent = text;
+      ui(g, { tap: () => { opTarget = key; panels.style?.refresh(); } });
     });
-    s2.g.setAttribute('transform', `translate(${pad} ${sec.y})`);
-    s2.render(st.op);
-    body.appendChild(s2.g);
-    // imagem com moldura: a opacidade da moldura, à parte (a de cima vale para a imagem e a moldura)
-    if (styleTargets().some((o) => o.type === 'image')) {
-      const fy = sec.y + 50, foText = () => `Frame opacity ${Math.round((S.style.fo ?? 1) * 100)}%`;
-      const t3 = label(body, pad, fy, foText());
-      const s3 = slider({
-        w: inner,
-        set: (t, phase) => {
-          if (t === null) return endStyleDrag();
-          setStyle('fo', Math.round(t * 20) / 20, phase);
-          t3.textContent = foText();
-        },
-      });
-      s3.g.setAttribute('transform', `translate(${pad} ${fy + 4})`);
-      s3.render(S.style.fo ?? 1);
-      body.appendChild(s3.g);
-      return fy + 42;
-    }
-    return sec.y + 38;
+    y += 26 + 14;
   }
-  return sec.y + 4;
+  const s2 = slider({
+    w: inner,
+    set: (t, phase) => {
+      if (t === null) return endStyleDrag();
+      setStyle(opTarget, Math.max(opTarget === 'fo' ? 0 : 0.05, Math.round(t * 20) / 20), phase);
+      opText.textContent = opSum();
+    },
+  });
+  s2.g.setAttribute('transform', `translate(${pad} ${y})`);
+  s2.render(opVal(opTarget));
+  body.appendChild(s2.g);
+  return y + 38;
+}
+
+// As abas da opacidade: o traço sempre; o fundo e o padrão quando há (na seleção ou, sem
+// seleção, no estilo das formas novas). Só imagens: a imagem e a moldura.
+let opTarget = 'so';
+function opTabs() {
+  const t = styleTargets();
+  if (t.length && t.every((o) => o.type === 'image')) return [['op', 'Image', 'Opacity of the image (and its frame)'], ['fo', 'Frame', 'Opacity of the frame, on its own']];
+  const st = S.style, fls = t.filter(fillable).map((o) => fillLayers(o));
+  const base = t.length ? fls.some((f) => f.base !== 'none') : st.fill !== 'none';
+  const pat = t.length ? fls.some((f) => f.pat) : st.hatch !== 'solid' && st.hcol !== 'none';
+  return [
+    ['so', 'Stroke', 'Opacity of the stroke (lines, outlines, pen strokes, plain text)'],
+    ...(base ? [['fa', 'Fill', 'Opacity of the fill background (color or gradient)']] : []),
+    ...(pat ? [['pa', 'Pattern', 'Opacity of the pattern on top of the fill']] : []),
+  ];
 }
 
 let layerScroll = 0, layerShown = null;

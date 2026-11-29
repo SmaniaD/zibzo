@@ -207,6 +207,12 @@ const COMMON = {
   dl: num(0.2, 5),
   dg: num(0.2, 5),
   op: num(0.02, 1),
+  // Opacidades separadas (0 a 1; ausente = 1): `so` do traço, `fa` do fundo do preenchimento (cor
+  // lisa ou degradê) e `pa` do padrão por cima. Multiplicam `op`, que é a opacidade do objeto
+  // inteiro (formato antigo: um número só para tudo; o painel passa ele para as três ao mexer).
+  so: num(0, 1),
+  fa: num(0, 1),
+  pa: num(0, 1),
 };
 const BOX = { x: num(), y: num(), w: num(0), h: num(0), rot: num(-360, 360) };
 // ponta de conector: '' (solta), [id] (flutuante) ou [id, u, v] (ponto fixo, em frações da caixa)
@@ -1246,6 +1252,7 @@ export function spec(o, img = null) {
   };
   const els = [];
   let under = null; // fundo que vai por baixo do padrão
+  let textLegacy = false; // texto/fórmula no formato de sempre: tudo na cor do traço
   const fl = canFill(o) ? fillLayers(o) : null;
   // Fórmula: o desenho do MathJax tem as próprias unidades (1000 por "em"); degradê, padrão e
   // contorno vão nesse espaço de dentro. inner leva o espaço do objeto (px) para ele.
@@ -1328,7 +1335,7 @@ export function spec(o, img = null) {
         geo: [],
         lines,
       });
-      if (tp.legacy) under = null;
+      if (tp.legacy) { under = null; textLegacy = true; }
       break;
     }
     case 'image': {
@@ -1360,6 +1367,7 @@ export function spec(o, img = null) {
         const color = tp.legacy ? tp.color : o.stroke === 'none' ? '#1e1e1e' : o.stroke;
         els.push({ tag: 'g', a: { transform: `${place} translate(${-o.mj.vb[0]} ${-o.mj.vb[1]})`, fill: color, stroke: color, 'stroke-width': 0 }, geo: [], tree: o.mj.n });
         under = null;
+        textLegacy = true;
         break;
       }
       const ow = tp.ow * 1000, dash = tp.outline ? dashArray({ dash: o.dash, dl: o.dl, dg: o.dg, sw: ow }) : 'none';
@@ -1386,7 +1394,20 @@ export function spec(o, img = null) {
     const c = boxCenter(localBox(o));
     transform = `rotate(${r2(o.rot)} ${r2(c.x)} ${r2(c.y)})`;
   }
-  return { opacity: o.op < 1 ? o.op : undefined, transform, els };
+  // Opacidades separadas (so, fa, pa). Sem preenchimento (ou texto no formato de sempre, que é
+  // todo na cor do traço) o objeto é só traço: a do traço vai no grupo inteiro, como `op` (a linha e
+  // as pontas da seta não escurecem onde se encontram). Com preenchimento, cada parte leva a sua:
+  // o traço stroke-opacity, o fundo e o padrão fill-opacity.
+  const SO = o.so ?? 1, FA = o.fa ?? 1, PA = o.pa ?? 1, al = (v) => (v < 1 ? +v.toFixed(4) : null);
+  let gop = o.op < 1 ? o.op : 1;
+  const whole = !fl || (fl.base === 'none' && !fl.pat) || textLegacy;
+  if (whole) gop *= SO;
+  for (const e of els) {
+    if (e.defs) continue;
+    // (sempre escritos, também null: a tela reaproveita o elemento)
+    Object.assign(e.a, whole ? { 'stroke-opacity': null, 'fill-opacity': null } : { 'stroke-opacity': al(SO), 'fill-opacity': al(fl.pat && !e.under ? PA : FA) });
+  }
+  return { opacity: gop < 1 ? +gop.toFixed(4) : undefined, transform, els };
 }
 
 // members = false: sem as formas guardadas dentro de uma forma combinada (elas não aparecem

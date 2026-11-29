@@ -558,6 +558,18 @@ function imagePixels(id, im) {
   return px;
 }
 
+// Opacidade de cada parte (fill-opacity, stroke-opacity do elemento): o preenchimento e o traço
+// viram dois nós, cada um num grupo com a sua opacidade (o traço por cima), como o SVG pinta
+function partAlpha(n, a) {
+  const fo = a['fill-opacity'] != null ? +a['fill-opacity'] : 1, so = a['stroke-opacity'] != null ? +a['stroke-opacity'] : 1;
+  if (!(fo < 1) && !(so < 1)) return [n];
+  const wrap = (k, op) => (op < 1 ? { t: 'alpha', op, kids: [k] } : k);
+  if (!n.fill || !n.stroke) return [wrap(n, n.fill ? fo : so)];
+  // (um texto partido não vira etiqueta do PSfrag, e o TikZ escreve só a metade do preenchimento)
+  const half = (k) => (n.t === 'text' ? { split: k, ...(k === 'fill' ? { ostroke: n.stroke } : {}) } : {});
+  return [wrap({ ...n, stroke: null, ...half('fill') }, fo), wrap({ ...n, fill: null, ...half('stroke') }, so)];
+}
+
 function objectNode(o, img) {
   if (o.type === 'image') return imageNodes(o, img);
   const s = spec(o);
@@ -581,14 +593,14 @@ function objectNode(o, img) {
       if (!st.fill && !stroke) continue;
       const font = fontOf(e.a), pair = s.els.some((x) => x.under);
       for (const l of e.lines) {
-        if (l.t) kids.push({ t: 'text', x: l.x, y: l.y, size: +e.a['font-size'], str: l.t, fill: st.fill, font, stroke, sw: st.sw, dash: st.dash, cap: st.cap, join: st.join, ...(pair ? { pair: true } : {}) });
+        if (l.t) kids.push(...partAlpha({ t: 'text', x: l.x, y: l.y, size: +e.a['font-size'], str: l.t, fill: st.fill, font, stroke, sw: st.sw, dash: st.dash, cap: st.cap, join: st.join, ...(pair ? { pair: true } : {}) }, e.a));
       }
       continue;
     }
     if (e.tree) { kids.push(...treeNode([e.tag, e.a, e.tree], SVG_DEFAULT, paints)); continue; }
     const p = pathNode(e.tag, e.a, styleOf(e.a, SVG_DEFAULT, paints));
     // (a fórmula com estilo é um caminho com transform próprio)
-    if (p) kids.push(e.a.transform ? { t: 'q', m: parseTransform(e.a.transform), kids: [p] } : p);
+    if (p) kids.push(...(e.a.transform ? [{ t: 'q', m: parseTransform(e.a.transform), kids: partAlpha(p, e.a) }] : partAlpha(p, e.a)));
   }
   if (!kids.length) return null;
   const node = { t: 'q', m: parseTransform(s.transform), kids };
@@ -806,6 +818,17 @@ export function toPDF(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) 
         if (n.clip) s += `${n.clip.map(f).join(' ')} re W n\n`;
         if (!isIdent(n.m)) s += `${mat(n.m)} cm\n`;
         s += draw(n.kids, mul(ctm, n.m)) + 'Q\n';
+      } else if (n.t === 'alpha') {
+        // parte translúcida de um objeto (o traço, o fundo ou o padrão, cada um com a sua
+        // opacidade): um grupo de transparência como os de fora. A matriz do formulário desfaz a
+        // de agora, para dentro dele valer o espaço da página (os padrões contam a partir dele).
+        const key = f(n.op), M = mul(base, ctm), det = M[0] * M[3] - M[1] * M[2];
+        if (!det) continue;
+        const I = [M[3] / det, -M[1] / det, -M[2] / det, M[0] / det, (M[2] * M[5] - M[3] * M[4]) / det, (M[1] * M[4] - M[0] * M[5]) / det];
+        if (!gs.has(key)) gs.set(key, add(`<< /Type /ExtGState /ca ${key} /CA ${key} >>`));
+        const id = add(stream(`/Type /XObject /Subtype /Form /BBox [0 0 ${f(W)} ${f(H)}] /Matrix [${I.map((v) => +v.toFixed(6)).join(' ')}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources ${RES} 0 R`, `q\n${mat(M)} cm\n${draw(n.kids, ctm)}Q`));
+        forms.push(id);
+        s += `q /G${gs.get(key)} gs /X${id} Do Q\n`;
       } else if (n.t === 'path') {
         s += paint(n, ctm);
         s += pdfPath(n.segs) + (n.fill && n.stroke ? 'B\n' : n.fill ? 'f\n' : 'S\n');
@@ -1080,17 +1103,18 @@ function hatchShapes(kind, g, x0, y0, x1, y1) {
 // vezes branco ou claro, fazia o texto sumir).
 function plainTextColor(n) {
   const fl = n.fill;
-  if (n.pair && !(fl && fl.pat)) return null;
+  if ((n.pair && !(fl && fl.pat)) || n.split === 'stroke') return null;
   const c = Array.isArray(fl) ? fl : fl && fl.grad ? fl.grad.c1.map((v, i) => (v + fl.grad.c2[i]) / 2) : fl && fl.pat ? fl.pat.color : null;
   if (!c) return n.stroke || null;
   // preenchimento claro com contorno escuro (amarelo contornado de azul): a letra se lê pelo
   // contorno, então vai a cor dele; na cor clara o texto ficava pálido
   const lum = (k) => 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2];
-  if (n.stroke && lum(c) > 0.6 && lum(n.stroke) < lum(c) - 0.25) return n.stroke;
+  const ol = n.stroke || n.ostroke;
+  if (ol && lum(c) > 0.6 && lum(ol) < lum(c) - 0.25) return ol;
   return c;
 }
 // texto que o LaTeX reproduz igual: cor lisa, sem contorno, sem padrão por cima
-const plainText = (n) => Array.isArray(n.fill) && !n.stroke && !n.pair;
+const plainText = (n) => Array.isArray(n.fill) && !n.stroke && !n.pair && !n.split;
 
 // Imagens: \includegraphics de um arquivo ao lado (`files`: a lista onde entram { name, data },
 // para irem juntos num .zip; `imgBase` = começo do nome de cada arquivo).
@@ -1139,7 +1163,8 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
     let s = '';
     for (const n of list) {
       if (n.t === 'alpha') {
-        s += `${pad}\\begin{scope}[transparency group, opacity=${n2(n.op)}]\n${draw(n.kids, ctm, pad + '  ')}${pad}\\end{scope}\n`;
+        const inner = draw(n.kids, ctm, pad + '  ');
+        if (inner) s += `${pad}\\begin{scope}[transparency group, opacity=${n2(n.op)}]\n${inner}${pad}\\end{scope}\n`;
       } else if (n.t === 'q') {
         const m = mul(ctm, n.m);
         if (n.tex) { // a fórmula vai como LaTeX, não como contorno

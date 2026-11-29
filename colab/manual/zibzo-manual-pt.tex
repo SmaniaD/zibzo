@@ -683,7 +683,7 @@ proporções} fechado, então as alças mantêm o formato dela; abra o cadeado p
 
 \paragraph{Moldura.}\index{imagem!moldura}\index{moldura de uma imagem} O painel \ui{Styles} dá à imagem uma \textbf{moldura}: a
 cor do \ui{Stroke} (a amostra riscada tira a moldura), \ui{Thickness}, \ui{Line type} e o espaçamento do tracejado.
-\ui{Opacity} vale para a imagem e a moldura; logo abaixo, \ui{Frame opacity} deixa só a moldura transparente. A moldura fica
+Numa imagem, \ui{Opacity} tem duas abas: \ui{Image} (a imagem e a moldura) e \ui{Frame} (só a moldura). A moldura fica
 centrada na borda da imagem, como o contorno de um retângulo. Imagens não têm preenchimento, então a seção \ui{Fill} some
 enquanto só há imagens selecionadas. \btn{Copy_style}{Copy style} copia a moldura e as duas opacidades.
 
@@ -897,8 +897,17 @@ traço-ponto-ponto; e traços longos e curtos. Quando a linha não é contínua,
 \ui{Gap} o espaço vazio entre eles. Os dois vão de $\times0{,}2$ a $\times5$ do padrão do próprio tipo de linha,
 com $\times1$ no meio do controle; o título da seção mostra os valores diferentes de $\times1$. O
 padrão é medido em múltiplos da espessura, então mantém as proporções quando a linha fica mais grossa, e
-todas as exportações (SVG, PNG, PDF, EPS, TikZ, PSfrag) usam os mesmos traços. \ui{Opacity} vai de 2\% a 100\%; um objeto com opacidade é desenhado
-como um todo, então o preenchimento não aparece através do próprio traço.
+todas as exportações (SVG, PNG, PDF, EPS, TikZ, PSfrag) usam os mesmos traços. \ui{Opacity}\index{opacidade!traço, preenchimento, padrão} tem um controle só e até três abas, como as abas de cor de
+\ui{Fill}: \ui{Stroke} (o traço), \ui{Fill} (o fundo: cor lisa ou degradê) e \ui{Pattern} (o padrão por cima). Cada parte
+tem a sua opacidade, de 5\% a 100\%: um contorno opaco em volta de um preenchimento transparente, ou um padrão suave sobre um
+fundo cheio. As abas \ui{Fill} e \ui{Pattern} só aparecem quando há preenchimento ou padrão; o título da seção mostra um valor
+só quando são todos iguais (\ui{50\%}) e cada um quando não são (\ui{S 100\% · F 40\% · P 70\%}). Uma linha, uma seta, um
+traço de caneta ou um texto simples só têm o traço: a opacidade vale para o objeto inteiro, e a ponta da seta não escurece onde
+encontra a linha. Onde as partes se sobrepõem, cada uma é pintada com a sua opacidade, o traço por cima, como no SVG.
+Desenhos feitos antes das abas tinham uma opacidade só para o objeto inteiro; eles continuam iguais, e mexer numa aba
+transforma esse valor nas três. Todas as exportações acompanham: PDF e TikZ usam um grupo de transparência por parte; o EPS,
+que não tem transparência, mistura cada parte com a cor de fundo. \btn{Copy_style}{Copy style} e os botões de estilo levam as
+três opacidades juntas (aspecto \ui{Opacity}).
 
 \section{Botões de estilo (copiar estilo)}\label{sec:copystyle}\index{copiar estilo|textbf}\index{botões de estilo}
 \btn{Copy_style}{Copy style} transforma a aparência de um objeto num botão. Toque nele e depois numa figura (ou arraste o
