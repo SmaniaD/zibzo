@@ -160,7 +160,7 @@ export function makeButtons() {
     dragOut: (e) => handOff(e, () => objectPickDropAction(e)),
   });
   act('group', 'Group selection (Ctrl+G)', groupSelection);
-  act('ungroup', 'Ungroup (Ctrl+Shift+G)', ungroupSelection);
+  act('ungroup', 'Ungroup one level (Ctrl+Shift+G)', ungroupSelection);
   act('flipH', 'Flip horizontally (Shift+H)', () => flipSelection('x'));
   act('flipV', 'Flip vertically (Shift+V)', () => flipSelection('y'));
   act('unite', 'Unite shapes (Shift+U)', () => combineSelection('unite'));

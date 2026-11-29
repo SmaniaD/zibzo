@@ -13,6 +13,7 @@ import { toast, updateFocusChip } from './chips.js';
 import { updateGeoFields } from './info-panel.js';
 import { drawBezierMarks } from './bezier.js';
 import { selFrame } from './actions.js';
+import { unitOf } from './groups.js';
 import { magnets } from './connectors-ui.js';
 import { BLUE, G, S, focus, panels, r2, room, toScreen, toWorld } from './state.js';
 import { fontsReady, isTexty, layerOf, loadFonts, usable } from './render.js';
@@ -27,13 +28,15 @@ export let ov; // valid after initSelection()
 export function withGroups(ids) {
   const out = new Set(ids), groups = new Set();
   for (const id of out) {
-    const g = S.doc.objects[id]?.group;
-    if (g && g !== focus?.gid) groups.add(g); // in the isolation tab, the open group's members are edited one by one
+    // the outer group (in the isolation tab, the open group's groups one level down; its loose
+    // members are edited one by one)
+    const o = S.doc.objects[id], g = o && unitOf(o);
+    if (g) groups.add(g);
   }
   if (!groups.size) return out;
   for (const id in S.doc.objects) {
-    const o = S.doc.objects[id];
-    if (!o.group || !groups.has(o.group)) continue;
+    const o = S.doc.objects[id], g = unitOf(o);
+    if (!g || !groups.has(g)) continue;
     const l = layerOf(o.layer);
     if (usable(l)) out.add(id);
   }

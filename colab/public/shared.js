@@ -89,6 +89,43 @@ export const isId = (v) => typeof v === 'string' && ID_RE.test(v);
 export const isColor = (v) => typeof v === 'string' && COLOR_RE.test(v);
 const num = (min = -1e7, max = 1e7) => (v) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
 const bool = (v) => typeof v === 'boolean';
+
+// ---- nested groups (see `group` in COMMON)
+export const MAX_GROUP_DEPTH = 16;
+export const isGroupPath = (v) => v === '' || (typeof v === 'string' && v.length <= 41 * MAX_GROUP_DEPTH && v.split('/').every(isId) && v.split('/').length <= MAX_GROUP_DEPTH);
+export const gParts = (g) => (g ? g.split('/') : []);
+export const gDepth = (g) => (g ? g.split('/').length : 0);
+// is the path `g` inside the group `key` (a path too), at any depth?
+export const gIn = (g, key) => !!key && !!g && (g === key || g.startsWith(key + '/'));
+// The group that `g` belongs to one level below `base` ('' = the whole drawing): the piece that
+// is picked as a whole there. '' if `g` has no group below `base`.
+export function gUnit(g, base = '') {
+  if (!g) return '';
+  if (base) {
+    if (!g.startsWith(base + '/')) return '';
+    const i = g.indexOf('/', base.length + 1);
+    return i < 0 ? g : g.slice(0, i);
+  }
+  const i = g.indexOf('/');
+  return i < 0 ? g : g.slice(0, i);
+}
+// frame angle of each group level of the object, outer first (as many as levels in `group`)
+export function gRots(o) {
+  const n = gDepth(o.group), r = [o.grot || 0, ...(Array.isArray(o.grots) ? o.grots : [])];
+  return Array.from({ length: n }, (_, i) => (typeof r[i] === 'number' ? r[i] : 0));
+}
+// the properties that store a group path and its angles
+export function gPatch(parts, rots) {
+  const r = (i) => Math.round((rots[i] || 0) * 100) / 100;
+  return { group: parts.join('/'), grot: parts.length ? r(0) : 0, grots: parts.slice(1).map((_, i) => r(i + 1)) };
+}
+// the angles of the levels from `base` inward turn by `d` (the object rotated with them)
+export function gTurn(o, base, d) {
+  const rots = gRots(o);
+  if (rots.length <= base) return {};
+  const norm = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
+  return gPatch(gParts(o.group), rots.map((a, i) => (i >= base ? norm(a + d) : a)));
+}
 const paint = (v) => v === 'none' || isColor(v);
 export const isPts = (v, max = 40000) =>
   Array.isArray(v) && v.length >= 2 && v.length <= max && v.length % 2 === 0 &&
@@ -165,12 +202,15 @@ export const BOPS = ['unite', 'subtract', 'intersect', 'exclude'];
 const COMMON = {
   layer: isId,
   // Group: objects with the same `group` move together ('' = no group). The group has no
-  // record of its own: it is only this link.
-  group: (v) => v === '' || isId(v),
+  // record of its own: it is only this link. Groups nest: `group` is the path of group ids,
+  // outer to inner, joined by '/' ('g1/g2' = in group g2, which is inside group g1).
+  group: isGroupPath,
   // Angle of the group frame (degrees), repeated in each member: after rotating the group,
   // the frame stays tilted, like that of a rotated object. Only the direction matters; the
-  // size and center come from the members.
+  // size and center come from the members. `grot` is the outer group's; `grots`, one per
+  // inner level (grots[0] = the second level, and so on).
   grot: num(-360, 360),
+  grots: (v) => Array.isArray(v) && v.length < MAX_GROUP_DEPTH && v.every(num(-360, 360)),
   // Scale padlock (the frame's): true = the handles only scale uniformly (x and y together). In a group, it is
   // repeated in each member, like `grot`.
   slock: bool,
@@ -941,7 +981,7 @@ export const rectRadius = (o) => Math.max(0, Math.min(o.rr || 0, o.w / 2, o.h / 
 // An object rotated by r mirrored this way ends up rotated by 2g − r, with its drawing mirrored
 // inside (in its own frame). Text and formula only change place and angle: the letters
 // don't end up backwards.
-export function flipPatch(o, axis, c, g = 0) {
+export function flipPatch(o, axis, c, g = 0, base = 0) {
   const a = (g * Math.PI) / 180, ux = Math.cos(a), uy = Math.sin(a);
   const ref = (p) => {
     const dx = p.x - c.x, dy = p.y - c.y;
@@ -951,8 +991,10 @@ export function flipPatch(o, axis, c, g = 0) {
   };
   const rd = (v) => Math.round(v * 100) / 100;
   const mirror = (r) => rd(((((2 * g - r + 180) % 360) + 360) % 360) - 180); // mirrored angle
-  // the group frame also mirrors (in a lone group, g = grot and it stays the same)
-  const gp = o.grot !== undefined ? { grot: mirror(o.grot) } : {};
+  // the group frames also mirror (in a lone group, g = grot and it stays the same); the
+  // levels above `base` (the groups the flipped ones sit in) don't take part
+  const gr = gRots(o);
+  const gp = gr.length > base ? gPatch(gParts(o.group), gr.map((a, i) => (i >= base ? mirror(a) : a))) : o.grot !== undefined && !o.group ? { grot: mirror(o.grot) } : {};
   if (o.type === 'line') {
     const p1 = ref({ x: o.x1, y: o.y1 }), p2 = ref({ x: o.x2, y: o.y2 });
     const p = { x1: rd(p1.x), y1: rd(p1.y), x2: rd(p2.x), y2: rd(p2.y), ...gp };
@@ -1475,14 +1517,15 @@ export function toSVG(doc, { margin = 20, fontCSS = '' } = {}) {
   doc.layers.forEach((l, li) => {
     // level 1 is the front one, that is, the last to be drawn
     out.push(`  <g id="level-${esc(l.id)}" inkscape:groupmode="layer" inkscape:label="Level ${doc.layers.length - li}"${l.visible ? '' : ' display="none"'}>`);
-    let open = ''; // open group: neighboring objects of the same group go inside a <g>
+    // open groups: neighboring objects of the same group go inside a <g> (nested groups, nested <g>)
+    let open = [];
+    const pad = () => '    ' + '  '.repeat(Math.max(0, open.length - 1)); // (one level: as before nesting)
     for (const o of by.get(l.id)) {
-      const g = o.group || '';
-      if (g !== open) {
-        if (open) out.push('    </g>');
-        if (g) out.push(`    <g data-group="${esc(g)}">`);
-        open = g;
-      }
+      const want = gParts(o.group);
+      let k = 0;
+      while (k < open.length && k < want.length && open[k] === want[k]) k++;
+      while (open.length > k) { open.pop(); out.push(pad() + '</g>'); }
+      while (open.length < want.length) { out.push(pad() + `<g data-group="${esc(want[open.length])}">`); open.push(want[open.length]); }
       const s = spec(o, img);
       const ga = (s.opacity !== undefined ? ` opacity="${s.opacity}"` : '') + (s.transform ? ` transform="${s.transform}"` : '');
       const parts = s.els.map((e) => {
@@ -1493,9 +1536,9 @@ export function toSVG(doc, { margin = 20, fontCSS = '' } = {}) {
         }
         return `<${e.tag}${attrs}/>`;
       });
-      out.push(ga || parts.length > 1 ? `    <g${ga}>${parts.join('')}</g>` : `    ${parts[0]}`);
+      out.push(ga || parts.length > 1 ? `${pad()}<g${ga}>${parts.join('')}</g>` : `${pad()}${parts[0]}`);
     }
-    if (open) out.push('    </g>');
+    while (open.length) { open.pop(); out.push(pad() + '</g>'); }
     out.push('  </g>');
   });
   out.push('</svg>', '');

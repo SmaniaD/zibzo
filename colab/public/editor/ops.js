@@ -110,7 +110,7 @@ export function imgOps(objs) {
 }
 // current value of a property, with the optional ones' default (arrow in the old format: open head at the end)
 export const current = (o, k) => o[k] ?? (k === 'h2' && o.arrow ? 'open' : UNSET[k]);
-const UNSET = { flip: false, fo: 1, so: 1, fa: 1, pa: 1, hw: 0, dl: 1, dg: 1, rot: 0, grot: 0, slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', c1: '', c2: '', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false, nib: 'round', nang: 45 }; // value of an optional property the object doesn't have yet
+const UNSET = { flip: false, fo: 1, so: 1, fa: 1, pa: 1, hw: 0, dl: 1, dg: 1, rot: 0, grot: 0, grots: [], slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', c1: '', c2: '', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false, nib: 'round', nang: 45 }; // value of an optional property the object doesn't have yet
 
 // the op that undoes `op`, computed BEFORE applying it
 function inverse(op) {
@@ -466,7 +466,7 @@ export function breakCompound(rid, how) {
   // inside another combined shape, the shapes go up one level (the bottom one inherits its operation)
   const n = ms.length, step = 1 / (n + 1), up = R.cmp || '';
   exec([
-    ...ms.map((m, i) => ({ k: 'set', id: m.id, p: { cmp: up, layer: R.layer, z: R.z - (n - 1 - i) * step, group: up ? '' : R.group || '', grot: up ? 0 : current(R, 'grot'), ...(up && i === 0 ? { bop: current(R, 'bop') } : {}) } })),
+    ...ms.map((m, i) => ({ k: 'set', id: m.id, p: { cmp: up, layer: R.layer, z: R.z - (n - 1 - i) * step, group: up ? '' : R.group || '', grot: up ? 0 : current(R, 'grot'), grots: up ? [] : current(R, 'grots'), ...(up && i === 0 ? { bop: current(R, 'bop') } : {}) } })),
     { k: 'del', id: rid },
   ], { members: false });
   if (focus?.shape && up) setLevel(up);

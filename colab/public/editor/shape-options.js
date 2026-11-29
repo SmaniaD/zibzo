@@ -8,6 +8,7 @@ import { formulaPieces, textGlyphs } from '../export.js';
 import { selUnits } from './info-panel.js';
 import { keepAllAway, panelBack } from './keep-away.js';
 import { S, panels, r2, uid } from './state.js';
+import { hasUnits } from './groups.js';
 import { isTexty, loadFont } from './render.js';
 import { beginTx, clone, convertible, curveOps, exec, isPoly, isStar, pick, sidesPatch, transient } from './ops.js';
 import { select, selected } from './selection.js';
@@ -209,7 +210,7 @@ async function textShapeOps(o, perLetter = false) {
   }
   // the style: what paints the letter now paints the shape
   const fl = fillLayers(o), rot = o.rot || 0, ct = boxCenter(localBox(o));
-  const keep = pick(o, ['layer', 'z', 'group', 'grot', 'slock', 'op', 'so', 'fa', 'pa', 'dash', 'dl', 'dg', 'cmp', 'bop', 'boff']);
+  const keep = pick(o, ['layer', 'z', 'group', 'grot', 'grots', 'slock', 'op', 'so', 'fa', 'pa', 'dash', 'dl', 'dg', 'cmp', 'bop', 'boff']);
   const paint = tp.legacy
     // (the usual letter is painted in the stroke color, with its opacity, `so`: in the shape it becomes
     // the fill, so the opacity goes to the background, `fa`)
@@ -293,7 +294,7 @@ export function infoKind() {
   const sel = selected();
   // a selected group is not an arrow: the options only show for loose lines/arrows
   // (or a single line chosen alone, even if it is part of a group)
-  const loose = sel.length === 1 || !sel.some((o) => o.group);
+  const loose = sel.length === 1 || !hasUnits(sel);
   // only with the object already created (selected): choosing the tool doesn't open Info
   if (loose && sel.some((o) => o.type === 'line')) return 'arrow';
   if (loose && sel.some(isStar)) return 'star';

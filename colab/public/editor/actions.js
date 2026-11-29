@@ -5,7 +5,8 @@ import { refreshCursor, setCursor } from './cursor.js';
 import { enterNodeEdit, hasPoints } from './bezier.js';
 import { editTex, editText } from './textbox.js';
 import { alignBox, alignTargets, clearGuides, drawGuides, snapN, snapPt, snapStep } from './snap.js';
-import { aabb, boxCenter, corners, lineCurve, lineFrame, localBox, rotatePoint, scaleLine, unionBox } from '../shared.js';
+import { aabb, boxCenter, corners, gDepth, gTurn, lineCurve, lineFrame, localBox, rotatePoint, scaleLine, unionBox } from '../shared.js';
+import { baseDepth, unitRot } from './groups.js';
 import { clamp } from '../ui.js';
 import { snapAngle } from './theme.js';
 import { G, S, panels, r2, setView, toWorld } from './state.js';
@@ -224,13 +225,9 @@ function lineResizeAction(h, o) {
 
 // ---- frame of several objects / of a group
 
-// Frame angle: the group's `grot`, when the selection is a single group; otherwise, straight.
-export function selRot(objs) {
-  const g = objs[0].group;
-  if (!g || !objs.every((o) => o.group === g)) return 0;
-  const m = objs.find((o) => Object.hasOwn(o, 'grot'));
-  return m ? m.grot : 0;
-}
+// Frame angle: the group's (`grot`, or `grots` for an inner level), when the selection is a
+// single group; otherwise, straight.
+export const selRot = (objs) => unitRot(objs);
 
 // points around the object (for the selection box at any angle)
 function outline(o) {
@@ -257,12 +254,12 @@ export function selFrame(objs, rot = selRot(objs)) {
 
 // Rotate several objects / a group, the way a rectangle rotates: each member rotates around the
 // frame center (its center moves to the new place and the angle adds to its `rot`;
-// a line/arrow rotates both ends). In a group, the frame angle is stored in `grot`.
+// a line/arrow rotates both ends). The frames of the groups that turn along (the selected ones and
+// the ones inside them) keep their angle in `grot`/`grots`.
 function groupRotateAction(e, objs) {
-  const F0 = selFrame(objs), c = F0.c;
-  const isGroup = !!objs[0].group && objs.every((o) => o.group === objs[0].group);
+  const F0 = selFrame(objs), c = F0.c, base = baseDepth();
   const snap = objs.map((o) => ({ ...o }));
-  const tx = beginTx(objs.map((o) => o.id), (o) => (isGroup ? [...geoKeys(o), 'grot'] : geoKeys(o)));
+  const tx = beginTx(objs.map((o) => o.id), (o) => (gDepth(o.group) > base ? [...geoKeys(o), 'grot', 'grots'] : geoKeys(o)));
   const ang = (ev) => { const p = toWorld(ev.clientX, ev.clientY); return (Math.atan2(p.y - c.y, p.x - c.x) * 180) / Math.PI; };
   const a0 = ang(e);
   const done = () => { S.ui.liveFrame = null; queueOverlay(); };
@@ -270,7 +267,6 @@ function groupRotateAction(e, objs) {
     move(ev) {
       let d = ang(ev) - a0;
       if (ev.shiftKey) d = Math.round((F0.rot + d) / 15) * 15 - F0.rot;
-      const grot = Math.round(normDeg(F0.rot + d) * 100) / 100;
       const ops = [];
       for (const o of snap) {
         if (!S.doc.objects[o.id]) continue;
@@ -282,7 +278,7 @@ function groupRotateAction(e, objs) {
           const oc = boxCenter(localBox(o)), nc = rotatePoint(oc, c, d);
           p = { x: r2(o.x + nc.x - oc.x), y: r2(o.y + nc.y - oc.y), rot: Math.round(normDeg((o.rot || 0) + d) * 100) / 100 };
         }
-        if (isGroup) p.grot = grot;
+        Object.assign(p, gTurn(o, base, d));
         ops.push({ k: 'set', id: o.id, p });
       }
       S.ui.liveFrame = { ...F0, rot: F0.rot + d };

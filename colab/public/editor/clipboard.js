@@ -9,6 +9,7 @@ import { fontFiles, toPDF } from '../export.js';
 import { clamp, findUI } from '../ui.js';
 import { anyLocked, lockSelection } from './lock-help.js';
 import { G, S, focus, r2, room, svg, toWorld, uid } from './state.js';
+import { detach, hasUnits, selUnit } from './groups.js';
 import { addNew, embeddedFontCSS, fontsReady, inFocus, layerOf, loadFonts, newProps, pickable, usable } from './render.js';
 import { clone, seenImages } from './ops.js';
 import { canDragOut, dragFileURL, select, selected } from './selection.js';
@@ -109,10 +110,10 @@ async function selectionPNG(doc, scale = 2) {
 function copyToClipboard(e) {
   const objs = selectionObjects();
   if (!objs.length) return false;
-  S.ui.clipboard = selected().map(clone);
+  S.ui.clipboard = selected().map((o) => detach(clone(o)));
   const images = {};
   for (const o of objs) if (o.type === 'image' && imageOf(S.doc, o.img)) images[o.img] = imageOf(S.doc, o.img);
-  const json = JSON.stringify({ format: CLIP_TAG, version: 1, room, objects: objs.map(clone), images });
+  const json = JSON.stringify({ format: CLIP_TAG, version: 1, room, objects: objs.map((o) => detach(clone(o))), images });
   const doc = selectionDoc(objs), box = drawingBox(doc);
   const texts = objs.filter((o) => o.type === 'text' && !o.cmp).sort((a, b) => a.y - b.y || a.x - b.x).map((o) => o.text).join('\n');
   const label = texts || `zibzo: ${S.sel.size} object${S.sel.size === 1 ? '' : 's'}`;
@@ -296,8 +297,9 @@ function contextMenu(x, y) {
   if (Object.values(S.doc.objects).length) items.push(!canDragOut() ? ['Save whole drawing as PDF', exportPDF] : ['Drag whole drawing as PDF…', () => dragOutPDF(x, y, true)]);
   if (n) {
     items.push(['Duplicate  (Ctrl+D)', duplicate], ['Delete', deleteSelection], ['Bring to front', () => reorder(true)], ['Send to back', () => reorder(false)]);
-    if (objs[0].group && objs.every((q) => q.group === objs[0].group)) items.push(['Ungroup  (Ctrl+Shift+G)', ungroupSelection]);
-    else if (n > 1) items.push(['Group  (Ctrl+G)', groupSelection]);
+    const one = !!selUnit(objs);
+    if (n > 1 && !one) items.push(['Group  (Ctrl+G)', groupSelection]);
+    if (hasUnits(objs)) items.push(['Ungroup  (Ctrl+Shift+G)', ungroupSelection]);
     items.push([objs.every((q) => q.lock) ? 'Unlock' : 'Lock  (Ctrl+Shift+L)', lockSelection]);
     if (o || n === 1) items.push(['Copy style', () => copyStyleFrom(o && S.sel.has(o.id) ? o : objs[0])]);
     items.push(['Copy object (make a button)', () => copyObjectFrom([...S.sel])]);

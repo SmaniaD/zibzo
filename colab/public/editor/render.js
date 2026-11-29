@@ -1,7 +1,7 @@
 // render.js — drawing on screen: objects become SVG elements, level highlight, isolation tab
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
-import { FONTS, fontFaceCSS, fontsUsed, layerIndex, localBox, nibOf, setTextMeasurer, sortedObjects, spec, textFont } from '../shared.js';
+import { FONTS, fontFaceCSS, fontsUsed, gIn, gParts, layerIndex, localBox, nibOf, setTextMeasurer, sortedObjects, spec, textFont } from '../shared.js';
 import { clamp, el, setAttrs, store } from '../ui.js';
 import { queueOverlay, select } from './selection.js';
 import { memberLook, queueShapesPanel } from './shapes-panel.js';
@@ -190,7 +190,7 @@ export function drawObject(o, g) {
 export const inFocus = (o) => {
   if (!focus) return !o.cmp;
   if (focus.shape) return o.id === focus.id || o.cmp === curLevel();
-  return !o.cmp && (o.id === focus.id || (!!focus.gid && o.group === focus.gid));
+  return !o.cmp && (o.id === focus.id || (!!focus.gid && gIn(o.group, focus.gid)));
 };
 // In the shapes tab, the open level: the combined shape whose shapes appear for editing. Starts
 // at the outer one (focus.id); choosing in the tree a shape inside another opens that level.
@@ -228,7 +228,7 @@ export function syncFocus() {
   let root = S.doc.objects[focus.id];
   if (!root && focus.gid) {
     // the open object was deleted, but the group remains: start following another member
-    root = Object.values(S.doc.objects).find((o) => o.group === focus.gid);
+    root = Object.values(S.doc.objects).find((o) => gIn(o.group, focus.gid));
     if (root) {
       focus.id = root.id;
       params.set('focus', root.id);
@@ -255,7 +255,10 @@ export function syncFocus() {
     }
     if (!root.cmp) focus.wasMember = false;
   }
-  focus.gid = focus.shape ? null : root?.group || null;
+  // the open group: the object's outer group, or (?g=) the one of its groups chosen, with the
+  // path down to it; if that group was undone meanwhile, the outer one
+  const gp = gParts(root?.group), at = focus.g ? gp.indexOf(focus.g) : 0;
+  focus.gid = focus.shape || !gp.length ? null : gp.slice(0, Math.max(at, 0) + 1).join('/');
   if (focus.gid) focus.pending = null;
   for (const [id, g] of nodes) {
     const o = S.doc.objects[id];

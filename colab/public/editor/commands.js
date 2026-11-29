@@ -1,7 +1,8 @@
 // commands.js — style and commands: the style of new objects, delete, copy, group, flip, combine, order
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
-import { boxCenter, fillLayers, flipPatch, layerIndex, lineFrame, localBox, textPaint } from '../shared.js';
+import { boxCenter, fillLayers, flipPatch, gDepth, gIn, gParts, gPatch, gRots, layerIndex, lineFrame, localBox, textPaint } from '../shared.js';
+import { baseDepth, copyPath, unitOf } from './groups.js';
 import { clamp, store } from '../ui.js';
 import { refreshStyles } from './styles-panel.js';
 import { toast } from './chips.js';
@@ -156,17 +157,21 @@ export function addCopies(objs, dx, dy, pool = S.doc) { // pool: where the shape
   const newGroup = new Map(); // the copy of a group is a new group
   const slot = focus && focusSlots(objs.length); // in the isolation tab the copies go into the open group
   const group = slot && newProps().group;
+  // (the open group's path and frame angles; the copies' own groups go inside it)
+  const ref = slot && group && Object.values(S.doc.objects).find((m) => gIn(m.group, group));
+  const outer = slot ? { parts: gParts(group), rots: ref ? gRots(ref).slice(0, gDepth(group)) : gParts(group).map(() => 0) } : null;
   const list = objs.slice().sort((a, b) => a.z - b.z).map((src, i) => {
     const o = clone(src);
     o.id = uid();
     delete o.lock; // the copy of a locked object is born unlocked
-    if (slot) Object.assign(o, { layer: slot.layer, z: slot.zs[i], group });
-    else {
+    if (slot) {
+      // from inside the open group, only the levels below it are copied; from elsewhere, all of them
+      const inside = gIn(src.group, group), skip = inside ? gDepth(group) : 0;
+      const own = copyPath(src.group, newGroup).slice(skip), rots = gRots(src).slice(skip);
+      Object.assign(o, { layer: slot.layer, z: slot.zs[i] }, gPatch([...outer.parts, ...own], [...outer.rots, ...rots]));
+    } else {
       o.z = nextZ();
-      if (o.group) {
-        if (!newGroup.has(o.group)) newGroup.set(o.group, uid());
-        o.group = newGroup.get(o.group);
-      }
+      if (o.group) o.group = copyPath(o.group, newGroup).join('/');
       if (!layerOf(o.layer) || layerOf(o.layer).locked || !layerOf(o.layer).visible) o.layer = S.layer;
     }
     if (focus?.shape) Object.assign(o, { cmp: curLevel(), group: '', layer: memberSlot().layer, z: memberSlot().z + i });
@@ -200,12 +205,15 @@ export function addCopies(objs, dx, dy, pool = S.doc) { // pool: where the shape
 
 // Group: all get the same `group`. The group then takes a single place in the stack:
 // it goes entirely to the level and height of its topmost member, keeping the internal order.
+// Groups nest: grouping groups makes a group of groups (each member gets one more level in its
+// `group` path, right below the open group, if any); ungrouping undoes only that level.
 export function groupSelection() {
-  if (focus) return toast('Everything in this tab already belongs to the open object; group in the whole drawing');
+  if (focus?.shape) return toast('Shapes in a combined shape are not grouped');
+  if (focus && !focus.gid) return toast('Draw or paste something else here first, or group in the whole drawing');
   const objs = selected();
   if (objs.length < 2) return toast('Select two or more objects to group');
-  const have = new Set(objs.map((o) => o.group || ''));
-  if (have.size === 1 && !have.has('')) return toast('These objects are already a group');
+  const units = new Set(objs.map((o) => unitOf(o) || o.id));
+  if (units.size < 2) return toast('These objects are already a group');
   const li = (o) => layerIndex(S.doc, o.layer);
   const sorted = objs.slice().sort((a, b) => li(a) - li(b) || a.z - b.z || (a.id < b.id ? -1 : 1));
   const topObj = sorted[sorted.length - 1], n = sorted.length;
@@ -217,19 +225,32 @@ export function groupSelection() {
     if (o.layer === topObj.layer && !mine.has(id) && o.z < topObj.z && o.z > below) below = o.z;
   }
   if (below === -Infinity) below = topObj.z - n;
-  const step = (topObj.z - below) / n, group = uid();
-  exec(sorted.map((o, i) => ({ k: 'set', id: o.id, p: { group, grot: 0, layer: topObj.layer, z: topObj.z - (n - 1 - i) * step } })));
+  const step = (topObj.z - below) / n, group = uid(), base = baseDepth();
+  exec(sorted.map((o, i) => {
+    const parts = gParts(o.group), rots = gRots(o);
+    parts.splice(base, 0, group);
+    rots.splice(base, 0, 0); // the new frame starts straight
+    return { k: 'set', id: o.id, p: { ...gPatch(parts, rots), layer: topObj.layer, z: topObj.z - (n - 1 - i) * step } };
+  }));
   select(sorted.map((o) => o.id), false);
-  toast(`${n} objects grouped`);
+  toast(units.size === n ? `${n} objects grouped` : `${units.size} pieces grouped (groups inside a group)`);
 }
 
+// undoes only the outer group of each selected piece (the groups inside it stay groups)
 export function ungroupSelection() {
-  if (focus) return toast('To ungroup, use the whole drawing');
-  const ops = selected().filter((o) => o.group).map((o) => ({ k: 'set', id: o.id, p: { group: '', grot: 0 } }));
+  if (focus?.shape) return toast('To ungroup, use the whole drawing');
+  const base = baseDepth();
+  const ops = selected().filter((o) => gDepth(o.group) > base).map((o) => {
+    const parts = gParts(o.group), rots = gRots(o);
+    parts.splice(base, 1);
+    rots.splice(base, 1);
+    return { k: 'set', id: o.id, p: gPatch(parts, rots) };
+  });
   if (!ops.length) return toast('No group in the selection');
+  const inner = ops.some((op) => gDepth(op.p.group) > base);
   exec(ops);
   queueOverlay();
-  toast('Ungrouped');
+  toast(inner ? 'Ungrouped one level (the groups inside are still groups)' : 'Ungrouped');
 }
 
 // Flip the selection (axis 'x' = horizontal, 'y' = vertical). The mirror line passes through the
@@ -244,7 +265,8 @@ export function flipSelection(axis) {
   if (objs.length === 1 && objs[0].type === 'line') { const F = lineFrame(objs[0]); c = F.c; g = F.rot; }
   else if (objs.length === 1) { c = boxCenter(localBox(objs[0])); g = objs[0].rot || 0; }
   else { const F = selFrame(objs); c = F.c; g = F.rot; }
-  const ops = objs.map((o) => ({ k: 'set', id: o.id, p: flipPatch(o, axis, c, g) }));
+  const base = baseDepth(); // the frames of the groups being flipped mirror; the open group's, not
+  const ops = objs.map((o) => ({ k: 'set', id: o.id, p: flipPatch(o, axis, c, g, base) }));
   // the shapes kept in a combined shape flip along (by the same line)
   const walk = (rid) => { for (const m of membersOf(S.doc, rid)) { ops.push({ k: 'set', id: m.id, p: flipPatch(m, axis, c, g) }); if (isLive(m)) walk(m.id); } };
   for (const o of objs) if (isLive(o)) walk(o.id);
@@ -283,8 +305,10 @@ export async function combineSelection(kind) {
     ...nodesPatch(r.nodes, true, parts),
   };
   if (back.type === 'line' && o.fill === 'none') o.fill = back.stroke; // thick arrow without an inside color
-  // stays in the group only if all the shapes were in the same group
-  if (top.group && sorted.every((s) => s.group === top.group)) { o.group = top.group; o.grot = current(top, 'grot'); o.slock = current(top, 'slock'); }
+  // stays in the group (the innermost) that holds all the shapes, if any
+  let common = gParts(top.group);
+  for (const s of sorted) { const p = gParts(s.group); let k = 0; while (k < common.length && p[k] === common[k]) k++; common = common.slice(0, k); }
+  if (common.length) { Object.assign(o, gPatch(common, gRots(top))); o.slock = current(top, 'slock'); }
   // The shapes used don't disappear: they are kept in the result (hidden), each with its own
   // operation, to be edited later in the shapes tab. The back one is the base.
   o.live = true;
@@ -293,7 +317,7 @@ export async function combineSelection(kind) {
   // the tab would be left empty.
   if (focus?.shape) Object.assign(o, { cmp: curLevel(), bop: back.bop || 'unite', boff: false, group: '' });
   const n = sorted.length;
-  const ops = [{ k: 'add', o }, ...sorted.map((s, i) => ({ k: 'set', id: s.id, p: { cmp: o.id, bop: kind, layer: top.layer, z: top.z - (n - i) * 1e-3, group: '', grot: 0, boff: false } }))];
+  const ops = [{ k: 'add', o }, ...sorted.map((s, i) => ({ k: 'set', id: s.id, p: { cmp: o.id, bop: kind, layer: top.layer, z: top.z - (n - i) * 1e-3, group: '', grot: 0, grots: [], boff: false } }))];
   if (!exec(ops)) return;
   select([o.id]);
   toast((kind === 'unite' ? 'Shapes united' : kind === 'intersect' ? 'Kept only where the shapes overlap' : 'Front shapes cut out of the back one') + note);

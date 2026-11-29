@@ -72,7 +72,9 @@ if (params.get('room') !== room || params.has('sala') || params.has('foco')) {
 // Whatever is drawn in this tab goes into the open object's group (the group is born if it didn't exist).
 const focusParam = params.get('focus');
 export const focus = focusParam && /^[A-Za-z0-9_-]{1,40}$/.test(focusParam)
-  ? { id: focusParam, gid: null, pending: null, missing: false, key: focusParam, shape: params.get('shape') === '1' } : null;
+  ? { id: focusParam, gid: null, pending: null, missing: false, key: focusParam + (/^[A-Za-z0-9_-]{1,40}$/.test(params.get('g') || '') ? '.' + params.get('g') : ''), shape: params.get('shape') === '1', g: /^[A-Za-z0-9_-]{1,40}$/.test(params.get('g') || '') ? params.get('g') : null } : null;
+// focus.g (?g=<group id>): with nested groups, which of the object's groups is open (the
+// path down to it becomes focus.gid); without it, the outer one.
 // focus.shape: the tab opens the shapes kept inside a combined shape (?shape=1), to
 // edit each one; the result shows faintly below and is rebuilt on every change
 const viewKey = 'view.' + room + (focus ? '.' + focus.key : '');

@@ -5,6 +5,8 @@ import { el, icon, setAttrs, store, ui } from '../ui.js';
 import { applyBg } from './theme.js';
 import { openEditor } from './textbox.js';
 import { G, LOCAL, S, focus, pageUrl, room, zoomAt } from './state.js';
+import { gParts } from '../shared.js';
+import { baseGroup, selUnit } from './groups.js';
 import { inFocus } from './render.js';
 import { net } from './net.js';
 import { selected } from './selection.js';
@@ -139,10 +141,13 @@ export function toast(text) {
 export function openIsolated() {
   const objs = selected();
   if (!objs.length) return toast('Select an object or a group to open in another tab');
-  if (objs.length > 1 && !(objs[0].group && objs.every((o) => o.group === objs[0].group))) {
+  const k = selUnit(objs);
+  if (objs.length > 1 && !k) {
     return toast('Select a single object or a single group (for several, group them first: Ctrl+G)');
   }
-  const url = pageUrl({ room, focus: objs[0].id });
+  // a group opens at its own level (a group inside a group: only it); a lone object, in the open group
+  const g = gParts(k || baseGroup()).pop();
+  const url = pageUrl({ room, focus: objs[0].id, ...(g ? { g } : {}) });
   net.flush();
   if (!window.open(url, '_blank')) location.href = url; // the browser blocked the new tab: open in this one
 }

@@ -188,7 +188,7 @@ function strokeToCurve(o) {
   const nodes = strokeToNodes(W, 1.5 / S.view.k);
   if (!nodes || nodes.length > 11994) return false;
   const next = { id: o.id, type: 'bezier', closed: false, ...pick(o, ['layer', 'z', 'stroke', 'sw', 'dash', 'dl', 'dg', 'op', 'so']), fill: 'none', ...nodesPatch(nodes, false) };
-  if (o.group) next.group = o.group;
+  if (o.group) Object.assign(next, pick(o, ['group', 'grot', 'grots', 'slock']));
   return exec([{ k: 'del', id: o.id }, { k: 'add', o: next }]) && S.doc.objects[o.id]?.type === 'bezier';
 }
 

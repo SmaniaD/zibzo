@@ -12,6 +12,7 @@ import { snapStep } from './snap.js';
 import { shiftLevel } from './levels-panel.js';
 import { updateChips } from './chips.js';
 import { S, fitView, zoomAt } from './state.js';
+import { detach } from './groups.js';
 import { layerOf, pickable, usable } from './render.js';
 import { clone, exec, redo, undo } from './ops.js';
 import { net } from './net.js';
@@ -40,7 +41,7 @@ export function initKeyboard() {
     if (mod && k === 'd') { e.preventDefault(); return duplicate(); }
     if (mod && k === 'g') { e.preventDefault(); return e.shiftKey ? ungroupSelection() : groupSelection(); }
     if (mod && e.shiftKey && k === 'l') { e.preventDefault(); return lockSelection(); }
-    if (mod && k === 'c') { S.ui.clipboard = selected().map(clone); return; } // the rest in the 'copy' event
+    if (mod && k === 'c') { S.ui.clipboard = selected().map((o) => detach(clone(o))); return; } // the rest in the 'copy' event
     if (mod && k === 'x' && S.sel.size) { e.preventDefault(); return cutSelection(); }
     if (mod && k === 'v') {
       // waits for the paste event: if it brings an image, pastes the image (see 'paste')

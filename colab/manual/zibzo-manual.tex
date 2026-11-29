@@ -821,8 +821,15 @@ in a shared drawing they never undo what other people did.
 \section{Groups}\label{sec:groups}\index{group|textbf}
 \btn{Group}{Group} (\keys{Ctrl+G}) joins two or more objects into a group; \btn{Ungroup}{Ungroup}
 (\keys{Ctrl+Shift+G}) separates them. Tapping any member selects the whole group, and the group moves, resizes,
-rotates, duplicates and deletes as one; the eraser takes all of it. Grouping a group with other objects gives one
-single group. In an exported SVG, each group is a \verb|<g>| element.
+rotates, duplicates and deletes as one; the eraser takes all of it.
+
+\index{group!nested}Groups can contain groups. Grouping a group with other objects (or with another group) makes a
+new, outer group, and the group inside stays a group. \btn{Ungroup}{Ungroup} undoes only the outer level: the groups
+that were inside it come back as groups, each with its own frame and angle, so ungroup again to go one more level
+down. In the drawing a tap always selects the outer group; to work inside it, use \btn{Open_alone}{Open alone}
+(Section~\ref{sec:isolate}). A rotated group inside a rotated group keeps both frames: rotating the outer one turns
+the inner one along. Copying, pasting, duplicating, object buttons and adding a file keep the whole nesting, with new
+groups. In an exported SVG, each group is a \verb|<g>| element, nested like the groups.
 
 \section{Order, flip}\index{stacking order}\index{flip}
 \btn{To_front}{To front} (\keys{]}) and \btn{To_back}{To back} (\keys{[}) change the stacking order inside the level.
@@ -850,6 +857,9 @@ instead (Chapter~\ref{ch:levels}).
 same drawing. What you change there appears at once in the whole drawing, and for everyone else. Everything drawn in
 that tab joins the object's group; \ui{To front} and \ui{To back} act inside the group; and \btn{Export}{Export}
 exports only what is open there. The blue notice at the bottom goes back to the whole drawing.
+Inside an open group, a group within it is picked as one piece and the loose members one by one; \btn{Group}{Group}
+and \btn{Ungroup}{Ungroup} work at that level. To go one level further down, select the inner group and tap
+\btn{Open_alone}{Open alone} again.
 
 % ================================================================ 6
 \chapter{Styles}\label{ch:styles}
@@ -1298,7 +1308,7 @@ PNG, JPG & Images; 3$\times$ for high resolution. \\
 
 \section{SVG}\index{SVG}
 The drawing as plain SVG. Each level becomes a \verb|<g>|, which Inkscape reads as a layer, and each group another
-\verb|<g>|. Gradients and patterns are native SVG, the bundled fonts are embedded, and formulas are drawn as outlines.
+\verb|<g>| (a group inside a group, a \verb|<g>| inside a \verb|<g>|). Gradients and patterns are native SVG, the bundled fonts are embedded, and formulas are drawn as outlines.
 
 \section{PDF}\index{PDF}
 A vector PDF written directly by zibzo. The page is exactly the size of the drawing (1\,px $=$ 0.75\,pt). Shapes,

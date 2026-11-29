@@ -7,6 +7,7 @@ import { drawingBox, fillLayers, hatchTile, imageOf, toSVG } from '../shared.js'
 import { button, clamp, el, icon, store, STORE_PREFIX, ui } from '../ui.js';
 import { refreshStyles } from './styles-panel.js';
 import { $, BLUE, COLORS, G, S, actionButtons, buttons, colorpick, panels, r2, toWorld, uid } from './state.js';
+import { detach } from './groups.js';
 import { buildTree, embeddedFontCSS, fontsReady } from './render.js';
 import { clone, exec, seenImages } from './ops.js';
 import { ov, selected, withGroups } from './selection.js';
@@ -151,7 +152,7 @@ function objectStrip() {
 // stores the objects (and their images) in button `name` (new, if it doesn't exist)
 async function storeObject(objs, name = null) {
   if (!objs.length) return;
-  const copy = objs.map(clone);
+  const copy = objs.map((o) => detach(clone(o))); // (out of the open group, if any)
   for (const o of copy) delete o.lock; // the copy is born unlocked
   if (JSON.stringify(copy).length > 2e6) return toast('Too big for a button: select fewer objects');
   let th = '';

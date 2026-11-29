@@ -498,6 +498,93 @@ test('two tabs of the same drawing stay the same (serverless sync)', async () =>
   await other.close();
 });
 
+test('nested groups: group a group, rotate, ungroup one level, copy, open the inner group', async () => {
+  const tab = await page.context().newPage();
+  tab.on('pageerror', (e) => problems.push(`JavaScript error (nested groups): ${e.message}`));
+  tab.on('console', (m) => { if (m.type() === 'error') problems.push(`console (nested groups): ${m.text()}`); });
+  const go = async (q) => {
+    await tab.goto(url + q);
+    await tab.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
+    await tab.waitForFunction(() => { const s = document.getElementById('splash'); return !s || s.hidden; }, null, { timeout: 5000 });
+  };
+  const objs = () => tab.evaluate(() => Object.fromEntries(Object.values(window.zibzo.S.doc.objects).map((o) => [o.id, o])));
+  const sel = (ids) => tab.evaluate((ids) => { window.zibzo.select(ids); return [...window.zibzo.S.sel].sort(); }, ids);
+  const key = async (k) => { await tab.keyboard.press(k); await tab.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))); };
+  await go('?room=nested&mode=local');
+  await tab.evaluate(() => {
+    const L = window.zibzo.S.layer;
+    window.zibzo.exec(['nA', 'nB', 'nC'].map((id, i) => ({ k: 'add', o: { id, type: 'rect', layer: L, x: 100 + i * 80, y: 100, w: 50, h: 40, z: i + 1, stroke: '#1e1e1e', fill: 'none', sw: 2, dash: 'solid', op: 1 } })));
+  });
+  await tab.keyboard.press('Escape');
+  await tab.keyboard.press('v');
+  // A+B → inner group; (A+B)+C → outer group
+  await sel(['nA', 'nB']);
+  await key('Control+g');
+  let o = await objs();
+  const inner = o.nA.group;
+  assert.ok(inner && o.nB.group === inner && !o.nC.group, 'A and B grouped');
+  assert.deepEqual(await sel(['nA', 'nC']), ['nA', 'nB', 'nC'], 'tapping A brings its group');
+  await key('Control+g');
+  o = await objs();
+  const outer = o.nC.group;
+  assert.equal(o.nA.group, `${outer}/${inner}`, 'A is in the inner group, inside the outer one');
+  assert.equal(o.nB.group, `${outer}/${inner}`);
+  assert.deepEqual(await sel(['nB']), ['nA', 'nB', 'nC'], 'in the drawing, the outer group is picked');
+  // rotating the outer group turns both frames
+  await tab.evaluate(async () => (await import('./editor/info-panel.js')).setGeo('rot', 30));
+  o = await objs();
+  assert.equal(o.nC.grot, 30);
+  assert.equal(o.nA.grot, 30);
+  assert.deepEqual(o.nA.grots, [30]);
+  // ungroup: only the outer level goes; the inner group keeps its tilted frame
+  await key('Control+Shift+g');
+  o = await objs();
+  assert.equal(o.nA.group, inner);
+  assert.equal(o.nA.grot, 30);
+  assert.equal(o.nC.group, '');
+  assert.deepEqual(await sel(['nA']), ['nA', 'nB'], 'the inner group is still a group');
+  // undo brings the outer group back
+  await key('Escape');
+  await key('Control+z');
+  o = await objs();
+  assert.equal(o.nA.group, `${outer}/${inner}`, 'undo restores the nesting');
+  // copy and paste: the copy is a new nested group, with new ids at each level
+  await sel(['nA']);
+  await key('Control+c');
+  await key('Control+v');
+  o = await objs();
+  const copies = Object.values(o).filter((x) => !['nA', 'nB', 'nC'].includes(x.id));
+  assert.equal(copies.length, 3, 'three copies');
+  const paths = copies.map((x) => x.group.split('/'));
+  const outs = new Set(paths.map((p) => p[0]));
+  assert.equal(outs.size, 1, 'one outer group for the copies');
+  assert.ok(!outs.has(outer), 'the copy is a new outer group');
+  assert.equal(paths.filter((p) => p.length === 2).length, 2, 'two copies in a new inner group');
+  assert.ok(paths.every((p) => !p.includes(inner)), 'the inner group is new too');
+  // the exported SVG nests the groups
+  const svg = await tab.evaluate(() => window.zibzo.toSVG());
+  assert.match(svg, new RegExp(`<g data-group="${outer}">\\s*<g data-group="${inner}">`));
+  // the tab of the inner group: only A and B, picked one by one
+  await go(`?room=nested&mode=local&focus=nA&g=${inner}`);
+  const shown = await tab.evaluate(() => Object.keys(window.zibzo.S.doc.objects).filter((id) => document.querySelector(`[data-id="${id}"]`)?.style.display !== 'none').sort());
+  assert.deepEqual(shown, ['nA', 'nB']);
+  assert.deepEqual(await sel(['nA']), ['nA'], 'inside the inner group, members are picked alone');
+  // the tab of the outer group: the inner group is picked as a whole
+  await go(`?room=nested&mode=local&focus=nC&g=${outer}`);
+  assert.deepEqual(await sel(['nA']), ['nA', 'nB'], 'inside the outer group, the inner group is one piece');
+  // grouping inside the open group adds a level right below it
+  await sel(['nA', 'nC']);
+  await key('Control+g');
+  o = await objs();
+  const mid = o.nC.group.split('/')[1];
+  assert.ok(mid && o.nC.group === `${outer}/${mid}`, 'C goes into a new group inside the outer one');
+  assert.equal(o.nA.group, `${outer}/${mid}/${inner}`, 'A gets one more level in the middle');
+  await key('Control+Shift+g');
+  o = await objs();
+  assert.equal(o.nA.group, `${outer}/${inner}`, 'ungrouping in the tab undoes only that level');
+  await tab.close();
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

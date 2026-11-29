@@ -826,8 +826,15 @@ num desenho compartilhado, eles nunca desfazem o que outras pessoas fizeram.\ind
 \section{Grupos}\label{sec:groups}\index{grupo|textbf}
 \btn{Group}{Group} (\keys{Ctrl+G}) junta dois ou mais objetos num grupo; \btn{Ungroup}{Ungroup}
 (\keys{Ctrl+Shift+G}) os separa. Tocar em qualquer membro seleciona o grupo inteiro, e o grupo se move, muda de tamanho,
-gira, é duplicado e apagado como um só; a borracha leva tudo. Agrupar um grupo com outros objetos dá um
-único grupo. Num SVG exportado, cada grupo é um elemento \verb|<g>|.
+gira, é duplicado e apagado como um só; a borracha leva tudo.
+
+\index{grupo!dentro de grupo}Grupos podem conter grupos. Agrupar um grupo com outros objetos (ou com outro grupo) cria
+um grupo novo, por fora, e o grupo de dentro continua sendo grupo. \btn{Ungroup}{Ungroup} desfaz só o nível de fora: os
+grupos que estavam dentro voltam como grupos, cada um com sua moldura e seu ângulo; desagrupe de novo para descer mais
+um nível. No desenho, um toque sempre seleciona o grupo de fora; para trabalhar dentro dele, use
+\btn{Open_alone}{Open alone} (Seção~\ref{sec:isolate}). Um grupo girado dentro de um grupo girado guarda as duas
+molduras: girar o de fora gira o de dentro junto. Copiar, colar, duplicar, os botões de objeto e adicionar um arquivo
+mantêm todos os níveis, com grupos novos. Num SVG exportado, cada grupo é um elemento \verb|<g>|, aninhado como os grupos.
 
 \section{Ordem e espelhamento}\index{ordem de empilhamento}\index{espelhar}
 \btn{To_front}{To front} (\keys{]}) e \btn{To_back}{To back} (\keys{[}) mudam a ordem de empilhamento dentro do nível.
@@ -857,6 +864,9 @@ da paleta e soltá-lo sobre um objeto: um objeto livre é travado (com o grupo i
 mesmo desenho. O que você muda lá aparece na hora no desenho inteiro, e para todos os outros. Tudo o que for desenhado
 nessa aba entra no grupo do objeto; \ui{To front} e \ui{To back} agem dentro do grupo; e \btn{Export}{Export}
 exporta só o que está aberto ali. O aviso azul embaixo volta para o desenho inteiro.
+Dentro de um grupo aberto, um grupo que está nele é escolhido como uma peça só, e os membros soltos um a um;
+\btn{Group}{Group} e \btn{Ungroup}{Ungroup} agem nesse nível. Para descer mais um nível, selecione o grupo de dentro e
+toque de novo em \btn{Open_alone}{Open alone}.
 
 % ================================================================ 6
 \chapter{Estilos}\label{ch:styles}
@@ -1307,7 +1317,7 @@ PNG, JPG & Imagens; 3$\times$ para alta resolução. \\
 
 \section{SVG}\index{SVG}
 O desenho como SVG simples. Cada nível vira um \verb|<g>|, que o Inkscape lê como camada, e cada grupo outro
-\verb|<g>|. Degradês e padrões são SVG nativo, as fontes incluídas são embutidas e as fórmulas são desenhadas como contornos.
+\verb|<g>| (um grupo dentro de um grupo, um \verb|<g>| dentro de um \verb|<g>|). Degradês e padrões são SVG nativo, as fontes incluídas são embutidas e as fórmulas são desenhadas como contornos.
 
 \section{PDF}\index{PDF}
 Um PDF vetorial escrito diretamente pelo zibzo. A página tem exatamente o tamanho do desenho (1\,px $=$ 0,75\,pt). Formas,

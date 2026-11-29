@@ -4,6 +4,7 @@
 import { aabb, unionBox } from '../shared.js';
 import { el, store } from '../ui.js';
 import { S, actionButtons, r2, toScreen } from './state.js';
+import { unitOf } from './groups.js';
 import { inFocus, layerOf } from './render.js';
 import { ov } from './selection.js';
 import { toast } from './chips.js';
@@ -42,12 +43,13 @@ export function alignTargets(skip = new Set(), layer = S.layer) {
   const out = [], groups = new Map(), glayer = new Map(), broken = new Set();
   for (const id in S.doc.objects) {
     const o = S.doc.objects[id];
-    if (skip.has(id)) { if (o.group) broken.add(o.group); continue; }
+    const u = unitOf(o); // (a whole group: the outer one, or in the isolation tab one level down)
+    if (skip.has(id)) { if (u) broken.add(u); continue; }
     if (o.cmp || !layerOf(o.layer)?.visible || !inFocus(o)) continue;
     const b = aabb(o);
     if (!Number.isFinite(b.x + b.y + b.w + b.h)) continue;
-    out.push({ ...b, grp: o.group, layer: o.layer });
-    if (o.group) { groups.set(o.group, unionBox(groups.get(o.group), b)); glayer.set(o.group, o.layer); }
+    out.push({ ...b, grp: u, layer: o.layer });
+    if (u) { groups.set(u, unionBox(groups.get(u), b)); glayer.set(u, o.layer); }
   }
   for (const t of out) t.inGroup = !!t.grp && !broken.has(t.grp);
   for (const [g, b] of groups) if (!broken.has(g)) out.push({ ...b, layer: glayer.get(g) });

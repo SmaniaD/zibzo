@@ -10,6 +10,7 @@ import { store } from '../ui.js';
 import { isImageFile } from '../images.js';
 import { remapHolds } from '../connect.js';
 import { LOCAL, S, actionButtons, filepick, fitView, focus, pageUrl, room, roomName, toWorld, uid } from './state.js';
+import { copyPath } from './groups.js';
 import { embeddedFontCSS, fontsReady, inFocus, layerOf, loadFonts, usable } from './render.js';
 import { clone, exec, seenImages } from './ops.js';
 import { net } from './net.js';
@@ -133,7 +134,7 @@ export function importDrawing(text) {
       c.id = newId.get(o.id); c.layer = target[i];
       if (c.cmp) c.cmp = newId.get(c.cmp) || ''; c.z = nextZ(); // in the order they were painted, on top of what already exists in the level
       remapHolds(c, newId); // connectors: attached ends follow the new ids (without this the arrow would lose its magnet)
-      if (c.group) { if (!groups.has(c.group)) groups.set(c.group, uid()); c.group = groups.get(c.group); }
+      if (c.group) c.group = copyPath(c.group, groups).join('/'); // (nested groups: each level gets a new id)
       ids.push(c.id);
       ops.push({ k: 'add', o: c });
     }

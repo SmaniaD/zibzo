@@ -4,6 +4,7 @@
 import { aabb } from '../shared.js';
 import { el, icon, store } from '../ui.js';
 import { BLUE, G, S, actionButtons, buttons, focus, toWorld } from './state.js';
+import { unitOf } from './groups.js';
 import { inFocus, layerOf, usable } from './render.js';
 import { exec } from './ops.js';
 import { ov, select, selected } from './selection.js';
@@ -102,8 +103,9 @@ export function lockSelection() {
 
 // the whole group locks and unlocks together
 function lockMates(o) {
-  if (!o.group || o.group === focus?.gid) return [o];
-  return Object.values(S.doc.objects).filter((m) => m.group === o.group && inFocus(m) && usable(layerOf(m.layer)));
+  const k = unitOf(o);
+  if (!k) return [o];
+  return Object.values(S.doc.objects).filter((m) => unitOf(m) === k && inFocus(m) && usable(layerOf(m.layer)));
 }
 
 // the locked object under the pointer (taps go through locked ones, so it goes by box: the smallest containing the point)
@@ -197,7 +199,7 @@ const HELP_KEYS = [
   ['Right-click (tablet: hold the finger still)', 'Menu: cut, copy, paste, duplicate, delete, order, group, lock, copy style, copy object, save selection as PDF'],
   ['Ctrl+V with an image copied', 'Paste the image (a screenshot, or an image or PNG/JPG/PDF file copied in another program)'],
   ['Ctrl+A', 'Select everything on the levels you can edit'],
-  ['Ctrl+G / Ctrl+Shift+G', 'Group / ungroup'],
+  ['Ctrl+G / Ctrl+Shift+G', 'Group / ungroup (groups can hold groups; ungroup undoes one level at a time)'],
   ['Ctrl+Shift+L', 'Lock the selection (with nothing selected: unlock all)'],
   ['Delete, Backspace', 'Delete the selection'],
   ['Arrow keys', 'Move the selection 1 px (Shift: 10 px; with snap on: one grid square)'],

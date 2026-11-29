@@ -2,14 +2,15 @@
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { clamp, el, icon, slider, store, ui } from '../ui.js';
-import { DASHES, FONTS, FONT_FAMILIES, aabb, boxCenter, imageOf, lineFrame, localBox, rotatePoint, unionBox } from '../shared.js';
+import { DASHES, FONTS, FONT_FAMILIES, aabb, boxCenter, gTurn, imageOf, lineFrame, localBox, rotatePoint, unionBox } from '../shared.js';
 import { imageFile } from '../export.js';
 import { saveFile } from './files.js';
 import { dataURLBlob } from '../images.js';
 import { lockSelection } from './lock-help.js';
 import { levelOf } from './levels-panel.js';
 import { curStyle, refreshStyles, secDrag } from './styles-panel.js';
-import { S, focus, panels, r2 } from './state.js';
+import { S, panels, r2 } from './state.js';
+import { baseDepth, unitOf } from './groups.js';
 import { drawObject, isTexty } from './render.js';
 import { breakCompound, convertible, exec, isLive, isPoly, isStar, openShapeTab } from './ops.js';
 import { normDeg, scaleLocked, selected } from './selection.js';
@@ -332,7 +333,7 @@ function evalNum(text) {
   } catch { return null; }
 }
 
-function setGeo(key, v) {
+export function setGeo(key, v) { // (exported for the smoke test)
   const objs = selected(), G0 = geoOf(objs);
   if (!G0) return;
   if (key === 'lvl') return setSelLevel(objs, v);
@@ -351,9 +352,7 @@ function setGeo(key, v) {
     }
     if (objs.length === 1) return set([{ k: 'set', id: objs[0].id, p: { rot: Math.round(normDeg(v) * 100) / 100 } }]);
     // like rotating the frame (groupRotateAction): each one rotates around the set's center
-    const c = selFrame(objs).c;
-    const isGroup = !!objs[0].group && objs.every((o) => o.group === objs[0].group);
-    const grot = Math.round(normDeg(v) * 100) / 100;
+    const c = selFrame(objs).c, base = baseDepth();
     return set(objs.map((o) => {
       let p;
       if (o.type === 'line') {
@@ -363,7 +362,7 @@ function setGeo(key, v) {
         const oc = boxCenter(localBox(o)), nc = rotatePoint(oc, c, d);
         p = { x: r2(o.x + nc.x - oc.x), y: r2(o.y + nc.y - oc.y), rot: Math.round(normDeg((o.rot || 0) + d) * 100) / 100 };
       }
-      if (isGroup) p.grot = grot;
+      Object.assign(p, gTurn(o, base, d));
       return { k: 'set', id: o.id, p };
     }));
   }
@@ -435,7 +434,7 @@ export function updateGeoFields() {
 export function selUnits() {
   const m = new Map();
   for (const o of selected()) {
-    const key = o.group && o.group !== focus?.gid ? 'g:' + o.group : o.id;
+    const u = unitOf(o), key = u ? 'g:' + u : o.id;
     if (!m.has(key)) m.set(key, []);
     m.get(key).push(o);
   }
