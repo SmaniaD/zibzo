@@ -20,7 +20,7 @@
 //
 // Used by the server (/api/room/<name>.pdf, .eps, .tikz and .tex) and by the browser (download button).
 
-import { FONTS, UNI2SYM, charWidth, docBg, drawingBox, faceId, fillLayers, hatchDot, hatchWidth, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textLayout, textLines, textPaint, textWidth, hasMath, mathColor } from './shared.js';
+import { FONTS, UNI2SYM, charWidth, docBg, drawingBox, faceId, fillLayers, hatchDot, hatchWidth, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textLayout, textLines, textPaint, textWidth, hasMath } from './shared.js';
 import { unzlibSync, zlibSync } from './vendor/fflate/fflate.js';
 
 const PT = 0.75;
@@ -609,12 +609,12 @@ function objectNode(o, img) {
   const node = { t: 'q', m: parseTransform(s.transform), kids };
   if (o.type === 'text' && hasMath(o)) {
     // a text with formulas, for the LaTeX exporters: per line, its pieces (letters and formula
-    // code), where it is anchored and its baseline; one color (see mathColor). styled: with a fill or
+    // code), where it is anchored and its baseline; one color (see latexColor). styled: with a fill or
     // outline (PSfrag leaves it drawn in the EPS)
     const lay = textLayout(o);
     if (lay.rich) {
       node.tline = {
-        al: lay.al, size: o.size, font: keyOf(textFont(o)), fill: parseColor(mathColor(o)) || [0, 0, 0], styled: !textPaint(o).legacy,
+        al: lay.al, size: o.size, font: keyOf(textFont(o)), fill: latexColor(o), styled: !textPaint(o).legacy,
         lines: lay.runs.map((rs, i) => ({ x: lay.al === 'l' ? lay.xs[i] : lay.ax, y: lay.ys[i], parts: rs.map((r) => (r.mj ? { m: r.m } : { s: r.s })) })),
       };
     }
@@ -624,18 +624,24 @@ function objectNode(o, img) {
     const k = o.size / 1000;
     // styled: with fill/outline (LaTeX doesn't reproduce it: PSfrag leaves it drawn in the EPS);
     // fill: the single color for LaTeX (TikZ), as with text
-    const tp = textPaint(o), fl = fillLayers(o), col = (c) => parseColor(c) || [0, 0, 0];
-    // (with a pattern the pattern's color goes, as with text: the background, often light, made the formula
-    // disappear; light fill with a dark outline: the outline's color)
-    let fill = tp.legacy ? col(tp.color)
-      : fl.pat ? col(fl.pcol)
-        : fl.grad ? col(fl.base).map((v, i) => (v + col(fl.c2)[i]) / 2)
-          : fl.base !== 'none' ? col(fl.base) : col(o.stroke);
-    const lum = (k) => 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2], ol = !tp.legacy && o.ow > 0 && parseColor(o.stroke);
-    if (ol && lum(fill) > 0.6 && lum(ol) < lum(fill) - 0.25) fill = ol;
-    node.tex = { src: o.tex, x: o.x - o.mj.vb[0] * k, y: o.y - o.mj.vb[1] * k, size: o.size, fill, styled: !tp.legacy };
+    node.tex = { src: o.tex, x: o.x - o.mj.vb[0] * k, y: o.y - o.mj.vb[1] * k, size: o.size, fill: latexColor(o), styled: !textPaint(o).legacy };
   }
   return s.opacity !== undefined ? { t: 'alpha', op: s.opacity, kids: [node] } : node;
+}
+
+// The single color LaTeX (TikZ) writes a formula or a text with formulas in, the same for both:
+// the letter color of a plain one; with a pattern, the pattern's color (the background, often light,
+// made it disappear); a gradient's middle color; else the fill, or the outline's without a fill.
+// A light fill with a dark outline: the outline's color.
+function latexColor(o) {
+  const tp = textPaint(o), fl = fillLayers(o), col = (c) => parseColor(c) || [0, 0, 0];
+  if (tp.legacy) return col(tp.color);
+  let fill = fl.pat ? col(fl.pcol)
+    : fl.grad ? col(fl.base).map((v, i) => (v + col(fl.c2)[i]) / 2)
+      : fl.base !== 'none' ? col(fl.base) : col(o.stroke);
+  const lum = (k) => 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2], ol = o.ow > 0 && parseColor(o.stroke);
+  if (ol && lum(fill) > 0.6 && lum(ol) < lum(fill) - 0.25) fill = ol;
+  return fill;
 }
 
 // The image and the frame are two nodes, each with its own opacity (as in spec: the translucent

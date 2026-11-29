@@ -79,3 +79,13 @@ test('formula to shapes: the \\color{red} color comes as #rrggbb (with the name,
   const cols = formulaPieces({ type: 'tex', x: 0, y: 0, size: 30, tex: 'x', mj }).map((p) => p.color);
   assert.deepEqual(cols, ['#ff0000', null]);
 });
+
+test('TikZ: a text with formulas and a gradient comes out in the middle color, like a formula with the same style (before: the first color, often light)', () => {
+  const mj = { vb: [0, -750, 1500, 1000], n: [['path', { d: 'M0 0L1000 0L1000 -600L0 -600Z' }, []]] };
+  const style = { fill: '#ffd43b', grad: 'linear', fill2: '#e03131', stroke: 'none' };
+  const text = toTikZ(one({ type: 'text', x: 10, y: 40, size: 30, font: 'serif', text: 'Gira $\\sqrt{2}$', tm: [{ s: '\\sqrt{2}', mj }], ...style }));
+  const formula = toTikZ(one({ type: 'tex', x: 10, y: 10, size: 30, tex: '\\sqrt{2}', mj, ...style }));
+  const color = (s) => s.match(/text=\{rgb,255:([^}]*)\}/)[1];
+  assert.equal(color(text), color(formula));
+  assert.match(text, /text=\{rgb,255:red,240;green,131;blue,54\}[^\n]*Gira/);
+});

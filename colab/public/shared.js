@@ -1454,8 +1454,8 @@ export function textPaint(o, fl = fillLayers(o)) {
   return { legacy: false, outline, ow };
 }
 
-// The single color of a text with formulas when LaTeX writes it (TikZ), and of its formulas when
-// they can't be drawn as paths: the letter color of a plain text; with a fill, its color (the first
+// The single color of a text's formulas when they can't be drawn as paths (TikZ uses
+// latexColor in export.js): the letter color of a plain text; with a fill, its color (the first
 // of a gradient, the pattern's color without a background); else the outline's. On the screen and
 // in SVG/PDF/EPS a styled text paints its formulas like its letters (see spec).
 export function mathColor(o, fl = fillLayers(o)) {
