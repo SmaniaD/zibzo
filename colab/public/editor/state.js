@@ -109,6 +109,7 @@ export const S = {
   // modules see and change the same value (an imported variable can't be changed by the importer).
   ui: {
     strips: [], // the button palettes
+    drill: '', // the group entered by double-clicking: picking happens one level inside it ('' = none)
     action: null, // the gesture in progress on the canvas (draw, move, rotate...); null = none
     actionPointer: null, // the pointer (finger, pen, mouse) driving the action
     actionType: null, // that pointer's type ('mouse' | 'pen' | 'touch')

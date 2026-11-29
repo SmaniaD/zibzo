@@ -14,7 +14,7 @@ import { BLUE, G, S, editor, focus, isPointTool, r2, toScreen, toWorld, uid } fr
 import { addNew, dimmed, drawObject, inFocus, layerOf, newProps, pickable, usable } from './render.js';
 import { exec } from './ops.js';
 import { net } from './net.js';
-import { gradAction, ov, queueOverlay, select, selected, toggleScaleLock } from './selection.js';
+import { gradAction, ov, queueOverlay, select, selectAt, selected, toggleScaleLock } from './selection.js';
 import { activeLayerOK } from './commands.js';
 import { bendAction, endpointAction, moveAction, objectAt, objectUnder, resizeAction, rotateAction, tapSelect } from './actions.js';
 import { toast } from './chips.js';
@@ -250,14 +250,14 @@ export function selectAction(e) {
     // Inside the selection frame, but over ANOTHER object (a circle inside the
     // selected square, for example): that other one is what the person wants to grab.
     const under = objectUnder(e);
-    if (under && !S.sel.has(under) && !e.shiftKey) select([under]);
+    if (under && !S.sel.has(under) && !e.shiftKey) selectAt(under);
     return moveAction(e);
   }
   if (h) return resizeAction(h, e);
   const id = objectAt(t);
   if (!id || S.doc.objects[id]?.lock) return marqueeAction(e); // locked: a tap selects (tapSelect), a drag makes the box
   if (e.shiftKey) { tapSelect(e); return null; }
-  if (!S.sel.has(id)) select([id]);
+  if (!S.sel.has(id)) selectAt(id);
   return moveAction(e);
 }
 

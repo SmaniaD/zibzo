@@ -2,7 +2,7 @@
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { boxCenter, fillLayers, flipPatch, gDepth, gIn, gParts, gPatch, gRots, layerIndex, lineFrame, localBox, textPaint } from '../shared.js';
-import { baseDepth, copyPath, unitOf } from './groups.js';
+import { baseDepth, baseGroup, copyPath, unitOf } from './groups.js';
 import { clamp, store } from '../ui.js';
 import { refreshStyles } from './styles-panel.js';
 import { toast } from './chips.js';
@@ -171,7 +171,8 @@ export function addCopies(objs, dx, dy, pool = S.doc) { // pool: where the shape
       Object.assign(o, { layer: slot.layer, z: slot.zs[i] }, gPatch([...outer.parts, ...own], [...outer.rots, ...rots]));
     } else {
       o.z = nextZ();
-      if (o.group) o.group = copyPath(o.group, newGroup).join('/');
+      // (duplicating inside a group entered by double-clicking: the copy stays in that group)
+      if (o.group) o.group = copyPath(o.group, newGroup, gIn(o.group, baseGroup()) ? baseDepth() : 0).join('/');
       if (!layerOf(o.layer) || layerOf(o.layer).locked || !layerOf(o.layer).visible) o.layer = S.layer;
     }
     if (focus?.shape) Object.assign(o, { cmp: curLevel(), group: '', layer: memberSlot().layer, z: memberSlot().z + i });
@@ -200,7 +201,7 @@ export function addCopies(objs, dx, dy, pool = S.doc) { // pool: where the shape
     for (const c of extra) { const R = fmap.get(c.cmp); if (R) c.layer = R.layer; }
     if (!exec([...pre, ...[...list, ...extra].map((o) => ({ k: 'add', o }))])) return;
   } else addNew(list, pre);
-  select(list.map((o) => o.id));
+  select(list.map((o) => o.id), true, !!S.ui.drill && list.every((o) => gIn(o.group, S.ui.drill)));
 }
 
 // Group: all get the same `group`. The group then takes a single place in the stack:
@@ -232,7 +233,7 @@ export function groupSelection() {
     rots.splice(base, 0, 0); // the new frame starts straight
     return { k: 'set', id: o.id, p: { ...gPatch(parts, rots), layer: topObj.layer, z: topObj.z - (n - 1 - i) * step } };
   }));
-  select(sorted.map((o) => o.id), false);
+  select(sorted.map((o) => o.id), false, !!S.ui.drill);
   toast(units.size === n ? `${n} objects grouped` : `${units.size} pieces grouped (groups inside a group)`);
 }
 

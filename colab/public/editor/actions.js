@@ -6,13 +6,13 @@ import { enterNodeEdit, hasPoints } from './bezier.js';
 import { editTex, editText } from './textbox.js';
 import { alignBox, alignTargets, clearGuides, drawGuides, snapN, snapPt, snapStep } from './snap.js';
 import { LINE_HEIGHT, aabb, boxCenter, corners, gDepth, gTurn, lineCurve, lineFrame, localBox, rotatePoint, scaleLine, textLines, unionBox } from '../shared.js';
-import { baseDepth, unitRot } from './groups.js';
+import { baseDepth, selUnit, unitRot } from './groups.js';
 import { clamp } from '../ui.js';
 import { snapAngle } from './theme.js';
 import { G, S, panels, r2, setView, toWorld } from './state.js';
 import { isTexty } from './render.js';
 import { beginTx, pick, transient } from './ops.js';
-import { LINE_KEYS, framePad, geoKeys, normDeg, queueOverlay, scaleLocked, select, selected, withGroups } from './selection.js';
+import { LINE_KEYS, framePad, geoKeys, normDeg, queueOverlay, scaleLocked, select, selectAt, selected, withGroups } from './selection.js';
 import { mapPatch, movePatch } from './commands.js';
 
 // ------------------------------------------------------ canvas actions
@@ -50,6 +50,16 @@ export function tapSelect(ev) {
   const id = objectUnder(ev);
   const now = performance.now();
   if (id && S.doc.objects[id]?.lock) { lastTap = { t: 0, id: null }; return select([id]); }
+  // Double tap on a selected group: one level deeper (the group inside it that holds the object, or
+  // the object itself when it sits loose in that group). Each double tap goes down one more level;
+  // at the object, the usual double tap (edit text or points) applies.
+  const double = id && lastTap.id === id && now - lastTap.t < 450;
+  const unit = double && S.sel.has(id) ? selUnit(selected()) : '';
+  if (unit && !ev.shiftKey) {
+    lastTap = { t: now, id };
+    S.ui.drill = unit;
+    return select([id], true, true);
+  }
   if (id && lastTap.id === id && now - lastTap.t < 450 && isTexty(S.doc.objects[id])) {
     lastTap = { t: 0, id: null };
     return S.doc.objects[id].type === 'tex' ? editTex(S.doc.objects[id]) : editText(S.doc.objects[id]);
@@ -62,9 +72,11 @@ export function tapSelect(ev) {
   if (ev.shiftKey && id) {
     const s = new Set(S.sel), mates = withGroups([id]);
     for (const m of mates) if (S.sel.has(id)) s.delete(m); else s.add(m);
-    return select(s);
+    return select(s, true, true);
   }
-  select(id ? [id] : []);
+  // a tap on what is already selected inside an entered group keeps it (the first tap of the next double tap)
+  if (id && S.ui.drill && S.sel.has(id)) return;
+  selectAt(id);
 }
 
 export function moveAction(e) {

@@ -200,6 +200,7 @@ const HELP_KEYS = [
   ['Ctrl+V with an image copied', 'Paste the image (a screenshot, or an image or PNG/JPG/PDF file copied in another program)'],
   ['Ctrl+A', 'Select everything on the levels you can edit'],
   ['Ctrl+G / Ctrl+Shift+G', 'Group / ungroup (groups can hold groups; ungroup undoes one level at a time)'],
+  ['Double-click a selected group', 'Select the group (or object) one level inside it; again to go deeper'],
   ['Ctrl+Shift+L', 'Lock the selection (with nothing selected: unlock all)'],
   ['Delete, Backspace', 'Delete the selection'],
   ['Arrow keys', 'Move the selection 1 px (Shift: 10 px; with snap on: one grid square)'],

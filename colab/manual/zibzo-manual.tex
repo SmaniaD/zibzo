@@ -826,7 +826,11 @@ rotates, duplicates and deletes as one; the eraser takes all of it.
 \index{group!nested}Groups can contain groups. Grouping a group with other objects (or with another group) makes a
 new, outer group, and the group inside stays a group. \btn{Ungroup}{Ungroup} undoes only the outer level: the groups
 that were inside it come back as groups, each with its own frame and angle, so ungroup again to go one more level
-down. In the drawing a tap always selects the outer group; to work inside it, use \btn{Open_alone}{Open alone}
+down. In the drawing a tap selects the outer group. \emph{Double-click} (tablet: double-tap) a selected group to go
+one level down: the group inside it that holds what you clicked gets selected, and you can move, rotate, style or
+duplicate it alone, or tap its neighbours in the same group. Each further double-click goes one more level down, until
+the object itself is selected; only then does a double-click edit its text or points. A tap outside the group goes
+back to the outer level. To work inside a group for longer, use \btn{Open_alone}{Open alone}
 (Section~\ref{sec:isolate}). A rotated group inside a rotated group keeps both frames: rotating the outer one turns
 the inner one along. Copying, pasting, duplicating, object buttons and adding a file keep the whole nesting, with new
 groups. In an exported SVG, each group is a \verb|<g>| element, nested like the groups.

@@ -611,6 +611,30 @@ test('nested groups: group a group, rotate, ungroup one level, copy, open the in
   await key('Control+z');
   o = await objs();
   assert.equal(o.nA.group, `${outer}/${inner}`, 'undo restores the nesting');
+  // double-click on a selected group of groups: one level deeper each time, down to the object
+  await sel([]);
+  // a point on A's outline (it is rotated and has no fill): the middle of its left side, on screen
+  const [px, py] = await tab.evaluate(() => {
+    const r = document.querySelector('[data-id="nA"] rect'), m = r.getScreenCTM();
+    const pt = new DOMPoint(r.x.baseVal.value, r.y.baseVal.value + r.height.baseVal.value / 2).matrixTransform(m);
+    return [pt.x, pt.y];
+  });
+  assert.ok(px > 0, 'found a point on A');
+  const current = () => tab.evaluate(() => [...window.zibzo.S.sel].sort());
+  const pause = () => tab.waitForTimeout(600); // so two double-clicks don't read as one
+  await tab.mouse.click(px, py);
+  assert.deepEqual(await current(), ['nA', 'nB', 'nC'], 'a click picks the outer group');
+  await pause();
+  await tab.mouse.dblclick(px, py);
+  assert.deepEqual(await current(), ['nA', 'nB'], 'double-click: the inner group');
+  await pause();
+  await tab.mouse.dblclick(px, py);
+  assert.deepEqual(await current(), ['nA'], 'double-click again: the object itself');
+  await pause();
+  await tab.mouse.click(px, py);
+  assert.deepEqual(await current(), ['nA'], 'a click on it keeps it');
+  await key('Escape');
+  await sel([]);
   // copy and paste: the copy is a new nested group, with new ids at each level
   await sel(['nA']);
   await key('Control+c');

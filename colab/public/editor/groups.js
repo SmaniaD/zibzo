@@ -5,8 +5,9 @@
 import { gDepth, gIn, gParts, gPatch, gRots, gUnit } from '../shared.js';
 import { S, focus, uid } from './state.js';
 
-// the open group (path) in the isolation tab, '' in the whole drawing
-export const baseGroup = () => (focus && !focus.shape && focus.gid) || '';
+// The group the picking happens inside: the group entered by double-clicking (S.ui.drill), else
+// the open group (path) in the isolation tab, '' in the whole drawing.
+export const baseGroup = () => S.ui.drill || (focus && !focus.shape && focus.gid) || '';
 // how many group levels sit above what is being picked
 export const baseDepth = () => gDepth(baseGroup());
 // the group this object is picked with ('' = it is picked alone)

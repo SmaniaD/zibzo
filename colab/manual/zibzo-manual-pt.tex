@@ -831,8 +831,12 @@ gira, é duplicado e apagado como um só; a borracha leva tudo.
 \index{grupo!dentro de grupo}Grupos podem conter grupos. Agrupar um grupo com outros objetos (ou com outro grupo) cria
 um grupo novo, por fora, e o grupo de dentro continua sendo grupo. \btn{Ungroup}{Ungroup} desfaz só o nível de fora: os
 grupos que estavam dentro voltam como grupos, cada um com sua moldura e seu ângulo; desagrupe de novo para descer mais
-um nível. No desenho, um toque sempre seleciona o grupo de fora; para trabalhar dentro dele, use
-\btn{Open_alone}{Open alone} (Seção~\ref{sec:isolate}). Um grupo girado dentro de um grupo girado guarda as duas
+um nível. No desenho, um toque seleciona o grupo de fora. Um \emph{duplo clique} (no tablet, dois toques) num grupo
+selecionado desce um nível: fica selecionado o grupo de dentro que contém o que você clicou, e dá para movê-lo, girá-lo,
+mudar o estilo ou duplicá-lo sozinho, ou tocar nos vizinhos dele no mesmo grupo. Cada novo duplo clique desce mais um
+nível, até selecionar o próprio objeto; só então o duplo clique edita o texto ou os pontos. Um toque fora do grupo
+volta ao nível de fora. Para trabalhar dentro de um grupo por mais tempo, use \btn{Open_alone}{Open alone}
+(Seção~\ref{sec:isolate}). Um grupo girado dentro de um grupo girado guarda as duas
 molduras: girar o de fora gira o de dentro junto. Copiar, colar, duplicar, os botões de objeto e adicionar um arquivo
 mantêm todos os níveis, com grupos novos. Num SVG exportado, cada grupo é um elemento \verb|<g>|, aninhado como os grupos.
 

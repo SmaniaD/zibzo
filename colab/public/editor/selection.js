@@ -14,6 +14,7 @@ import { updateGeoFields } from './info-panel.js';
 import { drawBezierMarks } from './bezier.js';
 import { selFrame } from './actions.js';
 import { unitOf } from './groups.js';
+import { gIn } from '../shared.js';
 import { magnets } from './connectors-ui.js';
 import { BLUE, G, S, focus, panels, r2, room, toScreen, toWorld } from './state.js';
 import { fontsReady, isTexty, layerOf, loadFonts, usable } from './render.js';
@@ -43,13 +44,21 @@ export function withGroups(ids) {
   return out;
 }
 
-export function select(ids, adopt = true) {
+// keepDrill: stay inside the group entered by double-clicking (see tapSelect); any other selection leaves it
+export function select(ids, adopt = true, keepDrill = false) {
   S.ui.nodeEdit = null;
+  if (!keepDrill) S.ui.drill = '';
   S.sel = withGroups(ids);
   // the selection is all locked or all unlocked: when mixed, the locked ones are left out
   const objs = selected();
   if (objs.some((o) => o.lock) && objs.some((o) => !o.lock)) for (const o of objs) if (o.lock) S.sel.delete(o.id);
   selectionChanged(adopt);
+}
+
+// a tap on one object: inside the group entered by double-clicking, its pieces are picked there
+export function selectAt(id) {
+  const o = id && S.doc.objects[id];
+  select(o ? [id] : [], true, !!o && !!S.ui.drill && gIn(o.group, S.ui.drill));
 }
 
 // when the selection changes, the stroke panel shows its style
