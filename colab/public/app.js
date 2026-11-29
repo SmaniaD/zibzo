@@ -4292,6 +4292,7 @@ function startAction(e) {
   else if (e.pointerType === 'pen' && (e.button === 5 || e.buttons & 32)) tool = 'eraser'; // borracha da caneta
   else if (e.button !== 0) return null;
   if (pickingStyle && tool !== 'pan' || pickingStyle && e.pointerType === 'touch') return pickStyleAction(e);
+  if (pickingObject && tool !== 'pan' || pickingObject && e.pointerType === 'touch') return pickObjectAction(e);
   const pt = toWorld(e.clientX, e.clientY);
   switch (tool) {
     case 'pan': return panAction(e);
@@ -4714,6 +4715,7 @@ function cursorAt(t, penEraser) {
   if (!t || findUI(t) || G.menu.contains(t) || G.top.contains(t)) return 'default'; // paletas e menus
   if (spaceDown) return 'grab';
   if (pickingStyle) return CURSORS.dropper;
+  if (pickingObject) return 'copy';
   switch (penEraser ? 'eraser' : S.tool) {
     case 'select': return selectCursor(t);
     case 'pan': return 'grab';
@@ -4742,6 +4744,7 @@ function setTool(tool) {
   setEraseHover(new Set());
   for (const k in toolButtons) toolButtons[k].setActive(k === tool);
   if (pickingStyle) setPickStyle(false);
+  if (pickingObject) setPickObject(false);
   refreshCursor();
   if (tool !== 'select') select([]);
   showInfo();
@@ -4779,6 +4782,12 @@ function makeButtons() {
     tap: () => setPickStyle(!pickingStyle),
     dragOut: (e) => handOff(e, () => pickDropAction(e)),
   });
+  // "Copy object": a seleção (ou a figura tocada / onde ele é solto) vira um botão que põe cópias dela
+  actionButtons.copyobject = add('copyobject', {
+    title: 'Copy object: tap this with objects selected (or tap this and then a figure, or drag this onto a figure); a copy becomes a button named Object, showing it in miniature (tap the button to add an identical copy, drag it, or hold and drag it, onto the drawing to put the copy there, hold without moving for options)',
+    tap: () => (S.sel.size ? copyObjectFrom([...S.sel]) : setPickObject(!pickingObject)),
+    dragOut: (e) => handOff(e, () => objectPickDropAction(e)),
+  });
   act('group', 'Group selection (Ctrl+G)', groupSelection);
   act('ungroup', 'Ungroup (Ctrl+Shift+G)', ungroupSelection);
   act('flipH', 'Flip horizontally (Shift+H)', () => flipSelection('x'));
@@ -4814,6 +4823,7 @@ function makeButtons() {
   act('export', 'Download the drawing: SVG, PDF, EPS, PNG or JPG', exportMenu);
   act('help', 'Help: what each button does, keyboard shortcuts and gestures (?)', openHelp);
   loadStyles(); // os botões de estilo vêm depois dos outros
+  loadObjects(); // e os de objeto, depois deles
   setLabels(S.labels);
   actionButtons.finger.setActive(S.fingerDraws);
   setSnap(S.snap);
@@ -4846,7 +4856,7 @@ function saveLayout() {
 //  - Config: o que configura o desenho e a tela (grade, fundo, salvar, abrir, baixar, ajuda, tema).
 // Um botão novo que não esteja nestas listas vai para a Modify (antes do conta-gotas).
 const DEFAULT_OBJECTS = ['select', 'pan', 'eraser', 'pen', 'ellipse', 'line', 'arrow', 'rect', 'polygon', 'star', 'polyline', 'bezier', 'text', 'tex', 'image'];
-const DEFAULT_TOP = ['undo', 'redo', 'trash', 'duplicate', 'group', 'ungroup', 'flipH', 'flipV', 'unite', 'subtract', 'intersect', 'front', 'back', 'isolate', 'lockobj', 'copystyle'];
+const DEFAULT_TOP = ['undo', 'redo', 'trash', 'duplicate', 'group', 'ungroup', 'flipH', 'flipV', 'unite', 'subtract', 'intersect', 'front', 'back', 'isolate', 'lockobj', 'copystyle', 'copyobject'];
 const DEFAULT_BOTTOM = ['fit', 'grid', 'snap', 'align', 'background', 'finger', 'library', 'github', 'import', 'export', 'help', 'theme'];
 
 // tamanho de uma paleta com n botões, como Strip.layout calcula: [comprimento, largura]
@@ -4866,7 +4876,7 @@ function defaultLayout() {
   const modify = DEFAULT_TOP.filter((n) => all.includes(n));
   // botões que não estão nas listas (de uma versão mais nova): ferramentas vão para Objects,
   // ações para a Modify, antes do conta-gotas
-  const extra = all.filter((n) => !listed.has(n) && !n.startsWith('style:') && Object.hasOwn(buttons, n) && !styleDefs.has(n));
+  const extra = all.filter((n) => !listed.has(n) && !n.startsWith('style:') && Object.hasOwn(buttons, n) && !styleDefs.has(n) && !objDefs.has(n));
   for (const n of extra) {
     if (acts.includes(n)) modify.splice(modify.includes('copystyle') ? modify.indexOf('copystyle') : modify.length, 0, n);
     else objects.push(n);
@@ -4896,6 +4906,11 @@ function defaultLayout() {
     const last = rows.length - 1, end = x0 + stripSize(rows[last].length, true)[0] + 15;
     const room = end + sLen <= W - 232;
     out.push({ id: 'styles', x: room ? end : x0, y: 10 + 65 * (room ? last : rows.length), h: true, o: true, b: st });
+  }
+  // os botões de objeto: numa paleta embaixo da Modify (e da dos estilos, se ela também ficou embaixo)
+  if (objDefs.size) {
+    const below = out.filter((p) => p.h && p.x === x0).length;
+    out.push({ id: 'objbtns', x: x0, y: 10 + 65 * below, h: true, o: true, b: [...objDefs.keys()] });
   }
   out.push({ id: 'view', x: bx, y: by, h: true, o: true, b: config, n: 'Config' });
   return out;
@@ -5173,6 +5188,7 @@ let styleMove = null; // botão de estilo esperando o toque na paleta para onde 
 
 function setPickStyle(on) {
   pickingStyle = on;
+  if (on && pickingObject) setPickObject(false);
   actionButtons.copystyle?.setActive(on);
   refreshCursor();
   if (on) toast('Tap a figure to copy its style');
@@ -5600,6 +5616,313 @@ function finishStyleMove(e) {
   else addStrip({ id: 'p' + uid(), x: e.clientX - 25, y: e.clientY - 25, h: from.horizontal, o: true, b: [b.name] }).clampToView();
   if (!from.buttons.length && strips.length > 1) removeStrip(from);
   saveLayout();
+}
+
+// ---- botões de objeto
+// O botão "Copy object" (Modify) guarda uma cópia da seleção (ou da figura tocada / onde ele é
+// solto, com o grupo dela) num botão novo, chamado "Object", cujo desenho é a miniatura dela.
+// Tocar no botão põe uma cópia idêntica no meio da tela; arrastá-lo até o desenho põe a cópia
+// onde ele for solto; segurá-lo abre o menu (pôr no meio, trocar pela seleção, mover para outra
+// paleta, remover). Ficam neste navegador: os objetos e a miniatura no localStorage
+// (`mexendo.objbtns`), as imagens que eles usam no IndexedDB (zibzo-objects), pelo hash.
+//   def = { id, objs: [objetos, com as formas guardadas nas combinadas], th: miniatura (PNG), im?: imagens (sem IndexedDB) }
+
+const objDefs = new Map(); // nome do botão ('obj:<id>') -> def
+let pickingObject = false; // "Copy object" ligado sem seleção: o próximo toque numa figura a guarda
+
+// as imagens dos botões de objeto, no IndexedDB (uma imagem grande não cabe no localStorage)
+let objDBp = null;
+function objDB() {
+  return (objDBp ||= new Promise((ok, fail) => {
+    if (typeof indexedDB === 'undefined') return fail(new Error('no IndexedDB'));
+    const r = indexedDB.open('zibzo-objects', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('images');
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => fail(r.error);
+  }));
+}
+async function objImages(mode, fn) {
+  const db = await objDB();
+  return new Promise((ok, fail) => {
+    const t = db.transaction('images', mode), out = fn(t.objectStore('images'));
+    t.oncomplete = () => ok(out);
+    t.onerror = t.onabort = () => fail(t.error);
+  });
+}
+const usedImages = (objs) => [...new Set(objs.filter((o) => o.type === 'image' && typeof o.img === 'string').map((o) => o.img))];
+
+function saveObjects() {
+  try { localStorage.setItem('mexendo.objbtns', JSON.stringify([...objDefs.values()])); return true; } catch { return false; }
+}
+
+// a figura e o grupo dela, com as formas guardadas nas combinadas
+function objectsWithMembers(ids) {
+  const out = [], seen = new Set();
+  const add = (o) => { if (!o || seen.has(o.id)) return; seen.add(o.id); out.push(o); for (const m of membersOf(S.doc, o.id)) add(m); };
+  for (const id of ids) add(S.doc.objects[id]);
+  return out;
+}
+
+// a miniatura: o desenho dos objetos num PNG de até 96 px (o botão mostra 40×40)
+async function objectThumb(objs) {
+  await fontsReady();
+  const doc = selectionDoc(objs), box = drawingBox(doc, 4);
+  const k = 96 / Math.max(box.w, box.h);
+  const url = URL.createObjectURL(new Blob([toSVG(doc, { fontCSS: await embeddedFontCSS(doc) })], { type: 'image/svg+xml' }));
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    if (objs.some((o) => o.type === 'image')) await new Promise((r) => setTimeout(r, 250)); // o Safari ainda abrindo as imagens
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(box.w * k));
+    c.height = Math.max(1, Math.round(box.h * k));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/png');
+  } finally { URL.revokeObjectURL(url); }
+}
+
+// o desenho do botão: a miniatura numa caixa clara de 40×40
+function objectPreview(parent, d) {
+  const g = el('g', { 'pointer-events': 'none' }, parent);
+  el('rect', { x: 5, y: 5, width: 40, height: 40, rx: 8, fill: '#ffffff', stroke: 'rgba(0,0,0,0.3)', 'stroke-width': 1 }, g);
+  if (d.th) el('image', { href: d.th, x: 8, y: 8, width: 34, height: 34, preserveAspectRatio: 'xMidYMid meet' }, g);
+  return g;
+}
+function objectLabel(b) {
+  b.setLabel(S.labels ? 'Object' : '');
+  b.preview.setAttribute('transform', S.labels ? `translate(${(b.w - 35) / 2} 1) scale(0.7)` : '');
+}
+const OBJ_TITLE = 'Object: tap to add a copy in the middle of the screen; drag it (or hold and drag it) onto the drawing to put the copy there; hold without moving for options';
+
+function addObjectButton(d) {
+  const name = 'obj:' + d.id;
+  const b = button({
+    icon: null,
+    title: OBJ_TITLE,
+    tap: () => dropObjectCopy(name, null),
+    dragOut: (e) => handOff(e, () => objectDropAction(name, e)),
+    // segurar e arrastar também põe a cópia onde soltar; segurar e soltar sem mexer abre o menu
+    hold: (e) => handOff(e, () => objectDropAction(name, e, true)),
+  });
+  b.name = name;
+  b.preview = objectPreview(b.g, d);
+  objDefs.set(name, d);
+  buttons[name] = b;
+  objectLabel(b);
+  return b;
+}
+function redrawObjectButton(name) {
+  const b = buttons[name], d = objDefs.get(name);
+  b.preview.remove();
+  b.preview = objectPreview(b.g, d);
+  objectLabel(b);
+}
+
+function loadObjects() {
+  const list = store.get('objbtns', []);
+  if (!Array.isArray(list)) return;
+  for (const d of list.slice(0, 200)) {
+    if (!d || typeof d.id !== 'string' || !/^[a-z0-9]{1,30}$/.test(d.id) || !Array.isArray(d.objs) || !d.objs.length) continue;
+    const objs = d.objs.filter((o) => o && typeof o === 'object' && typeof o.id === 'string' && typeof o.type === 'string');
+    if (!objs.length) continue;
+    addObjectButton({ id: d.id, objs, th: typeof d.th === 'string' && d.th.startsWith('data:image/') ? d.th : '', ...(d.im && typeof d.im === 'object' ? { im: d.im } : {}) });
+  }
+}
+
+function setPickObject(on) {
+  pickingObject = on;
+  if (on && pickingStyle) setPickStyle(false);
+  actionButtons.copyobject?.setActive(on);
+  refreshCursor();
+  if (on) toast('Tap a figure to keep a copy of it in a button (or select objects first)');
+}
+
+// a paleta dos botões de objeto: a do mais recente; se não houver, uma nova perto do "Copy object"
+function objectStrip() {
+  for (const name of [...objDefs.keys()].reverse()) if (buttons[name]?.strip) return buttons[name].strip;
+  const c = actionButtons.copyobject, r = c.g.getBoundingClientRect(), H = c.strip ? c.strip.horizontal : true;
+  const spot = c.strip
+    ? freeSpot(Math.round(c.strip.x + (H ? 0 : c.strip.span + 15)), Math.round(c.strip.y + (H ? c.strip.span + 15 : 0)), H ? 110 : 50, H ? 50 : 110)
+    : freeSpot(Math.round(r.left), Math.round(r.bottom + 15), H ? 110 : 50, H ? 50 : 110);
+  return addStrip({ id: 'p' + uid(), ...spot, h: H, o: true, b: [] });
+}
+
+// guarda os objetos (e as imagens deles) no botão `name` (novo, se ele não existir)
+async function storeObject(objs, name = null) {
+  if (!objs.length) return;
+  const copy = objs.map(clone);
+  for (const o of copy) delete o.lock; // a cópia nasce livre
+  if (JSON.stringify(copy).length > 2e6) return toast('Too big for a button: select fewer objects');
+  let th = '';
+  try { th = await objectThumb(copy); } catch { th = ''; }
+  const d = { id: name ? objDefs.get(name).id : uid(), objs: copy, th };
+  const imgs = usedImages(copy).map((id) => [id, imageOf(S.doc, id) || seenImages.get(id)]).filter(([, im]) => im);
+  if (imgs.length) {
+    try { await objImages('readwrite', (st) => { for (const [id, im] of imgs) st.put({ d: im.d, w: im.w, h: im.h }, id); }); }
+    catch { d.im = Object.fromEntries(imgs.map(([id, im]) => [id, { d: im.d, w: im.w, h: im.h }])); } // sem IndexedDB: junto do botão
+  }
+  const old = name && objDefs.get(name);
+  if (old) { objDefs.set(name, d); redrawObjectButton(name); }
+  else {
+    const strip = objectStrip(), b = addObjectButton(d);
+    name = b.name;
+    strip.insert(b);
+    strip.clampToView();
+  }
+  if (!saveObjects()) {
+    // não coube no armazenamento do navegador: desfaz
+    if (old) { objDefs.set(name, old); redrawObjectButton(name); } else removeObject(name, true);
+    saveObjects();
+    return toast('Not enough room in this browser for this object button');
+  }
+  saveLayout();
+  pruneObjectImages();
+  toast(old ? 'Object button replaced' : 'Object kept: tap the new button to add a copy, or drag it onto the drawing');
+}
+
+function copyObjectFrom(ids) {
+  setPickObject(false);
+  const objs = objectsWithMembers(ids);
+  if (!objs.length) return toast('Select objects first, or tap Copy object and then a figure');
+  storeObject(objs);
+}
+
+// as imagens que nenhum botão usa mais saem do IndexedDB
+function pruneObjectImages() {
+  const keep = new Set([...objDefs.values()].flatMap((d) => usedImages(d.objs)));
+  objImages('readwrite', (st) => {
+    const r = st.getAllKeys();
+    r.onsuccess = () => { for (const k of r.result) if (!keep.has(k)) st.delete(k); };
+  }).catch(() => {});
+}
+
+// as imagens que os objetos usam, para a cópia levar junto (do botão, do IndexedDB ou deste desenho)
+async function objectImages(d) {
+  const out = {}, missing = [];
+  for (const id of usedImages(d.objs)) {
+    const im = d.im?.[id] || imageOf(S.doc, id) || seenImages.get(id);
+    if (im) out[id] = im; else missing.push(id);
+  }
+  if (missing.length) {
+    try {
+      await objImages('readonly', (st) => {
+        for (const id of missing) { const r = st.get(id); r.onsuccess = () => { if (r.result?.d) out[id] = r.result; }; }
+      });
+    } catch { /* sem IndexedDB */ }
+  }
+  return out;
+}
+
+// põe uma cópia dos objetos do botão com o centro em `at` (no mundo; null = meio da tela)
+async function dropObjectCopy(name, at) {
+  const d = objDefs.get(name);
+  if (!d || !activeLayerOK()) return;
+  if (pickingObject) setPickObject(false);
+  const images = await objectImages(d);
+  // um objeto cuja imagem se perdeu (armazenamento do navegador limpo) fica de fora
+  const objs = d.objs.filter((o) => o.type !== 'image' || images[o.img]);
+  if (objs.length < d.objs.length) toast(objs.length ? 'Some images of this object were lost in this browser' : 'The image of this object was lost in this browser');
+  if (!objs.length) return;
+  pasteZibzo({ objects: objs, images, room: null }, at || toWorld(window.innerWidth / 2, window.innerHeight / 2));
+}
+
+// arrastar o botão de objeto até o desenho: a cópia fica onde ele for solto
+function objectDropAction(name, e, held = false) {
+  const d = objDefs.get(name);
+  if (!d) return null;
+  const ghost = el('g', { class: 'nohit' }, G.top);
+  objectPreview(ghost, d);
+  setCursor('copy');
+  let at = null;
+  const track = (ev) => {
+    ghost.setAttribute('transform', `translate(${ev.clientX - 25} ${ev.clientY - 25})`);
+    const top = document.elementFromPoint(ev.clientX, ev.clientY);
+    const overPanel = Object.values(panels).some((p) => p.g.contains(top));
+    at = top && (G.menu.contains(top) || G.top.contains(top) || overPanel) ? null : toWorld(ev.clientX, ev.clientY);
+  };
+  const done = () => ghost.remove();
+  track(e);
+  return {
+    move: track,
+    up(ev) {
+      track(ev);
+      done();
+      if (held && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 12) return objectMenu(name, ev);
+      if (at) dropObjectCopy(name, at);
+      else if (!held) toast('Drop the object on the drawing');
+    },
+    cancel: done,
+  };
+}
+
+// "Copy object" ligado: o toque numa figura guarda ela (e o grupo dela)
+function pickObjectAction(e) {
+  return {
+    move() {},
+    up(ev) {
+      if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 10) return;
+      const id = figureAt(ev);
+      if (!id) return toast('Tap a figure to keep a copy of it in a button');
+      copyObjectFrom([...withGroups([id])]);
+    },
+    cancel() {},
+  };
+}
+
+// arrastar o "Copy object" até uma figura: ela (e o grupo dela) vira um botão
+function objectPickDropAction(e) {
+  if (pickingObject) setPickObject(false);
+  const ghost = el('g', { class: 'nohit', color: 'var(--ink)' }, G.top);
+  el('rect', { x: 0, y: 0, width: 50, height: 50, rx: 10, fill: 'url(#gradOff)', 'fill-opacity': 0.9 }, ghost);
+  ghost.appendChild(icon('copyobject'));
+  setCursor('copy');
+  const hi = el('polygon', { fill: 'rgba(6,103,194,0.08)', stroke: BLUE, 'stroke-width': 2, 'stroke-dasharray': '6 4' }, ov.marquee);
+  let ids = null;
+  const track = (ev) => {
+    ghost.setAttribute('transform', `translate(${ev.clientX - 25} ${ev.clientY - 40})`);
+    const id = dragFigure(ev);
+    ids = id && S.doc.objects[id] ? [...withGroups([id])] : null;
+    outlineOn(hi, ids ? ids.map((i) => S.doc.objects[i]).filter(Boolean) : []);
+  };
+  const done = () => { ghost.remove(); hi.remove(); };
+  track(e);
+  return {
+    move: track,
+    up(ev) {
+      track(ev);
+      done();
+      if (ids) copyObjectFrom(ids);
+      else toast('Drop Copy object on a figure to keep a copy of it in a button');
+    },
+    cancel: done,
+  };
+}
+
+function objectMenu(name, ev) {
+  const items = [['Add a copy in the middle', () => dropObjectCopy(name, null)]];
+  if (S.sel.size) items.push(['Replace with the selection', () => storeObject(selectionObjects(), name)]);
+  items.push(
+    ['Move to another palette', () => { styleMove = name; toast('Tap the palette where it should go (or an empty spot for a new palette)'); }],
+    ['Remove this object button', () => removeObject(name)],
+  );
+  openPopup(ev.clientX + 14, ev.clientY + 14, items);
+}
+
+function removeObject(name, quiet = false) {
+  const b = buttons[name];
+  if (!b) return;
+  const from = b.strip;
+  from?.remove(b);
+  b.g.remove();
+  delete buttons[name];
+  objDefs.delete(name);
+  if (from && !from.buttons.length && strips.length > 1) removeStrip(from);
+  if (quiet) return;
+  saveObjects();
+  saveLayout();
+  pruneObjectImages();
+  toast('Object button removed');
 }
 
 function setGrid(on) {
@@ -8196,6 +8519,7 @@ function contextMenu(x, y) {
     else if (n > 1) items.push(['Group  (Ctrl+G)', groupSelection]);
     items.push([objs.every((q) => q.lock) ? 'Unlock' : 'Lock  (Ctrl+Shift+L)', lockSelection]);
     if (o || n === 1) items.push(['Copy style', () => copyStyleFrom(o && S.sel.has(o.id) ? o : objs[0])]);
+    items.push(['Copy object (make a button)', () => copyObjectFrom([...S.sel])]);
     if (canDragOut()) items.push(['Drag selection as PDF…', () => dragOutPDF(x, y)]);
     items.push(['Save selection as PDF', exportSelectionPDF]);
   }
@@ -9020,7 +9344,7 @@ function lockDropAction(e) {
 const SHORT = {
   select: 'Select', pan: 'Pan', pen: 'Pen', eraser: 'Eraser', line: 'Line', arrow: 'Arrow', rect: 'Rectangle', ellipse: 'Ellipse',
   polygon: 'Polygon', star: 'Star', polyline: 'Polyline', bezier: 'Curve', text: 'Text', tex: 'Formula', image: 'Image',
-  undo: 'Undo', redo: 'Redo', duplicate: 'Duplicate', copystyle: 'Copy style', group: 'Group', ungroup: 'Ungroup',
+  undo: 'Undo', redo: 'Redo', duplicate: 'Duplicate', copystyle: 'Copy style', copyobject: 'Copy object', group: 'Group', ungroup: 'Ungroup',
   flipH: 'Flip H', flipV: 'Flip V', unite: 'Unite', intersect: 'Intersect', subtract: 'Subtract', trash: 'Delete',
   front: 'To front', back: 'To back', lockobj: 'Lock', isolate: 'Open alone', fit: 'Fit', grid: 'Grid', background: 'Background',
   snap: 'Snap', align: 'Guides', finger: 'Finger', theme: 'Theme', library: 'Library', import: 'Open', github: 'Cloud',
@@ -9032,6 +9356,7 @@ function setLabels(on) {
   store.set('btnNames', S.labels);
   for (const [name, b] of Object.entries(buttons)) {
     if (styleDefs.has(name)) styleLabel(b); // botões criados com o Copy style
+    else if (objDefs.has(name)) objectLabel(b); // e com o Copy object
     else b.setLabel?.(S.labels ? SHORT[name] || '' : '');
   }
   const box = document.getElementById('helpLabels');
@@ -9045,7 +9370,7 @@ const HELP_KEYS = [
   ['T M', 'Text, LaTeX formula'],
   ['Ctrl+Z / Ctrl+Shift+Z', 'Undo / redo (also Ctrl+Y)'],
   ['Ctrl+C / Ctrl+X / Ctrl+V / Ctrl+D', 'Copy / cut / paste / duplicate (also with other programs: images, SVG, PDF, text)'],
-  ['Right-click (tablet: hold the finger still)', 'Menu: cut, copy, paste, duplicate, delete, order, group, lock, copy style, save selection as PDF'],
+  ['Right-click (tablet: hold the finger still)', 'Menu: cut, copy, paste, duplicate, delete, order, group, lock, copy style, copy object, save selection as PDF'],
   ['Ctrl+V with an image copied', 'Paste the image (a screenshot, or an image or PNG/JPG/PDF file copied in another program)'],
   ['Ctrl+A', 'Select everything on the levels you can edit'],
   ['Ctrl+G / Ctrl+Shift+G', 'Group / ungroup'],
@@ -9169,7 +9494,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (mod) return;
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); return deleteSelection(); }
-  if (e.key === 'Escape') { closePopup(); cancelAction(); styleMove = null; if (pickingStyle) setPickStyle(false); return select([]); }
+  if (e.key === 'Escape') { closePopup(); cancelAction(); styleMove = null; if (pickingStyle) setPickStyle(false); if (pickingObject) setPickObject(false); return select([]); }
   if (e.key.startsWith('Arrow') && S.sel.size) {
     e.preventDefault();
     const step = snapStep() || (e.shiftKey ? 10 : 1) / S.view.k; // com a grade ligada, anda de casa em casa

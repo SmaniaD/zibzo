@@ -76,6 +76,7 @@ const ICONS = {
   redo: ['M33 21 H20 a8 8 0 0 0 0 16 H29', 'M27 14 L34 21 L27 28'],
   duplicate: [{ tag: 'rect', x: 12, y: 12, width: 18, height: 18, rx: 2 }, 'M34 20 H38 V38 H20 V34'],
   // copiar estilo: o conta-gotas e a amostra cheia
+  copyobject: [{ tag: 'rect', x: 8.5, y: 8.5, width: 20, height: 20, rx: 3 }, { tag: 'circle', cx: 30, cy: 30, r: 11, fill: true }, 'M36.5 9.5 V19.5 M31.5 14.5 H41.5'],
   copystyle: [{ d: 'M31 11.5 a4.3 4.3 0 0 1 6.5 6.5 l-4.2 4.2 l-6.5 -6.5 Z', fill: true }, 'M29.5 18.5 L15.5 32.5 L13.5 38.5 L19.5 36.5 L33.5 22.5', { tag: 'rect', x: 9, y: 9, width: 12, height: 12, rx: 2.5, fill: true }],
   group: [
     { tag: 'rect', x: 10, y: 10, width: 30, height: 30, rx: 3, 'stroke-width': 2, 'stroke-dasharray': '4 3.5' },

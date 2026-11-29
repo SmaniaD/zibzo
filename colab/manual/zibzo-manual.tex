@@ -784,7 +784,7 @@ clipboard carries only the image and the text, which is enough for the objects t
 \paragraph{Right-click menu.}\index{right-click menu}\index{context menu}\index{long press} A right click on the drawing
 (on a tablet: hold the finger still for a moment) opens a menu with \ui{Cut}, \ui{Copy}, \ui{Paste}, \ui{Duplicate},
 \ui{Delete}, \ui{Bring to front}, \ui{Send to back}, \ui{Group} or \ui{Ungroup}, \ui{Lock} or \ui{Unlock},
-\ui{Copy style} (Section~\ref{sec:copystyle}), \ui{Drag selection as PDF\ldots}, \ui{Drag whole drawing as PDF\ldots} (also with nothing selected) and \ui{Save selection as PDF}. Clicking an object that is not selected
+\ui{Copy style} (Section~\ref{sec:copystyle}), \ui{Copy object (make a button)} (Section~\ref{sec:copyobject}), \ui{Drag selection as PDF\ldots}, \ui{Drag whole drawing as PDF\ldots} (also with nothing selected) and \ui{Save selection as PDF}. Clicking an object that is not selected
 selects it first. \ui{Paste} puts what is on the clipboard where you clicked; the first time, the browser asks permission to
 read the clipboard (Safari shows a \ui{Paste} button to tap).
 
@@ -946,6 +946,25 @@ Style buttons are stored in the browser, like the palettes, not in the drawing, 
 
 \begin{figure}[!htbp]\centering\framed{width=0.5\linewidth}{copystyle}
 \caption{Two style buttons taken from the sphere and from the green box, next to a palette.}\label{fig:copystyle}\end{figure}
+
+\section{Object buttons (copy object)}\label{sec:copyobject}\index{copy object|textbf}\index{object buttons}
+\btn{Copy_object}{Copy object} keeps a copy of objects in a button, to stamp it again later. Select one or more objects
+and tap it; or, with nothing selected, tap it and then a figure, or drag it onto a figure (a figure in a group brings the
+whole group). A new button named \ui{Object} appears in a palette of its own, showing the objects in miniature
+(Figure~\ref{fig:copyobject}).
+\begin{itemize}
+  \item \textbf{tap} an object button to add an identical copy in the middle of the screen;
+  \item \textbf{drag} it onto the drawing (right away, or after holding it) to put the copy where you let go;
+  \item \textbf{hold} it without moving for a menu: add a copy in the middle, replace what it keeps with the current selection, move it to another palette, or remove it.
+\end{itemize}
+The copy is identical to what was kept, with its own style (colors, line, fill, font), whatever the \ui{Styles} panel shows;
+a group comes out as a new group, and the copy comes out selected. Each copy is one step for \ui{Undo}. Like style buttons,
+object buttons are stored in this browser, not in the drawing, so they work in every drawing; images they use are kept in the
+browser's storage too.
+
+\begin{figure}[!htbp]\centering\framed{width=0.6\linewidth}{copyobject}
+\caption{Two object buttons, taken from the grouped box and from the green circle, under \ui{Copy object}; the circle's
+button is being dragged onto the drawing.}\label{fig:copyobject}\end{figure}
 
 % ================================================================ 7
 \chapter{Text and formulas}\label{ch:text}

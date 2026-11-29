@@ -789,7 +789,7 @@ Colando de outro programa: uma imagem (PNG, JPG, captura de tela), um arquivo PD
 \paragraph{Menu do botão direito.}\index{menu do botão direito}\index{menu de contexto}\index{segurar o dedo} Um clique com o
 botão direito no desenho (no tablet: segure o dedo parado por um instante) abre um menu com \ui{Cut} (recortar), \ui{Copy}
 (copiar), \ui{Paste} (colar), \ui{Duplicate}, \ui{Delete}, \ui{Bring to front}, \ui{Send to back}, \ui{Group} ou
-\ui{Ungroup}, \ui{Lock} ou \ui{Unlock}, \ui{Copy style} (Seção~\ref{sec:copystyle}), \ui{Drag selection as PDF\ldots}, \ui{Drag whole drawing as PDF\ldots} (também sem nada selecionado) e \ui{Save selection as PDF}. Clicar num
+\ui{Ungroup}, \ui{Lock} ou \ui{Unlock}, \ui{Copy style} (Seção~\ref{sec:copystyle}), \ui{Copy object (make a button)} (Seção~\ref{sec:copyobject}), \ui{Drag selection as PDF\ldots}, \ui{Drag whole drawing as PDF\ldots} (também sem nada selecionado) e \ui{Save selection as PDF}. Clicar num
 objeto que não está selecionado primeiro o seleciona. \ui{Paste} põe o que está na área de transferência onde você clicou; na
 primeira vez, o navegador pede licença para ler a área de transferência (o Safari mostra um botão \ui{Colar} para tocar).
 
@@ -953,6 +953,25 @@ Os botões de estilo ficam guardados no navegador, como as paletas, e não no de
 
 \begin{figure}[!htbp]\centering\framed{width=0.5\linewidth}{copystyle}
 \caption{Dois botões de estilo tirados da esfera e da caixa verde, ao lado de uma paleta.}\label{fig:copystyle}\end{figure}
+
+\section{Botões de objeto (copiar objeto)}\label{sec:copyobject}\index{copiar objeto|textbf}\index{botões de objeto}
+\btn{Copy_object}{Copy object} guarda uma cópia de objetos num botão, para carimbá-la de novo depois. Selecione um ou
+mais objetos e toque nele; ou, sem nada selecionado, toque nele e depois numa figura, ou arraste-o até uma figura (uma
+figura num grupo leva o grupo inteiro). Um novo botão chamado \ui{Object} aparece numa paleta própria, com a miniatura
+dos objetos (Figura~\ref{fig:copyobject}).
+\begin{itemize}
+  \item \textbf{toque} num botão de objeto para pôr uma cópia idêntica no meio da tela;
+  \item \textbf{arraste-o} até o desenho (direto, ou depois de segurá-lo) para pôr a cópia onde você soltar;
+  \item \textbf{segure-o} sem mexer para ver o menu: pôr uma cópia no meio, trocar o que ele guarda pela seleção atual, movê-lo para outra paleta ou removê-lo.
+\end{itemize}
+A cópia é idêntica ao que foi guardado, com o próprio estilo (cores, linha, preenchimento, fonte), seja qual for o estilo
+mostrado no painel \ui{Styles}; um grupo vira um grupo novo, e a cópia já sai selecionada. Cada cópia é um passo só no
+\ui{Undo}. Como os botões de estilo, os botões de objeto ficam guardados neste navegador, e não no desenho, então valem em
+todos os desenhos; as imagens que eles usam também ficam no armazenamento do navegador.
+
+\begin{figure}[!htbp]\centering\framed{width=0.6\linewidth}{copyobject}
+\caption{Dois botões de objeto, tirados da caixa agrupada e do círculo verde, embaixo do \ui{Copy object}; o botão do
+círculo está sendo arrastado até o desenho.}\label{fig:copyobject}\end{figure}
 
 
 % ================================================================ 7
