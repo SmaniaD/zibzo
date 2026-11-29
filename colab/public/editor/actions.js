@@ -1,5 +1,5 @@
-// actions.js — gestos no desenho: tocar, mover, esticar, girar e a moldura da seleção
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// actions.js — gestures on the drawing: tap, move, stretch, rotate and the selection frame
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { refreshCursor, setCursor } from './cursor.js';
 import { enterNodeEdit, hasPoints } from './bezier.js';
@@ -14,8 +14,8 @@ import { beginTx, pick, transient } from './ops.js';
 import { LINE_KEYS, framePad, geoKeys, normDeg, queueOverlay, scaleLocked, select, selected, withGroups } from './selection.js';
 import { mapPatch, movePatch } from './commands.js';
 
-// ------------------------------------------------------ ações no canvas
-// Cada gesto vira um objeto { move(e), up(e), cancel() }.
+// ------------------------------------------------------ canvas actions
+// Each gesture becomes an object { move(e), up(e), cancel() }.
 
 export const objectAt = (target) => {
   const g = target?.closest?.('[data-id]');
@@ -35,7 +35,7 @@ export function panAction(e) {
 
 let lastTap = { t: 0, id: null };
 
-// o objeto debaixo do ponteiro, ignorando a moldura da seleção que estiver por cima
+// the object under the pointer, ignoring the selection frame if it is on top
 export function objectUnder(ev) {
   for (const t of document.elementsFromPoint(ev.clientX, ev.clientY)) {
     const id = objectAt(t);
@@ -44,7 +44,7 @@ export function objectUnder(ev) {
   return null;
 }
 
-// toque sem arrastar: seleciona o que está embaixo (ignorando a moldura da seleção)
+// tap without dragging: selects what is underneath (ignoring the selection frame)
 export function tapSelect(ev) {
   const id = objectUnder(ev);
   const now = performance.now();
@@ -55,7 +55,7 @@ export function tapSelect(ev) {
   }
   if (id && lastTap.id === id && now - lastTap.t < 450 && hasPoints(S.doc.objects[id])) {
     lastTap = { t: 0, id: null };
-    return enterNodeEdit(id); // dois toques numa curva, polilinha ou traço de caneta: editar os pontos
+    return enterNodeEdit(id); // double tap on a curve, polyline or pen stroke: edit the points
   }
   lastTap = { t: now, id };
   if (ev.shiftKey && id) {
@@ -69,13 +69,13 @@ export function tapSelect(ev) {
 export function moveAction(e) {
   const tx = beginTx([...S.sel]);
   let moved = false;
-  // com a grade ligada, quem gruda é o primeiro vértice: o começo da linha, ou o canto de cima
-  // à esquerda da seleção
+  // with the grid on, what snaps is the first vertex: the start of the line, or the top-left
+  // corner of the selection
   const objs = selected();
   let ref = null;
   if (objs.length === 1 && objs[0].type === 'line') ref = { x: objs[0].x1, y: objs[0].y1 };
   else { let b = null; for (const o of objs) b = unionBox(b, aabb(o)); ref = b || { x: 0, y: 0 }; }
-  // alinhar: a caixa de tudo o que se move (girado conta pela caixa envolvente)
+  // align: the box of everything being moved (a rotated object counts by its bounding box)
   let box0 = null;
   for (const o of objs) box0 = unionBox(box0, aabb(o));
   const targets = box0 && alignTargets(new Set(tx.before.keys()), objs[0]?.layer);
@@ -84,13 +84,13 @@ export function moveAction(e) {
       let dx = ev.clientX - e.clientX, dy = ev.clientY - e.clientY;
       if (!moved && Math.hypot(dx, dy) < 4) return;
       moved = true;
-      let fx = true, fy = true; // eixos livres (com Shift, só um)
+      let fx = true, fy = true; // free axes (with Shift, only one)
       if (ev.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) { dy = 0; fy = false; } else { dx = 0; fx = false; } }
       dx /= S.view.k;
       dy /= S.view.k;
       const rx = dx, ry = dy;
       if (snapStep()) { if (dx) dx = snapN(ref.x + dx) - ref.x; if (dy) dy = snapN(ref.y + dy) - ref.y; }
-      // perto de uma borda ou centro de outro objeto, o alinhamento vale mais que a grade
+      // near an edge or center of another object, alignment wins over the grid
       if (targets) {
         const a = alignBox({ ...box0, x: box0.x + rx, y: box0.y + ry }, targets, fx, fy);
         if (a.sx) dx = rx + a.dx;
@@ -116,22 +116,22 @@ export function resizeAction(h, e) {
   if (single && objs[0].type === 'line') return lineResizeAction(h, objs[0]);
   const snap = objs.map((o) => ({ ...pick(o, ['id', 'type', 'text', ...geoKeys(o)]), mj: o.mj }));
   const tx = beginTx(objs.map((o) => o.id), geoKeys);
-  // Um objeto: a caixa dele, no ângulo dele. Vários: a moldura do conjunto (inclinada, se
-  // for um grupo girado), descrita no referencial dela, em volta do mesmo centro.
+  // One object: its box, at its angle. Several: the frame of the set (tilted, if
+  // it is a rotated group), described in its own frame, around the same center.
   const F = single ? null : selFrame(objs);
   const rot = single ? objs[0].rot || 0 : F.rot;
   const b0 = single ? localBox(objs[0]) : { x: F.c.x - F.w / 2, y: F.c.y - F.h / 2, w: F.w, h: F.h };
   const c0 = boxCenter(b0);
   const x1 = b0.x, y1 = b0.y, x2 = b0.x + b0.w, y2 = b0.y + b0.h;
   const W = h.includes('w'), E = h.includes('e'), N = h.includes('n'), So = h.includes('s');
-  // texto, fórmula e conjuntos com algo girado só esticam por igual (senão o girado entortaria)
-  // (moldura inclinada de um conjunto também: esticar por igual é o mesmo em qualquer ângulo)
-  // (e com o cadeado de escala fechado)
+  // text, formula and sets with something rotated only stretch uniformly (otherwise the rotated one would skew)
+  // (the tilted frame of a set too: uniform stretching is the same at any angle)
+  // (and with the scale padlock closed)
   const hasText = objs.some(isTexty) || scaleLocked(objs) || (!single && (rot || objs.some((o) => o.rot)));
   return {
     move(ev) {
-      let p = rotatePoint(toWorld(ev.clientX, ev.clientY), c0, -rot); // ponteiro no referencial do objeto
-      if (!rot) p = snapPt(p); // o lado que se puxa para numa linha da grade (objeto girado não tem como)
+      let p = rotatePoint(toWorld(ev.clientX, ev.clientY), c0, -rot); // pointer in the object's frame
+      if (!rot) p = snapPt(p); // the side being pulled stops on a grid line (a rotated object can't)
       const MIN = 2 / S.view.k;
       let nx1 = x1, ny1 = y1, nx2 = x2, ny2 = y2;
       if (W) nx1 = Math.min(p.x, x2 - MIN);
@@ -141,13 +141,13 @@ export function resizeAction(h, e) {
       if (b0.w === 0) { nx1 = x1; nx2 = x2; }
       if (b0.h === 0) { ny1 = y1; ny2 = y2; }
       if ((ev.shiftKey || hasText) && b0.w > 0 && b0.h > 0) {
-        // mantém a proporção (sempre, quando há texto)
+        // keeps the proportions (always, when there is text)
         const f = (W || E) && (N || So) ? Math.max((nx2 - nx1) / b0.w, (ny2 - ny1) / b0.h) : W || E ? (nx2 - nx1) / b0.w : (ny2 - ny1) / b0.h;
         const w = b0.w * f, hh = b0.h * f;
         if (W) nx1 = nx2 - w; else if (E) nx2 = nx1 + w; else { nx1 = c0.x - w / 2; nx2 = c0.x + w / 2; }
         if (N) ny1 = ny2 - hh; else if (So) ny2 = ny1 + hh; else { ny1 = c0.y - hh / 2; ny2 = c0.y + hh / 2; }
       }
-      // a nova caixa no referencial girado; recentraliza para o canto oposto ficar parado
+      // the new box in the rotated frame; re-center so the opposite corner stays put
       const w = nx2 - nx1, hh = ny2 - ny1;
       const c = rotatePoint({ x: (nx1 + nx2) / 2, y: (ny1 + ny2) / 2 }, c0, rot);
       const b1 = { x: c.x - w / 2, y: c.y - hh / 2, w, h: hh };
@@ -158,10 +158,10 @@ export function resizeAction(h, e) {
   };
 }
 
-// Esticar uma linha/seta pela moldura dela. A moldura fica deitada ao longo da seta, então
-// "largura" é o comprimento e "altura" é o corpo grosso e a curvatura. Como a moldura tem
-// folga e a ponta não cresce na mesma medida, os fatores são procurados (bisseção) até a
-// moldura nova ter o tamanho pedido; o lado oposto ao que se puxa fica parado.
+// Stretch a line/arrow by its frame. The frame lies along the arrow, so
+// "width" is the length and "height" is the thick body and the curvature. Since the frame has
+// padding and the head doesn't grow by the same amount, the factors are searched (bisection) until the
+// new frame has the requested size; the side opposite the one being pulled stays put.
 function fitLine(base, pad, w1, h1, { uniform, useX, useY }) {
   const dim = (fx, fy, k) => lineFrame({ ...base, ...scaleLine(base, fx, fy) }, pad)[k];
   const find = (g, target) => {
@@ -191,13 +191,13 @@ function lineResizeAction(h, o) {
   return {
     move(ev) {
       if (!S.doc.objects[id]) return;
-      const p = rotatePoint(toWorld(ev.clientX, ev.clientY), c0, -rot); // ponteiro no referencial da seta
+      const p = rotatePoint(toWorld(ev.clientX, ev.clientY), c0, -rot); // pointer in the arrow's frame
       const MIN = 2 * pad + 2 / S.view.k;
       const w1 = W ? Math.max(x2 - p.x, MIN) : E ? Math.max(p.x - x1, MIN) : F0.w;
       const h1 = N ? Math.max(y2 - p.y, MIN) : So ? Math.max(p.y - y1, MIN) : F0.h;
       const [fx, fy] = fitLine(base, pad, w1, h1, { uniform: ev.shiftKey || !!base.slock, useX: canX && (W || E), useY: canY && (N || So) });
       const sc = scaleLine(base, fx, fy), F1 = lineFrame({ ...base, ...sc }, pad);
-      // o lado oposto ao que se puxa fica parado; no eixo em que nada se puxa, a corda não sai do lugar
+      // the side opposite the one being pulled stays put; on the axis nothing is pulled on, the chord stays in place
       const l1 = rotatePoint(F1.c, c0, -rot);
       const c1 = rotatePoint({
         x: W ? x2 - F1.w / 2 : E ? x1 + F1.w / 2 : l1.x,
@@ -213,7 +213,7 @@ function lineResizeAction(h, o) {
       tx.commit();
       const cur = S.doc.objects[id];
       if (!cur) return;
-      // o painel Info acompanha (largura do corpo, curvatura)
+      // the Info panel follows (body width, curvature)
       S.arrow.bend = cur.bend || 0;
       if (cur.thick > 0) S.arrow.tw = cur.thick;
       panels.info?.refresh();
@@ -222,9 +222,9 @@ function lineResizeAction(h, o) {
   };
 }
 
-// ---- moldura de vários objetos / de um grupo
+// ---- frame of several objects / of a group
 
-// Ângulo da moldura: o `grot` do grupo, quando a seleção é um grupo só; senão, reta.
+// Frame angle: the group's `grot`, when the selection is a single group; otherwise, straight.
 export function selRot(objs) {
   const g = objs[0].group;
   if (!g || !objs.every((o) => o.group === g)) return 0;
@@ -232,7 +232,7 @@ export function selRot(objs) {
   return m ? m.grot : 0;
 }
 
-// pontos que contornam o objeto (para a caixa da seleção em qualquer ângulo)
+// points around the object (for the selection box at any angle)
 function outline(o) {
   if (o.type !== 'line') return corners(o);
   if (!o.bend) return [{ x: o.x1, y: o.y1 }, { x: o.x2, y: o.y2 }];
@@ -241,7 +241,7 @@ function outline(o) {
   return pts;
 }
 
-// a caixa que envolve todos, no referencial girado da moldura: { c, w, h, rot }
+// the box around all of them, in the frame's rotated reference: { c, w, h, rot }
 export function selFrame(objs, rot = selRot(objs)) {
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
   const O = { x: 0, y: 0 };
@@ -255,9 +255,9 @@ export function selFrame(objs, rot = selRot(objs)) {
 }
 
 
-// Girar vários objetos / um grupo, como se gira um retângulo: cada membro gira em torno do
-// centro da moldura (o centro dele vai para o lugar novo e o ângulo soma ao `rot` dele;
-// linha/seta gira as duas pontas). Num grupo, o ângulo da moldura fica guardado em `grot`.
+// Rotate several objects / a group, the way a rectangle rotates: each member rotates around the
+// frame center (its center moves to the new place and the angle adds to its `rot`;
+// a line/arrow rotates both ends). In a group, the frame angle is stored in `grot`.
 function groupRotateAction(e, objs) {
   const F0 = selFrame(objs), c = F0.c;
   const isGroup = !!objs[0].group && objs.every((o) => o.group === objs[0].group);
@@ -293,7 +293,7 @@ function groupRotateAction(e, objs) {
   };
 }
 
-// girar uma linha/seta: as duas pontas giram em torno do centro da moldura
+// rotate a line/arrow: both ends rotate around the frame center
 function lineRotateAction(e, o) {
   const id = o.id, a = { x: o.x1, y: o.y1 }, b = { x: o.x2, y: o.y2 }, F = lineFrame(o), c = F.c;
   const tx = beginTx([id]);
@@ -334,7 +334,7 @@ export function rotateAction(e) {
   };
 }
 
-// puxar o meio de uma linha/seta: ela vira um arco que passa pelo ponteiro
+// pull the middle of a line/arrow: it becomes an arc through the pointer
 export function bendAction() {
   const o = selected()[0];
   if (!o) return null;
@@ -346,7 +346,7 @@ export function bendAction() {
       const p = toWorld(ev.clientX, ev.clientY), c = Math.hypot(cur.x2 - cur.x1, cur.y2 - cur.y1) || 1;
       const nx = -(cur.y2 - cur.y1) / c, ny = (cur.x2 - cur.x1) / c;
       let bend = ((p.x - (cur.x1 + cur.x2) / 2) * nx + (p.y - (cur.y1 + cur.y2) / 2) * ny) / c;
-      if (Math.abs(bend) < 0.04) bend = 0; // perto da reta, gruda na reta
+      if (Math.abs(bend) < 0.04) bend = 0; // near straight, snaps to straight
       transient([{ k: 'set', id: o.id, p: { bend: clamp(Math.round(bend * 1000) / 1000, -4, 4) } }]);
     },
     up() { tx.commit(); S.arrow.bend = S.doc.objects[o.id]?.bend || 0; panels.info?.refresh(); },
@@ -366,7 +366,7 @@ export function endpointAction(which) {
       let p = toWorld(ev.clientX, ev.clientY);
       const other = which === 'p1' ? { x: cur.x2, y: cur.y2 } : { x: cur.x1, y: cur.y1 };
       p = ev.shiftKey ? snapAngle(other, p) : snapPt(p);
-      // ponta ligada: continua ligada ao mesmo objeto, com a distância nova (relinkMoved)
+      // linked end: stays linked to the same object, with the new distance (relinkMoved)
       transient([{ k: 'set', id: o.id, p: which === 'p1' ? { x1: r2(p.x), y1: r2(p.y) } : { x2: r2(p.x), y2: r2(p.y) } }]);
     },
     up() { tx.commit(); },

@@ -1,13 +1,13 @@
-// server.mjs — servidor local do zibzo colaborativo (o modo com servidor).
+// server.mjs — local server for collaborative zibzo (the server mode).
 //
-//   node server.mjs            (porta 3000)
+//   node server.mjs            (port 3000)
 //   PORT=8080 node server.mjs
 //
-// Sem dependências: só o Node (18 ou mais novo). Ele
-//   - entrega os arquivos de ./public
-//   - mantém uma "sala" por desenho (?sala=nome) e sincroniza todos por WebSocket
-//   - guarda cada desenho em ./data/<sala>.json
-//   - exporta: /api/room/<nome>.svg, .pdf, .eps, .tikz, .tex (vetoriais, do mesmo tamanho) e .json
+// No dependencies: only Node (18 or newer). It
+//   - serves the files of ./public
+//   - keeps one "room" per drawing (?sala=name) and syncs everyone over WebSocket
+//   - stores each drawing in ./data/<room>.json
+//   - exports: /api/room/<name>.svg, .pdf, .eps, .tikz, .tex (vector, all the same size) and .json
 
 import http from 'node:http';
 import fs from 'node:fs';
@@ -26,16 +26,16 @@ const PUBLIC = path.join(DIR, 'public');
 const DATA = process.env.DATA_DIR || path.join(DIR, 'data');
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
-const MAX_MSG = 16 * 1024 * 1024; // maior mensagem aceita de um cliente
-const MAX_BUFFERED = 160 * 1024 * 1024; // cliente lento demais é desconectado
+const MAX_MSG = 16 * 1024 * 1024; // largest message accepted from a client
+const MAX_BUFFERED = 160 * 1024 * 1024; // a client that is too slow gets disconnected
 const SAVE_DELAY = 700;
 const ROOM_RE = /^[a-z0-9_-]{1,64}$/;
 
 fs.mkdirSync(DATA, { recursive: true });
 
-// O servidor só lê o próprio código ao iniciar. Se os arquivos mudarem depois (uma
-// atualização do editor), o navegador passa a usar o código novo e este processo continua
-// no antigo — e recusa o que não conhece. Por isso ele avisa cada cliente se está em dia.
+// The server only reads its own code at startup. If the files change afterward (an
+// editor update), the browser starts using the new code and this process stays
+// on the old one — and refuses what it doesn't know. That's why it tells each client whether it is up to date.
 const CODE = [path.join(DIR, 'server.mjs'), path.join(PUBLIC, 'shared.js'), path.join(PUBLIC, 'export.js')];
 const stamp = () => CODE.map((f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } }).join('/');
 const STARTED_WITH = stamp();
@@ -43,13 +43,13 @@ const upToDate = () => stamp() === STARTED_WITH;
 
 // ------------------------------------------------------------------ salas
 
-const rooms = new Map(); // nome -> Promise<sala>
+const rooms = new Map(); // name -> Promise<room>
 
 function getRoom(name) {
   let p = rooms.get(name);
   if (!p) {
     p = loadDoc(name).then((doc) => {
-      // a lógica da sala (protocolo, ops, camadas) é a mesma do modo sem servidor: public/room.js
+      // the room logic (protocol, ops, layers) is the same as the serverless mode's: public/room.js
       const room = createRoom(name, doc, { onChange: () => touch(room), fresh: upToDate });
       room.timer = null;
       room.dirty = false;
@@ -61,15 +61,15 @@ function getRoom(name) {
 }
 
 const fileOf = (name) => path.join(DATA, name + '.json');
-const canon = (name) => (name === 'principal' ? 'main' : name); // nome antigo da sala padrão
+const canon = (name) => (name === 'principal' ? 'main' : name); // old name of the default room
 
 async function loadDoc(name) {
   try {
     return cleanDoc(JSON.parse(await fsp.readFile(fileOf(name), 'utf8')));
   } catch (err) {
     if (err.code === 'ENOENT' && name === 'main' && fs.existsSync(fileOf('principal'))) {
-      // a sala padrão se chamava "principal": o desenho antigo continua valendo
-      try { return cleanDoc(JSON.parse(await fsp.readFile(fileOf('principal'), 'utf8'))); } catch { /* segue vazio */ }
+      // the default room was called "principal": the old drawing still counts
+      try { return cleanDoc(JSON.parse(await fsp.readFile(fileOf('principal'), 'utf8'))); } catch { /* carry on empty */ }
     }
     if (err.code !== 'ENOENT') console.warn(`[${name}] could not read the saved file (${err.message}); starting empty`);
     return newDoc();
@@ -88,13 +88,13 @@ async function save(room) {
   room.dirty = false;
   const tmp = fileOf(room.name) + '.' + process.pid + '.tmp';
   await fsp.writeFile(tmp, JSON.stringify(room.doc));
-  await fsp.rename(tmp, fileOf(room.name)); // troca atômica: nunca fica arquivo pela metade
+  await fsp.rename(tmp, fileOf(room.name)); // atomic swap: never leaves a half-written file
   if (room.dirty) touch(room);
   else if (!room.clients.size) rooms.delete(room.name);
 }
 
 function saveAllSync() {
-  // as salas em memória já estão resolvidas; grava o que estiver pendente
+  // the rooms in memory are already settled; save whatever is pending
   for (const p of rooms.values()) {
     p.then((room) => {
       if (room.dirty) fs.writeFileSync(fileOf(room.name), JSON.stringify(room.doc));
@@ -103,7 +103,7 @@ function saveAllSync() {
 }
 
 // -------------------------------------------------------------- WebSocket
-// Implementação mínima do protocolo (RFC 6455), só mensagens de texto.
+// Minimal implementation of the protocol (RFC 6455), text messages only.
 
 class Conn extends EventEmitter {
   constructor(socket) {
@@ -126,7 +126,7 @@ class Conn extends EventEmitter {
       if (this.buf.length < 2) return;
       const b0 = this.buf[0], b1 = this.buf[1];
       const fin = (b0 & 0x80) !== 0, opcode = b0 & 0x0f;
-      if (b0 & 0x70 || !(b1 & 0x80)) return this.close(1002); // extensões não negociadas / cliente sem máscara
+      if (b0 & 0x70 || !(b1 & 0x80)) return this.close(1002); // extensions not negotiated / client without a mask
       let len = b1 & 0x7f, off = 2;
       if (len === 126) {
         if (this.buf.length < 4) return;
@@ -220,7 +220,7 @@ function onUpgrade(req, socket) {
   const key = req.headers['sec-websocket-key'];
   const origin = req.headers.origin;
   let sameOrigin = !origin;
-  try { if (origin) sameOrigin = new URL(origin).host === req.headers.host; } catch { /* origem inválida */ }
+  try { if (origin) sameOrigin = new URL(origin).host === req.headers.host; } catch { /* invalid origin */ }
   if (url.pathname !== '/ws' || !key || String(req.headers.upgrade).toLowerCase() !== 'websocket' || !sameOrigin) {
     socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
     return;
@@ -232,7 +232,7 @@ function onUpgrade(req, socket) {
   attach(conn);
 }
 
-// vigia conexões mortas (tablet que dormiu, wi-fi que caiu)
+// watches for dead connections (a tablet that went to sleep, wi-fi that dropped)
 setInterval(() => {
   for (const c of conns) {
     if (!c.alive) { c.finish(); continue; }
@@ -259,7 +259,7 @@ function attach(conn) {
       const loading = getRoom(m.room);
       const room = await loading;
       if (conn.closed) return;
-      if (rooms.get(m.room) !== loading) rooms.set(m.room, loading); // a sala foi descarregada enquanto carregava
+      if (rooms.get(m.room) !== loading) rooms.set(m.room, loading); // the room was unloaded while it was loading
       me.room = room;
       room.join(me, m.name);
       console.log(`[${room.name}] + ${me.name} (${room.clients.size} online)`);
@@ -296,12 +296,12 @@ const MIME = {
   '.webmanifest': 'application/manifest+json',
 };
 
-// as fontes que vêm com o editor (public/fonts), para o PDF, o EPS e o SVG do endereço /api
+// the fonts that come with the editor (public/fonts), for the PDF, EPS and SVG at the /api address
 const fontCache = new Map();
 const fontFile = (file) => {
   if (!fontCache.has(file)) {
     let v = null;
-    try { v = fs.readFileSync(path.join(PUBLIC, 'fonts', file)); } catch { /* sem o arquivo: a fonte padrão parecida */ }
+    try { v = fs.readFileSync(path.join(PUBLIC, 'fonts', file)); } catch { /* no file: the similar standard font */ }
     fontCache.set(file, v);
   }
   return fontCache.get(file);
@@ -341,14 +341,14 @@ async function onRequest(req, res) {
       return reply(200, JSON.stringify(doc), MIME['.json']);
     }
 
-    // public/mode.js diz à página que ela está sem servidor (GitHub Pages, PWA); daqui, com servidor
+    // public/mode.js tells the page it has no server (GitHub Pages, PWA); from here, with a server
     if (p === '/mode.js') return reply(200, 'window.ZIBZO_SERVER = true;\n', MIME['.js']);
 
     if (p === '/') p = '/index.html';
     const file = path.normalize(path.join(PUBLIC, p));
     if (!file.startsWith(PUBLIC + path.sep)) return reply(403, 'forbidden');
     const body = await fsp.readFile(file);
-    // as fontes não mudam: o navegador pode guardar
+    // the fonts don't change: the browser may cache them
     const keep = /[\\/]fonts[\\/][^\\/]+\.(otf|pfa)$/.test(file) ? { 'Cache-Control': 'max-age=604800' } : {};
     return reply(200, body, MIME[path.extname(file)] || 'application/octet-stream', keep);
   } catch (err) {

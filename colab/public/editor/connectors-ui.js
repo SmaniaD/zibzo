@@ -1,5 +1,5 @@
-// connectors-ui.js — conectores: linhas presas a objetos (ímãs), na tela
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// connectors-ui.js — connectors: lines attached to objects (magnets), on screen
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { el, setAttrs } from '../ui.js';
 import { aabb, bezBox, lineCurve, localBox, sortedObjects } from '../shared.js';
@@ -22,18 +22,18 @@ import { lineStyle, textStyleNew } from './shape-options.js';
 import { alignBox, alignTargets, clearGuides, drawGuides, snapN, snapStep } from './snap.js';
 
 // ---------------------------------------------------------------- conectores
-// As pontas de uma linha/seta podem ficar ligadas a outro objeto (`c1`, `c2`; ver connect.js).
-// Nada liga sozinho: a linha selecionada mostra um ímã além de cada ponta, e arrastar o ímã
-// até um objeto liga aquela ponta a ele sem mover a linha. Daí em diante a ponta acompanha o
-// objeto (mover, girar, esticar) mantendo a distância até a borda. Soltar o ímã no vazio, ou
-// tocar nele, desliga. Quem muda um objeto recalcula as linhas ligadas a ele (em derived, como
-// as formas combinadas): isso não entra no desfazer, que só repete a mudança e deriva o resto.
+// The ends of a line/arrow can be linked to another object (`c1`, `c2`; see connect.js).
+// Nothing links on its own: the selected line shows a magnet beyond each end, and dragging the magnet
+// onto an object links that end to it without moving the line. From then on the end follows the
+// object (move, rotate, stretch) keeping the distance to the border. Dropping the magnet on empty space, or
+// tapping it, unlinks. Whoever changes an object recomputes the lines linked to it (in derived, like
+// combined shapes): this doesn't go into undo, which only repeats the change and derives the rest.
 
-let linkG; // valem depois do initConnectorsUI()
+let linkG; // valid after initConnectorsUI()
 
 const LINK_COLOR = '#2f9e44';
 
-// os objetos que podem receber uma ponta, os de cima primeiro
+// the objects that can receive an end, topmost first
 function linkCandidates(skip) {
   const out = [];
   for (const [lid, list] of sortedObjects(S.doc, !!focus?.shape)) {
@@ -44,7 +44,7 @@ function linkCandidates(skip) {
   return out.reverse();
 }
 
-// contorno de um objeto em verde (o alvo do ímã)
+// outline of an object in green (the magnet's target)
 function drawLinkHint(o) {
   linkG.textContent = '';
   if (!o) return;
@@ -57,43 +57,43 @@ function drawLinkHint(o) {
   el('path', { d, fill: 'rgba(47,158,68,0.08)', stroke: LINK_COLOR, 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, linkG);
 }
 
-// onde fica o ímã de uma ponta (na tela): um pouco além dela, na direção em que a linha sai
-// Solta: além da ponta, na direção em que a linha sai, virado para fora. Ligada: no caminho da
-// ponta até o ponto da borda a que ela está ligada, virado para o objeto; `to` = esse ponto.
+// where an end's magnet goes (on screen): a little beyond it, in the direction the line leaves
+// Loose: beyond the end, in the direction the line leaves, facing outward. Linked: on the path from the
+// end to the border point it is linked to, facing the object; `to` = that point.
 function magnetSpot(o, which) {
   const a = toScreen(which === 'm1' ? { x: o.x1, y: o.y1 } : { x: o.x2, y: o.y2 });
   const cv = lineCurve(o), e = Math.min(cv.len / 4, 8 / S.view.k);
   const b = toScreen(cv.len > 1e-6 ? cv.at(which === 'm1' ? e : cv.len - e) : { x: o.x1 - 1, y: o.y1 });
   const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
-  let ux = (a.x - b.x) / d, uy = (a.y - b.y) / d, dist = 50; // além da moldura da linha
+  let ux = (a.x - b.x) / d, uy = (a.y - b.y) / d, dist = 50; // beyond the line's frame
   const c = o[which === 'm1' ? 'c1' : 'c2'], t = Array.isArray(c) && S.doc.objects[c[0]];
   let to = null;
   if (canHold(t)) {
     to = toScreen(holdPoint(t, c));
     const g = Math.hypot(to.x - a.x, to.y - a.y);
-    if (g > 1) { ux = (to.x - a.x) / g; uy = (to.y - a.y) / g; dist = Math.max(g / 2, 46); } // no meio do caminho (ou além da borda, se o vão é curto)
+    if (g > 1) { ux = (to.x - a.x) / g; uy = (to.y - a.y) / g; dist = Math.max(g / 2, 46); } // halfway (or beyond the border, if the gap is short)
   }
   return { x: a.x + ux * dist, y: a.y + uy * dist, end: a, to, ang: (Math.atan2(uy, ux) * 180) / Math.PI };
 }
 
-// `ang` = para onde apontam as pernas do ímã (graus, na tela)
+// `ang` = where the magnet's legs point (degrees, on screen)
 function magnetIcon(parent, ang, on) {
-  el('circle', { r: 16, fill: 'transparent' }, parent); // área de toque
+  el('circle', { r: 16, fill: 'transparent' }, parent); // touch area
   el('circle', { r: 11, fill: on ? LINK_COLOR : 'white', stroke: on ? 'white' : '#1b1b1b', 'stroke-width': 1.5 }, parent);
   parent = el('g', { transform: `rotate(${r2((ang ?? -90) + 90)})` }, parent);
-  // ferradura: o arco embaixo, as duas pernas para cima, com as pontas claras
+  // horseshoe: the arc at the bottom, the two legs up, with light tips
   el('path', { d: 'M-4.5 -5.5V0.5A4.5 4.5 0 0 0 4.5 0.5V-5.5', fill: 'none', stroke: on ? 'white' : '#e03131', 'stroke-width': 3 }, parent);
   el('path', { d: 'M-4.5 -6V-3.5M4.5 -6V-3.5', fill: 'none', stroke: on ? '#d3f9d8' : '#adb5bd', 'stroke-width': 3 }, parent);
-  // ligado: com o mouse em cima, um risco na diagonal diz que um clique corta a ligação
+  // linked: with the mouse over it, a diagonal slash says a click cuts the link
   if (on) el('path', { class: 'magcut', d: 'M-9 9L9 -9', stroke: '#e03131', 'stroke-width': 3, 'stroke-linecap': 'round' }, parent);
 }
 
-// os dois ímãs da linha selecionada (verde = aquela ponta está ligada)
+// the two magnets of the selected line (green = that end is linked)
 export function magnets(o) {
   for (const [m, c] of [['m1', 'c1'], ['m2', 'c2']]) {
     const on = Array.isArray(o[c]) && canHold(S.doc.objects[o[c][0]]);
     const s = magnetSpot(o, m);
-    // ligada: um tracejado discreto da ponta, passando pelo ímã, até o ponto do objeto
+    // linked: a discreet dashed line from the end, through the magnet, to the object's point
     if (on) {
       const far = Math.hypot(s.to.x - s.end.x, s.to.y - s.end.y) >= Math.hypot(s.x - s.end.x, s.y - s.end.y) ? s.to : s;
       el('line', { x1: r2(s.end.x), y1: r2(s.end.y), x2: r2(far.x), y2: r2(far.y), stroke: LINK_COLOR, 'stroke-width': 1.2, 'stroke-dasharray': '3 3', opacity: 0.8, class: 'nohit' }, ov.sel);
@@ -105,8 +105,8 @@ export function magnets(o) {
   }
 }
 
-// Arrastar o ímã: o fantasma vai com o dedo; solto em cima de um objeto, liga a ponta a ele
-// (a linha não se move); solto no vazio, ou só tocado, desliga.
+// Dragging the magnet: the ghost goes with the finger; dropped on an object, it links the end to it
+// (the line doesn't move); dropped on empty space, or just tapped, it unlinks.
 function magnetAction(which, e) {
   const o = selected()[0];
   if (!o || o.type !== 'line') return null;
@@ -144,7 +144,7 @@ function magnetAction(which, e) {
   };
 }
 
-// as linhas que precisam acompanhar: as que mudaram e as ligadas a algo que mudou
+// the lines that need to follow: those that changed and those linked to something that changed
 export function linkOps(touched) {
   if (!touched.size) return [];
   const out = [];
@@ -158,8 +158,8 @@ export function linkOps(touched) {
   return out;
 }
 
-// Mover/girar/esticar a linha (ou arrastar uma ponta) sem o objeto ligado a ela: a ponta
-// continua ligada, com a distância nova até ele. Se o objeto vai junto, nada muda na ligação.
+// Moving/rotating/stretching the line (or dragging an end) without the object linked to it: the end
+// stays linked, with the new distance to it. If the object goes along, the link doesn't change.
 export function relinkMoved(ops) {
   const ids = new Set(ops.map((op) => op.id ?? op.o?.id));
   let changed = false;
@@ -184,7 +184,7 @@ export function relinkMoved(ops) {
   return changed ? out : ops;
 }
 
-// cópias: a linha copiada continua presa só ao que foi copiado junto com ela (à cópia dele)
+// copies: the copied line stays attached only to what was copied along with it (to its copy)
 export function linkCopies(srcs, list) {
   const map = new Map(srcs.map((src, i) => [src.id, list[i].id]));
   for (const o of list) {
@@ -229,7 +229,7 @@ function marqueeAction(e) {
 export function selectAction(e) {
   const t = document.elementFromPoint(e.clientX, e.clientY);
   const n = t?.closest?.('[data-n]')?.getAttribute('data-n');
-  if (n && S.ui.nodeEdit && n[0] === 'd') { // a bolinha "−" ao lado do ponto em destaque
+  if (n && S.ui.nodeEdit && n[0] === 'd') { // the "−" dot next to the highlighted point
     return { move() {}, up(ev) { if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 12) removeNode(); }, cancel() {} };
   }
   if (n && S.ui.nodeEdit) return nodeAction(n[0], +n.slice(1), e);
@@ -247,23 +247,23 @@ export function selectAction(e) {
   if (h === 'g1' || h === 'g2') return gradAction(h, e);
   if (h === 'pm') return bendAction();
   if (h === 'move') {
-    // Dentro da moldura da seleção, mas em cima de OUTRO objeto (um círculo dentro do
-    // quadrado selecionado, por exemplo): é esse outro que a pessoa quer pegar.
+    // Inside the selection frame, but over ANOTHER object (a circle inside the
+    // selected square, for example): that other one is what the person wants to grab.
     const under = objectUnder(e);
     if (under && !S.sel.has(under) && !e.shiftKey) select([under]);
     return moveAction(e);
   }
   if (h) return resizeAction(h, e);
   const id = objectAt(t);
-  if (!id || S.doc.objects[id]?.lock) return marqueeAction(e); // travado: o toque seleciona (tapSelect), o arrasto faz a caixa
+  if (!id || S.doc.objects[id]?.lock) return marqueeAction(e); // locked: a tap selects (tapSelect), a drag makes the box
   if (e.shiftKey) { tapSelect(e); return null; }
   if (!S.sel.has(id)) select([id]);
   return moveAction(e);
 }
 
 export function textAction(tool) {
-  // tocar fora de um texto que está sendo escrito só termina esse texto (e volta para a seleção);
-  // não abre outro texto ali
+  // tapping outside a text being typed only finishes that text (and goes back to selection);
+  // it doesn't open another text there
   const wasEditing = !!S.ui.editing;
   return {
     move() {},
@@ -278,18 +278,18 @@ export function textAction(tool) {
   };
 }
 
-// Exemplos que nascem ao arrastar os botões de curva, polilinha, texto e fórmula: nós (6 números
-// cada: ponto, alça de entrada, alça de saída) numa caixa de 100 × 50, texto e código LaTeX.
+// Samples born when dragging the curve, polyline, text and formula buttons: nodes (6 numbers
+// each: point, incoming handle, outgoing handle) in a 100 × 50 box, text and LaTeX code.
 const DROP_SAMPLE = {
-  bezier: [0, 40, 0, 40, 18, 0, 50, 25, 35, 50, 65, 0, 100, 10, 82, 50, 100, 10], // onda com um ponto suave no meio
-  polyline: [0, 50, 0, 50, 0, 50, 33, 0, 33, 0, 33, 0, 67, 50, 67, 50, 67, 50, 100, 0, 100, 0, 100, 0], // zigue-zague
+  bezier: [0, 40, 0, 40, 18, 0, 50, 25, 35, 50, 65, 0, 100, 10, 82, 50, 100, 10], // wave with a smooth point in the middle
+  polyline: [0, 50, 0, 50, 0, 50, 33, 0, 33, 0, 33, 0, 67, 50, 67, 50, 67, 50, 100, 0, 100, 0, 100, 0], // zigzag
   text: 'Text',
   tex: 'a^2 + b^2 = c^2',
 };
 
-// Arrastar um botão de figura para fora da tira (ideia do protótipo): a figura
-// segue o dedo e é criada onde for solta. Curva, polilinha, texto e fórmula nascem como um
-// exemplo simples, já aberto para editar (os pontos, ou o texto todo selecionado).
+// Dragging a figure button out of the strip (idea from the prototype): the figure
+// follows the finger and is created where it is dropped. Curve, polyline, text and formula are born as a
+// simple sample, already open for editing (the points, or the whole text selected).
 export function dropAction(tool, e) {
   if (!activeLayerOK()) return null;
   const type = tool === 'arrow' ? 'line' : tool === 'polygon' || tool === 'star' || isPointTool(tool) ? 'bezier' : tool;
@@ -298,7 +298,7 @@ export function dropAction(tool, e) {
   else if (isPointTool(tool)) Object.assign(o, { closed: false, nodes: DROP_SAMPLE[tool].slice() });
   const texty = type === 'text' || type === 'tex';
   if (type === 'text') Object.assign(o, { size: S.text.size, text: DROP_SAMPLE.text, ...textStyleNew() });
-  // a fórmula é desenhada pelo MathJax (demora um pouco): até lá, o fantasma mostra o código
+  // the formula is drawn by MathJax (takes a moment): until then, the ghost shows the code
   let ready = null;
   if (type === 'tex') {
     Object.assign(o, { size: S.text.size, tex: DROP_SAMPLE.tex });
@@ -315,7 +315,7 @@ export function dropAction(tool, e) {
     const p = toWorld(ev.clientX, ev.clientY), st = snapStep();
     if (type === 'line') Object.assign(o, { x1: r2(snapN(p.x - size / 2)), y1: r2(snapN(p.y + size / 3)), x2: r2(snapN(p.x + size / 2)), y2: r2(snapN(p.y - size / 3)) });
     else if (texty) {
-      // texto: o meio dele fica no dedo
+      // text: its middle sits under the finger
       const b = localBox({ ...look(), x: 0, y: 0 });
       Object.assign(o, { x: r2(snapN(p.x - b.w / 2)), y: r2(snapN(p.y - b.h / 2)) });
     } else {
@@ -333,7 +333,7 @@ export function dropAction(tool, e) {
     net.draft(look());
   };
   update(e);
-  // depois de criar: curva e polilinha abrem os pontos; texto e fórmula abrem a caixa com tudo selecionado
+  // after creating: curve and polyline open the points; text and formula open the box with everything selected
   const created = () => {
     setTool('select');
     select([o.id]);
@@ -353,7 +353,7 @@ export function dropAction(tool, e) {
       const overPalette = G.menu.contains(document.elementFromPoint(ev.clientX, ev.clientY));
       if (overPalette) return;
       if (type !== 'tex' || o.mj) { if (addNew([o])) created(); return; }
-      // fórmula ainda não desenhada: espera o MathJax
+      // formula not drawn yet: wait for MathJax
       ready.then((r) => {
         if (!r.mj) return toast(`LaTeX: ${r.error || 'could not draw the formula'}`);
         o.mj = r.mj;
@@ -365,7 +365,7 @@ export function dropAction(tool, e) {
   return me;
 }
 
-// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
+// what runs when the page opens (app.js calls this, in the usual order)
 export function initConnectorsUI() {
   linkG = el('g', { class: 'nohit' }, G.overlay);
   document.head.appendChild(Object.assign(document.createElement('style'), { textContent: '.magcut{display:none}[data-h="m1"]:hover .magcut,[data-h="m2"]:hover .magcut{display:inline}' }));

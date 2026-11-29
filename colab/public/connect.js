@@ -1,36 +1,36 @@
-// connect.js — conectores: as pontas de uma linha/seta presas a outro objeto.
+// connect.js — connectors: the ends of a line/arrow attached to another object.
 //
-// Na linha, `c1` (começo) e `c2` (fim) dizem a quem cada ponta está presa:
-//   ''            solta (o formato de sempre)
-//   [id]          presa ao objeto, "flutuante": a ponta fica na borda dele, no lugar por onde
-//                 passa a linha que vem do meio dele em direção à outra ponta
-//   [id, u, v]    presa a um ponto fixo do objeto: u, v = frações da caixa dele, antes da
-//                 rotação (0 a 1 = de uma borda à outra); gira e estica junto com ele
-//   [id, u, v, dx, dy]  ligada pelo ímã (o jeito de ligar na tela): o ponto (u, v) da borda mais
-//                 perto da ponta e a distância até ela (dx, dy, no referencial girado do objeto).
-//                 A ponta fica onde estava; depois acompanha o objeto mantendo essa distância.
-// x1, y1, x2, y2 continuam guardados de verdade (as exportações e quem não conhece conectores
-// veem uma linha comum); quem muda um objeto recalcula as linhas presas a ele (app.js, derived).
+// On the line, `c1` (start) and `c2` (end) say what each end is attached to:
+//   ''            loose (the usual format)
+//   [id]          attached to the object, "floating": the end sits on its border, where
+//                 the line coming from its middle toward the other end crosses it
+//   [id, u, v]    attached to a fixed point of the object: u, v = fractions of its box, before
+//                 rotation (0 to 1 = from one edge to the other); rotates and stretches with it
+//   [id, u, v, dx, dy]  linked by the magnet (the on-screen way to link): the point (u, v) of the border
+//                 nearest the end and the distance to it (dx, dy, in the object's rotated frame).
+//                 The end stays where it was; afterwards it follows the object keeping that distance.
+// x1, y1, x2, y2 are still really stored (the exports and anything that doesn't know connectors
+// see an ordinary line); whoever changes an object recomputes the lines attached to it (app.js, derived).
 
 import { bezierNodes, bezierSegments, boxCenter, cubicAt, lineCurve, localBox, pathPoints, rectRadius, rotatePoint } from './shared.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const r4 = (v) => Math.round(v * 1e4) / 1e4;
 
-// pode receber uma ponta? (qualquer objeto, menos outra linha)
+// can it receive an end? (any object except another line)
 export const canHold = (o) => !!o && o.type !== 'line';
 export const attachedTo = (l, id) => (Array.isArray(l.c1) && l.c1[0] === id) || (Array.isArray(l.c2) && l.c2[0] === id);
 export const isConnector = (o) => !!o && o.type === 'line' && (Array.isArray(o.c1) || Array.isArray(o.c2));
-// Objetos copiados com ids novos (abrir um arquivo dentro do desenho): as pontas presas passam
-// para os ids novos (newId: Map id antigo -> novo); presas a quem ficou de fora, ficam soltas
+// Objects copied with new ids (opening a file inside the drawing): attached ends move
+// to the new ids (newId: Map old id -> new); ends attached to something left out come loose
 export function remapHolds(o, newId) {
   for (const e of ['c1', 'c2']) if (Array.isArray(o[e])) o[e] = newId.has(o[e][0]) ? [newId.get(o[e][0]), ...o[e].slice(1)] : '';
   return o;
 }
 
-// O contorno no referencial do objeto (sem a rotação): pontos [x, y, ...] e se fecha.
-// Retângulo (com os cantos arredondados), elipse, curva e traço da caneta seguem o desenho;
-// texto, fórmula e imagem usam a caixa.
+// The outline in the object's frame (without rotation): points [x, y, ...], closed.
+// Rectangle (with rounded corners), ellipse, curve and pen stroke follow the drawing;
+// text, formula and image use the box.
 function localOutline(o) {
   const b = localBox(o), out = [];
   if (o.type === 'ellipse') {
@@ -58,8 +58,8 @@ function localOutline(o) {
   return { pts: out, closed: true };
 }
 
-// O contorno no desenho, em trechos [ax, ay, bx, by] (os furos e pedaços de uma curva combinada
-// são separados por NaN), e o que mais se usa: caixa, centro, ângulo.
+// The outline in the drawing, as segments [ax, ay, bx, by] (the holes and pieces of a combined curve
+// are separated by NaN), plus what is used most: box, center, angle.
 export function outlineOf(o) {
   const { pts, closed } = localOutline(o), b = localBox(o), c = boxCenter(b), rot = o.rot || 0;
   const W = [];
@@ -78,14 +78,14 @@ export function outlineOf(o) {
   return { segs, closed, b, c, rot };
 }
 
-// o ponto fixo [id, u, v] no desenho
+// the fixed point [id, u, v] in the drawing
 function fixedPoint(o, u, v) {
   const b = localBox(o), c = boxCenter(b);
   return rotatePoint({ x: b.x + u * b.w, y: b.y + v * b.h }, c, o.rot || 0);
 }
 
-// Por onde sai da forma a semirreta que parte de `from` na direção `dir` (o último cruzamento
-// com o contorno até a distância `far`); null se não cruza.
+// Where the ray starting at `from` in direction `dir` leaves the shape (the last crossing
+// with the outline up to distance `far`); null if it doesn't cross.
 function exitPoint(ol, from, dir, far) {
   let best = -1;
   for (const [ax, ay, bx, by] of ol.segs) {
@@ -98,16 +98,16 @@ function exitPoint(ol, from, dir, far) {
   return best < 0 ? null : best;
 }
 
-// a folga entre a ponta e a forma: meia espessura do traço dela (a ponta encosta no traço)
+// the gap between the end and the shape: half its stroke width (the end touches the stroke)
 const edgePad = (o) => (o.stroke !== 'none' && o.type !== 'text' && o.type !== 'tex' ? (o.sw || 0) / 2 : 0);
 
-// Onde ficam as duas pontas da linha `l` agora, pelo que elas prendem. Devolve
-// { x1, y1, x2, y2 } (só com as pontas que estão presas a algo que existe).
+// Where the two ends of line `l` are now, given what they hold on to. Returns
+// { x1, y1, x2, y2 } (only with the ends attached to something that exists).
 export function connectorEnds(doc, l) {
   const tgt = (c) => (Array.isArray(c) && canHold(doc.objects[c[0]]) && c[0] !== l.id ? doc.objects[c[0]] : null);
   const o1 = tgt(l.c1), o2 = tgt(l.c2);
   if (!o1 && !o2) return null;
-  // a "âncora" de cada ponta: o ponto fixo, o meio do objeto (flutuante) ou a própria ponta solta
+  // the "anchor" of each end: the fixed point, the middle of the object (floating) or the loose end itself
   const anchor = (o, c, x, y) => {
     if (!o) return { p: { x, y }, float: false };
     if (c.length === 3) return { p: fixedPoint(o, c[1], c[2]), float: false };
@@ -115,11 +115,11 @@ export function connectorEnds(doc, l) {
     return { p: boxCenter(localBox(o)), float: true, o };
   };
   const A = anchor(o1, l.c1, l.x1, l.y1), B = anchor(o2, l.c2, l.x2, l.y2);
-  // as duas pontas flutuantes no mesmo objeto: ficariam no mesmo lugar; a de fim vale o meio
+  // both ends floating on the same object: they would land in the same place; the end one uses the middle
   if (A.float && B.float && A.o === B.o) B.float = false;
   let p1 = A.p, p2 = B.p;
   if (A.float || B.float) {
-    // a direção com que a linha sai de cada âncora (no arco, a tangente, não a corda)
+    // the direction the line leaves each anchor (on an arc, the tangent, not the chord)
     const cv = lineCurve({ x1: A.p.x, y1: A.p.y, x2: B.p.x, y2: B.p.y, bend: l.bend || 0 });
     const len = cv.len;
     if (len > 1e-6) {
@@ -142,7 +142,7 @@ export function connectorEnds(doc, l) {
   return out;
 }
 
-// as mudanças em x1..y2 que a linha precisa para acompanhar o que ela prende (null = nada muda)
+// the changes to x1..y2 the line needs to follow what it holds (null = nothing changes)
 export function connectorPatch(doc, l) {
   const e = connectorEnds(doc, l);
   if (!e) return null;
@@ -151,10 +151,10 @@ export function connectorPatch(doc, l) {
   return Object.keys(p).length ? p : null;
 }
 
-// o ponto da borda a que a ponta está ligada (flutuante: o meio do objeto)
+// the border point the end is linked to (floating: the middle of the object)
 export const holdPoint = (o, c) => (c.length >= 3 ? fixedPoint(o, c[1], c[2]) : boxCenter(localBox(o)));
 
-// ---- ímã: ligar a ponta que está em `p` ao objeto o, sem mover a ponta
+// ---- magnet: link the end at `p` to object o, without moving the end
 export function holdFor(o, p) {
   const b = localBox(o), ol = outlineOf(o), n = nearestOnOutline(ol, p);
   const q = n.q || boxCenter(b), l = rotatePoint(q, ol.c, -ol.rot);
@@ -163,7 +163,7 @@ export function holdFor(o, p) {
   return [o.id, u, v, r2(d.x), r2(d.y)];
 }
 
-// o objeto que recebe o ímã solto em `p`: o de cima que tem `p` dentro ou a menos de tol da borda
+// the object that receives the magnet dropped at `p`: the topmost one with `p` inside or within tol of the border
 export function objectAtPoint(objs, p, tol) {
   for (const o of objs) {
     if (!canHold(o)) continue;
@@ -173,9 +173,9 @@ export function objectAtPoint(objs, p, tol) {
   return null;
 }
 
-// ---- prender: onde a ponta arrastada para `p` se prenderia
+// ---- attach: where the end dragged to `p` would attach
 
-// pontos que "puxam" a ponta: cantos e meios dos lados; na curva, os nós
+// points that "pull" the end: corners and side midpoints; on a curve, the nodes
 export function sitesOf(o) {
   const b = localBox(o), c = boxCenter(b), rot = o.rot || 0, out = [];
   const at = (x, y) => out.push(rotatePoint({ x, y }, c, rot));
@@ -207,7 +207,7 @@ function nearestOnOutline(ol, p) {
 }
 
 function inside(o, ol, p) {
-  if (!ol.closed) { // traço aberto: vale a caixa
+  if (!ol.closed) { // open stroke: use the box
     const q = rotatePoint(p, ol.c, -ol.rot);
     return q.x >= ol.b.x && q.x <= ol.b.x + ol.b.w && q.y >= ol.b.y && q.y <= ol.b.y + ol.b.h;
   }
@@ -218,10 +218,10 @@ function inside(o, ol, p) {
   return n % 2 === 1;
 }
 
-// Procura onde prender a ponta que está em `p`, entre `objs` (os de cima primeiro). `tol` é a
-// distância (no desenho) que ainda conta como "na borda". Perto de um canto/meio de lado,
-// a ponta vai para ele; perto da borda, fica no ponto da borda (ponto fixo); dentro da forma,
-// fica flutuante. Devolve { o, c (o valor de c1/c2), p (onde a ponta fica), float } ou null.
+// Looks for where to attach the end at `p`, among `objs` (topmost first). `tol` is the
+// distance (in the drawing) that still counts as "on the border". Near a corner/side midpoint,
+// the end goes to it; near the border, it takes the border point (fixed point); inside the shape,
+// it floats. Returns { o, c (the c1/c2 value), p (where the end goes), float } or null.
 export function findHold(objs, p, tol) {
   for (const o of objs) {
     if (!canHold(o)) continue;

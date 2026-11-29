@@ -10,7 +10,7 @@ const hideChip = (p) => p.evaluate(() => { const t = [...document.querySelectorA
     const { ctx, p } = await open({ browser });
     const fams = [['sans', 'Helvetica'], ['serif', 'Times'], ['mono', 'Courier'], ['palatino', 'Palatino'], ['bookman', 'Bookman'], ['schoolbook', 'New Century Schoolbook'], ['avantgarde', 'Avant Garde'], ['chancery', 'Zapf Chancery'], ['lmodern', 'Latin Modern'], ['symbol', 'abgdepqw'], ['dingbats', '4n3vu']];
     await add(p, fams.map(([f, s], i) => ({ type: 'text', x: (i % 2) * 330, y: Math.floor(i / 2) * 46, size: 26, text: f === 'symbol' || f === 'dingbats' ? s : s + (f === 'chancery' ? '' : ' Aa'), font: f, stroke: '#1e1e1e' })));
-    // texto com degradê e contorno
+    // text with a gradient and an outline
     await add(p, [
       { type: 'text', x: 0, y: 300, size: 64, text: 'Styled text', font: 'avantgarde', bold: true, stroke: '#1e1e1e', fill: '#ffd43b', fill2: '#e03131', grad: 'linear', ow: 0.03 },
       { type: 'text', x: 430, y: 300, size: 64, text: 'Hatch', font: 'bookman', bold: true, stroke: '#1971c2', fill: '#e7f5ff', hatch: 'diag1', hgap: 5, hcol: '#1971c2', ow: 0.025 },

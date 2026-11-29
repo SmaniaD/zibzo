@@ -1,13 +1,13 @@
-"""Gera as fontes do zibzo (public/fonts) e as métricas para shared.js / export.js.
+"""Builds the zibzo fonts (public/fonts) and the metrics for shared.js / export.js.
 
 Uso: python3 tools/build-fonts.py public/fonts   (precisa do fontTools e das fontes do TeX Live:
-tex-gyre, lm, psnfss; e das urw-base35). As métricas saem em tools/fonts-meta.json: as larguras
-vão para W_TABLES (shared.js) e o resto para FACES (export.js).
+tex-gyre, lm, psnfss; and from urw-base35). The metrics go to tools/fonts-meta.json: the widths
+go to W_TABLES (shared.js) and the rest to FACES (export.js).
 
-Para cada face: <id>.otf (subconjunto latino, sem kerning nem ligaduras: tela, PNG, SVG e,
-o CFF de dentro, o PDF) e <id>.pfa (Type 1 com só esses glifos: o EPS).
-symbol.otf / dingbats.otf: as fontes de símbolos (código do caractere = glifo, como no PDF).
-greek.otf: os glifos da Symbol com Unicode de verdade (α, ∑, ≤): reserva das outras fontes.
+For each face: <id>.otf (Latin subset, no kerning or ligatures: screen, PNG, SVG and,
+the CFF inside, the PDF) and <id>.pfa (Type 1 with only those glyphs: the EPS).
+symbol.otf / dingbats.otf: the symbol fonts (character code = glyph, as in the PDF).
+greek.otf: the Symbol glyphs with real Unicode (α, ∑, ≤): fallback for the other fonts.
 """
 import json, os, re, subprocess, sys, copy
 from fontTools.ttLib import TTFont
@@ -21,7 +21,7 @@ LM = '/usr/share/texmf/fonts/opentype/public/lm/'
 URW = '/usr/share/fonts/opentype/urw-base35/'
 kp = lambda n: subprocess.run(['kpsewhich', n], capture_output=True, text=True).stdout.strip()
 
-# os caracteres da tabela de larguras de shared.js (Latin-1 + os extras do Windows-1252)
+# the characters of shared.js's width table (Latin-1 + the Windows-1252 extras)
 _src = open(os.path.join(os.path.dirname(__file__), '..', 'public', 'shared.js'), encoding='utf-8').read()
 W_CHARS = json.loads('"' + re.search(r"const W_CHARS = '(.*)';", _src).group(1).replace("\\'", "'").replace('"', '\\"') + '"')
 UNIS = sorted({ord(c) for c in W_CHARS} | {0x20})
@@ -73,7 +73,7 @@ def descriptor(f):
 
 
 def subset_pfa(pfb, glyph_names, dst):
-    """Type 1 só com os glifos pedidos; as sub-rotinas que ninguém usa viram um 'return'."""
+    """Type 1 with only the requested glyphs; the subroutines nobody uses become a 'return'."""
     t = t1Lib.T1Font(kp(pfb + '.pfb'))
     t.parse()
     font = t.font
@@ -107,7 +107,7 @@ def subset_pfa(pfb, glyph_names, dst):
         if n not in used:
             subrs[n] = copy.deepcopy(ret)
     newcs = {g: cs[g] for g in keep}
-    # o dicionário CharStrings do t1Lib é um objeto próprio: troca o conteúdo
+    # t1Lib's CharStrings dictionary is an object of its own: swap the content
     for g in list(cs.keys()):
         if g not in newcs:
             del cs[g]
@@ -130,18 +130,18 @@ for fam, (otfs, pfbs) in ({} if os.environ.get('ONLY_GREEK') else FAMS).items():
         d, w = descriptor(f)
         names = set(f.getGlyphOrder())
         n = subset_pfa(pfb, names, f'{OUT}/{fid}.pfa')
-        # o nome da Type 1 (pode ser diferente do da OTF)
+        # the Type 1 name (may differ from the OTF's)
         t = t1Lib.T1Font(kp(pfb + '.pfb')); t.parse()
         d['t1name'] = t.font['FontName']
         d['w'] = w
         meta[fid] = d
         print(fid, d['name'], d['t1name'], os.path.getsize(f'{OUT}/{fid}.otf'), os.path.getsize(f'{OUT}/{fid}.pfa'), n, file=sys.stderr)
 
-# fontes de símbolos: por código (0..255), como a Symbol e a ZapfDingbats do PDF
+# symbol fonts: by code (0..255), like the PDF's Symbol and ZapfDingbats
 sym = {}
-# outline-<fam>-<estilo>.otf: só para "converter texto em formas" (o editor lê o contorno das
-# letras). Helvetica, Times e Courier não vêm com o editor (são as padrão do PDF); aqui vão as
-# TeX Gyre de mesmas métricas (Heros, Termes, Cursor).
+# outline-<fam>-<style>.otf: only for "convert text to shapes" (the editor reads the outline of the
+# letters). Helvetica, Times and Courier don't come with the editor (they are the PDF standard ones); here go the
+# TeX Gyre fonts with the same metrics (Heros, Termes, Cursor).
 OUTLINE = {'sans': 'heros', 'serif': 'termes', 'mono': 'cursor'}
 for fam, gy in OUTLINE.items():
     for sty, name in zip(STY, ('regular', 'bold', 'italic', 'bolditalic')):
@@ -154,7 +154,7 @@ for key, otf in (('symbol', 'StandardSymbolsPS'), ('dingbats', 'D050000L')):
     sym[key] = {'w': [hm[cm[c]][0] if c in cm else 0 for c in range(256)], 'names': [cm.get(c) for c in range(256)]}
     print(key, os.path.getsize(f'{OUT}/{key}.otf'), file=sys.stderr)
 
-# greek.otf: glifos da Symbol com o Unicode verdadeiro (o que o PDF também acha na Symbol)
+# greek.otf: Symbol glyphs with the real Unicode (what the PDF also finds in Symbol)
 f = TTFont(URW + 'StandardSymbolsPS.otf')
 cm = f.getBestCmap()
 uni2code = {}
@@ -166,10 +166,10 @@ for code in range(33, 256):
     if len(u) != 1:
         continue
     u = ord(u)
-    if u < 0x370 or u in uni2code:  # o que já é latino fica com a fonte do texto
+    if u < 0x370 or u in uni2code:  # what is already Latin stays with the text font
         continue
     uni2code[u] = code
-# letras gregas com outro nome na Symbol
+# Greek letters with another name in Symbol
 for u, code in ((0x3c2, 0x56), (0x3d1, 0x4a), (0x3d5, 0x6a), (0x3d6, 0x76), (0x2126, 0x57), (0x2206, 0x44), (0x2211, 0xe5), (0x220f, 0xd5), (0x2212, 0x2d), (0x2217, 0x2a), (0x221a, 0xd6), (0x2223, 0x7c)):
     uni2code.setdefault(u, code)
 g = TTFont(URW + 'StandardSymbolsPS.otf')

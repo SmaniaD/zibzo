@@ -1,5 +1,5 @@
-// theme.js — tema da interface e cor de fundo do desenho
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// theme.js — interface theme and drawing background color
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { clamp, el, store, ui } from '../ui.js';
 import { setLabels } from './lock-help.js';
@@ -15,9 +15,9 @@ import { lineStyle } from './shape-options.js';
 import { GRID, alignPoint, alignTargets, clearGuides, drawGuides, snapPt } from './snap.js';
 import { openPopup, restoreLayout } from './palettes.js';
 
-// ---- tema da interface (as cores estão em variáveis no index.html; aqui só se troca o nome).
-// O tema muda botões, painéis e etiquetas; papel, grade e desenho são iguais em todos.
-// (o antigo 'classic', laranja, saiu; quem o tinha salvo cai no Dark, o padrão)
+// ---- interface theme (the colors are variables in index.html; here only the name is swapped).
+// The theme changes buttons, panels and labels; paper, grid and drawing are the same in all of them.
+// (the old orange 'classic' is gone; whoever had it saved falls back to Dark, the default)
 
 const THEMES = [['dark', 'Dark'], ['pro', 'Professional'], ['pastel', 'Pastel'], ['ocean', 'Ocean']];
 
@@ -35,12 +35,12 @@ export function themeMenu() {
   openPopup(r.left, r.bottom + 8, items);
 }
 
-// ---- cor de fundo do desenho (doc.bg): é do desenho, não do tema; vale para todos na sala,
-// entra no desfazer e sai nas exportações. 'none' = transparente (xadrez na tela); sem
-// escolha = o papel branco de sempre.
+// ---- drawing background color (doc.bg): it belongs to the drawing, not the theme; it applies to everyone in the room,
+// goes into undo and comes out in the exports. 'none' = transparent (checkerboard on screen); without
+// choice = the usual white paper.
 const BG_COLORS = ['#ffffff', '#f1f3f5', '#fff9db', '#e7f5ff', '#ced4da', '#495057', '#1e1e1e', '#0b2545'];
 
-// luminância relativa (0 = preto, 1 = branco)
+// relative luminance (0 = black, 1 = white)
 function luma(hex) {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
@@ -50,7 +50,7 @@ export function applyBg() {
   const bg = docBg(S.doc), solid = bg && bg !== 'none';
   $('paper').setAttribute('fill', bg === 'none' ? 'url(#checker)' : solid ? bg : focus ? 'var(--paper-focus)' : 'var(--paper)');
   document.body.style.background = solid ? bg : '';
-  // a grade continua à vista: linhas claras num fundo escuro, escuras num fundo médio
+  // the grid stays visible: light lines on a dark background, dark ones on a medium background
   const st = document.documentElement.style, L = solid ? luma(bg) : 1;
   const grid = L < 0.18 ? ['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.3)'] : L < 0.75 ? ['rgba(0,0,0,0.13)', 'rgba(0,0,0,0.26)'] : null;
   if (grid) { st.setProperty('--grid-minor', grid[0]); st.setProperty('--grid-major', grid[1]); }
@@ -58,7 +58,7 @@ export function applyBg() {
   if (bgPop) drawBgPop();
 }
 
-let bgPop = null, bgPick = null; // o menu aberto; a cor que estava antes de abrir o seletor do sistema
+let bgPop = null, bgPick = null; // the open menu; the color it had before opening the system picker
 
 function setBg(bg) {
   if (focus?.shape) return toast('Go back to the whole drawing to change its background');
@@ -68,7 +68,7 @@ function setBg(bg) {
 
 export function bgMenu() {
   const r = actionButtons.background.g.getBoundingClientRect();
-  openPopup(r.left, r.bottom + 8, [], 216); // o fundo do menu é o mesmo dos outros; o conteúdo vem abaixo
+  openPopup(r.left, r.bottom + 8, [], 216); // the menu background is the same as the others; the content comes below
   bgPop = S.ui.popup;
   drawBgPop();
 }
@@ -94,8 +94,8 @@ function drawBgPop() {
       tap() {
         if (c !== 'custom') return setBg(c);
         if (focus?.shape) return toast('Go back to the whole drawing to change its background');
-        // enquanto o seletor do sistema está aberto a cor só é mostrada (e mandada aos outros);
-        // ao fechar, tudo vira um passo só do desfazer
+        // while the system picker is open the color is only shown (and sent to the others);
+        // on closing, it all becomes a single undo step
         bgPick = docBg(S.doc);
         colorpick.value = isCustom ? cur : '#d0ebff';
         colorpick.oninput = () => transient([{ k: 'dset', p: { bg: colorpick.value } }]);
@@ -131,7 +131,7 @@ export function snapAngle(from, to) {
   return { x: from.x + Math.cos(s) * len, y: from.y + Math.sin(s) * len };
 }
 
-// o que um polígono ou estrela novo leva (com o que está escolhido no painel Info)
+// what a new polygon or star takes (with what is chosen in the Info panel)
 export const polyProps = (tool) => (tool === 'star'
   ? { closed: true, sides: S.star.n, star: S.star.k, nodes: regularNodes(S.star.n, 0, 1, undefined, 100, S.star.k) }
   : { closed: true, sides: S.poly.n, nodes: regularNodes(S.poly.n) });
@@ -145,17 +145,17 @@ export function shapeAction(tool, e, start) {
   const o = { id: uid(), type, ...newProps(), ...lineStyle(tool, type) };
   if (type === 'line') Object.assign(o, { x1: r2(start.x), y1: r2(start.y), x2: r2(start.x), y2: r2(start.y) });
   else Object.assign(o, { x: r2(start.x), y: r2(start.y), w: 0, h: 0 });
-  // polígono: a caixa segue as proporções do polígono regular (com Shift, estica livre)
+  // polygon: the box follows the regular polygon's proportions (with Shift, stretches freely)
   const pb = type === 'bezier' ? (Object.assign(o, polyProps(tool)), bezBox(o.nodes, true)) : null;
   const g = el('g', null, G.drafts);
   let big = false;
   const update = (ev) => {
     const raw = toWorld(ev.clientX, ev.clientY);
     let p = snapPt(raw);
-    // o canto que se puxa gruda nas bordas e nos centros dos outros (o ângulo com Shift vale mais)
+    // the corner being pulled snaps to the others' edges and centers (the Shift angle wins)
     if (targets && !(type === 'line' && ev.shiftKey)) { const a = alignPoint(raw, targets); p = { x: a.sx ? a.x : p.x, y: a.sy ? a.y : p.y }; }
     if (type === 'line') {
-      if (ev.shiftKey) p = snapAngle(start, p); // o ângulo certo vale mais que a grade
+      if (ev.shiftKey) p = snapAngle(start, p); // the right angle wins over the grid
       o.x2 = r2(p.x);
       o.y2 = r2(p.y);
     } else {
@@ -175,7 +175,7 @@ export function shapeAction(tool, e, start) {
       update(ev);
       g.remove();
       clearGuides();
-      // a figura nova fica selecionada (o Info mostra os dados dela); a ferramenta continua ativa
+      // the new figure stays selected (Info shows its data); the tool stays active
       if (big && addNew([o])) select([o.id]);
       net.draft(null);
     },
@@ -183,7 +183,7 @@ export function shapeAction(tool, e, start) {
   };
 }
 
-// simplificação de Ramer–Douglas–Peucker (menos pontos, mesma forma): quais pontos ficam
+// Ramer–Douglas–Peucker simplification (fewer points, same shape): which points stay
 export function rdpKeep(pts, eps) {
   const n = pts.length / 2;
   const keep = new Uint8Array(n);
@@ -196,7 +196,7 @@ export function rdpKeep(pts, eps) {
     const len = Math.hypot(dx, dy);
     let worst = 0, at = -1;
     for (let i = a + 1; i < b; i++) {
-      // pontas juntas (traço que volta ao começo): a distância até a ponta
+      // ends together (stroke that comes back to the start): the distance to the end
       const d = len < 1e-9 ? Math.hypot(pts[2 * i] - ax, pts[2 * i + 1] - ay) : Math.abs((pts[2 * i] - ax) * dy - (pts[2 * i + 1] - ay) * dx) / len;
       if (d > worst) { worst = d; at = i; }
     }

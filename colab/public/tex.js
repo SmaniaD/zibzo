@@ -1,9 +1,9 @@
-// tex.js — LaTeX → SVG com o MathJax (como no protótipo), sem depender da internet:
-// o MathJax 3 fica em ./vendor/mathjax e só é carregado quando alguém usa a ferramenta.
+// tex.js — LaTeX → SVG with MathJax (as in the prototype), without depending on the internet:
+// MathJax 3 lives in ./vendor/mathjax and is only loaded when someone uses the tool.
 //
-// O resultado não é guardado como HTML: é convertido numa árvore simples
-// [tag, atributos, filhos] só com o que shared.js permite. É essa árvore que vai
-// para o documento, então quem recebe a fórmula não precisa do MathJax.
+// The result isn't stored as HTML: it is converted into a simple tree
+// [tag, attributes, children] with only what shared.js allows. That tree is what goes
+// into the document, so whoever receives the formula doesn't need MathJax.
 
 import { FORMULA_ATTRS, FORMULA_TAGS, isFormula } from './shared.js';
 
@@ -13,7 +13,7 @@ export function loadMathJax() {
   if (!ready) {
     ready = new Promise((resolve, reject) => {
       window.MathJax = {
-        svg: { fontCache: 'none' }, // cada fórmula traz os próprios contornos (SVG independente)
+        svg: { fontCache: 'none' }, // each formula brings its own outlines (independent SVG)
         startup: { typeset: false },
         options: { enableMenu: false, enableAssistiveMml: false },
       };
@@ -30,16 +30,16 @@ export function loadMathJax() {
 const KEEP = new Set(FORMULA_ATTRS);
 
 function convert(node) {
-  const tag = node.localName === 'a' ? 'g' : node.localName; // \href vira um grupo comum
+  const tag = node.localName === 'a' ? 'g' : node.localName; // \href becomes an ordinary group
   if (!FORMULA_TAGS.has(tag)) return null;
   const a = {};
   for (const at of node.attributes) {
     if (!KEEP.has(at.name)) continue;
-    // "currentColor" = cor da fórmula: basta herdar do grupo de fora
+    // "currentColor" = the formula's color: just inherit from the outer group
     if ((at.name === 'fill' || at.name === 'stroke') && at.value === 'currentColor') continue;
     a[at.name] = at.value;
   }
-  // linhas tracejadas de tabelas vêm como classe CSS do MathJax
+  // dashed table lines come as a MathJax CSS class
   if (node.classList.contains('mjx-dashed')) a['stroke-dasharray'] = '140';
   if (node.classList.contains('mjx-dotted')) { a['stroke-dasharray'] = '0,140'; a['stroke-linecap'] = 'round'; }
   if (tag === 'text') return [tag, a, node.textContent.slice(0, 300)];
@@ -48,7 +48,7 @@ function convert(node) {
 
 let queue = Promise.resolve();
 
-// Devolve { mj } ou { error: 'mensagem' }. As chamadas são feitas uma de cada vez.
+// Returns { mj } or { error: 'message' }. Calls are made one at a time.
 export function renderTex(src) {
   const job = queue.then(async () => {
     await loadMathJax();

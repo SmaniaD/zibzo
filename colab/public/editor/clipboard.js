@@ -1,5 +1,5 @@
-// clipboard.js — imagens (colar, soltar, botão Image), copiar e colar com outros programas e o menu do botão direito
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// clipboard.js — images (paste, drop, Image button), copy and paste with other programs, and the right-click menu
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { drawingBox, imageId, imageOf, toSVG } from '../shared.js';
 import { isImageFile, readImage } from '../images.js';
@@ -22,13 +22,13 @@ import { setTool } from './cursor.js';
 import { copyStyleFrom } from './style-buttons.js';
 import { copyObjectFrom } from './object-buttons.js';
 
-// ---- imagens: colar (Ctrl+V), arrastar arquivos para o desenho ou o botão Image
+// ---- images: paste (Ctrl+V), drag files onto the drawing, or the Image button
 
 export const imagepick = Object.assign(document.createElement('input'), { id: 'imagepick', type: 'file', multiple: true, accept: 'image/png,image/jpeg,image/gif,image/webp,application/pdf,image/svg+xml,.png,.jpg,.jpeg,.pdf,.svg' });
 
-// Cada arquivo vira uma imagem do desenho e um objeto. `at`: o centro (em coordenadas do desenho);
-// null = o meio da tela. Do tamanho natural, mas cabendo em ~60% da tela; com o cadeado das
-// proporções fechado (esticar não deforma; dá para abrir no cadeado da moldura).
+// Each file becomes an image of the drawing and an object. `at`: the center (in drawing coordinates);
+// null = the middle of the screen. Natural size, but fitting in ~60% of the screen; with the
+// proportions padlock closed (stretching doesn't distort; it can be opened on the frame padlock).
 let imageBusy = 0;
 export async function insertImages(files, at) {
   if (!activeLayerOK()) return;
@@ -62,22 +62,22 @@ export async function insertImages(files, at) {
   }
 }
 
-// ---- copiar e colar com outros programas (a área de transferência do sistema)
-// Copiar (Ctrl+C, ou o menu do botão direito) põe na área de transferência, de uma vez:
-//   - os objetos no formato do zibzo (JSON, num comentário do text/html): colando em outro
-//     desenho, outra aba ou outro computador, eles voltam editáveis, com as imagens;
-//   - uma imagem PNG da seleção (2×, fundo transparente), para colar em qualquer programa;
-//   - o SVG da seleção, onde o navegador deixa (Chrome, Edge);
-//   - como texto: os textos selecionados, ou "zibzo: N objetos".
-// PDF na área de transferência nenhum navegador deixa pôr: o menu tem "Save selection as PDF".
-// Colar: objetos do zibzo > imagens (PNG, JPG, PDF, SVG: viram uma imagem) > SVG em texto >
-// texto (vira um objeto de texto). Sem nada disso, Ctrl+V cola o que foi copiado aqui.
+// ---- copy and paste with other programs (the system clipboard)
+// Copy (Ctrl+C, or the right-click menu) puts on the clipboard, all at once:
+//   - the objects in zibzo format (JSON, in a comment of the text/html): pasting into another
+//     drawing, another tab or another computer, they come back editable, with their images;
+//   - a PNG image of the selection (2×, transparent background), to paste into any program;
+//   - the SVG of the selection, where the browser allows (Chrome, Edge);
+//   - as text: the selected texts, or "zibzo: N objects".
+// No browser allows putting a PDF on the clipboard: the menu has "Save selection as PDF".
+// Paste: zibzo objects > images (PNG, JPG, PDF, SVG: become an image) > SVG as text >
+// text (becomes a text object). With none of these, Ctrl+V pastes what was copied here.
 const CLIP_TAG = 'zibzo-clip';
 const b64utf8 = (s) => { const u = new TextEncoder().encode(s); let b = ''; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(b); };
 const utf8b64 = (s) => new TextDecoder().decode(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
 const readDataURL = (blob) => new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = fail; r.readAsDataURL(blob); });
 
-// a seleção e as formas guardadas nas combinadas que estão nela
+// the selection and the shapes kept in the combined ones within it
 export function selectionObjects() {
   const out = [], seen = new Set();
   const add = (o) => { if (seen.has(o.id)) return; seen.add(o.id); out.push(o); for (const m of membersOf(S.doc, o.id)) add(m); };
@@ -86,7 +86,7 @@ export function selectionObjects() {
 }
 export const selectionDoc = (objs) => ({ ...S.doc, bg: 'none', objects: Object.fromEntries(objs.map((o) => [o.id, o])) });
 
-// o SVG pintado numa tela -> PNG (Blob)
+// the SVG painted on a canvas -> PNG (Blob)
 async function selectionPNG(doc, scale = 2) {
   await fontsReady();
   const box = drawingBox(doc);
@@ -96,7 +96,7 @@ async function selectionPNG(doc, scale = 2) {
     const img = new Image();
     img.src = url;
     await img.decode();
-    if (Object.values(doc.objects).some((o) => o.type === 'image')) await new Promise((r) => setTimeout(r, 250)); // o Safari ainda abrindo as imagens
+    if (Object.values(doc.objects).some((o) => o.type === 'image')) await new Promise((r) => setTimeout(r, 250)); // Safari still opening the images
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(box.w * k));
     c.height = Math.max(1, Math.round(box.h * k));
@@ -105,7 +105,7 @@ async function selectionPNG(doc, scale = 2) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-// e: o evento 'copy' (Ctrl+C) ou null (recortar pelo teclado). Devolve false sem seleção.
+// e: the 'copy' event (Ctrl+C) or null (cut from the keyboard). Returns false with no selection.
 function copyToClipboard(e) {
   const objs = selectionObjects();
   if (!objs.length) return false;
@@ -117,7 +117,7 @@ function copyToClipboard(e) {
   const texts = objs.filter((o) => o.type === 'text' && !o.cmp).sort((a, b) => a.y - b.y || a.x - b.x).map((o) => o.text).join('\n');
   const label = texts || `zibzo: ${S.sel.size} object${S.sel.size === 1 ? '' : 's'}`;
   const html = (png) => `<meta charset="utf-8"><!--${CLIP_TAG}:${b64utf8(json)}-->` + (png ? `<img src="${png}" width="${Math.round(box.w)}" height="${Math.round(box.h)}" alt="zibzo drawing">` : '');
-  // já no evento (todo navegador): o texto e os objetos; a imagem vem logo depois, se der
+  // right in the event (every browser): the text and the objects; the image comes right after, if possible
   if (e && e.clipboardData) {
     e.clipboardData.setData('text/plain', label);
     e.clipboardData.setData('text/html', html(''));
@@ -134,7 +134,7 @@ function copyToClipboard(e) {
   let item;
   try { item = new ClipboardItem(parts); } catch { return true; }
   navigator.clipboard.write([item]).catch(() => {
-    // sem a imagem (o navegador recusou): pelo menos o texto e os objetos
+    // without the image (the browser refused): at least the text and the objects
     if (e) return;
     navigator.clipboard.write([new ClipboardItem({ 'text/plain': parts['text/plain'], 'text/html': new Blob([html('')], { type: 'text/html' }) })]).catch(() => toast('The browser did not allow copying to the clipboard'));
   });
@@ -142,7 +142,7 @@ function copyToClipboard(e) {
 }
 function copySelection() {
   if (!S.sel.size) return;
-  // pelo evento 'copy' (funciona em todo navegador, dentro do toque)
+  // via the 'copy' event (works in every browser, inside the tap)
   let ok = false;
   try { ok = document.execCommand('copy'); } catch { ok = false; }
   if (!ok) copyToClipboard(null);
@@ -153,7 +153,7 @@ export function cutSelection() {
   deleteSelection();
 }
 
-// o que veio da área de transferência: { html, text, svg, files }; at = onde (null = meio da tela)
+// what came from the clipboard: { html, text, svg, files }; at = where (null = middle of the screen)
 function clipPayload(html) {
   const m = html && new RegExp(`<!--${CLIP_TAG}:([A-Za-z0-9+/=]+)-->`).exec(html);
   if (!m) return null;
@@ -168,7 +168,7 @@ export function pasteZibzo(d, at) {
   const tops = Object.values(pool.objects).filter((o) => !o.cmp || !pool.objects[o.cmp]);
   if (!tops.length) return;
   let dx = 20 / S.view.k, dy = 20 / S.view.k;
-  // de outro desenho (ou no menu, num ponto): o centro das cópias vai para o meio da tela / o ponto
+  // from another drawing (or from the menu, at a point): the center of the copies goes to the middle of the screen / the point
   if (at || d.room !== room) {
     const b = drawingBox({ ...S.doc, objects: Object.fromEntries(tops.map((o) => [o.id, o])) }, 0);
     const c = at || toWorld(window.innerWidth / 2, window.innerHeight / 2);
@@ -196,8 +196,8 @@ function pasteFrom(src, at) {
   if (S.ui.clipboard.length) return addCopies(S.ui.clipboard, 20 / S.view.k, 20 / S.view.k);
   toast('Nothing to paste');
 }
-// Colar pelo menu: o navegador pede licença para ler a área de transferência (no Safari, um
-// botão "Colar"). Recusou ou não sabe: cola o que foi copiado aqui.
+// Paste from the menu: the browser asks permission to read the clipboard (in Safari, a
+// "Paste" button). Refused or not supported: pastes what was copied here.
 async function pasteMenu(at) {
   const src = { html: '', text: '', svg: '', files: [] };
   try {
@@ -218,12 +218,12 @@ async function pasteMenu(at) {
     if (S.ui.clipboard.length) return addCopies(S.ui.clipboard, 20 / S.view.k, 20 / S.view.k);
     return toast('The browser did not allow reading the clipboard: use Ctrl+V (⌘V)');
   }
-  // o PNG que acompanha os nossos objetos não entra como imagem
+  // the PNG that comes with our objects is not taken as an image
   if (clipPayload(src.html)) src.files = [];
   pasteFrom(src, at);
 }
 
-// a seleção num PDF (o PDF na área de transferência os navegadores não deixam)
+// the selection in a PDF (browsers don't allow a PDF on the clipboard)
 async function exportSelectionPDF() {
   const objs = selectionObjects();
   if (!objs.length) return;
@@ -232,10 +232,10 @@ async function exportSelectionPDF() {
   saveFile([toPDF(doc, { title: room, fonts: await loadFonts(fontFiles(doc, '.otf')) })], 'application/pdf', 'pdf');
 }
 
-// Arrastar a seleção como PDF para outro programa (Pages, Keynote, Word, Finder, área de trabalho),
-// como no LaTeXiT. O PDF é feito antes (o arrasto não espera nada) e aparece numa etiqueta que se
-// arrasta para fora do navegador: o Chrome e o Edge entregam um arquivo .pdf (DownloadURL). No
-// Safari e no Firefox isso não existe: tocar na etiqueta baixa o PDF.
+// Drag the selection as a PDF into another program (Pages, Keynote, Word, Finder, desktop),
+// as in LaTeXiT. The PDF is made beforehand (the drag waits for nothing) and appears on a label that
+// is dragged out of the browser: Chrome and Edge deliver a .pdf file (DownloadURL). In
+// Safari and Firefox this doesn't exist: tapping the label downloads the PDF.
 let dragChip = null;
 function closeDragChip() {
   if (!dragChip) return;
@@ -244,7 +244,7 @@ function closeDragChip() {
   div.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
-// whole: o desenho inteiro (como Download → PDF, com o fundo); senão só a seleção
+// whole: the whole drawing (like Download → PDF, with the background); otherwise only the selection
 async function dragOutPDF(x, y, whole = false) {
   const objs = whole ? null : selectionObjects();
   if (whole ? !Object.values(exportDoc().objects).some((o) => !o.cmp) : !objs.length) return toast('The drawing is empty');
@@ -284,7 +284,7 @@ async function dragOutPDF(x, y, whole = false) {
   toast('Drag the PDF label to another program (Chrome/Edge); in Safari or Firefox, click it to download');
 }
 
-// ---- menu do botão direito (no tablet: segurar o dedo parado no desenho)
+// ---- right-click menu (on a tablet: hold the finger still on the drawing)
 function contextMenu(x, y) {
   const id = objectAt(document.elementFromPoint(x, y));
   const o = id && S.doc.objects[id];
@@ -307,17 +307,17 @@ function contextMenu(x, y) {
   openPopup(x + 4, y + 4, items, 250);
 }
 let lastTouch = 0, longPress = null;
-// o menu só sobre o desenho: nas paletas, aletas e painéis, nada. O alvo do evento não serve (a
-// paleta captura o ponteiro e o evento chega como se fosse do svg): vale o que está debaixo do ponto.
+// the menu only over the drawing: on palettes, tabs and panels, nothing. The event target doesn't help (the
+// palette captures the pointer and the event arrives as if from the svg): what counts is what is under the point.
 const overUI = (t) => !t || !svg.contains(t) || !!findUI(t) || G.menu.contains(t) || G.top.contains(t);
 function onCanvas(x, y) {
-  if (Date.now() - uiDownAt < 1500) return false; // o botão foi apertado numa paleta (ela pode ter se redesenhado)
+  if (Date.now() - uiDownAt < 1500) return false; // the button was pressed on a palette (it may have redrawn)
   return !overUI(document.elementFromPoint(x, y));
 }
-// onde o botão (direito) desceu, antes de a paleta capturar o ponteiro
+// where the (right) button went down, before the palette captured the pointer
 let uiDownAt = 0;
 
-// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
+// what runs when the page opens (app.js calls this, in the usual order)
 export function initClipboard() {
   imagepick.style.display = 'none';
   document.body.appendChild(imagepick);
@@ -327,7 +327,7 @@ export function initClipboard() {
     if (files.length) insertImages(files, null);
   };
 
-  // (S.ui.internalPaste: ver o estado, lá em cima)
+  // (S.ui.internalPaste: see the state, up above)
   document.addEventListener('paste', (e) => {
     if (S.ui.editing || document.querySelector('dialog[open]')) return;
     const t = document.activeElement;
@@ -338,9 +338,9 @@ export function initClipboard() {
     const files = clipPayload(html) ? [] : [...(cd.files || [])].filter(isImageFile);
     if (!files.length && cd.items) for (const it of cd.items) if (it.kind === 'file') { const f = it.getAsFile(); if (f && isImageFile(f)) files.push(f); }
     const svgItem = cd.items && [...cd.items].find((it) => it.kind === 'string' && it.type === 'image/svg+xml');
-    if (!clipPayload(html) && !files.length && !svgItem && !(text && text.trim())) return; // nada: o Ctrl+V cola a cópia interna
+    if (!clipPayload(html) && !files.length && !svgItem && !(text && text.trim())) return; // nothing: Ctrl+V pastes the internal copy
     e.preventDefault();
-    clearTimeout(S.ui.internalPaste); // o que veio de fora ganha da cópia interna
+    clearTimeout(S.ui.internalPaste); // what came from outside wins over the internal copy
     S.ui.internalPaste = 0;
     const src = { html, text, svg: cd.getData('image/svg+xml'), files };
     if (svgItem && !src.svg && !files.length && !clipPayload(html)) svgItem.getAsString((s) => pasteFrom({ ...src, svg: s }, null));
@@ -357,11 +357,11 @@ export function initClipboard() {
   window.addEventListener('pointerdown', (e) => { uiDownAt = overUI(e.target) || overUI(document.elementFromPoint(e.clientX, e.clientY)) ? Date.now() : 0; }, true);
   svg.addEventListener('contextmenu', (e) => {
     e.preventDefault();
-    if (Date.now() - lastTouch < 900 || !onCanvas(e.clientX, e.clientY)) return; // o dedo: ver abaixo
+    if (Date.now() - lastTouch < 900 || !onCanvas(e.clientX, e.clientY)) return; // the finger: see below
     if (S.ui.editing) return;
     contextMenu(e.clientX, e.clientY);
   });
-  // segurar o dedo parado (sem mexer) no desenho, com a seta de selecionar ou o dedo movendo a tela
+  // hold the finger still (without moving) on the drawing, with the select arrow or the finger panning the screen
   window.addEventListener('pointerdown', (e) => {
     if (longPress) { clearTimeout(longPress.timer); longPress = null; }
     if (e.pointerType !== 'touch') return;

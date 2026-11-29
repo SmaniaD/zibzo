@@ -1,19 +1,19 @@
-// keep-away.js — Info, Shapes e Result não ficam por cima do que está selecionado
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// keep-away.js — Info, Shapes and Result don't sit on top of what is selected
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { aabb, unionBox } from '../shared.js';
 import { clamp } from '../ui.js';
 import { S, panels, toScreen } from './state.js';
 import { selected } from './selection.js';
 
-// ---- Info, Shapes e Result não ficam por cima do que está selecionado
-// Flutuando, o painel vai para o lugar livre mais perto de onde a pessoa o deixou (P.user); esse
-// desvio não é guardado e some quando a seleção acaba (ou o Info fecha). Na aleta, a gaveta
-// escorrega ao longo da borda.
+// ---- Info, Shapes and Result don't sit on top of what is selected
+// Floating, the panel goes to the free spot nearest where the person left it (P.user); this
+// detour isn't saved and goes away when the selection ends (or Info closes). On a tab, the drawer
+// slides along the edge.
 
 const awayPanels = () => [panels.info, panels.shapes, panels.result].filter(Boolean);
 export function keepAllAway(drag = null) { for (const P of awayPanels()) keepAway(P, drag); }
-// liga um painel a esse comportamento: o lugar guardado é sempre o da pessoa, não o do desvio
+// links a panel to this behavior: the saved place is always the person's, not the detour's
 export function awayHooks(P) {
   const persist = P.persist.bind(P), reset = P.reset.bind(P), moved = P.onMoved;
   P.persist = () => {
@@ -23,7 +23,7 @@ export function awayHooks(P) {
     persist();
     Object.assign(P, { x, y });
   };
-  P.onMoved = () => { if (P.user) { P.user = null; P.save(); } moved?.(); }; // arrastou: o lugar novo é dele
+  P.onMoved = () => { if (P.user) { P.user = null; P.save(); } moved?.(); }; // dragged: the new place is theirs
   P.reset = () => { P.user = null; P.slide = null; reset(); };
   P.onDrawer = () => keepAway(P);
 }
@@ -32,11 +32,11 @@ function selScreenBox() {
   if (!objs.length) return null;
   let b = null;
   for (const o of objs) b = unionBox(b, aabb(o));
-  const p = toScreen(b), pad = 34; // moldura, alças e o cadeado
+  const p = toScreen(b), pad = 34; // frame, handles and the padlock
   return { x: p.x - pad, y: p.y - pad, w: b.w * S.view.k + 2 * pad, h: b.h * S.view.k + 2 * pad };
 }
 const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-// onde estão as outras paletas e painéis (para não trocar um tapa-vista por outro)
+// where the other palettes and panels are (so as not to swap one view-blocker for another)
 function otherRects(P) {
   const out = [];
   for (const m of [...S.ui.strips, ...Object.values(panels)]) {
@@ -46,9 +46,9 @@ function otherRects(P) {
   }
   return out;
 }
-// drag = {x, y}: o ponteiro de um arrasto em andamento (objeto, ponto, alça...). Aí o painel também
-// foge do ponteiro, e só se mexe se estiver no caminho (não volta para o lugar dele no meio do gesto).
-const DRAG_R = 70; // raio em volta do ponteiro que o painel deixa livre durante o arrasto
+// drag = {x, y}: the pointer of a drag in progress (object, point, handle...). Then the panel also
+// avoids the pointer, and only moves if it is in the way (it doesn't go back to its place mid-gesture).
+const DRAG_R = 70; // radius around the pointer the panel keeps clear during the drag
 function keepAway(P, drag = null) {
   if (!P?.shown) return;
   let box = selScreenBox();
@@ -59,11 +59,11 @@ function keepAway(P, drag = null) {
       box = { x, y, w: Math.max(box.x + box.w, pb.x + pb.w) - x, h: Math.max(box.y + box.h, pb.y + pb.h) - y };
     } else box = pb;
   }
-  if (!box) { if (!drag) panelBack(P); return; } // nada selecionado: volta para o lugar dele
-  // no arrasto ele pula com folga, para não ficar sendo empurrado a cada passo do ponteiro
+  if (!box) { if (!drag) panelBack(P); return; } // nothing selected: back to its place
+  // during a drag it jumps with some margin, so it isn't pushed at every pointer step
   const W = window.innerWidth, H = window.innerHeight, gap = drag ? 60 : 10;
   const others = otherRects(P);
-  // no arrasto, o lugar novo fica com folga em volta (hit continua sendo o que conta como "no caminho")
+  // during a drag, the new place keeps a margin around it (hit is still what counts as "in the way")
   const hit = box;
   if (drag) box = { x: box.x - gap, y: box.y - gap, w: box.w + 2 * gap, h: box.h + 2 * gap };
   const cost = (r, x0, y0) => overlap(r, box) * 100 + others.reduce((n, o) => n + overlap(r, o), 0) * 4 + Math.hypot(r.x - x0, r.y - y0);
@@ -75,7 +75,7 @@ function keepAway(P, drag = null) {
     const lo = along ? box.y : box.x, hi = lo + (along ? box.h : box.w);
     const rect = (q) => along ? { x: d.s === 'l' ? 0 : W - fw, y: q, w: fw, h: fh } : { x: q, y: d.s === 't' ? 0 : H - fh, w: fw, h: fh };
     const p0 = clamp(drag ? P.slide ?? d.p : d.p, 0, max);
-    if (drag && !overlap(rect(p0), hit)) return; // não está no caminho: fica onde está
+    if (drag && !overlap(rect(p0), hit)) return; // not in the way: stays where it is
     let best = p0, bc = Infinity;
     for (const q of [p0, lo - len - gap, hi + gap, 0, max].map((v) => clamp(v, 0, max))) {
       const r = rect(q), c = along ? cost(r, r.x, p0) : cost(r, p0, r.y);
@@ -89,21 +89,21 @@ function keepAway(P, drag = null) {
   const u = P.user || { x: P.x, y: P.y };
   const w = P.width, h = P.t > 0.5 ? P.height + 32 : 25;
   const fit = (x, y) => ({ x: clamp(x, 0, Math.max(0, W - w)), y: clamp(y, 0, Math.max(0, H - h)), w, h });
-  if (drag && !overlap(fit(P.x, P.y), hit)) return; // não está no caminho: fica onde está
-  const ref = drag ? { x: P.x, y: P.y } : u; // no arrasto, o menor pulo a partir de onde ele está
+  if (drag && !overlap(fit(P.x, P.y), hit)) return; // not in the way: stays where it is
+  const ref = drag ? { x: P.x, y: P.y } : u; // during a drag, the smallest jump from where it is
   const cands = [
     fit(ref.x, ref.y),
     fit(box.x - w - gap, ref.y), fit(box.x + box.w + gap, ref.y), fit(ref.x, box.y - h - gap), fit(ref.x, box.y + box.h + gap),
     fit(box.x - w - gap, box.y), fit(box.x + box.w + gap, box.y),
     fit(8, 8), fit(W - w - 8, 8), fit(8, H - h - 8), fit(W - w - 8, H - h - 8),
   ];
-  // e uma grade pela tela toda, para achar o vão livre entre a seleção e as outras paletas
+  // and a grid over the whole screen, to find the free gap between the selection and the other palettes
   for (let y = 8; y < H - h; y += 32) for (let x = 8; x < W - w; x += 32) cands.push(fit(x, y));
   let best = cands[0];
   if (overlap(best, box) > 0) {
     let bc = Infinity;
     for (const r of cands) { const c = cost(r, ref.x, ref.y); if (c < bc) { bc = c; best = r; } }
-    if (overlap(best, box) >= overlap(cands[0], box)) best = cands[0]; // não tem lugar melhor: fica
+    if (overlap(best, box) >= overlap(cands[0], box)) best = cands[0]; // no better place: stay
   }
   if (best === cands[0]) { if (!drag) panelBack(P); return; }
   P.user = u;
@@ -111,7 +111,7 @@ function keepAway(P, drag = null) {
   P.y = best.y;
   P.place();
 }
-// o painel volta para onde a pessoa o deixou
+// the panel goes back to where the person left it
 export function panelBack(P) {
   if (!P) return;
   P.slide = null;

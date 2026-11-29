@@ -1,6 +1,6 @@
-// Exportações (shared.js toSVG, export.js): o desenho de exemplo exportado em cada formato é
-// comparado com uma cópia gravada em snapshots/. Se uma mudança altera a saída de propósito,
-// grave as cópias de novo com:  npm run test:update   (e confira a diferença no git antes do commit).
+// Exports (shared.js toSVG, export.js): the sample drawing exported in each format is
+// compared with a copy saved in snapshots/. If a change alters the output on purpose,
+// save the copies again with:  npm run test:update   (and check the diff in git before committing).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -24,7 +24,7 @@ function snapshot(name, text) {
   if (text !== want) {
     const a = text.split('\n'), b = want.split('\n');
     const i = a.findIndex((l, k) => l !== b[k]);
-    assert.fail(`${name} mudou (linha ${i + 1}):\n  agora: ${a[i]}\n  antes: ${b[i]}\nSe foi de propósito: npm run test:update`);
+    assert.fail(`${name} changed (line ${i + 1}):\n  now: ${a[i]}\n  before: ${b[i]}\nIf it was on purpose: npm run test:update`);
   }
 }
 
@@ -48,7 +48,7 @@ test('PDF', () => {
 test('EPS', () => {
   const s = toEPS(doc);
   assert.ok(s.startsWith('%!PS-Adobe-3.0 EPSF-3.0'));
-  // em pontos (1 px = 0,75 pt), arredondado para cima
+  // in points (1 px = 0.75 pt), rounded up
   assert.match(s, new RegExp(`%%BoundingBox: 0 0 ${Math.ceil(box.w * 0.75)} ${Math.ceil(box.h * 0.75)}`));
   snapshot('sample.eps', s);
 });
@@ -67,7 +67,7 @@ test('LaTeX + PSfrag', () => {
   snapshot('sample-psfrag.tex', r.tex);
 });
 
-test('exportar não muda o desenho', () => {
+test('exporting does not change the drawing', () => {
   const d = sampleDoc(), before = JSON.stringify(d);
   toSVG(d); toPDF(d); toEPS(d); toTikZ(d); toPSfrag(d);
   assert.equal(JSON.stringify(d), before);

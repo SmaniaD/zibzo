@@ -1,5 +1,5 @@
-// ops.js — operações: mudar o desenho, desfazer/refazer, imagens, formas combinadas vivas, polígono, converter em forma
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// ops.js — operations: changing the drawing, undo/redo, images, live combined shapes, polygon, convert to shape
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { queueOverlay, select, selected, selectionChanged } from './selection.js';
 import { applyBg } from './theme.js';
@@ -17,9 +17,9 @@ import { compoundShape, loadPaper, membersOf } from '../boolean.js';
 import { S, focus, pageUrl, r2, room } from './state.js';
 import { curLevel, drawObject, inFocus, layerOf, metrics, nodeFor, nodes, placeObject, setLevel, showHide, syncFocus, syncLayers } from './render.js';
 
-// ------------------------------------------------------------- operações
+// ------------------------------------------------------------- operations
 
-// reflete na tela uma op já aplicada ao documento
+// reflects on screen an op already applied to the document
 
 function reflect(op) {
   switch (op.k) {
@@ -43,7 +43,7 @@ function reflect(op) {
         if (focus && o.id === focus.id) syncFocus();
         else if (!showHide(o, g) && !inFocus(o)) S.sel.delete(o.id);
       }
-      if ('lock' in op.p && S.sel.has(o.id)) showInfo(); // o cadeado do painel Info acompanha
+      if ('lock' in op.p && S.sel.has(o.id)) showInfo(); // the Info panel padlock follows
       drawObject(o, g);
       break;
     }
@@ -58,13 +58,13 @@ function reflect(op) {
       applyBg();
       break;
     case 'img':
-      // a imagem chegou: redesenha quem a usa (normalmente ela vem antes do objeto)
+      // the image arrived: redraw whoever uses it (normally it comes before the object)
       for (const id in S.doc.objects) { const o = S.doc.objects[id]; if (o.type === 'image' && o.img === op.id && nodes.get(id)) drawObject(o, nodes.get(id)); }
       break;
     default:
       syncLayers();
       if (op.k === 'lset' && op.p.visible) {
-        // textos de uma camada que estava oculta ainda não foram medidos
+        // texts of a layer that was hidden haven't been measured yet
         for (const id in S.doc.objects) {
           const o = S.doc.objects[id];
           if (o.layer === op.id && o.type === 'text') drawObject(o, nodes.get(id));
@@ -76,7 +76,7 @@ function reflect(op) {
 
 export function apply(op) {
   if (applyOp(S.doc, op) !== 'ok') return false;
-  S.rev++; // o desenho mudou (minha mudança ou de outra pessoa): a bolinha do GitHub fica sabendo
+  S.rev++; // the drawing changed (my change or someone else's): the GitHub dot gets to know
   reflect(op);
   ghDot();
   if (focus?.shape) queueShapesPanel();
@@ -85,9 +85,9 @@ export function apply(op) {
 
 export const clone = (v) => JSON.parse(JSON.stringify(v));
 
-// ---- imagens (images.js lê os arquivos; shared.js guarda em doc.images)
-// Na tela, cada imagem vira um endereço blob: (criado uma vez por imagem). `seenImages` lembra
-// as imagens já vistas nesta aba, para uma cópia colada em outro desenho levar a sua junto.
+// ---- images (images.js reads the files; shared.js keeps them in doc.images)
+// On screen, each image becomes a blob: address (created once per image). `seenImages` remembers
+// the images already seen in this tab, so a copy pasted into another drawing brings its own along.
 export const imgURLs = new Map(), seenImages = new Map();
 export function imgLook(id) {
   const im = imageOf(S.doc, id) || seenImages.get(id);
@@ -97,7 +97,7 @@ export function imgLook(id) {
   if (!u) { u = URL.createObjectURL(dataURLBlob(im.d)); imgURLs.set(id, u); }
   return { href: u, w: im.w, h: im.h };
 }
-// as ops que põem no desenho as imagens que estes objetos usam e que ele ainda não tem
+// the ops that put into the drawing the images these objects use and that it doesn't have yet
 export function imgOps(objs) {
   const out = [], done = new Set();
   for (const o of objs) {
@@ -108,11 +108,11 @@ export function imgOps(objs) {
   }
   return out;
 }
-// valor atual de uma propriedade, com o padrão das opcionais (seta no formato antigo: ponta aberta no fim)
+// current value of a property, with the optional ones' default (arrow in the old format: open head at the end)
 export const current = (o, k) => o[k] ?? (k === 'h2' && o.arrow ? 'open' : UNSET[k]);
-const UNSET = { flip: false, fo: 1, so: 1, fa: 1, pa: 1, hw: 0, dl: 1, dg: 1, rot: 0, grot: 0, slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', c1: '', c2: '', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false, nib: 'round', nang: 45 }; // valor de uma propriedade opcional que o objeto ainda não tem
+const UNSET = { flip: false, fo: 1, so: 1, fa: 1, pa: 1, hw: 0, dl: 1, dg: 1, rot: 0, grot: 0, slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', c1: '', c2: '', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false, nib: 'round', nang: 45 }; // value of an optional property the object doesn't have yet
 
-// a op que desfaz `op`, calculada ANTES de aplicá-la
+// the op that undoes `op`, computed BEFORE applying it
 function inverse(op) {
   switch (op.k) {
     case 'add': {
@@ -149,7 +149,7 @@ function inverse(op) {
       return [{ k: 'lmove', id: op.id, to: layerIndex(S.doc, op.id) }];
     case 'dset': {
       const p = {};
-      for (const k in op.p) p[k] = S.doc[k] ?? ''; // '' = não havia escolha
+      for (const k in op.p) p[k] = S.doc[k] ?? ''; // '' = there was no choice
       return [{ k: 'dset', p }];
     }
     default:
@@ -165,8 +165,8 @@ export function pushUndo(entry) {
   redoStack.length = 0;
 }
 
-// uma ação do usuário: aplica aqui, manda ao servidor, guarda como desfazer
-// objeto travado: só a trava pode mudar; qualquer outra mudança nele cancela a ação inteira
+// a user action: apply here, send to the server, keep for undo
+// locked object: only the lock can change; any other change to it cancels the whole action
 const touchesLocked = (ops) => ops.some((op) => {
   const o = (op.k === 'set' || op.k === 'del') && S.doc.objects[op.id];
   return o && o.lock && (op.k === 'del' || Object.keys(op.p).some((k) => k !== 'lock'));
@@ -189,7 +189,7 @@ export function exec(ops, { undoable = true, members = true } = {}) {
   return true;
 }
 
-// mudança contínua (arrastar): aplica e manda, sem entrar no histórico
+// continuous change (dragging): apply and send, without going into history
 export function transient(ops) {
   if (touchesLocked(ops)) return;
   ops = relinkMoved(ops);
@@ -216,12 +216,12 @@ export function redo() {
   replay(e.redo);
 }
 
-// ---------------------------------------------------- formas combinadas vivas
-// O resultado (curva com `live`) e as formas guardadas nele (`cmp` = id do resultado) andam
-// juntos: o que muda a moldura do resultado (mover, girar, esticar, trocar de nível) leva as
-// formas junto, e o que muda uma forma refaz o resultado. Isso acontece aqui, em quem fez a
-// mudança; os outros só recebem as ops. O que é derivado não entra no desfazer: desfazer
-// repete a mudança ao contrário, e ela deriva o resto de novo.
+// ---------------------------------------------------- live combined shapes
+// The result (a curve with `live`) and the shapes kept in it (`cmp` = the result's id) move
+// together: whatever changes the result's frame (move, rotate, stretch, change level) brings the
+// shapes along, and whatever changes a shape rebuilds the result. This happens here, in whoever made the
+// change; the others only receive the ops. What is derived doesn't go into undo: undo
+// repeats the change in reverse, and it derives the rest again.
 
 export const isLive = (o) => !!o && o.type === 'bezier' && !!o.live;
 const FRAME_KEYS = ['x', 'y', 'w', 'h', 'rot', 'layer'];
@@ -229,7 +229,7 @@ const amul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[
 const ainv = (m) => { const d = m[0] * m[3] - m[1] * m[2]; return [m[3] / d, -m[1] / d, -m[2] / d, m[0] / d, (m[2] * m[5] - m[3] * m[4]) / d, (m[1] * m[4] - m[0] * m[5]) / d]; };
 const aapp = (m, x, y) => ({ x: m[0] * x + m[2] * y + m[4], y: m[1] * x + m[3] * y + m[5] });
 
-// dos nós guardados para o desenho: caixa → moldura do objeto, depois a rotação
+// from the stored nodes to the drawing: box → object frame, then the rotation
 function frameMatrix(o) {
   const b = bezBox(o.nodes, o.closed, o.parts);
   const sx = b.w > 0 ? o.w / b.w : 1, sy = b.h > 0 ? o.h / b.h : 1;
@@ -239,7 +239,7 @@ function frameMatrix(o) {
   return amul([co, si, -si, co, c.x - co * c.x + si * c.y, c.y - si * c.x - co * c.y], S0);
 }
 
-// os nós (6 números cada) de um retângulo ou elipse, sem a rotação
+// the nodes (6 numbers each) of a rectangle or ellipse, without the rotation
 function boxNodes(o) {
   const { x, y, w, h } = o, K = 0.5522847498, out = [];
   const add = (px, py, ix, iy, ox, oy) => out.push(px, py, ix, iy, ox, oy);
@@ -260,15 +260,15 @@ function boxNodes(o) {
   return out;
 }
 
-// ---- polígono regular: uma curva fechada só de cantos, com `sides` = número de lados.
-// Os nós de um polígono novo formam um polígono de raio 100 em volta de (0, 0); a caixa
-// (x, y, w, h) diz onde e de que tamanho ele aparece, como em qualquer curva.
+// ---- regular polygon: a closed curve of corners only, with `sides` = number of sides.
+// The nodes of a new polygon form a polygon of radius 100 around (0, 0); the box
+// (x, y, w, h) says where and at what size it appears, as with any curve.
 export const isPoly = (o) => !!o && o.type === 'bezier' && o.sides > 0;
 export const isStar = (o) => isPoly(o) && o.star > 0;
-// ângulo do 1º canto: no polígono, o lado de baixo fica deitado; na estrela, uma ponta para cima
+// angle of the 1st corner: in a polygon, the bottom side lies flat; in a star, one point up
 const polyBase = (n, star) => -Math.PI / 2 + (star || n % 2 ? 0 : Math.PI / n);
-// s = 1 normal, -1 espelhado; phi = giro em relação à posição de fábrica; k = raio de dentro da
-// estrela ÷ raio de fora (0 = polígono)
+// s = 1 normal, -1 mirrored; phi = rotation relative to the default position; k = inner radius of the
+// star ÷ outer radius (0 = polygon)
 export function regularNodes(n, phi = 0, s = 1, c = { x: 0, y: 0 }, r = 100, k = 0) {
   const out = [], m = k > 0 ? 2 * n : n;
   for (let i = 0; i < m; i++) {
@@ -279,8 +279,8 @@ export function regularNodes(n, phi = 0, s = 1, c = { x: 0, y: 0 }, r = 100, k =
   return out;
 }
 
-// Muda o número de lados de um polígono (ou de pontas da estrela, e a profundidade k delas):
-// o centro, o raio, o giro, o espelhamento e o quanto ele foi esticado em cada direção continuam.
+// Changes the number of sides of a polygon (or points of a star, and their depth k):
+// the center, radius, rotation, mirroring and how much it was stretched in each direction are kept.
 export function sidesPatch(o, n, k = o.star || 0) {
   const N = o.nodes, m = N.length / 6;
   let cx = 0, cy = 0, area = 0;
@@ -293,7 +293,7 @@ export function sidesPatch(o, n, k = o.star || 0) {
   const sx = b.w > 0 ? o.w / b.w : 1, sy = b.h > 0 ? o.h / b.h : 1;
   const p = { sides: n, ...(k > 0 || o.star ? { star: k } : {}), nodes, x: o.x + (nb.x - b.x) * sx, y: o.y + (nb.y - b.y) * sy, w: nb.w * sx, h: nb.h * sy };
   if (o.rot) {
-    // o giro é em volta do meio da caixa, que muda: o polígono volta para o mesmo centro
+    // the rotation is around the middle of the box, which changes: the polygon goes back to the same center
     const at = (q, bb) => rotatePoint({ x: q.x + (cx - bb.x) * sx, y: q.y + (cy - bb.y) * sy }, boxCenter(localBox(q)), o.rot);
     const c0 = at(o, b), c1 = at(p, nb);
     p.x += c0.x - c1.x; p.y += c0.y - c1.y;
@@ -302,9 +302,9 @@ export function sidesPatch(o, n, k = o.star || 0) {
   return p;
 }
 
-// ---- converter em forma: retângulo, elipse e polígono regular viram uma curva fechada comum
-// (mesmo id, mesmo lugar na pilha, mesmos traço, preenchimento, hachura, giro e grupo), cujos
-// pontos se editam: acrescentar, tirar, mover, canto ↔ suave.
+// ---- convert to shape: rectangle, ellipse and regular polygon become an ordinary closed curve
+// (same id, same place in the stack, same stroke, fill, hatching, rotation and group), whose
+// points are edited: add, remove, move, corner ↔ smooth.
 export const convertible = (o) => !!o && (o.type === 'rect' || o.type === 'ellipse' || isPoly(o));
 export function curveOps(o) {
   if (isPoly(o)) return [{ k: 'set', id: o.id, p: { sides: 0, ...(o.star ? { star: 0 } : {}) } }];
@@ -313,7 +313,7 @@ export function curveOps(o) {
   return [{ k: 'del', id: o.id }, { k: 'add', o: n }];
 }
 
-// leva a forma guardada m pela transformação T (do desenho para o desenho): devolve as ops
+// takes the stored shape m through transformation T (from drawing to drawing): returns the ops
 function mapMember(m, T, layer, out) {
   const L = [T[0], T[1], T[2], T[3]], det = L[0] * L[3] - L[1] * L[2];
   const extra = layer ? { layer } : {};
@@ -339,7 +339,7 @@ function mapMember(m, T, layer, out) {
     const ortho = Math.abs(Lu.x * Lv.x + Lu.y * Lv.y) <= 1e-6 * nu * nv;
     const roundOK = m.type === 'ellipse' || !(m.rr > 0) || Math.abs(nu - nv) <= 1e-6 * nu;
     if (ortho && roundOK) {
-      // continua retângulo/elipse: só anda, gira e muda de tamanho nos próprios eixos
+      // stays a rectangle/ellipse: only moves, rotates and resizes along its own axes
       const c = aapp(T, ...Object.values(boxCenter(localBox(m)))), w = m.w * nu, h = m.h * nv;
       let rot = (Math.atan2(Lu.y, Lu.x) * 180) / Math.PI;
       rot = Math.round((((rot + 180) % 360 + 360) % 360 - 180) * 100) / 100;
@@ -348,7 +348,7 @@ function mapMember(m, T, layer, out) {
       out.push({ k: 'set', id: m.id, p });
       return;
     }
-    // esticada de viés: vira curva (com o mesmo id, no mesmo lugar da pilha)
+    // stretched on the bias: becomes a curve (with the same id, in the same place in the stack)
     const W = toWorldNodes(), n = { ...clone(m), type: 'bezier', closed: true, ...nodesPatch(W, true), ...extra };
     delete n.rr;
     out.push({ k: 'del', id: m.id }, { k: 'add', o: n });
@@ -356,11 +356,11 @@ function mapMember(m, T, layer, out) {
   }
   if (m.type === 'bezier') {
     out.push({ k: 'set', id: m.id, p: { ...nodesPatch(toWorldNodes(), m.closed, m.parts), ...extra } });
-    if (isLive(m)) for (const k of membersOf(S.doc, m.id)) mapMember(k, T, layer, out); // forma combinada dentro de outra
+    if (isLive(m)) for (const k of membersOf(S.doc, m.id)) mapMember(k, T, layer, out); // combined shape inside another
   }
 }
 
-// ops que precisam ir junto: apagar o resultado apaga as formas guardadas (isso entra no desfazer)
+// ops that must go along: deleting the result deletes the stored shapes (this goes into undo)
 function withMembers(ops) {
   const out = ops.slice(), seen = new Set(ops.filter((op) => op.k === 'del').map((op) => op.id));
   const walk = (rid) => {
@@ -375,7 +375,7 @@ function withMembers(ops) {
   return out;
 }
 
-// aplica as ops de uma mudança e junta o que deriva delas
+// applies a change's ops and gathers what derives from them
 function derived(ops) {
   const mine = new Set(ops.map((op) => op.id ?? op.o?.id)), dirty = new Set(), extra = [], touched = new Set();
   return {
@@ -397,7 +397,7 @@ function derived(ops) {
       }
       return true;
     },
-    // refaz os resultados das formas que mudaram (e de quem os guarda, se for o caso)
+    // rebuilds the results of the shapes that changed (and of whoever keeps them, if that is the case)
     finish() {
       const queue = [...dirty], done = new Set();
       while (queue.length) {
@@ -408,9 +408,9 @@ function derived(ops) {
         if (!isLive(R)) continue;
         const op = refreshOp(rid);
         if (op === 'later') continue;
-        if (op && apply(op)) { extra.push(op); if (R.cmp) { done.delete(R.cmp); queue.push(R.cmp); } } // quem a guarda refaz depois dela
+        if (op && apply(op)) { extra.push(op); if (R.cmp) { done.delete(R.cmp); queue.push(R.cmp); } } // whoever keeps it rebuilds after it
       }
-      // conectores: as linhas presas ao que mudou vão atrás (ver connect.js)
+      // connectors: the lines attached to what changed follow (see connect.js)
       for (const op of extra) touched.add(op.id ?? op.o?.id);
       for (const op of linkOps(touched)) if (apply(op)) extra.push(op);
       return extra;
@@ -418,7 +418,7 @@ function derived(ops) {
   };
 }
 
-// a op que refaz o resultado rid; 'later' se o Paper.js ainda está carregando (aí ela vai depois)
+// the op that rebuilds result rid; 'later' if Paper.js is still loading (then it goes afterward)
 function refreshOp(rid) {
   const P = window.paper;
   if (!P?.project) {
@@ -431,29 +431,29 @@ function refreshOp(rid) {
   let W, parts;
   if (r && r.nodes.length <= 11994) { W = r.nodes; parts = r.parts; }
   else {
-    // nada sobrou: um ponto só, invisível, no centro de onde estava
+    // nothing left: a single invisible point, at the center of where it was
     const c = boxCenter(localBox(R));
     W = [c.x, c.y, c.x, c.y, c.x, c.y, c.x, c.y, c.x, c.y, c.x, c.y]; parts = [2];
   }
   return { k: 'set', id: rid, p: nodesPatch(W, true, parts) };
 }
 
-// abre a aba das formas de uma forma combinada
+// opens the shapes tab of a combined shape
 export function openShapeTab(id) {
   const url = pageUrl({ room, focus: id, shape: '1' });
   net.flush();
   if (!window.open(url, '_blank')) location.href = url;
 }
 
-// lugar na pilha para uma forma nova na aba das formas: por cima das que já estão lá
+// place in the stack for a new shape in the shapes tab: on top of those already there
 export function memberSlot() {
   const R = S.doc.objects[curLevel()];
   const ms = R ? membersOf(S.doc, R.id) : [];
   return { layer: R?.layer || S.layer, z: ms.length ? ms[ms.length - 1].z + 1 : (R?.z || 0) + 1 };
 }
 
-// Desfaz a combinação: 'release' = as formas voltam a ser objetos comuns, no lugar do resultado;
-// 'flatten' = fica só o resultado, como curva comum.
+// Undoes the combination: 'release' = the shapes become ordinary objects again, in place of the result;
+// 'flatten' = only the result stays, as an ordinary curve.
 export function breakCompound(rid, how) {
   const R = S.doc.objects[rid];
   if (!isLive(R)) return;
@@ -463,7 +463,7 @@ export function breakCompound(rid, how) {
     toast('Now a plain curve: the shapes inside it were dropped');
     return;
   }
-  // dentro de outra forma combinada, as formas sobem um nível (a de baixo herda a operação dela)
+  // inside another combined shape, the shapes go up one level (the bottom one inherits its operation)
   const n = ms.length, step = 1 / (n + 1), up = R.cmp || '';
   exec([
     ...ms.map((m, i) => ({ k: 'set', id: m.id, p: { cmp: up, layer: R.layer, z: R.z - (n - 1 - i) * step, group: up ? '' : R.group || '', grot: up ? 0 : current(R, 'grot'), ...(up && i === 0 ? { bop: current(R, 'bop') } : {}) } })),
@@ -481,7 +481,7 @@ export const pick = (o, keys) => {
 };
 const same = (a, b) => Object.keys(a).every((k) => a[k] === b[k]);
 
-// Transação de arrasto: lembra o "antes"; no fim vira UMA entrada de desfazer.
+// Drag transaction: remembers the "before"; at the end it becomes ONE undo entry.
 export function beginTx(ids, keysOf = (o) => GEO[o.type]) {
   const before = new Map();
   for (const id of ids) {

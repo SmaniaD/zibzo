@@ -1,5 +1,5 @@
-// pen.js — caneta (pontas, suavização, formas reconhecidas) e borracha
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// pen.js — pen (tips, smoothing, recognized shapes) and eraser
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { el, store } from '../ui.js';
 import { rdpKeep, simplify } from './theme.js';
@@ -14,10 +14,10 @@ import { objectAt } from './actions.js';
 import { lineStyle } from './shape-options.js';
 import { clearGuides } from './snap.js';
 
-// ---- caneta: a ponta, a suavização e as formas reconhecidas (painel Styles, seção Pen)
-// nib: a ponta dos traços novos; nang: ângulo da pena (tinteiro); smooth: 0 (fiel à mão) a 1 (bem
-// liso); shapes: segurar parado no fim do traço troca o rabisco pela forma perfeita;
-// mem: a espessura (e a cor) de cada ponta, para voltar a ela ao trocar de ponta
+// ---- pen: the tip, the smoothing and the recognized shapes (Styles panel, Pen section)
+// nib: the tip of new strokes; nang: the nib angle (fountain pen); smooth: 0 (true to the hand) to 1 (very
+// smooth); shapes: holding still at the end of the stroke swaps the scribble for the perfect shape;
+// mem: the width (and color) of each tip, to go back to it when switching tips
 
 export const savePen = () => store.set('pen', S.pen);
 export const NIB_NAMES = [['round', 'Round pen'], ['fountain', 'Fountain pen'], ['brush', 'Brush'], ['marker', 'Marker'], ['pencil', 'Pencil'], ['hl', 'Highlighter']];
@@ -25,9 +25,9 @@ export const NIB_PRESET = { round: 4, fountain: 8, brush: 8, marker: 10, pencil:
 export const HL_OP = 0.4, HL_COLOR = '#ffd43b';
 const penPressure = (ev) => Math.round(Math.min(1, Math.max(0, ev.pressure || 0.5)) * 100);
 
-// Traço pronto: reamostrado a cada 2 px da tela, alisado (média com os vizinhos, tantas vezes
-// quanto pede a suavização; as pontas ficam) e simplificado (menos pontos, com a folga maior
-// quanto mais liso). A pressão acompanha os pontos.
+// Finished stroke: resampled every 2 screen px, smoothed (average with the neighbors, as many times
+// as the smoothing asks; the ends stay) and simplified (fewer points, with a bigger tolerance
+// the smoother it is). The pressure follows the points.
 function cleanStroke(pts, pw, level, k) {
   const pick = (p, w, keep) => {
     const o = [], ow = w ? [] : null;
@@ -65,8 +65,8 @@ function cleanStroke(pts, pw, level, k) {
   return pick(flat, ws, rdpKeep(flat, (0.3 + 2.2 * level) / k));
 }
 
-// Reconhecimento de formas: o rabisco vira linha, círculo/elipse, retângulo ou triângulo.
-// Devolve as propriedades do objeto novo (sem id/nível) ou null.
+// Shape recognition: the scribble becomes a line, circle/ellipse, rectangle or triangle.
+// Returns the new object's properties (without id/level) or null.
 function recognizeShape(pts, k) {
   const n = pts.length / 2;
   if (n < 3) return null;
@@ -80,13 +80,13 @@ function recognizeShape(pts, k) {
   if (diag * k < 16) return null;
   const x0 = pts[0], y0 = pts[1], x1 = pts[2 * n - 2], y1 = pts[2 * n - 1], chord = Math.hypot(x1 - x0, y1 - y0);
   const rd = (v) => Math.round(v * 100) / 100;
-  // linha: todos os pontos perto da reta entre as pontas
+  // line: all points near the straight line between the ends
   if (chord > 0.8 * diag) {
     let dev = 0;
     for (let i = 0; i < n; i++) dev = Math.max(dev, Math.abs((pts[2 * i] - x0) * (y1 - y0) - (pts[2 * i + 1] - y0) * (x1 - x0)) / chord);
     if (dev < Math.max(0.05 * chord, 3 / k) && L < 1.15 * chord) {
       let ex = x1, ey = y1;
-      // quase horizontal/vertical: fica reta de vez
+      // almost horizontal/vertical: becomes straight for good
       const ang = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI;
       const near = Math.round(ang / 45) * 45;
       if (Math.abs(ang - near) < 4) { const a = (near * Math.PI) / 180; ex = x0 + chord * Math.cos(a); ey = y0 + chord * Math.sin(a); }
@@ -94,10 +94,10 @@ function recognizeShape(pts, k) {
     }
     return null;
   }
-  // as outras formas são fechadas: o fim volta perto do começo
+  // the other shapes are closed: the end comes back near the start
   if (chord > 0.25 * diag) return null;
   const st = styleFor('rect');
-  // cantos: simplificação forte do contorno, partido no ponto mais longe do começo
+  // corners: strong simplification of the outline, split at the point farthest from the start
   let far = 0, fd = -1;
   for (let i = 0; i < n; i++) { const d = Math.hypot(pts[2 * i] - x0, pts[2 * i + 1] - y0); if (d > fd) { fd = d; far = i; } }
   const eps = 0.07 * diag;
@@ -105,12 +105,12 @@ function recognizeShape(pts, k) {
   const ring = a.concat(b.slice(2));
   const V = [];
   for (let i = 0; i < ring.length / 2; i++) V.push({ x: ring[2 * i], y: ring[2 * i + 1] });
-  // o fim e o começo (juntos) são um ponto só
+  // the end and the start (together) are a single point
   if (V.length > 1 && Math.hypot(V[0].x - V[V.length - 1].x, V[0].y - V[V.length - 1].y) < 0.2 * diag) {
     const p = V.pop();
     V[0] = { x: (V[0].x + p.x) / 2, y: (V[0].y + p.y) / 2 };
   }
-  // tira os cantos quase retos (três pontos quase alinhados)
+  // removes the almost straight corners (three almost aligned points)
   for (let changed = true; changed && V.length > 3;) {
     changed = false;
     for (let i = 0; i < V.length; i++) {
@@ -120,7 +120,7 @@ function recognizeShape(pts, k) {
       if (t < 0.35) { V.splice(i, 1); changed = true; break; }
     }
   }
-  // elipse que melhor se ajusta (pelos momentos), e o erro médio relativo
+  // best-fitting ellipse (by moments), and the mean relative error
   let cx = 0, cy = 0;
   for (let i = 0; i < n; i++) { cx += pts[2 * i]; cy += pts[2 * i + 1]; }
   cx /= n; cy /= n;
@@ -139,7 +139,7 @@ function recognizeShape(pts, k) {
   const deg = (r) => rd(((((r * 180) / Math.PI) + 540) % 360) - 180);
   const snapRot = (r) => { let d = deg(r); for (const q of [-180, -90, 0, 90, 180]) if (Math.abs(d - q) < 6) d = q; return d === 180 || d === -180 ? 0 : d; };
   if (V.length === 4) {
-    // retângulo: cantos perto de 90°
+    // rectangle: corners near 90°
     let ok = true;
     for (let i = 0; i < 4 && ok; i++) {
       const p = V[(i + 3) % 4], q = V[i], r = V[(i + 1) % 4];
@@ -148,7 +148,7 @@ function recognizeShape(pts, k) {
       if (Math.abs(t - Math.PI / 2) > 0.38) ok = false;
     }
     if (ok) {
-      // direção: a do lado mais comprido; largura e altura: a média dos lados opostos
+      // direction: that of the longest side; width and height: the average of opposite sides
       const side = (i) => ({ dx: V[(i + 1) % 4].x - V[i].x, dy: V[(i + 1) % 4].y - V[i].y });
       const l = [0, 1, 2, 3].map((i) => Math.hypot(side(i).dx, side(i).dy));
       const i0 = l[0] + l[2] >= l[1] + l[3] ? 0 : 1, sd = side(i0);
@@ -160,13 +160,13 @@ function recognizeShape(pts, k) {
     }
   }
   if (V.length === 3 && err > 0.06) {
-    // triângulo: uma curva fechada de lados retos (as alças em cima dos cantos)
+    // triangle: a closed curve with straight sides (handles on top of the corners)
     const nodes = [];
     for (const p of V) nodes.push(rd(p.x), rd(p.y), rd(p.x), rd(p.y), rd(p.x), rd(p.y));
     return { type: 'bezier', ...st, nodes, closed: true, ...bezBox(nodes, true) };
   }
   if (err < 0.11 && V.length !== 3) {
-    // círculo quando os eixos quase iguais
+    // circle when the axes are almost equal
     let rot = snapRot(th);
     if (ea / eb < 1.12) { ea = eb = (ea + eb) / 2; rot = 0; }
     if (rot === 90 || rot === -90) { [ea, eb] = [eb, ea]; rot = 0; }
@@ -175,7 +175,7 @@ function recognizeShape(pts, k) {
   return null;
 }
 
-// o fundo de tudo (o marca-texto nasce atrás dos outros objetos)
+// the very back (the highlighter is born behind the other objects)
 export function bottomZ() {
   let zmin = Infinity;
   for (const id in S.doc.objects) zmin = Math.min(zmin, S.doc.objects[id].z);
@@ -196,15 +196,15 @@ export function penAction(e, start) {
   if (nib === 'round') {
     const d0 = spec({ ...base, id: 'x', pts, x: pts[0], y: pts[1], w: 0, h: 0, op: 1 }).els[0].a;
     path = el('path', { ...d0 }, g);
-    // o "d" cresce um segmento por ponto (não é refeito a cada movimento)
+    // the "d" grows one segment per point (it isn't rebuilt on every move)
     head = `M${pts[0]} ${pts[1]}`;
   } else {
-    // com ponta, o contorno do traço todo é refeito (uma vez por quadro)
+    // with a tip, the whole stroke outline is rebuilt (once per frame)
     dg = el('g', null, g);
     drawObject(draftObj(), dg);
   }
   net.draft({ ...base, pts: pts.slice(), x: pts[0], y: pts[1], w: 0, h: 0 });
-  // forma reconhecida (segurando parado no fim): mostrada no lugar do rabisco
+  // recognized shape (holding still at the end): shown in place of the scribble
   let snap = null, snapG = null, holdT = 0, holdAt = null, lastEv = e;
   const unsnap = () => {
     snap = null; snapG?.remove(); snapG = null; g.style.display = '';
@@ -230,7 +230,7 @@ export function penAction(e, start) {
   const add = (ev) => {
     lastEv = ev;
     if (snap) {
-      // saiu do lugar: volta a ser rabisco
+      // moved away: goes back to being a scribble
       if (Math.hypot(ev.clientX - holdAt.x, ev.clientY - holdAt.y) < 10) return;
       unsnap();
     }
@@ -264,7 +264,7 @@ export function penAction(e, start) {
         const res = cleanStroke(pts, pw, S.pen.smooth, S.view.k);
         const final = res.pts.slice(0, 40000);
         const o = { id: uid(), ...newProps(), ...base, pts: final, ...ptsBox(final) };
-        // pressão: só quando ela variou (o mouse e alguns toques dão sempre a mesma)
+        // pressure: only when it varied (the mouse and some touches always give the same)
         if (res.pw && Math.max(...res.pw) - Math.min(...res.pw) > 3) o.pw = res.pw.slice(0, final.length / 2);
         if (nib === 'hl' && !focus) o.z = bottomZ();
         addNew([o]);
@@ -279,8 +279,8 @@ export function eraserAction(e) {
   const hitIds = new Set();
   const sweep = (ev) => {
     const id = objectAt(document.elementFromPoint(ev.clientX, ev.clientY));
-    if (!id || hitIds.has(id) || S.doc.objects[id]?.lock) return; // travado: a borracha passa por cima
-    for (const m of withGroups([id])) { hitIds.add(m); nodes.get(m)?.setAttribute('opacity', 0.2); } // grupo sai inteiro
+    if (!id || hitIds.has(id) || S.doc.objects[id]?.lock) return; // locked: the eraser passes over it
+    for (const m of withGroups([id])) { hitIds.add(m); nodes.get(m)?.setAttribute('opacity', 0.2); } // the whole group goes
   };
   sweep(e);
   return {
@@ -290,8 +290,8 @@ export function eraserAction(e) {
   };
 }
 
-// Borracha parada em cima de um objeto (antes do clique): ele, e o grupo inteiro, fica
-// esmaecido, igual ao que some ao passar a borracha. Só nesta aba; não vai para o documento.
+// Eraser resting on an object (before the click): it, and the whole group, is
+// faded, the same as what disappears when the eraser passes. Only in this tab; it doesn't go into the document.
 let eraseHover = new Set();
 export function setEraseHover(ids) {
   for (const id of eraseHover) if (!ids.has(id)) nodes.get(id)?.classList.remove('erase-hover');
@@ -300,12 +300,12 @@ export function setEraseHover(ids) {
 }
 export function updateEraseHover(e) {
   const on = e && !S.ui.action && !S.ui.pinch && !S.ui.spaceDown && e.pointerType !== 'touch' &&
-    (S.tool === 'eraser' || (e.pointerType === 'pen' && e.buttons & 32)); // ou a ponta-borracha da caneta
+    (S.tool === 'eraser' || (e.pointerType === 'pen' && e.buttons & 32)); // or the pen's eraser end
   const id = on ? objectAt(document.elementFromPoint(e.clientX, e.clientY)) : null;
   setEraseHover(id ? withGroups([id]) : new Set());
 }
 
-// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
+// what runs when the page opens (app.js calls this, in the usual order)
 export function initPen() {
   S.pen = { nib: 'round', nang: 45, smooth: 0.35, shapes: true, mem: {}, ...store.get('pen', null) };
 }

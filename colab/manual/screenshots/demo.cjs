@@ -1,4 +1,4 @@
-// Desenho de exemplo (figura científica) usado em vários screenshots
+// Sample drawing (a scientific figure) used in several screenshots
 const { add } = require('./lib.cjs');
 
 async function formula(p, x, y, tex) {
@@ -43,7 +43,7 @@ async function demo(p, opts = {}) {
   await p.waitForTimeout(400);
   return ids;
 }
-// clica no botão cuja dica começa com `tip`
+// clicks the button whose tooltip starts with `tip`
 async function btn(p, tip, opts = {}) {
   const c = await p.evaluate((tip) => {
     const t = [...document.querySelectorAll('title')].find((t) => t.textContent.startsWith(tip) && t.parentNode.getBoundingClientRect().width > 0);
@@ -58,7 +58,7 @@ async function btn(p, tip, opts = {}) {
   return c;
 }
 async function box(p, sel) { return p.locator(sel).first().boundingBox(); }
-// união de caixas com margem, limitada à tela
+// union of boxes with a margin, limited to the screen
 function union(bs, pad = 8, vp = { width: 1440, height: 1600 }) {
   const x0 = Math.max(0, Math.min(...bs.map((b) => b.x)) - pad), y0 = Math.max(0, Math.min(...bs.map((b) => b.y)) - pad);
   const x1 = Math.min(vp.width, Math.max(...bs.map((b) => b.x + b.width)) + pad), y1 = Math.min(vp.height, Math.max(...bs.map((b) => b.y + b.height)) + pad);

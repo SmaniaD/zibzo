@@ -1,5 +1,5 @@
-// info-panel.js — painel Info: setas, cantos, letras, polígono e os campos de posição, tamanho e ângulo
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// info-panel.js — Info panel: arrows, corners, letters, polygon and the position, size and angle fields
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { clamp, el, icon, slider, store, ui } from '../ui.js';
 import { DASHES, FONTS, FONT_FAMILIES, aabb, boxCenter, imageOf, lineFrame, localBox, rotatePoint, unionBox } from '../shared.js';
@@ -30,7 +30,7 @@ const INFO = {
   path: [[0, 'Straight'], [0.3, 'Curved'], [1.2, 'Circular']],
 };
 
-// botão com texto, para os painéis
+// button with text, for the panels
 function textButton(parent, x, y, w, text, tap, title) {
   const g = el('g', { transform: `translate(${x} ${y})` }, parent);
   if (title) el('title', null, g).textContent = title;
@@ -46,7 +46,7 @@ function buildPointsPanel(body, width, kind) {
   const rows = (title, list) => {
     label(body, pad, y, title);
     y += 7;
-    let col = 0; // botões em duas colunas; os marcados como largos ocupam a linha inteira
+    let col = 0; // buttons in two columns; those marked wide take the whole row
     list.forEach(([text, tap, tip, wide], i) => {
       const full = wide || (col === 0 && i === list.length - 1);
       if (full && col === 1) { y += 38; col = 0; }
@@ -93,7 +93,7 @@ function buildPointsPanel(body, width, kind) {
   return y - 8;
 }
 
-// raio dos cantos: 0 a 120 px, com mais precisão nos valores pequenos
+// corner radius: 0 to 120 px, with more precision at small values
 const rrFromT = (t) => Math.round(120 * t * t);
 const tFromRr = (r) => Math.sqrt(clamp(r / 120, 0, 1));
 
@@ -114,13 +114,13 @@ function buildRectPanel(body, width) {
   sl.render(tFromRr(S.rect.rr));
   body.appendChild(sl.g);
   y += 54;
-  // atalhos: cantos vivos e alguns raios comuns
+  // shortcuts: sharp corners and some common radii
   const presets = [[0, 'Square'], [8, '8'], [16, '16'], [32, '32']], bw = (inner - 6 * (presets.length - 1)) / presets.length;
   presets.forEach(([rr, name], i) => textButton(body, pad + i * (bw + 6), y - 6, bw, name, () => { setCorner(rr); panels.info.refresh(); }, rr ? `Corner radius ${rr} px` : 'Square corners'));
   return convertButton(body, width, y + 34) - 6;
 }
 
-// Imagem: o tamanho original em pixels, voltar às proporções dela e baixar o arquivo
+// Image: the original size in pixels, back to its proportions, and download the file
 function buildImagePanel(body, width) {
   const pad = 8, inner = width - 2 * pad, list = selected().filter((o) => o.type === 'image');
   const one = list.length === 1 ? imageOf(S.doc, list[0].img) : null;
@@ -129,7 +129,7 @@ function buildImagePanel(body, width) {
   label(body, pad, y, one ? `Image ${one.w} × ${one.h} px (${one.d.startsWith('data:image/jpeg') ? 'JPEG' : 'PNG'}, ${size})` : `${list.length} images`);
   y += 10;
   textButton(body, pad, y, inner, 'Original proportions', () => {
-    // mantém a largura e o centro; a altura volta à proporção da imagem
+    // keeps the width and the center; the height goes back to the image's proportion
     const ops = [];
     for (const o of list) {
       const im = imageOf(S.doc, o.img);
@@ -150,7 +150,7 @@ function buildImagePanel(body, width) {
   return y - 6;
 }
 
-// botão de converter em forma editável, embaixo das opções (só com algo convertível selecionado)
+// convert-to-editable-shape button, below the options (only with something convertible selected)
 function convertButton(body, width, y) {
   const list = selected().filter(convertible);
   if (!list.length) return y;
@@ -160,7 +160,7 @@ function convertButton(body, width, y) {
   return y + 40;
 }
 
-// sides: barra de 3 a 24 lados, e atalhos
+// sides: bar from 3 to 24 sides, and shortcuts
 function buildPolyPanel(body, width) {
   const pad = 8, inner = width - 2 * pad;
   let y = 16;
@@ -183,7 +183,7 @@ function buildPolyPanel(body, width) {
   return convertButton(body, width, y + 34) - 6;
 }
 
-// estrela: pontas (3 a 24) e profundidade (raio de dentro de 10% a 90% do de fora)
+// star: points (3 to 24) and depth (inner radius from 10% to 90% of the outer one)
 function buildStarPanel(body, width) {
   const pad = 8, inner = width - 2 * pad;
   let y = 16;
@@ -204,7 +204,7 @@ function buildStarPanel(body, width) {
   return convertButton(body, width, y - 6) - 6;
 }
 
-// texto: três famílias (cada botão escreve "Aa" na própria letra) e os botões de negrito e itálico
+// text: three families (each button writes "Aa" in its own font) and the bold and italic buttons
 function buildTextPanel(body, width) {
   const pad = 8, inner = width - 2 * pad, T = S.text, H = 40;
   let y = 16;
@@ -217,9 +217,9 @@ function buildTextPanel(body, width) {
   };
   label(body, pad, y, 'Font');
   y += 7;
-  // uma peça por família, três por linha: "Aa" na própria letra e o nome embaixo
+  // one piece per family, three per row: "Aa" in its own font and the name below
   const fams = Object.keys(FONTS), fw = (inner - 12) / 3;
-  const SAMPLE = { symbol: 'Ab', dingbats: '4n' }; // na Symbol, "Ab" é Αβ; na Dingbats, "4n" é ✔■
+  const SAMPLE = { symbol: 'Ab', dingbats: '4n' }; // in Symbol, "Ab" is Αβ; in Dingbats, "4n" is ✔■
   const SHORT = { sans: 'Helvetica', serif: 'Times', mono: 'Courier', schoolbook: 'Schoolbook', avantgarde: 'Avant Garde', chancery: 'Chancery', lmodern: 'Latin Mod.', dingbats: 'Dingbats' };
   fams.forEach((f, i) => {
     if (i && i % 3 === 0) y += H + 6;
@@ -229,7 +229,7 @@ function buildTextPanel(body, width) {
   y += H + 20;
   label(body, pad, y, 'Style');
   y += 7;
-  // família de uma face só (Zapf Chancery, Symbol, Zapf Dingbats): sem negrito nem itálico
+  // single-face family (Zapf Chancery, Symbol, Zapf Dingbats): no bold or italic
   const one = (FONTS[T.font] || FONTS.sans).faces === 1;
   const sw = (inner - 6) / 2, fam = FONT_FAMILIES[T.font] || FONT_FAMILIES.sans, dim = one ? { opacity: 0.35 } : {};
   const why = one ? ` — ${(FONTS[T.font] || FONTS.sans).name} has a single style` : '';
@@ -240,7 +240,7 @@ function buildTextPanel(body, width) {
   return y - 6;
 }
 
-// texto/fórmula -> formas: tudo numa forma só, ou uma por letra/símbolo (agrupadas)
+// text/formula -> shapes: all in a single shape, or one per letter/symbol (grouped)
 function convertTextButtons(body, pad, inner, y, what) {
   y += 6;
   label(body, pad, y, 'Convert to shapes');
@@ -250,7 +250,7 @@ function convertTextButtons(body, pad, inner, y, what) {
   return y + 52;
 }
 
-// fórmula selecionada: os botões de converter em formas
+// formula selected: the convert-to-shapes buttons
 function buildTexPanel(body, width) {
   return convertTextButtons(body, 8, width - 16, 10, 'formula') - 6;
 }
@@ -267,7 +267,7 @@ export function buildInfoPanel(body, width) {
   return top + buildInfoKind(el('g', { transform: `translate(0 ${top})` }, body), width);
 }
 
-// seleção travada: os números só para ver, e o cadeado fechado que destrava
+// locked selection: the numbers are view-only, plus the closed padlock that unlocks
 function buildLockedInfo(body, width, objs) {
   const pad = 8, inner = width - 2 * pad;
   const g = el('g', { transform: `translate(${pad} 8)`, color: 'white' }, body);
@@ -289,14 +289,14 @@ function buildLockedInfo(body, width, objs) {
   return 94;
 }
 
-// ---- posição, tamanho e ângulo digitados
-// X e Y: o canto de cima à esquerda da caixa reta que envolve a seleção (a que as guias usam).
-// Largura e altura: as da caixa do objeto antes de girar (vários objetos, ou um grupo: a moldura
-// do conjunto). Ângulo: o do objeto, ou o da moldura do grupo; numa seleção solta, a moldura é
-// sempre reta, então o ângulo digitado gira tudo esse tanto. Linha/seta: comprimento e ângulo.
-let geoFields = new Map(); // chave -> <text> com o valor (atualizado ao mover, ver renderOverlay)
+// ---- typed position, size and angle
+// X and Y: the top-left corner of the straight box around the selection (the one the guides use).
+// Width and height: those of the object's box before rotating (several objects, or a group: the frame
+// of the set). Angle: the object's, or the group frame's; in a loose selection, the frame is
+// always straight, so the typed angle rotates everything by that much. Line/arrow: length and angle.
+let geoFields = new Map(); // key -> <text> with the value (updated while moving, see renderOverlay)
 
-// nível da seleção (1 = o da frente); NaN se estiver em níveis diferentes
+// level of the selection (1 = the front one); NaN if it is on different levels
 function selLevel(objs) {
   const s = new Set(objs.map((o) => levelOf(o.layer)));
   return s.size === 1 ? [...s][0] : NaN;
@@ -319,10 +319,10 @@ function geoBox(objs) {
   return { x: bb.x, y: bb.y, w: F.w, h: F.h, rot: F.rot };
 }
 
-const fmtNum = (v) => String(Math.round(v * 100) / 100 + 0); // + 0: sem "-0"
+const fmtNum = (v) => String(Math.round(v * 100) / 100 + 0); // + 0: no "-0"
 const fmtGeo = (k, v) => (k === 'lvl' ? (Number.isFinite(v) ? String(v) : '–') : k === 'rot' ? fmtNum(v) + '°' : fmtNum(v));
 
-// conta simples digitada no campo ("120+15", "1,5*40"); null se não for número
+// simple arithmetic typed in the field ("120+15", "1,5*40"); null if not a number
 function evalNum(text) {
   const t = String(text).trim().replace(/,/g, '.').replace(/°|px|\s/g, '');
   if (!t || !/^[-+*/().\d]+$/.test(t)) return null;
@@ -350,7 +350,7 @@ function setGeo(key, v) {
       return set([{ k: 'set', id: o.id, p: { x1: r2(a.x), y1: r2(a.y), x2: r2(b.x), y2: r2(b.y) } }]);
     }
     if (objs.length === 1) return set([{ k: 'set', id: objs[0].id, p: { rot: Math.round(normDeg(v) * 100) / 100 } }]);
-    // como girar a moldura (groupRotateAction): cada um gira em torno do centro do conjunto
+    // like rotating the frame (groupRotateAction): each one rotates around the set's center
     const c = selFrame(objs).c;
     const isGroup = !!objs[0].group && objs.every((o) => o.group === objs[0].group);
     const grot = Math.round(normDeg(v) * 100) / 100;
@@ -367,7 +367,7 @@ function setGeo(key, v) {
       return { k: 'set', id: o.id, p };
     }));
   }
-  // largura / altura (ou o comprimento da linha)
+  // width / height (or the line's length)
   if (!(v > 0)) return toast('Type a size larger than 0');
   if (G0.line) {
     const o = objs[0], L = G0.w;
@@ -381,17 +381,17 @@ function setGeo(key, v) {
   const b0 = single ? localBox(objs[0]) : { x: F.c.x - F.w / 2, y: F.c.y - F.h / 2, w: F.w, h: F.h };
   const old = key === 'w' ? b0.w : b0.h;
   if (!(old > 0)) return toast(key === 'w' ? 'This has no width to stretch' : 'This has no height to stretch');
-  // como nas alças: texto, cadeado fechado e conjunto com algo girado só mudam por igual
+  // as with the handles: text, closed padlock and a set with something rotated only change uniformly
   const uniform = objs.some(isTexty) || scaleLocked(objs) || (!single && (rot || objs.some((o) => o.rot)));
   let w = b0.w, h = b0.h;
   if (key === 'w') { w = v; if (uniform) h = b0.h * (v / b0.w); } else { h = v; if (uniform) w = b0.w * (v / b0.h); }
-  // o canto de cima à esquerda (no referencial do objeto) fica parado
+  // the top-left corner (in the object's frame) stays put
   const c = rotatePoint({ x: b0.x + w / 2, y: b0.y + h / 2 }, boxCenter(b0), rot);
   const b1 = { x: c.x - w / 2, y: c.y - h / 2, w, h };
   set(objs.map((o) => ({ k: 'set', id: o.id, p: mapPatch(o, b0, b1) })));
 }
 
-// leva a seleção para o nível n (1 = o da frente), por cima do que já está lá
+// takes the selection to level n (1 = the front one), on top of what is already there
 function setSelLevel(objs, n) {
   const L = S.doc.layers;
   if (!Number.isInteger(n) || n < 1 || n > L.length) return toast(L.length === 1 ? 'There is only level 1 (create levels in the Levels panel)' : `Type a level from 1 to ${L.length}`);
@@ -412,7 +412,7 @@ function editGeo(key) {
   const order = [...geoFields.keys()];
   openEditor({
     x: r.left + 2, y: r.top + 3, size: 13, value: t.textContent.replace('°', ''), single: true, width: r.width - 6,
-    // Tab / Shift+Tab: o próximo campo (o painel já foi refeito com o valor novo)
+    // Tab / Shift+Tab: the next field (the panel was already rebuilt with the new value)
     onTab: (back) => editGeo(order[(order.indexOf(key) + (back ? order.length - 1 : 1)) % order.length]),
     done(value) {
       if (value === null) return;
@@ -431,7 +431,7 @@ export function updateGeoFields() {
   for (const [k, t] of geoFields) { const s = fmtGeo(k, G0[k]); if (t.textContent !== s) t.textContent = s; }
 }
 
-// as peças da seleção: um grupo inteiro conta como uma peça só
+// the pieces of the selection: a whole group counts as a single piece
 export function selUnits() {
   const m = new Map();
   for (const o of selected()) {
@@ -446,7 +446,7 @@ export function selUnits() {
   });
 }
 
-// alinhar as peças pela caixa que envolve todas: 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom'
+// align the pieces by the box around all of them: 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom'
 function alignSelection(how) {
   const U = selUnits();
   if (U.length < 2) return toast('Select two or more objects to align them');
@@ -464,7 +464,7 @@ function alignSelection(how) {
   exec(ops);
 }
 
-// distribuir: a primeira e a última peça ficam; as do meio passam a ter o mesmo vão entre si
+// distribute: the first and last pieces stay; the middle ones get the same gap between them
 function distributeSelection(axis) {
   const U = selUnits();
   if (U.length < 3) return toast('Select three or more objects to distribute them');
@@ -512,7 +512,7 @@ function buildGeoSection(body, width, objs) {
   field('lvl', 2, 'Lv', `Level (1 = the front one, ${S.doc.layers.length} = the back one); type a number to move the selection there`);
   y += 25 + 8;
   if (units < 2) return y;
-  // alinhar e distribuir (várias peças; um grupo conta como uma)
+  // align and distribute (several pieces; a group counts as one)
   y += 10;
   label(body, pad, y, units > 2 ? 'Align and distribute' : 'Align');
   y += 7;
@@ -550,7 +550,7 @@ function buildInfoKind(body, width) {
   if (kindNow && kindNow !== 'arrow') return buildPointsPanel(body, width, kindNow);
   const pad = 8, inner = width - 2 * pad, A = S.arrow, SZ = 36;
   let y = 16;
-  // cada opção é um botão com a miniatura da própria seta
+  // each option is a button with a thumbnail of its own arrow
   const row = (title, items, isOn, pick, sample) => {
     label(body, pad, y, title);
     y += 7;
@@ -586,7 +586,7 @@ function buildInfoKind(body, width) {
     y += 54;
   }
   if (A.sides !== 'none') {
-    // tamanho da ponta em relação ao traço (ou ao corpo, na seta grossa): 40% a 300%
+    // head size relative to the stroke (or to the body, on a thick arrow): 40% to 300%
     const pct = () => `Head size ${Math.round(S.arrow.hs * 100)}%`;
     const t = label(body, pad, y, pct());
     const sl = slider({
@@ -613,8 +613,8 @@ export const LINE_BUTTONS = [
   ['dot', 'Dotted'], ['sparse', 'Spaced dots'], ['dashdot', 'Dash-dot'], ['dashdotdot', 'Dash-dot-dot'], ['longshort', 'Long-short dashes'],
 ];
 
-// Espaçamento do tracejado (fatores `dl` do traço e `dg` do vão, 0,2 a 5, 1 = o desenho do tipo de
-// linha). A barra é logarítmica: o meio é 1, as pontas dividem ou multiplicam por 5.
+// Dash spacing (factors `dl` for the dash and `dg` for the gap, 0.2 to 5, 1 = the line type's
+// design). The bar is logarithmic: the middle is 1, the ends divide or multiply by 5.
 const DSPACE = [0.2, 5];
 export const dspaceAt = (t) => {
   const v = DSPACE[0] * (DSPACE[1] / DSPACE[0]) ** t;
@@ -622,9 +622,9 @@ export const dspaceAt = (t) => {
 };
 export const dspaceT = (v) => Math.log((v || 1) / DSPACE[0]) / Math.log(DSPACE[1] / DSPACE[0]);
 export const fmtX = (v) => `×${+(v || 1).toFixed(2)}`;
-// o tipo de linha tem traços (não só pontos)?
+// does the line type have dashes (not only dots)?
 export const hasDashes = (dash) => (DASHES[dash] || []).some((v, i) => i % 2 === 0 && v > 0);
-// resumo no título da seção (pouco espaço): com espaçamento próprio e nome comprido, só os fatores
+// summary in the section title (little room): with custom spacing and a long name, only the factors
 export const dashSum = (s) => {
   const name = nameOf(LINE_BUTTONS, s.dash), sp = s.dash !== 'solid' ? spacingText(s).slice(3) : '';
   return !sp ? name : name.length + sp.length <= 19 ? `${name} · ${sp}` : sp;
@@ -647,12 +647,12 @@ function hatchSpacing(body, y, pad, inner) {
   return y + 54;
 }
 
-// Seções do painel Styles: cada uma pode ser recolhida (tocar o título). Recolhida, mostra só o
-// título e um resumo do valor atual. Quais estão recolhidas fica guardado no navegador.
+// Sections of the Styles panel: each can be collapsed (tap the title). Collapsed, it shows only the
+// title and a summary of the current value. Which ones are collapsed is kept in the browser.
 const styleFold = { ...store.get('styleFold', null) };
 export const nameOf = (list, key) => (list.find(([k]) => k === key) || [, key])[1];
 
-// título de uma seção: seta (aberta/recolhida), nome, e à direita o resumo (texto e amostras de cor)
+// title of a section: arrow (open/collapsed), name, and on the right the summary (text and color swatches)
 export function styleSection(body, y, width, key, title, sum) {
   const pad = 8, open = !styleFold[key];
   const g = el('g', { transform: `translate(0 ${y})`, class: 'fold' }, body);
@@ -665,7 +665,7 @@ export function styleSection(body, y, width, key, title, sum) {
   label(g, pad + 13, 0, title, { 'font-weight': 'bold' });
   const s = sum || {};
   const text = label(g, width - pad, 0, s.text || '', { 'text-anchor': 'end', opacity: 0.85 });
-  // amostras de cor, à esquerda do texto
+  // color swatches, to the left of the text
   let x = width - pad - (s.text ? text.getComputedTextLength?.() || s.text.length * 6 : 0) - (s.text ? 6 : 0);
   for (const c of (s.colors || []).slice().reverse()) {
     x -= 12;

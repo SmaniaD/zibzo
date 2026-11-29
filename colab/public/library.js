@@ -1,8 +1,8 @@
-// library.js — a biblioteca de desenhos do modo sem servidor: cada desenho mora no IndexedDB
-// deste navegador (ou do app instalado), num registro
+// library.js — the drawing library of the serverless mode: each drawing lives in IndexedDB
+// of this browser (or of the installed app), in a record
 //   { id, title, doc, created, updated, deleted? }
-// `id` é o nome da sala (?room=id). `deleted` = quando foi para a lixeira (some depois de 30 dias).
-// As abas ficam sabendo das mudanças pelo canal 'zibzo-library'.
+// `id` is the room name (?room=id). `deleted` = when it went to the trash (disappears after 30 days).
+// The tabs learn about changes through the 'zibzo-library' channel.
 
 const DB = 'zibzo', STORE = 'drawings';
 export const TRASH_DAYS = 30;
@@ -31,7 +31,7 @@ const finished = (tx) => new Promise((resolve, reject) => { tx.oncomplete = () =
 
 let channel = null;
 const bc = () => (channel ||= typeof BroadcastChannel === 'function' ? new BroadcastChannel('zibzo-library') : null);
-function changed(id) { try { bc()?.postMessage({ id }); } catch { /* sem canal: as outras abas veem na próxima vez */ } }
+function changed(id) { try { bc()?.postMessage({ id }); } catch { /* no channel: the other tabs see it next time */ } }
 export function onLibraryChange(fn) { const c = bc(); if (c) c.addEventListener('message', (e) => fn(e.data?.id)); }
 
 export async function getDrawing(id) {
@@ -39,7 +39,7 @@ export async function getDrawing(id) {
   return done(d.transaction(STORE).objectStore(STORE).get(id));
 }
 
-// todos os registros (com os documentos); os da lixeira com mais de 30 dias são apagados aqui
+// all records (with the documents); those in the trash for more than 30 days are deleted here
 export async function listDrawings() {
   const d = await db();
   const all = await done(d.transaction(STORE).objectStore(STORE).getAll());
@@ -51,19 +51,19 @@ export async function listDrawings() {
   return keep;
 }
 
-// grava o documento de uma sala, mantendo o resto do registro (o nome pode ter mudado em outra aba)
+// saves a room's document, keeping the rest of the record (the name may have changed in another tab)
 export async function saveDoc(id, doc) {
   const d = await db();
   const tx = d.transaction(STORE, 'readwrite'), st = tx.objectStore(STORE), now = Date.now();
   const cur = await done(st.get(id));
   const rec = cur ? { ...cur, doc, updated: now } : { id, title: id, created: now, updated: now, doc };
-  delete rec.deleted; // mexeu no desenho: ele volta da lixeira
+  delete rec.deleted; // the drawing was touched: it comes back from the trash
   st.put(rec);
   await finished(tx);
   changed(id);
 }
 
-// muda só os dados do registro (nome, lixeira); `patch` null = criar se não existir
+// changes only the record's data (name, trash); `patch` null = create if it doesn't exist
 export async function updateDrawing(id, patch) {
   const d = await db();
   const tx = d.transaction(STORE, 'readwrite'), st = tx.objectStore(STORE);
@@ -77,7 +77,7 @@ export async function updateDrawing(id, patch) {
   return rec;
 }
 
-// cria um desenho novo com um id livre parecido com `base`
+// creates a new drawing with a free id similar to `base`
 export async function createDrawing(base, title, doc) {
   const d = await db();
   const tx = d.transaction(STORE, 'readwrite'), st = tx.objectStore(STORE);
@@ -98,8 +98,8 @@ export async function removeDrawing(id) {
   changed(id);
 }
 
-// pede ao navegador para não apagar a biblioteca quando faltar espaço (o Safari apaga dados de
-// sites não instalados depois de 7 dias sem uso). Devolve true/false, ou null se não dá para saber.
+// asks the browser not to delete the library when space runs short (Safari deletes data of
+// non-installed sites after 7 days without use). Returns true/false, or null if it can't tell.
 export async function keepStorage() {
   try {
     if (!navigator.storage?.persist) return null;

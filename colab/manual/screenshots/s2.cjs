@@ -105,7 +105,7 @@ const hideChip = (p) => p.evaluate(() => { const t = [...document.querySelectorA
     const ids = await demo(p, { noTex: true });
     await btn(p, 'Align: snap');
     await p.keyboard.press('v');
-    // arrasta a caixa de legenda para perto do alinhamento com a esfera
+    // drags the caption box near alignment with the sphere
     const [x, y] = await scr(p, 315, -186);
     const [tx, ty] = await scr(p, 315 + 0, -186 + 58);
     await p.mouse.move(x, y); await p.mouse.down();

@@ -1,24 +1,24 @@
-// zibzo — exportar em PDF e em EPS (PostScript encapsulado), vetoriais, sem bibliotecas.
+// zibzo — export to PDF and EPS (encapsulated PostScript), vector, without libraries.
 //
-// Os dois saem do mesmo lugar que o SVG: de `spec(o)`, que diz como cada objeto é desenhado.
-// Primeiro o documento vira uma "cena" neutra (caminhos já em curvas de Bézier, cores em
-// números, matrizes); depois cada formato escreve a cena na sua língua. Assim PDF e EPS têm
-// as mesmas formas, na mesma ordem e no mesmo tamanho do SVG.
+// Both come from the same place as the SVG: from `spec(o)`, which says how each object is drawn.
+// First the document becomes a neutral "scene" (paths already as Bézier curves, colors as
+// numbers, matrices); then each format writes the scene in its own language. That way PDF and EPS have
+// the same shapes, in the same order and at the same size as the SVG.
 //
-// Tamanho: 1 px do SVG vale 1/96 de polegada e 1 pt do PDF/EPS vale 1/72, então cada px vira
-// 0,75 pt. A página tem exatamente a caixa do desenho (a mesma do SVG), sem papel sobrando.
+// Size: 1 SVG px is 1/96 inch and 1 PDF/EPS pt is 1/72, so each px becomes
+// 0.75 pt. The page is exactly the drawing's box (the same as the SVG), with no extra paper.
 //
-// O que não tem como ser idêntico:
-//   - texto usa a Helvetica padrão do PDF/PostScript (o SVG pede "Helvetica, Arial"), e só
-//     os caracteres latinos (Windows-1252 no PDF, Latin-1 no EPS); o resto vira "?". Fórmulas
-//     LaTeX não têm esse limite: já são contornos.
-//   - EPS não tem transparência: a opacidade vira a cor misturada com branco.
+// What can't be identical:
+//   - text uses the standard PDF/PostScript Helvetica (the SVG asks for "Helvetica, Arial"), and only
+//     the Latin characters (Windows-1252 in PDF, Latin-1 in EPS); the rest becomes "?". Formulas
+//     LaTeX doesn't have that limit: they are already outlines.
+//   - EPS has no transparency: opacity becomes the color mixed with white.
 //
-// TikZ e LaTeX: o mesmo desenho escrito como uma tikzpicture. Aqui as fórmulas NÃO vão como
-// contornos: vai o código LaTeX delas, para serem compostas pelo próprio documento, com as
-// fontes dele; o texto comum também vira texto do LaTeX.
+// TikZ and LaTeX: the same drawing written as a tikzpicture. Here formulas DON'T go as
+// outlines: their LaTeX code goes, to be typeset by the document itself, with its
+// fonts; ordinary text also becomes LaTeX text.
 //
-// Usado pelo servidor (/api/room/<nome>.pdf, .eps, .tikz e .tex) e pelo navegador (botão de baixar).
+// Used by the server (/api/room/<name>.pdf, .eps, .tikz and .tex) and by the browser (download button).
 
 import { FONTS, UNI2SYM, charWidth, docBg, drawingBox, faceId, fillLayers, hatchDot, hatchWidth, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textPaint } from './shared.js';
 import { unzlibSync, zlibSync } from './vendor/fflate/fflate.js';
@@ -29,7 +29,7 @@ const PT = 0.75;
 // [a b c d e f]:  x' = a·x + c·y + e,  y' = b·x + d·y + f
 
 const IDENT = [1, 0, 0, 1, 0, 0];
-// mul(m, n): primeiro n, depois m (como dois transform="" seguidos no SVG)
+// mul(m, n): first n, then m (like two transform="" in a row in SVG)
 const mul = (m, n) => [
   m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1],
   m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
@@ -82,7 +82,7 @@ const NAMED = {};
   'snow:fffafa,springgreen:00ff7f,steelblue:4682b4,tan:d2b48c,teal:008080,thistle:d8bfd8,tomato:ff6347,turquoise:40e0d0,violet:ee82ee,' +
   'wheat:f5deb3,white:ffffff,whitesmoke:f5f5f5,yellow:ffff00,yellowgreen:9acd32').split(',').forEach((e) => { const [k, v] = e.split(':'); NAMED[k] = v; });
 
-// devolve [r, g, b] de 0 a 1, null para "sem pintura", ou undefined se não entendeu
+// returns [r, g, b] from 0 to 1, null for "no paint", or undefined if not understood
 function parseColor(v) {
   if (typeof v !== 'string') return undefined;
   v = v.trim().toLowerCase();
@@ -95,9 +95,9 @@ function parseColor(v) {
 }
 
 // ------------------------------------------------------------------- caminhos
-// Tudo vira uma lista de ['M', x, y], ['L', x, y], ['C', x1, y1, x2, y2, x, y] e ['Z'].
+// Everything becomes a list of ['M', x, y], ['L', x, y], ['C', x1, y1, x2, y2, x, y] and ['Z'].
 
-// arco de elipse do SVG (rx ry giro grande sentido x y) em curvas de Bézier
+// SVG elliptical arc (rx ry rotation large sweep x y) as Bézier curves
 function arcToCubics(x0, y0, rx, ry, phiDeg, large, sweep, x, y, out) {
   rx = Math.abs(rx); ry = Math.abs(ry);
   if (!rx || !ry || (x0 === x && y0 === y)) { if (x0 !== x || y0 !== y) out.push(['L', x, y]); return; }
@@ -144,7 +144,7 @@ function parsePath(d) {
     if (i >= n) break;
     if (/[a-zA-Z]/.test(d[i])) cmd = d[i++];
     else if (!cmd) break;
-    else if (cmd === 'M') cmd = 'L'; // pares que seguem um "M" são linhas
+    else if (cmd === 'M') cmd = 'L'; // pairs following an "M" are lines
     else if (cmd === 'm') cmd = 'l';
     const C = cmd.toUpperCase(), rel = cmd !== C, need = ARGS[C];
     if (need === undefined) break;
@@ -202,7 +202,7 @@ function shapeSegs(tag, a) {
     case 'rect': {
       const x = N('x'), y = N('y'), w = N('width'), h = N('height');
       if (!(w > 0 && h > 0)) return [];
-      // cantos arredondados (rx/ry): cada canto é um quarto de elipse em curva de Bézier
+      // rounded corners (rx/ry): each corner is a quarter ellipse as a Bézier curve
       const rx = Math.min(N('rx') || N('ry'), w / 2), ry = Math.min(N('ry') || N('rx'), h / 2);
       if (!(rx > 0 && ry > 0)) return [['M', x, y], ['L', x + w, y], ['L', x + w, y + h], ['L', x, y + h], ['Z']];
       const kx = rx * KAPPA, ky = ry * KAPPA, X = x + w, Y = y + h;
@@ -227,10 +227,10 @@ function shapeSegs(tag, a) {
   }
 }
 
-// As peças de uma fórmula como contornos, para "converter em formas": uma por elemento do
-// desenho do MathJax (cada símbolo, cada traço de fração), no espaço do objeto antes da
-// rotação. color: a cor própria da peça (\color{...}), ou null = a da fórmula.
-// segs no formato de shapeSegs (M, L, C, Z); as linhas viram retângulos da espessura delas.
+// The pieces of a formula as outlines, for "convert to shapes": one per element of the
+// MathJax drawing (each symbol, each fraction bar), in the object's space before
+// rotation. color: the piece's own color (\color{...}), or null = the formula's.
+// segs in the shapeSegs format (M, L, C, Z); lines become rectangles of their width.
 export function formulaPieces(o) {
   const out = [];
   const k = o.size / 1000;
@@ -238,7 +238,7 @@ export function formulaPieces(o) {
   const ap = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
   const walk = ([tag, a, kids], m, color, sw) => {
     m = mul(m, parseTransform(a.transform));
-    // (a cor vai como #rrggbb: o \color do MathJax pode vir com nome, "red", que o desenho não aceita)
+    // (the color goes as #rrggbb: MathJax's \color may come with a name, "red", which the drawing doesn't accept)
     if (a.fill !== undefined) { const c = parseColor(a.fill); if (c !== undefined) color = c ? '#' + c.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('') : null; }
     if (a['stroke-width'] !== undefined && Number.isFinite(+a['stroke-width'])) sw = +a['stroke-width'];
     if (tag === 'g') { if (Array.isArray(kids)) for (const c of kids) walk(c, m, color, sw); return; }
@@ -256,7 +256,7 @@ export function formulaPieces(o) {
     if (tag === 'text') return;
     let segs = shapeSegs(tag, a);
     if (tag === 'line' || tag === 'polyline') {
-      // traço sem área: vira uma faixa da espessura dele
+      // stroke without area: becomes a band of its width
       if (!(sw > 0) || segs.length < 2) return;
       const [, x1, y1] = segs[0], [, x2, y2] = segs[segs.length - 1], len = Math.hypot(x2 - x1, y2 - y1);
       if (!len) return;
@@ -276,24 +276,24 @@ export function formulaPieces(o) {
   return out;
 }
 
-// a fórmula inteira como um caminho só, para shared.js desenhar a fórmula com estilo
+// the whole formula as a single path, for shared.js to draw the styled formula
 const nf = (v) => String(Math.round(v * 100) / 100);
 setFormulaFlattener((mj) => formulaPieces({ mj, size: 1000, x: 0, y: 0 }).map((p) => p.segs.map((g) => g[0] + g.slice(1).map(nf).join(' ')).join('')).join(''));
 
 // ----------------------------------------------------------------------- cena
-// nós:  { t: 'q', m, clip?, kids }          salva o estado, aplica a matriz (e o recorte), desenha, restaura
+// nodes:  { t: 'q', m, clip?, kids }          saves the state, applies the matrix (and the clip), draws, restores
 //       { t: 'path', segs, fill, stroke, sw, dash, cap, join }     fill: null | [r,g,b] | { pat } | { grad }
-//         grad: { kind: 'linear' | 'radial', c1, c2 ([r,g,b]), x1, y1, x2, y2 | m }  (no espaço do objeto)
+//         grad: { kind: 'linear' | 'radial', c1, c2 ([r,g,b]), x1, y1, x2, y2 | m }  (in the object's space)
 //       { t: 'text', x, y, size, str, fill, font, stroke?, sw, dash, cap, join, pair? }
-//         fill como o do path (cor, { pat }, { grad } ou null = vazada); stroke = contorno das letras.
-//         pair: metade de um par fundo + padrão (o mesmo texto duas vezes)
-//       { t: 'alpha', op, kids }            um objeto com opacidade (o conjunto fica translúcido)
+//         fill like the path's (color, { pat }, { grad } or null = hollow); stroke = letter outline.
+//         pair: half of a background + pattern pair (the same text twice)
+//       { t: 'alpha', op, kids }            an object with opacity (the whole set is translucent)
 
-// estilo que um elemento SVG herda quando não diz nada
+// style an SVG element inherits when it says nothing
 const SVG_DEFAULT = { fill: [0, 0, 0], stroke: null, sw: 1, dash: null, cap: 0, join: 0 };
 const CAPS = { butt: 0, round: 1, square: 2 }, JOINS = { miter: 0, round: 1, bevel: 2 };
 
-// paints: o que um fill="url(#id)" quer dizer (padrão ou degradê do próprio objeto)
+// paints: what a fill="url(#id)" means (the object's own pattern or gradient)
 function styleOf(a, inh, paints) {
   const s = { ...inh };
   if (a.fill !== undefined) {
@@ -320,17 +320,17 @@ function pathNode(tag, a, st) {
   return { t: 'path', segs, fill: st.fill, stroke, sw: st.sw, dash: st.dash, cap: st.cap, join: st.join };
 }
 
-// As 12 fontes padrão do PDF/PostScript e as de símbolos (nenhuma precisa ir dentro do
-// arquivo). O nome curto (F1...) é o do recurso no PDF e da fonte no EPS; F1 e F2 continuam
-// Helvetica e Times. Fsymbol também dá os gregos e símbolos que a fonte do texto não tem.
+// The 12 standard PDF/PostScript fonts and the symbol ones (none needs to go inside the
+// file). The short name (F1...) is the resource's in the PDF and the font's in the EPS; F1 and F2 remain
+// Helvetica and Times. Fsymbol also provides the Greek letters and symbols the text font lacks.
 const PS_FONTS = {
   F1: 'Helvetica', F2: 'Times-Roman', F3: 'Helvetica-Bold', F4: 'Helvetica-Oblique', F5: 'Helvetica-BoldOblique',
   F6: 'Times-Bold', F7: 'Times-Italic', F8: 'Times-BoldItalic', F9: 'Courier', F10: 'Courier-Bold', F11: 'Courier-Oblique', F12: 'Courier-BoldOblique',
 };
 const SYM_FONTS = { Fsymbol: 'Symbol', Fdingbats: 'ZapfDingbats' };
-// As fontes que vêm com o editor (public/fonts/<id>.otf e .pfa): nome da fonte; a padrão
-// parecida, usada quando o arquivo não veio; caixa, subida, descida, altura das maiúsculas,
-// inclinação, haste e marcas, para o FontDescriptor do PDF. Gerado dos próprios arquivos.
+// The fonts that come with the editor (public/fonts/<id>.otf and .pfa): font name; the similar
+// standard one, used when the file didn't come; box, ascent, descent, cap height,
+// slant, stem and flags, for the PDF FontDescriptor. Generated from the files themselves.
 const FACES = {
   'palatino-r': ['TeXGyrePagella-Regular', 'Palatino-Roman', [-40, -283, 1000, 939], 726, -281, 692, 0, 84, 32],
   'palatino-b': ['TeXGyrePagella-Bold', 'Palatino-Bold', [-16, -267, 1000, 926], 720, -258, 681, 0, 122, 32],
@@ -355,9 +355,9 @@ const FACES = {
   'lmodern-bi': ['LMRoman10-BoldItalic', 'Times-BoldItalic', [-60, -250, 1274, 918], 806, -194, 686, -14.0362, 96, 96],
 };
 const FONT_KEY = { sans: ['F1', 'F3', 'F4', 'F5'], serif: ['F2', 'F6', 'F7', 'F8'], mono: ['F9', 'F10', 'F11', 'F12'] };
-// a chave (nome do recurso) de família + negrito + itálico; as que vêm com o editor: F<arquivo>
+// the key (resource name) for family + bold + italic; those that come with the editor: F<file>
 const keyOf = (f) => (FONT_KEY[f.family] ? FONT_KEY[f.family][(f.bold ? 1 : 0) + (f.italic ? 2 : 0)] : 'F' + faceId(f));
-// família, negrito e itálico de cada chave (para o TikZ)
+// family, bold and italic of each key (for TikZ)
 const FONT_OF_KEY = {};
 for (const fam in FONTS) for (let i = 0; i < FONTS[fam].faces; i++) { const f = { family: fam, bold: !!(i & 1), italic: !!(i & 2) }; FONT_OF_KEY[keyOf(f)] = f; }
 const fontOf = (a) => {
@@ -366,10 +366,10 @@ const fontOf = (a) => {
   const bold = w === 'bold' || w === 'bolder' || +w >= 600, italic = st === 'italic' || st === 'oblique';
   return keyOf(textFont({ font: family, bold, italic }));
 };
-// o arquivo da face de uma chave (null: fonte padrão)
+// the face file of a key (null: standard font)
 const faceOfKey = (k) => (FONT_OF_KEY[k] && FONTS[FONT_OF_KEY[k].family].web && !FONTS[FONT_OF_KEY[k].family].sym ? faceId(FONT_OF_KEY[k]) : null);
-// Os arquivos de fonte de que o PDF ou o EPS do desenho precisa ('.otf' no PDF, '.pfa' no EPS),
-// para quem exporta carregar antes e passar em { fonts: { arquivo: conteúdo } }.
+// The font files the drawing's PDF or EPS needs ('.otf' in PDF, '.pfa' in EPS),
+// for the exporter to load beforehand and pass in { fonts: { file: content } }.
 export function fontFiles(doc, ext) {
   const out = new Set();
   for (const o of Object.values(doc.objects)) {
@@ -379,8 +379,8 @@ export function fontFiles(doc, ext) {
   }
   return [...out];
 }
-// Divide uma linha em pedaços de uma fonte só, com os bytes de cada caractere: o que a fonte do
-// texto não tem e a Symbol tem (grego, símbolos) vai na Symbol; o resto que falta, "?".
+// Splits a line into single-font pieces, with the bytes of each character: what the text
+// font lacks and Symbol has (Greek, symbols) goes in Symbol; the rest that is missing, "?".
 function textRuns(str, key, table) {
   const fam = FONT_OF_KEY[key]?.family, sym = fam && FONTS[fam].sym;
   const runs = [];
@@ -400,11 +400,11 @@ function textRuns(str, key, table) {
   return runs;
 }
 
-// As letras de um texto, como o PDF as escreve: por linha, o arquivo de fonte (public/fonts) e o
-// caractere a procurar nele. Para "converter texto em formas", que lê o contorno de cada letra.
-// Helvetica, Times e Courier: as TeX Gyre de mesmas métricas (outline-<família>-<estilo>.otf).
+// The letters of a text, as the PDF writes them: per line, the font file (public/fonts) and the
+// character to look up in it. For "convert text to shapes", which reads each letter's outline.
+// Helvetica, Times and Courier: the TeX Gyre fonts with the same metrics (outline-<family>-<style>.otf).
 const STY_OF = (f) => (f.bold ? (f.italic ? 'bi' : 'b') : f.italic ? 'i' : 'r');
-let CP1252_BACK = null; // código -> Unicode (montado no primeiro uso)
+let CP1252_BACK = null; // code -> Unicode (built on first use)
 export function textGlyphs(o) {
   CP1252_BACK ||= Object.fromEntries(Object.entries(CP1252).map(([u, c]) => [c, +u]));
   const key = keyOf(textFont(o));
@@ -423,8 +423,8 @@ export function textGlyphs(o) {
   });
 }
 
-// nó no formato [tag, atributos, filhos | "texto"] (fórmulas do MathJax e ladrilhos de hachura)
-// paints: degradê/padrão do objeto (url(#...)), para as fórmulas com estilo
+// node in the format [tag, attributes, children | "text"] (MathJax formulas and hatching tiles)
+// paints: the object's gradient/pattern (url(#...)), for styled formulas
 function treeNode([tag, a, kids], inh, paints) {
   const st = styleOf(a, inh, paints);
   if (a['font-size'] !== undefined && parseFloat(a['font-size']) > 0) st.size = parseFloat(a['font-size']);
@@ -436,8 +436,8 @@ function treeNode([tag, a, kids], inh, paints) {
   const wrap = (inner, extra) => (inner.length ? (isIdent(m) && !extra ? inner : [{ t: 'q', m, kids: inner, ...extra }]) : []);
   if (tag === 'g') return wrap(Array.isArray(kids) ? kids.flatMap((k) => treeNode(k, st, paints)) : []);
   if (tag === 'svg') {
-    // <svg> de dentro: uma janela (x, y, largura, altura) que mostra a viewBox inteira, sem
-    // deformar, centrada, e corta o que passar
+    // inner <svg>: a window (x, y, width, height) that shows the whole viewBox, without
+    // distorting, centered, and clips whatever overflows
     const inner = Array.isArray(kids) ? kids.flatMap((k) => treeNode(k, st, paints)) : [];
     const x = +a.x || 0, y = +a.y || 0, w = +a.width, h = +a.height;
     const vb = String(a.viewBox || '').trim().split(/[\s,]+/).map(Number);
@@ -460,9 +460,9 @@ function treeNode([tag, a, kids], inh, paints) {
   return p ? wrap([p]) : [];
 }
 
-// ---------------------------------------------------------------- imagens
-// No PDF e no EPS a imagem vai dentro do arquivo: o JPEG como está (DCTDecode, os dois leem
-// JPEG), o PNG aberto em pixels (cor + transparência separadas, comprimidas com Flate).
+// ---------------------------------------------------------------- images
+// In PDF and EPS the image goes inside the file: JPEG as is (DCTDecode, both read
+// JPEG), PNG unpacked into pixels (color + transparency separately, compressed with Flate).
 
 const b64bytes = (s) => {
   if (typeof Buffer !== 'undefined') return new Uint8Array(Buffer.from(s, 'base64'));
@@ -470,7 +470,7 @@ const b64bytes = (s) => {
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 };
-// os bytes do arquivo da imagem e o tipo ('png' | 'jpeg')
+// the bytes of the image file and the type ('png' | 'jpeg')
 export function imageFile(im) {
   const c = im.d.indexOf(',');
   return { kind: im.d.startsWith('data:image/jpeg') ? 'jpeg' : 'png', bytes: b64bytes(im.d.slice(c + 1)) };
@@ -487,7 +487,7 @@ function jpegInfo(b) {
   }
   return null;
 }
-// PNG -> { w, h, rgb (3 bytes por pixel), alpha (1 byte por pixel, ou null se é toda opaca) }
+// PNG -> { w, h, rgb (3 bytes per pixel), alpha (1 byte per pixel, or null if fully opaque) }
 function decodePNG(b) {
   const u32 = (i) => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
   if (b.length < 33 || b[1] !== 0x50 || b[2] !== 0x4e || b[3] !== 0x47) return null;
@@ -525,7 +525,7 @@ function decodePNG(b) {
     }
   }
   const max = (1 << depth) - 1;
-  // amostra c do pixel x da linha y, em 0..255 (no índice da paleta, o número cru)
+  // sample c of pixel x of row y, in 0..255 (for a palette index, the raw number)
   const at = (y, x, c, idx = false) => {
     if (depth === 8) return px[y * stride + x * ch + c];
     if (depth === 16) return px[y * stride + (x * ch + c) * 2];
@@ -546,7 +546,7 @@ function decodePNG(b) {
   }
   return { w, h, rgb, alpha: clear ? alpha : null };
 }
-// a imagem pronta para o PDF/EPS (guardada: abrir um PNG grande custa); null = não deu para ler
+// the image ready for PDF/EPS (cached: opening a big PNG is costly); null = couldn't read it
 const pixCache = new Map();
 function imagePixels(id, im) {
   if (pixCache.has(id)) return pixCache.get(id);
@@ -559,14 +559,14 @@ function imagePixels(id, im) {
   return px;
 }
 
-// Opacidade de cada parte (fill-opacity, stroke-opacity do elemento): o preenchimento e o traço
-// viram dois nós, cada um num grupo com a sua opacidade (o traço por cima), como o SVG pinta
+// Opacity of each part (the element's fill-opacity, stroke-opacity): the fill and the stroke
+// become two nodes, each in a group with its own opacity (the stroke on top), as SVG paints
 function partAlpha(n, a) {
   const fo = a['fill-opacity'] != null ? +a['fill-opacity'] : 1, so = a['stroke-opacity'] != null ? +a['stroke-opacity'] : 1;
   if (!(fo < 1) && !(so < 1)) return [n];
   const wrap = (k, op) => (op < 1 ? { t: 'alpha', op, kids: [k] } : k);
   if (!n.fill || !n.stroke) return [wrap(n, n.fill ? fo : so)];
-  // (um texto partido não vira etiqueta do PSfrag, e o TikZ escreve só a metade do preenchimento)
+  // (a split text doesn't become a PSfrag tag, and TikZ writes only the fill half)
   const half = (k) => (n.t === 'text' ? { split: k, ...(k === 'fill' ? { ostroke: n.stroke } : {}) } : {});
   return [wrap({ ...n, stroke: null, ...half('fill') }, fo), wrap({ ...n, fill: null, ...half('stroke') }, so)];
 }
@@ -579,7 +579,7 @@ function objectNode(o, img) {
   for (const e of s.els) {
     if (e.tag === 'pattern') {
       const g = +e.a.width, fl = fillLayers(o);
-      // (kind e color servem ao TikZ, que redesenha a hachura linha por linha)
+      // (kind and color serve TikZ, which redraws the hatching line by line)
       paints[e.a.id] = { pat: { g, m: parseTransform(e.a.patternTransform), kids: e.tree.flatMap((k) => treeNode(k, SVG_DEFAULT)), kind: fl.pat, hw: o.hw, color: parseColor(fl.pcol) || [0, 0, 0] } };
       continue;
     }
@@ -588,7 +588,7 @@ function objectNode(o, img) {
       continue;
     }
     if (e.lines) {
-      // a letra pode ter preenchimento (cor, degradê, padrão ou nada) e contorno, como uma forma
+      // the letter can have a fill (color, gradient, pattern or nothing) and an outline, like a shape
       const st = styleOf(e.a, { ...SVG_DEFAULT, fill: [0, 0, 0] }, paints);
       const stroke = st.stroke && st.sw > 0 ? st.stroke : null;
       if (!st.fill && !stroke) continue;
@@ -600,19 +600,19 @@ function objectNode(o, img) {
     }
     if (e.tree) { kids.push(...treeNode([e.tag, e.a, e.tree], SVG_DEFAULT, paints)); continue; }
     const p = pathNode(e.tag, e.a, styleOf(e.a, SVG_DEFAULT, paints));
-    // (a fórmula com estilo é um caminho com transform próprio)
+    // (the styled formula is a path with its own transform)
     if (p) kids.push(...(e.a.transform ? [{ t: 'q', m: parseTransform(e.a.transform), kids: partAlpha(p, e.a) }] : partAlpha(p, e.a)));
   }
   if (!kids.length) return null;
   const node = { t: 'q', m: parseTransform(s.transform), kids };
   if (o.type === 'tex') {
-    // para quem exporta LaTeX: o código da fórmula e onde fica a linha de base dela
+    // for the LaTeX exporter: the formula's code and where its baseline is
     const k = o.size / 1000;
-    // styled: com preenchimento/contorno (o LaTeX não reproduz: o PSfrag a deixa desenhada no EPS);
-    // fill: a cor única para o LaTeX (TikZ), como no texto
+    // styled: with fill/outline (LaTeX doesn't reproduce it: PSfrag leaves it drawn in the EPS);
+    // fill: the single color for LaTeX (TikZ), as with text
     const tp = textPaint(o), fl = fillLayers(o), col = (c) => parseColor(c) || [0, 0, 0];
-    // (com padrão vai a cor do padrão, como no texto: o fundo, muitas vezes claro, fazia a fórmula
-    // sumir; preenchimento claro com contorno escuro: a cor do contorno)
+    // (with a pattern the pattern's color goes, as with text: the background, often light, made the formula
+    // disappear; light fill with a dark outline: the outline's color)
     let fill = tp.legacy ? col(tp.color)
       : fl.pat ? col(fl.pcol)
         : fl.grad ? col(fl.base).map((v, i) => (v + col(fl.c2)[i]) / 2)
@@ -624,8 +624,8 @@ function objectNode(o, img) {
   return s.opacity !== undefined ? { t: 'alpha', op: s.opacity, kids: [node] } : node;
 }
 
-// A imagem e a moldura são dois nós, cada um com a sua opacidade (como em spec: a moldura
-// translúcida pinta por cima da imagem)
+// The image and the frame are two nodes, each with its own opacity (as in spec: the translucent
+// frame paints on top of the image)
 function imageNodes(o, img) {
   const s = spec(o, img), m = parseTransform(s.transform), out = [];
   const wrap = (kid, op) => { const q = { t: 'q', m, kids: [kid] }; return op < 1 ? { t: 'alpha', op, kids: [q] } : q; };
@@ -637,11 +637,11 @@ function imageNodes(o, img) {
   return out;
 }
 
-// o desenho inteiro: a caixa (a mesma do SVG) e os objetos na ordem em que são pintados
+// the whole drawing: the box (the same as the SVG) and the objects in the order they are painted
 function scene(doc, margin) {
   const box = drawingBox(doc, margin), by = sortedObjects(doc), nodes = [], img = Object.assign(imageLookup(doc), { doc });
-  // fundo escolhido (doc.bg): um retângulo do tamanho da página, pintado antes de tudo.
-  // Transparente ou sem escolha: nada atrás, como sempre foi.
+  // chosen background (doc.bg): a page-sized rectangle, painted before everything.
+  // Transparent or not chosen: nothing behind, as it always was.
   const bg = parseColor(docBg(doc)) || null;
   if (bg) {
     const { x, y, w, h } = box;
@@ -654,9 +654,9 @@ function scene(doc, margin) {
   return { box, nodes, bg, doc };
 }
 
-// Degradê no PDF/EPS: o dicionário do sombreamento (axial ou radial, cores nas pontas, sem
-// cortar antes ou depois) e a matriz que leva o espaço dele para o de quem pinta.
-// mix: ajuste das cores (o EPS mistura com branco para imitar a opacidade).
+// Gradient in PDF/EPS: the shading dictionary (axial or radial, colors at the ends, no
+// extension before or after) and the matrix taking its space to the painter's.
+// mix: color adjustment (EPS mixes with white to imitate opacity).
 function shading(g, f, mix = (c) => c) {
   const fn = `<< /FunctionType 2 /Domain [0 1] /C0 [${mix(g.c1).map(f).join(' ')}] /C1 [${mix(g.c2).map(f).join(' ')}] /N 1 >>`;
   const coords = g.kind === 'radial' ? '0 0 0 0 0 1' : [g.x1, g.y1, g.x2, g.y2].map(f).join(' ');
@@ -664,21 +664,21 @@ function shading(g, f, mix = (c) => c) {
 }
 const gradMatrix = (ctm, g) => (g.kind === 'radial' ? mul(ctm, g.m) : ctm);
 
-// números sem notação científica e sem casas à toa
+// numbers without scientific notation and without needless decimals
 const f = (v) => String(+(+v).toFixed(3));
 const f6 = (v) => String(+(+v).toFixed(6));
 const mat = (m) => m.map(f6).join(' ');
 
 // ------------------------------------------------------------------------ PDF
 
-// Windows-1252 (a codificação WinAnsi do PDF): os caracteres fora do Latin-1
+// Windows-1252 (the PDF WinAnsi encoding): the characters outside Latin-1
 const CP1252 = { 0x20ac: 128, 0x201a: 130, 0x192: 131, 0x201e: 132, 0x2026: 133, 0x2020: 134, 0x2021: 135, 0x2c6: 136, 0x2030: 137, 0x160: 138, 0x2039: 139, 0x152: 140, 0x17d: 142, 0x2018: 145, 0x2019: 146, 0x201c: 147, 0x201d: 148, 0x2022: 149, 0x2013: 150, 0x2014: 151, 0x2dc: 152, 0x2122: 153, 0x161: 154, 0x203a: 155, 0x153: 156, 0x17e: 158, 0x178: 159 };
-// No EPS, a mesma codificação (Windows-1252), montada a partir da ISOLatin1Encoding: os nomes
-// dos glifos que mudam (o resto do Latin-1 é igual)
+// In EPS, the same encoding (Windows-1252), built from ISOLatin1Encoding: the names
+// of the glyphs that change (the rest of Latin-1 is the same)
 const WIN_NAMES = { 39: 'quotesingle', 45: 'hyphen', 96: 'grave', 128: 'Euro', 130: 'quotesinglbase', 131: 'florin', 132: 'quotedblbase', 133: 'ellipsis', 134: 'dagger', 135: 'daggerdbl', 136: 'circumflex', 137: 'perthousand', 138: 'Scaron', 139: 'guilsinglleft', 140: 'OE', 142: 'Zcaron', 145: 'quoteleft', 146: 'quoteright', 147: 'quotedblleft', 148: 'quotedblright', 149: 'bullet', 150: 'endash', 151: 'emdash', 152: 'tilde', 153: 'trademark', 154: 'scaron', 155: 'guilsinglright', 156: 'oe', 158: 'zcaron', 159: 'Ydieresis' };
 const WIN_ENC = `/WinAnsiEnc ISOLatin1Encoding dup length array copy def ${[129, 141, 143, 144, 157].map((c) => `WinAnsiEnc ${c} /.notdef put`).join(' ')} ${Object.entries(WIN_NAMES).map(([c, n]) => `WinAnsiEnc ${c} /${n} put`).join(' ')}`;
 
-// bytes -> "(...)"; tudo em ASCII, o resto em \ooo
+// bytes -> "(...)"; everything in ASCII, the rest as \ooo
 function psBytes(bytes) {
   let out = '(';
   for (const b of bytes) {
@@ -700,8 +700,8 @@ function pdfPath(segs) {
   return s;
 }
 
-// Uma fonte que vem com o editor, dentro do PDF: o CFF de dentro do .otf (só as letras latinas),
-// com as larguras e a codificação WinAnsi, como as padrão. Sem o arquivo: a padrão parecida.
+// A font that comes with the editor, inside the PDF: the CFF inside the .otf (only the Latin letters),
+// with the widths and the WinAnsi encoding, like the standard ones. Without the file: the similar standard one.
 function embedFont(add, id, fonts) {
   const [name, std, bbox, asc, desc, cap, ia, stemv, flags] = FACES[id];
   const otf = fonts[id + '.otf'];
@@ -717,7 +717,7 @@ function embedFont(add, id, fonts) {
   }
   return add(`<< /Type /Font /Subtype /Type1 /BaseFont /${name} /FirstChar 32 /LastChar 255 /Widths [${widths.join(' ')}] /Encoding /WinAnsiEncoding /FontDescriptor ${fd} 0 R >>`);
 }
-// a tabela 'CFF ' de um OpenType (bytes)
+// the 'CFF ' table of an OpenType (bytes)
 function cffOf(otf) {
   const b = otf instanceof Uint8Array ? otf : new Uint8Array(otf);
   const u16 = (i) => (b[i] << 8) | b[i + 1], u32 = (i) => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
@@ -728,7 +728,7 @@ function cffOf(otf) {
   }
   return null;
 }
-// bytes -> ASCII85 (o PDF continua só com ASCII), em linhas de 76
+// bytes -> ASCII85 (the PDF stays ASCII only), in lines of 76
 function ascii85(b) {
   let out = '', line = 0;
   const put = (s) => { for (const c of s) { out += c; if (++line === 76) { out += '\n'; line = 0; } } };
@@ -744,7 +744,7 @@ function ascii85(b) {
   return out + '~>';
 }
 
-// ASCII85 rápido, para imagens (megabytes): os bytes de saída num Uint8Array, linhas de 76
+// fast ASCII85, for images (megabytes): the output bytes in a Uint8Array, lines of 76
 function a85(b) {
   const out = new Uint8Array(Math.ceil(b.length / 4) * 5 + Math.ceil(b.length / 60) + 4);
   let o = 0, col = 0;
@@ -766,21 +766,21 @@ function a85(b) {
 export function toPDF(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) {
   const { box, nodes } = scene(doc, margin);
   const W = box.w * PT, H = box.h * PT;
-  // do espaço do SVG (px, y para baixo) para o da página (pt, y para cima)
+  // from the SVG space (px, y down) to the page's (pt, y up)
   const base = [PT, 0, 0, -PT, -box.x * PT, (box.y + box.h) * PT];
 
-  const objs = []; // corpo de cada objeto do arquivo; o número é a posição + 1
+  const objs = []; // body of each object in the file; the number is the position + 1
   const add = (body) => objs.push(body);
   const stream = (dict, data) => `<< ${dict} /Length ${data.length} >>\nstream\n${data}\nendstream`;
-  add(''); add(''); add(''); add(''); add(''); // 1 catálogo, 2 páginas, 3 página, 4 conteúdo, 5 recursos
+  add(''); add(''); add(''); add(''); add(''); // 1 catalog, 2 pages, 3 page, 4 content, 5 resources
   const RES = 5;
-  // as fontes padrão: objetos 6 (F1) a 17 (F12), depois Symbol e ZapfDingbats; as que vêm com o
-  // editor entram no fim, só as usadas
+  // the standard fonts: objects 6 (F1) to 17 (F12), then Symbol and ZapfDingbats; those that come with the
+  // editor go at the end, only the ones used
   const fontRefs = Object.entries(PS_FONTS).map(([k, name]) => `/${k} ${add(`<< /Type /Font /Subtype /Type1 /BaseFont /${name} /Encoding /WinAnsiEncoding >>`)} 0 R`);
   fontRefs.push(...Object.entries(SYM_FONTS).map(([k, name]) => `/${k} ${add(`<< /Type /Font /Subtype /Type1 /BaseFont /${name} >>`)} 0 R`));
   const usedFaces = new Set();
   const gs = new Map(), pats = [], forms = [];
-  // cada imagem do desenho entra uma vez (um XObject), mesmo usada em vários lugares
+  // each image of the drawing goes in once (an XObject), even if used in several places
   const imgRefs = new Map();
   const imageRef = (id) => {
     if (imgRefs.has(id)) return imgRefs.get(id);
@@ -797,9 +797,9 @@ export function toPDF(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) 
     return ref;
   };
 
-  // `ctm`: matriz acumulada desde o espaço do SVG; a hachura precisa dela inteira, porque a
-  // matriz de um padrão no PDF é contada a partir da página, não do ponto onde ele é usado
-  // as cores de quem pinta (forma ou texto): o preenchimento (cor, padrão ou degradê) e o traço
+  // `ctm`: matrix accumulated from the SVG space; the hatching needs all of it, because the
+  // matrix of a pattern in PDF is counted from the page, not from where it is used
+  // the painter's colors (shape or text): the fill (color, pattern or gradient) and the stroke
   const paint = (n, ctm) => {
     let s = '';
     if (n.fill && n.fill.pat) {
@@ -808,7 +808,7 @@ export function toPDF(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) 
       pats.push(id);
       s += `/Pattern cs /P${id} scn\n`;
     } else if (n.fill && n.fill.grad) {
-      // degradê: um padrão de sombreamento (axial ou radial), preso ao espaço do objeto
+      // gradient: a shading pattern (axial or radial), tied to the object's space
       const id = add(`<< /PatternType 2 /Shading ${shading(n.fill.grad, f)} /Matrix [${mat(mul(base, gradMatrix(ctm, n.fill.grad)))}] >>`);
       pats.push(id);
       s += `/Pattern cs /P${id} scn\n`;
@@ -825,9 +825,9 @@ export function toPDF(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) 
         if (!isIdent(n.m)) s += `${mat(n.m)} cm\n`;
         s += draw(n.kids, mul(ctm, n.m)) + 'Q\n';
       } else if (n.t === 'alpha') {
-        // parte translúcida de um objeto (o traço, o fundo ou o padrão, cada um com a sua
-        // opacidade): um grupo de transparência como os de fora. A matriz do formulário desfaz a
-        // de agora, para dentro dele valer o espaço da página (os padrões contam a partir dele).
+        // translucent part of an object (the stroke, the background or the pattern, each with its own
+        // opacity): a transparency group like the outer ones. The form's matrix undoes the
+        // current one, so that inside it the page space applies (patterns count from it).
         const key = f(n.op), M = mul(base, ctm), det = M[0] * M[3] - M[1] * M[2];
         if (!det) continue;
         const I = [M[3] / det, -M[1] / det, -M[2] / det, M[0] / det, (M[2] * M[5] - M[3] * M[4]) / det, (M[1] * M[4] - M[0] * M[5]) / det];
@@ -839,12 +839,12 @@ export function toPDF(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) 
         s += paint(n, ctm);
         s += pdfPath(n.segs) + (n.fill && n.stroke ? 'B\n' : n.fill ? 'f\n' : 'S\n');
       } else if (n.t === 'img') {
-        // a imagem ocupa o quadrado 0..1 (a 1ª linha em cima): esticado na caixa (y para baixo)
+        // the image fills the square 0..1 (the 1st row on top): stretched over the box (y down)
         const ref = imageRef(n.id);
         if (ref) s += `q ${mat(n.flip ? [-n.w, 0, 0, -n.h, n.x + n.w, n.y + n.h] : [n.w, 0, 0, -n.h, n.x, n.y + n.h])} cm /X${ref} Do Q\n`;
       } else if (n.t === 'text') {
-        // o eixo y está invertido; a matriz do texto desvira as letras. Modo de pintura das
-        // letras (Tr): 0 = preenche, 1 = só contorno, 2 = os dois (o contorno por cima, como no SVG)
+        // the y axis is inverted; the text matrix flips the letters back. Paint mode of the
+        // letters (Tr): 0 = fill, 1 = outline only, 2 = both (the outline on top, as in SVG)
         s += `BT ${paint(n, ctm).replace(/\n/g, ' ')}${n.fill && n.stroke ? 2 : n.stroke ? 1 : 0} Tr 1 0 0 -1 ${f(n.x)} ${f(n.y)} Tm`;
         for (const r of textRuns(n.str, n.font, CP1252)) {
           if (faceOfKey(r.key)) usedFaces.add(r.key);
@@ -856,8 +856,8 @@ export function toPDF(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) 
     return s;
   };
 
-  // Na página: objetos opacos direto; um objeto translúcido vai num "formulário" que é um
-  // grupo de transparência, pintado de uma vez com a opacidade (como o opacity de um <g>).
+  // On the page: opaque objects directly; a translucent object goes in a "form" that is a
+  // transparency group, painted at once with the opacity (like the opacity of a <g>).
   let page = '', run = [];
   const flush = () => { if (run.length) { page += `q\n${mat(base)} cm\n${draw(run, IDENT)}Q\n`; run = []; } };
   for (const n of nodes) {
@@ -887,7 +887,7 @@ export function toPDF(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) 
   const xref = out.length;
   out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('');
   out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R /Info ${INFO} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return out; // só ASCII: pode ser gravado como texto
+  return out; // ASCII only: can be saved as text
 }
 
 // ------------------------------------------------------------------------ EPS
@@ -898,10 +898,10 @@ export function toEPS(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) 
 
 function epsOf({ box, nodes, bg, doc }, title, fonts = {}) {
   const usedFaces = new Set();
-  // imagens: os dados de cada uma vão uma vez no prólogo, guardados num "arquivo" reutilizável
-  // (ReusableStreamDecode, nível 3); cada uso volta ao começo dele e pinta. Transparência: o
-  // EPS não tem; a parte quase transparente do PNG (alfa < 19%) fica de fora (máscara), o resto
-  // é pintado opaco, já misturado com o fundo na medida do alfa, e a opacidade do objeto mistura as cores com o fundo, como nas formas.
+  // images: each one's data goes once in the prologue, kept in a reusable "file"
+  // (ReusableStreamDecode, level 3); each use rewinds it and paints. Transparency:
+  // EPS has none; the almost transparent part of the PNG (alpha < 19%) is left out (mask), the rest
+  // is painted opaque, already mixed with the background by the alpha, and the object's opacity mixes the colors with the background, as with shapes.
   const imgDefs = [], imgNames = new Map();
   const imageName = (id) => {
     if (imgNames.has(id)) return imgNames.get(id);
@@ -911,15 +911,15 @@ function epsOf({ box, nodes, bg, doc }, title, fonts = {}) {
       const k = imgNames.size + 1, def = (name, bytes) => imgDefs.push(`/${name} currentfile /ASCII85Decode filter /ReusableStreamDecode filter\n${a85(bytes)}\ndef`);
       r = { name: `zI${k}`, px };
       if (px.za) {
-        // a parte meio transparente (bordas suaves, sombras) já sai misturada com o fundo, como
-        // apareceria sobre ele; sem isso a borda ficava dura e na cor crua do pixel
+        // the half-transparent part (soft edges, shadows) comes out already mixed with the background, as
+        // it would look over it; without this the edge was hard and in the pixel's raw color
         const rgb = new Uint8Array(px.rgb.length);
         for (let i = 0; i < px.alpha.length; i++) {
           const a = px.alpha[i] / 255;
           for (let c = 0; c < 3; c++) rgb[3 * i + c] = Math.round(px.rgb[3 * i + c] * a + 255 * paper[c] * (1 - a));
         }
         def(r.name, zlibSync(rgb));
-        // máscara de 1 bit por pixel (cada linha completa um byte): 1 = pinta
+        // 1-bit-per-pixel mask (each row fills up a byte): 1 = paint
         const row = Math.ceil(px.w / 8), m = new Uint8Array(row * px.h);
         for (let y = 0; y < px.h; y++) for (let x = 0; x < px.w; x++) if (px.alpha[y * px.w + x] >= 48) m[y * row + (x >> 3)] |= 0x80 >> (x & 7);
         r.mask = `zM${k}`;
@@ -931,8 +931,8 @@ function epsOf({ box, nodes, bg, doc }, title, fonts = {}) {
   };
   const W = box.w * PT, H = box.h * PT;
   const base = [PT, 0, 0, -PT, -box.x * PT, (box.y + box.h) * PT];
-  // PostScript não tem transparência: a cor é misturada com o fundo (branco, se não houver
-  // cor de fundo) na medida da opacidade
+  // PostScript has no transparency: the color is mixed with the background (white, if there is no
+  // background color) by the opacity
   const paper = bg || [1, 1, 1];
   const mix = (c, op) => c.map((v, i) => paper[i] * (1 - op) + op * v);
   const rgb = (c, op) => mix(c, op).map(f).join(' ');
@@ -949,7 +949,7 @@ function epsOf({ box, nodes, bg, doc }, title, fonts = {}) {
   const draw = (list, op) => {
     let s = '';
     for (const n of list) {
-      // opacidade zero: não pinta nada (misturar com o papel pintaria um traço cor de papel por cima)
+      // zero opacity: paints nothing (mixing with the paper would paint a paper-colored stroke on top)
       if (n.t === 'alpha') { if (op * n.op > 0.002) s += draw(n.kids, op * n.op); }
       else if (n.t === 'q') {
         s += 'gsave\n';
@@ -962,7 +962,7 @@ function epsOf({ box, nodes, bg, doc }, title, fonts = {}) {
         const r = imageName(n.id);
         if (!r) continue;
         const { px } = r, gray = px.comps === 1;
-        // Decode: cada canal de 0..1 vai para fundo·(1 − op) .. fundo·(1 − op) + op (a mistura com o fundo)
+        // Decode: each channel from 0..1 goes to bg·(1 − op) .. bg·(1 − op) + op (the mix with the background)
         const dec = (gray ? [paper.reduce((a, v) => a + v, 0) / 3] : paper).flatMap((p) => [f(p * (1 - op)), f(p * (1 - op) + op)]).join(' ');
         const data = (nm) => `${nm} 0 setfileposition ${nm} /${nm === r.name && px.jpeg ? 'DCTDecode' : 'FlateDecode'} filter`;
         const dict = `/ImageType 1 /Width ${px.w} /Height ${px.h} /BitsPerComponent 8 /Decode [${dec}] /ImageMatrix [${px.w} 0 0 ${px.h} 0 0] /DataSource ${data(r.name)}`;
@@ -971,15 +971,15 @@ function epsOf({ box, nodes, bg, doc }, title, fonts = {}) {
         else s += `<< ${dict} >> image\n`;
         s += 'grestore\n';
       } else if (n.t === 'text' && (n.stroke || !Array.isArray(n.fill))) {
-        // letra com degradê, padrão ou contorno: o contorno das letras vira caminho (charpath),
-        // pintado como o de uma forma. A fonte já vai desvirada (y para baixo, como no SVG).
+        // letter with a gradient, pattern or outline: the letter outline becomes a path (charpath),
+        // painted like a shape's. The font is already flipped back (y down, as in SVG).
         s += `n ${f(n.x)} ${f(n.y)} m`;
         for (const r of textRuns(n.str, n.font, CP1252)) {
           if (faceOfKey(r.key)) usedFaces.add(r.key);
           s += ` /${r.key} [${f(n.size)} 0 0 ${f(-n.size)} 0 0] selectfont ${psBytes(r.bytes)} false charpath`;
         }
-        // tp: o contorno das letras refeito como caminho comum (o ps2pdf perde o traço de um
-        // charpath pintado com padrão)
+        // tp: the letter outline rebuilt as an ordinary path (ps2pdf loses the stroke of a
+        // charpath painted with a pattern)
         s += ' tp\n' + paint(n, op);
       } else if (n.t === 'text') {
         s += `gsave ${rgb(n.fill, op)} rg ${f(n.x)} ${f(n.y)} translate 1 -1 scale 0 0 m`;
@@ -992,15 +992,15 @@ function epsOf({ box, nodes, bg, doc }, title, fonts = {}) {
     }
     return s;
   };
-  // pinta o caminho atual: o preenchimento (cor, padrão ou degradê) e depois o traço
+  // paints the current path: the fill (color, pattern or gradient) and then the stroke
   const paint = (n, op) => {
     let fill = '';
     if (n.fill && n.fill.pat) {
       const p = n.fill.pat;
-      // o padrão fica preso ao espaço do objeto no momento em que é criado (gira junto)
+      // the pattern is tied to the object's space at the moment it is created (rotates along)
       fill = `<< /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /PaintProc { pop\n${draw(p.kids, op)}} >> [${mat(p.m)}] makepattern setpattern fill\n`;
     } else if (n.fill && n.fill.grad) {
-      // degradê: recorta na forma e pinta o sombreamento (PostScript nível 3)
+      // gradient: clips to the shape and paints the shading (PostScript level 3)
       const g = n.fill.grad;
       fill = `gsave clip [${mat(gradMatrix(IDENT, g))}] concat ${shading(g, f, (c) => mix(c, op))} shfill grestore\n`;
     } else if (n.fill) fill = `${rgb(n.fill, op)} rg fill\n`;
@@ -1010,8 +1010,8 @@ function epsOf({ box, nodes, bg, doc }, title, fonts = {}) {
   const latin = (name, as) => `/${name} findfont dup length dict begin { 1 index /FID ne { def } { pop pop } ifelse } forall /Encoding WinAnsiEnc def currentdict end /${as} exch definefont pop`;
   const safe = String(title).replace(/[^\x20-\x7e]/g, '?').replace(/[()\\%]/g, '');
   const body = draw(nodes, 1);
-  // as fontes que vêm com o editor: a Type 1 (só as letras latinas) vai dentro do arquivo;
-  // sem o arquivo, a padrão parecida
+  // the fonts that come with the editor: the Type 1 (only the Latin letters) goes inside the file;
+  // without the file, the similar standard one
   const supplied = [], needed = [...Object.values(PS_FONTS), ...Object.values(SYM_FONTS)], defs = [];
   for (const k of usedFaces) {
     const id = faceOfKey(k), [name, std] = FACES[id], pfa = fonts[id + '.pfa'];
@@ -1024,7 +1024,7 @@ function epsOf({ box, nodes, bg, doc }, title, fonts = {}) {
     `%%HiResBoundingBox: 0 0 ${f(W)} ${f(H)}`,
     `%%Title: ${safe}`,
     '%%Creator: zibzo',
-    '%%LanguageLevel: 3', // nível 3 por causa dos degradês (shfill)
+    '%%LanguageLevel: 3', // level 3 because of the gradients (shfill)
     `%%DocumentNeededResources: font ${needed.join(' ')}`,
     ...(supplied.length ? [`%%DocumentSuppliedResources: font ${supplied.join(' ')}`] : []),
     '%%EndComments',
@@ -1049,15 +1049,15 @@ function epsOf({ box, nodes, bg, doc }, title, fonts = {}) {
 }
 
 // ----------------------------------------------------------------------- TikZ
-// Uma tikzpicture com x = 0,75bp e y = -0,75bp: as coordenadas são os px do desenho (y para
-// baixo, como no SVG) e o tamanho físico é o mesmo do PDF. As transformações (rotação etc.)
-// já vão aplicadas nos números, para o arquivo não depender de nada além do TikZ básico.
+// A tikzpicture with x = 0.75bp and y = -0.75bp: the coordinates are the drawing's px (y
+// down, as in SVG) and the physical size is the same as the PDF. The transformations (rotation etc.)
+// are already applied to the numbers, so the file depends on nothing beyond basic TikZ.
 
 const texColor = (c) => `{rgb,255:red,${Math.round(c[0] * 255)};green,${Math.round(c[1] * 255)};blue,${Math.round(c[2] * 255)}}`;
 const TEX_ESC = { '\\': '\\textbackslash{}', '{': '\\{', '}': '\\}', $: '\\$', '&': '\\&', '#': '\\#', _: '\\_', '%': '\\%', '^': '\\textasciicircum{}', '~': '\\textasciitilde{}', '<': '\\textless{}', '>': '\\textgreater{}', '|': '\\textbar{}' };
-// texto comum -> LaTeX: caracteres especiais escapados; espaços repetidos (e os do começo) preservados
-// Fora do ASCII: o que o LaTeX (T1 + utf8) compõe sem pacote extra fica como está; letras gregas e
-// alguns símbolos viram matemática; o resto vira "?", como no PDF (sem isso a compilação para).
+// ordinary text -> LaTeX: special characters escaped; repeated spaces (and leading ones) preserved
+// Outside ASCII: what LaTeX (T1 + utf8) typesets without an extra package stays as is; Greek letters and
+// some symbols become math; the rest becomes "?", as in the PDF (without this compilation stops).
 const TEX_OK = /[\u00a0-\u017f\u2013\u2014\u2018\u2019\u201a\u201c\u201d\u201e\u2020\u2021\u2022\u2026\u2030\u2039\u203a\u20ac\u2122]/;
 const GREEK = 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi o pi rho varsigma sigma tau upsilon phi chi psi omega'.split(' ');
 const TEX_SYM = {
@@ -1069,14 +1069,14 @@ const TEX_SYM = {
 const texChar = (ch) => {
   const u = ch.codePointAt(0);
   if (TEX_OK.test(ch)) return ch;
-  if (u === 0x3bf) return 'o'; // ómicron
+  if (u === 0x3bf) return 'o'; // omicron
   if (u === 0x2212) return '\\ensuremath{-}';
   const name = u >= 0x3b1 && u <= 0x3c9 ? GREEK[u - 0x3b1] : TEX_SYM[u];
   return name ? `\\ensuremath{\\${name}}` : '?';
 };
-// No Courier (T1) o travessão vira dois hífens, com o dobro da largura: usa o da fonte (OT1), de uma letra.
-// As fontes que vêm com o editor não têm kerning nem ligaduras na tela e no PDF: no LaTeX, um {}
-// entre as letras faz o mesmo. Fontes de símbolos: o código de cada letra (\char).
+// In Courier (T1) the em dash becomes two hyphens, twice as wide: use the font's (OT1), one letter.
+// The fonts that come with the editor have no kerning or ligatures on screen and in the PDF: in LaTeX, a {}
+// between the letters does the same. Symbol fonts: the code of each letter (\char).
 const texText = (str, key) => {
   const F = FONTS[FONT_OF_KEY[key]?.family];
   if (F?.sym) return [...str].map((c) => { const u = c === '\t' ? 32 : c.codePointAt(0); return `\\char${u < 256 ? u : 63}`; }).join('');
@@ -1086,8 +1086,8 @@ const texText = (str, key) => {
 const texText1 = (str, key) => texText0(/^F(9|1[0-2])$/.test(key || '') ? str.replace(/\u2014/g, '\u0000') : str).replace(/\u0000/g, '{\\fontencoding{OT1}\\selectfont\\textemdash}');
 const texText0 = (str) => str.replace(/[\\{}$&#_%^~<>|]/g, (c) => TEX_ESC[c]).replace(/[^\x00-\x7f]/gu, texChar).replace(/\t/g, ' ').replace(/^ +| {2,}/g, (m) => '~'.repeat(m.length));
 
-// As linhas (ou bolinhas, ou quadrados) de uma hachura que cobrem a caixa [x0, y0, x1, y1],
-// no espaço do padrão: origem no canto do objeto, ladrilho de lado g. Mesma geometria de hatchTile.
+// The lines (or dots, or squares) of a hatching that cover the box [x0, y0, x1, y1],
+// in the pattern's space: origin at the object's corner, tile of side g. Same geometry as hatchTile.
 function hatchShapes(kind, g, x0, y0, x1, y1) {
   const lines = [], polys = [], dots = [];
   const range = (a, b, f) => { for (let k = Math.ceil(a / g - 1e-9); k * g <= b + 1e-9; k++) f(k * g); };
@@ -1111,27 +1111,27 @@ function hatchShapes(kind, g, x0, y0, x1, y1) {
   return { lines, polys, dots };
 }
 
-// A cor única com que o LaTeX escreve um texto (TikZ): a cor lisa; num degradê, a do meio; num
-// padrão, a dele; sem preenchimento, ou com preenchimento claro e contorno escuro, a do contorno. null = não escrever (num par fundo + padrão,
-// só a metade do padrão vai, na cor do padrão, para o texto não sair duas vezes; o fundo, muitas
-// vezes branco ou claro, fazia o texto sumir).
+// The single color LaTeX writes a text with (TikZ): the solid color; in a gradient, the middle one; in a
+// pattern, its own; with no fill, or with a light fill and dark outline, the outline's. null = don't write (in a background + pattern pair,
+// only the pattern half goes, in the pattern's color, so the text doesn't come out twice; the background, often
+// white or light, made the text disappear).
 function plainTextColor(n) {
   const fl = n.fill;
   if ((n.pair && !(fl && fl.pat)) || n.split === 'stroke') return null;
   const c = Array.isArray(fl) ? fl : fl && fl.grad ? fl.grad.c1.map((v, i) => (v + fl.grad.c2[i]) / 2) : fl && fl.pat ? fl.pat.color : null;
   if (!c) return n.stroke || null;
-  // preenchimento claro com contorno escuro (amarelo contornado de azul): a letra se lê pelo
-  // contorno, então vai a cor dele; na cor clara o texto ficava pálido
+  // light fill with a dark outline (yellow outlined in blue): the letter reads by its
+  // outline, so its color goes; in the light color the text came out pale
   const lum = (k) => 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2];
   const ol = n.stroke || n.ostroke;
   if (ol && lum(c) > 0.6 && lum(ol) < lum(c) - 0.25) return ol;
   return c;
 }
-// texto que o LaTeX reproduz igual: cor lisa, sem contorno, sem padrão por cima
+// text LaTeX reproduces exactly: solid color, no outline, no pattern on top
 const plainText = (n) => Array.isArray(n.fill) && !n.stroke && !n.pair && !n.split;
 
-// Imagens: \includegraphics de um arquivo ao lado (`files`: a lista onde entram { name, data },
-// para irem juntos num .zip; `imgBase` = começo do nome de cada arquivo).
+// Images: \includegraphics of a file next to it (`files`: the list where { name, data } go,
+// to go together in a .zip; `imgBase` = start of each file's name).
 export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false, files = null, imgBase = 'image' } = {}) {
   const { box, nodes } = scene(doc, margin);
   const imgFiles = new Map();
@@ -1165,7 +1165,7 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
     if (n.dash) o.push(`dash pattern=${n.dash.map((v, i) => `${i % 2 ? 'off' : 'on'} ${bp(v * k)}`).join(' ')}`);
     return o;
   };
-  // texto e fórmulas: um nó preso pela linha de base, com o tamanho da fonte do desenho
+  // text and formulas: a node anchored by the baseline, with the drawing's font size
   const textNode = (m, x, y, size, fill, body, family, pad) => {
     const rot = (-Math.atan2(m[1], m[0]) * 180) / Math.PI, fs = size * scaleOf(m) * PT;
     const opts = ['anchor=base west', 'inner sep=0pt', 'outer sep=0pt'];
@@ -1181,7 +1181,7 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
         if (inner) s += `${pad}\\begin{scope}[transparency group, opacity=${n2(n.op)}]\n${inner}${pad}\\end{scope}\n`;
       } else if (n.t === 'q') {
         const m = mul(ctm, n.m);
-        if (n.tex) { // a fórmula vai como LaTeX, não como contorno
+        if (n.tex) { // the formula goes as LaTeX, not as an outline
           s += textNode(m, n.tex.x, n.tex.y, n.tex.size, n.tex.fill, `$\\displaystyle ${n.tex.src.replace(/\s*\n\s*/g, ' ').trim()}$`, '', pad);
         } else if (n.clip) {
           const [x, y, w, h] = n.clip;
@@ -1190,7 +1190,7 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
       } else if (n.t === 'path') {
         const d = pathOf(n.segs, ctm), k = scaleOf(ctm);
         if (n.fill && n.fill.pat) {
-          // hachura: recorta na forma e risca por dentro; depois o contorno por cima
+          // hatching: clips to the shape and strokes inside; then the outline on top
           const p = n.fill.pat, pm = mul(ctm, p.m), ox = p.m[4], oy = p.m[5];
           let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
           for (const g of n.segs) for (let i = 1; i + 1 < g.length; i += 2) { x0 = Math.min(x0, g[i] - ox); x1 = Math.max(x1, g[i] - ox); y0 = Math.min(y0, g[i + 1] - oy); y1 = Math.max(y1, g[i + 1] - oy); }
@@ -1208,10 +1208,10 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
           }
           if (n.stroke) s += `${pad}\\path[${strokeOpts(n, k).join(', ')}] ${d};\n`;
         } else if (n.fill && n.fill.grad) {
-          // Degradê exato: recorta na forma e pinta o degradê num espaço próprio (u, v), levado à
-          // página por uma matriz M (transform canvas). Linear: u vai de 0 (começo) a 1 (fim) e v
-          // corre na perpendicular; radial: o círculo de raio 1 é a borda. Fora disso, as cores
-          // das pontas continuam (como no SVG e no PDF).
+          // Exact gradient: clips to the shape and paints the gradient in its own space (u, v), taken to the
+          // page by a matrix M (transform canvas). Linear: u goes from 0 (start) to 1 (end) and v
+          // runs perpendicular; radial: the circle of radius 1 is the edge. Beyond that, the end colors
+          // continue (as in SVG and PDF).
           const g = n.fill.grad, c1 = texColor(g.c1), c2 = texColor(g.c2), in2 = pad + '  ';
           let M;
           if (g.kind === 'radial') M = mul(ctm, g.m);
@@ -1223,7 +1223,7 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
           if (Math.abs(det) < 1e-9) {
             s += `${pad}\\path[fill=${c2}] ${d};\n`;
           } else {
-            // a caixa da forma no espaço (u, v), com folga, para cobrir tudo o que o recorte mostra
+            // the shape's box in (u, v) space, with margin, to cover everything the clip shows
             let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
             for (const q of n.segs) for (let i = 1; i + 1 < q.length; i += 2) {
               const x = ctm[0] * q[i] + ctm[2] * q[i + 1] + ctm[4] - M[4], y = ctm[1] * q[i] + ctm[3] * q[i + 1] + ctm[5] - M[5];
@@ -1232,7 +1232,7 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
             }
             const r = (v) => String(+v.toFixed(4));
             const pu0 = r(Math.min(u0, -1) - 1), pu1 = r(Math.max(u1, 2) + 1), pv0 = r(Math.min(v0, -1) - 1), pv1 = r(Math.max(v1, 1) + 1);
-            // x = 0,75bp e y = −0,75bp: a matriz no papel tem o b e o c com o sinal trocado
+            // x = 0.75bp and y = −0.75bp: the matrix on paper has b and c with the sign flipped
             s += `${pad}\\begin{scope}\n${in2}\\clip ${d};\n${in2}\\begin{scope}[transform canvas={cm={${r(M[0])},${r(-M[1])},${r(-M[2])},${r(M[3])},(${n2(M[4])},${n2(M[5])})}}]\n`;
             if (g.kind === 'radial') {
               s += `${in2}  \\fill[fill=${c2}] (${pu0},${pv0}) rectangle (${pu1},${pv1});\n${in2}  \\shade[inner color=${c1}, outer color=${c2}] (0,0) circle[radius=1];\n`;
@@ -1248,7 +1248,7 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
           s += `${pad}\\path[${o.join(', ')}] ${d};\n`;
         }
       } else if (n.t === 'img') {
-        // a imagem num nó pelo centro, girada como a moldura do objeto
+        // the image in a node by its center, rotated like the object's frame
         const name = imageFileName(n.id);
         if (!name) continue;
         const k = scaleOf(ctm), rot = (-Math.atan2(ctm[1], ctm[0]) * 180) / Math.PI, opts = ['inner sep=0pt', 'outer sep=0pt'];
@@ -1256,7 +1256,7 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
         const g = `\\includegraphics[width=${bp(n.w * k)}, height=${bp(n.h * k)}]{${name}}`;
         s += `${pad}\\node[${opts.join(', ')}] at ${at(ctm, n.x + n.w / 2, n.y + n.h / 2)} {${n.flip ? `\\reflectbox{${g}}` : g}};\n`;
       } else if (n.t === 'text') {
-        // O LaTeX compõe o texto numa cor só: degradê, padrão e contorno ficam aproximados
+        // LaTeX typesets text in a single color: gradient, pattern and outline are approximated
         const c = plainTextColor(n);
         if (c) s += textNode(ctm, n.x, n.y, n.size, c, texText(n.str, n.font), texFamily(n.font), pad);
       }
@@ -1270,11 +1270,11 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
     `\\begin{tikzpicture}[x=${PT}bp, y=-${PT}bp]`,
     `  % the page: same box as the SVG and PDF exports (${box.w} x ${box.h} px = ${n2(box.w * PT)} x ${n2(box.h * PT)} bp)`,
     `  \\useasboundingbox (0,0) rectangle (${box.w},${box.h});`,
-    // as coordenadas contam a partir do canto da página: um desenho longe da origem não
-    // estoura o limite de tamanho do TeX (~16000 pt)
+    // the coordinates count from the page corner: a drawing far from the origin doesn't
+    // exceeds TeX's size limit (~16000 pt)
     draw(nodes, [1, 0, 0, 1, -box.x, -box.y], '  ') + '\\end{tikzpicture}',
   ].join('\n');
-  // as imagens são arquivos ao lado (o \includegraphics as procura na pasta do documento)
+  // the images are files next to it (\includegraphics looks for them in the document's folder)
   const imgNote = imgFiles.size ? [`% Images: ${[...imgFiles.values()].filter(Boolean).join(', ')} must be in the same folder (the editor downloads a .zip with them).`] : [];
   if (!standalone) {
     return [
@@ -1309,13 +1309,13 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
 }
 
 // -------------------------------------------------------------- LaTeX + PSfrag
-// Duas peças: um EPS do desenho em que cada linha de texto e cada fórmula virou uma etiqueta
-// curta (texto PostScript de verdade, "tx1", "eq2"...), e um .tex standalone que inclui esse
-// EPS e troca cada etiqueta, com \psfrag, pelo texto ou pela fórmula composta pelo LaTeX. O
-// usuário afina à mão fonte, tamanho e posição de cada \psfrag.
-// Posição: o ponto de referência é o começo da linha de base, dos dois lados ([Bl][Bl]): é
-// onde o texto da tela começa. A rotação não precisa ir no \psfrag: ele herda a inclinação
-// com que a etiqueta foi escrita no PostScript.
+// Two pieces: an EPS of the drawing in which each line of text and each formula became a short
+// tag (real PostScript text, "tx1", "eq2"...), and a standalone .tex that includes that
+// EPS and replaces each tag, with \psfrag, by the text or formula typeset by LaTeX. The
+// user fine-tunes by hand the font, size and position of each \psfrag.
+// Position: the reference point is the start of the baseline, on both sides ([Bl][Bl]): that is
+// where the on-screen text starts. The rotation doesn't need to go in \psfrag: it inherits the slant
+// the tag was written with in PostScript.
 
 export function toPSfrag(doc, { margin = 20, title = 'drawing', name = 'drawing', fonts = {} } = {}) {
   const sc = scene(doc, margin);
@@ -1323,11 +1323,11 @@ export function toPSfrag(doc, { margin = 20, title = 'drawing', name = 'drawing'
   const labels = [];
   const n2 = (v) => String(+(+v).toFixed(2));
   const scaleOf = (m) => Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
-  // troca, numa cópia da cena, cada texto e cada fórmula por uma etiqueta
+  // swaps, in a copy of the scene, each text and each formula for a tag
   const walk = (list, ctm, op) => list.map((n) => {
-    // opacidade zero (por exemplo o traço com opacidade 0): nada aparece, nem etiqueta
+    // zero opacity (for example the stroke with opacity 0): nothing shows, not even a tag
     if (n.t === 'alpha') return op * n.op > 0.002 ? { ...n, kids: walk(n.kids, ctm, op * n.op) } : { ...n, kids: [] };
-    // texto com degradê, padrão ou contorno: fica desenhado no próprio EPS (exato), sem etiqueta
+    // text with a gradient, pattern or outline: stays drawn in the EPS itself (exact), without a tag
     if (n.t === 'text' && !plainText(n)) return n;
     if (n.t === 'text') {
       const tag = `tx${labels.length + 1}`;
@@ -1336,7 +1336,7 @@ export function toPSfrag(doc, { margin = 20, title = 'drawing', name = 'drawing'
     }
     if (n.t !== 'q') return n;
     const m = mul(ctm, n.m);
-    // fórmula com degradê, padrão ou contorno: fica desenhada no EPS (exata), sem etiqueta
+    // formula with a gradient, pattern or outline: stays drawn in the EPS (exact), without a tag
     if (n.tex && n.tex.styled) return { ...n, kids: walk(n.kids, m, op) };
     if (n.tex) {
       const tag = `eq${labels.length + 1}`;
@@ -1381,16 +1381,16 @@ export function toPSfrag(doc, { margin = 20, title = 'drawing', name = 'drawing'
     '\\usepackage{psfrag}',
     '\\begin{document}',
     ...frags,
-    `\\includegraphics[hiresbb]{${name}.eps}`, // hiresbb: a caixa exata (a %%BoundingBox é arredondada para cima)
+    `\\includegraphics[hiresbb]{${name}.eps}`, // hiresbb: the exact box (the %%BoundingBox is rounded up)
     '\\end{document}', '',
   ].join('\n');
   return { eps, tex };
 }
-// a fonte de um texto no LaTeX: família (\sffamily = Helvetica com o pacote helvet, \rmfamily =
-// Times e \ttfamily = Courier com as linhas do preâmbulo), negrito e itálico
-// As outras, pelos nomes das fontes no LaTeX: TeX Gyre (qpl, qbk, qcs, qag, qzc), Latin Modern
-// sempre no desenho de 10 pt (mxlmr, declarada no preâmbulo: o lmodern troca de desenho conforme o
-// tamanho, e as larguras mudam) e Symbol e Zapf Dingbats do psnfss (psy, pzd).
+// a text's font in LaTeX: family (\sffamily = Helvetica with the helvet package, \rmfamily =
+// Times and \ttfamily = Courier with the preamble lines), bold and italic
+// The others, by the font names in LaTeX: TeX Gyre (qpl, qbk, qcs, qag, qzc), Latin Modern
+// always in the 10 pt design (mxlmr, declared in the preamble: lmodern switches design according to the
+// size, and the widths change) and Symbol and Zapf Dingbats from psnfss (psy, pzd).
 const TEX_FAMILY = { palatino: 'qpl', bookman: 'qbk', schoolbook: 'qcs', avantgarde: 'qag', chancery: 'qzc', lmodern: 'mxlmr' };
 function texFamily(key) {
   const f = FONT_OF_KEY[key] || FONT_OF_KEY.F1;
@@ -1399,11 +1399,11 @@ function texFamily(key) {
   if (TEX_FAMILY[f.family]) return `\\fontfamily{${TEX_FAMILY[f.family]}}\\fontseries{${f.bold ? 'b' : 'm'}}\\fontshape{${f.italic || f.family === 'chancery' ? 'it' : 'n'}}\\selectfont`;
   return { sans: '\\sffamily', serif: '\\rmfamily', mono: '\\ttfamily' }[f.family] + (f.bold ? '\\bfseries' : '') + (f.italic ? '\\itshape' : '');
 }
-// Latin Modern de 10 pt em qualquer tamanho
+// 10 pt Latin Modern at any size
 const LM_DECL = '\\DeclareFontFamily{T1}{mxlmr}{}\\DeclareFontShape{T1}{mxlmr}{m}{n}{<->ec-lmr10}{}\\DeclareFontShape{T1}{mxlmr}{b}{n}{<->ec-lmbx10}{}\\DeclareFontShape{T1}{mxlmr}{m}{it}{<->ec-lmri10}{}\\DeclareFontShape{T1}{mxlmr}{b}{it}{<->ec-lmbxi10}{}';
 const texColorArg = (c) => `[RGB]{${c.map((v) => Math.round(v * 255)).join(',')}}`;
 
-// Um .zip sem compressão (só "guardado"), para baixar vários arquivos de uma vez.
+// An uncompressed .zip (just "stored"), to download several files at once.
 // files: [{ name, data: string (ASCII/UTF-8) | Uint8Array }] -> Uint8Array
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 export function zipStore(files) {

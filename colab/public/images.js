@@ -1,13 +1,13 @@
-// images.js — imagens coladas ou arrastadas para o desenho (PNG, JPG, SVG e a 1ª página de um PDF).
+// images.js — images pasted or dragged onto the drawing (PNG, JPG, SVG and the 1st page of a PDF).
 //
-// Tudo no navegador. O arquivo vira uma imagem do desenho (shared.js, doc.images): sempre
-// regravada por uma tela de pintura (canvas), para o resto do editor só ver dois formatos
-// simples (PNG de 8 bits ou JPEG comum), que o PDF e o EPS sabem levar dentro do arquivo.
-//   - JPEG (foto) continua JPEG; PNG, GIF, WebP... viram PNG (sem perda), ou JPEG se não têm
-//     transparência e o PNG fica pesado demais;
-//   - lado maior até MAX_SIDE px, e o arquivo até MAX_IMAGE_CHARS (diminui até caber);
-//   - PDF: a 1ª página, pintada pelo pdf.js (vendor/pdfjs, carregado só quando precisa) a
-//     ~300 dpi, com o fundo transparente; o tamanho no desenho é o da página.
+// All in the browser. The file becomes an image of the drawing (shared.js, doc.images): always
+// redrawn through a canvas, so the rest of the editor only sees two simple
+// formats (8-bit PNG or ordinary JPEG), which PDF and EPS know how to carry inside the file.
+//   - JPEG (photo) stays JPEG; PNG, GIF, WebP... become PNG (lossless), or JPEG if they have no
+//     transparency and the PNG gets too heavy;
+//   - longest side up to MAX_SIDE px, and the file up to MAX_IMAGE_CHARS (shrinks until it fits);
+//   - PDF: the 1st page, painted by pdf.js (vendor/pdfjs, loaded only when needed) at
+//     ~300 dpi, with a transparent background; the size in the drawing is the page's.
 
 import { MAX_IMAGE_CHARS } from './shared.js';
 
@@ -18,7 +18,7 @@ export const isPdf = (f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.nam
 export const isSvg = (f) => f.type === 'image/svg+xml' || /\.svg$/i.test(f.name || '');
 export const isImageFile = (f) => !!f && (/^image\/(png|jpeg|gif|webp|bmp|avif)$/.test(f.type) || isPdf(f) || isSvg(f) || /\.(png|jpe?g|gif|webp|bmp)$/i.test(f.name || ''));
 
-// data URL -> Blob (para a tela usar um endereço blob:, mais leve que repetir o data URL)
+// data URL -> Blob (so the screen uses a blob: address, lighter than repeating the data URL)
 export function dataURLBlob(d) {
   const c = d.indexOf(','), bin = atob(d.slice(c + 1)), b = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
@@ -35,7 +35,7 @@ const toBlob = (c, type, q) => new Promise((ok) => c.toBlob(ok, type, q));
 
 async function decode(file) {
   if (window.createImageBitmap) {
-    try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { /* o <img> abaixo tenta de novo */ }
+    try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { /* the <img> below tries again */ }
   }
   const url = URL.createObjectURL(file);
   try {
@@ -48,7 +48,7 @@ async function decode(file) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-// pinta src (w × h) numa tela com o lado maior até `side`; devolve a tela e se há transparência
+// paints src (w × h) on a canvas with the longest side up to `side`; returns the canvas and whether there is transparency
 function paint(src, w, h, side) {
   const k = Math.min(1, side / Math.max(w, h));
   const c = document.createElement('canvas');
@@ -64,15 +64,15 @@ function hasAlpha(c) {
   return false;
 }
 
-// tela -> { d, w, h }: o formato e o tamanho que cabem
+// canvas -> { d, w, h }: the format and size that fit
 async function encode(c, photo) {
   const alpha = hasAlpha(c);
   for (let tries = 0; tries < 8; tries++) {
     let blob = !alpha && photo ? await toBlob(c, 'image/jpeg', 0.9) : await toBlob(c, 'image/png');
-    // sem transparência, um PNG pesado (foto colada como PNG) vai como JPEG
+    // without transparency, a heavy PNG (photo pasted as PNG) goes as JPEG
     if (blob && !alpha && blob.type === 'image/png' && blob.size > 2.5e6) blob = await toBlob(c, 'image/jpeg', 0.92);
     if (!blob) throw new Error('the browser could not encode the image');
-    // PNG ou JPEG (um navegador sem o tipo pedido devolveria PNG: tudo bem)
+    // PNG or JPEG (a browser without the requested type would return PNG: that's fine)
     const d = await blobURL(blob);
     if (d.length <= MAX_IMAGE_CHARS && /^data:image\/(png|jpeg);base64,/.test(d)) return { d, w: c.width, h: c.height };
     const s = document.createElement('canvas');
@@ -104,7 +104,7 @@ async function readPdf(file) {
   const pdf = await task.promise;
   try {
     const page = await pdf.getPage(1);
-    const vp1 = page.getViewport({ scale: 1 }); // em pontos (1/72")
+    const vp1 = page.getViewport({ scale: 1 }); // in points (1/72")
     const k = Math.min(PDF_DPI / 72, MAX_SIDE / Math.max(vp1.width, vp1.height));
     const vp = page.getViewport({ scale: k });
     const c = document.createElement('canvas');
@@ -112,14 +112,14 @@ async function readPdf(file) {
     c.height = Math.max(1, Math.round(vp.height));
     await page.render({ canvasContext: c.getContext('2d'), viewport: vp, background: 'rgba(0,0,0,0)' }).promise;
     const out = await encode(c, false);
-    // no desenho, o tamanho da página: 1 pt = 1/0,75 px (como nas exportações)
+    // in the drawing, the page size: 1 pt = 1/0.75 px (as in the exports)
     return { ...out, dw: vp1.width / 0.75, dh: vp1.height / 0.75, pages: pdf.numPages, kind: 'PDF' };
   } finally { pdf.destroy(); }
 }
 
-// SVG (de outro programa, ou um arquivo .svg): não vira formas editáveis; o navegador o pinta
-// numa tela com folga (até 4× o tamanho natural, para ficar nítido ao ampliar) e ele entra como
-// uma imagem PNG, como a página de um PDF. O tamanho no desenho é o natural do SVG.
+// SVG (from another program, or an .svg file): doesn't become editable shapes; the browser paints it
+// on a canvas with margin (up to 4× the natural size, to stay sharp when zoomed) and it goes in as
+// a PNG image, like a PDF page. The size in the drawing is the SVG's natural size.
 const SVG_UNITS = { px: 1, pt: 4 / 3, pc: 16, mm: 96 / 25.4, cm: 96 / 2.54, in: 96, '': 1 };
 function svgLength(v) {
   const m = /^\s*([\d.]+(?:e[-+]?\d+)?)\s*(px|pt|pc|mm|cm|in)?\s*$/i.exec(v || '');
@@ -156,7 +156,7 @@ async function readSvg(file) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-// arquivo (File/Blob) -> { d, w, h (pixels), dw, dh (tamanho natural no desenho), kind, pages }
+// file (File/Blob) -> { d, w, h (pixels), dw, dh (natural size in the drawing), kind, pages }
 export async function readImage(file) {
   if (isPdf(file)) return readPdf(file);
   if (isSvg(file)) return readSvg(file);

@@ -1,5 +1,5 @@
-// net.js — rede: falar com o servidor (ou com as outras abas), salas, pessoas
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// net.js — network: talking to the server (or to the other tabs), rooms, people
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { LocalSocket } from '../localhub.js';
 import { toast, updateChips } from './chips.js';
@@ -13,22 +13,22 @@ import { apply } from './ops.js';
 
 // ------------------------------------------------------------------- rede
 //
-// O cliente aplica as próprias mudanças na hora e as envia em lotes numerados.
-// Enquanto um lote não é confirmado (ack), mudanças remotas nas MESMAS
-// propriedades são ignoradas: a nossa vai chegar depois ao servidor e vencer.
-// Assim todos terminam iguais, sem travar ninguém.
+// The client applies its own changes right away and sends them in numbered batches.
+// While a batch isn't confirmed (ack), remote changes to the SAME
+// properties are ignored: ours will reach the server later and win.
+// That way everyone ends up the same, without blocking anyone.
 
 export const net = {
   ws: null,
   seq: 0,
-  cur: null, // lote em montagem: { ops, keys:Set, last:Map(id -> op) }
-  unacked: [], // lotes enviados, esperando confirmação
-  pending: new Map(), // "id|prop" -> quantos lotes não confirmados a alteram
+  cur: null, // batch being built: { ops, keys:Set, last:Map(id -> op) }
+  unacked: [], // batches sent, waiting for confirmation
+  pending: new Map(), // "id|prop" -> how many unconfirmed batches change it
   timer: 0,
   retry: 500,
 
   connect() {
-    // sem servidor, a "conexão" é com a aba líder deste desenho (localhub.js)
+    // without a server, the "connection" is with this drawing's leader tab (localhub.js)
     const ws = LOCAL ? new LocalSocket(room) : new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
     this.ws = ws;
     ws.onopen = () => {
@@ -65,7 +65,7 @@ export const net = {
       if (op.k === 'set') {
         for (const k in op.p) this.mark(op.id + '|' + k);
         const last = c.last.get(op.id);
-        if (last && last.k === 'set') { Object.assign(last.p, op.p); continue; } // junta arrastos seguidos
+        if (last && last.k === 'set') { Object.assign(last.p, op.p); continue; } // merges consecutive drags
         const copy = { k: 'set', id: op.id, p: { ...op.p } };
         c.ops.push(copy);
         c.last.set(op.id, copy);
@@ -99,7 +99,7 @@ export const net = {
     }
   },
 
-  // recebeu o documento inteiro: recoloca por cima o que ainda não foi confirmado
+  // received the whole document: re-apply on top what isn't confirmed yet
   adopt(doc) {
     S.doc = doc;
     S.rev++;
@@ -120,10 +120,10 @@ export const net = {
         S.peers.clear();
         for (const p of m.peers) S.peers.set(p.id, { ...p });
         this.adopt(m.doc);
-        for (const b of this.unacked) this.ws.send(JSON.stringify({ t: 'op', n: b.n, ops: b.ops })); // reenvia o que ficou pendente
+        for (const b of this.unacked) this.ws.send(JSON.stringify({ t: 'op', n: b.n, ops: b.ops })); // resend what was pending
         if (first) { ghPending(); if (!gh.known) ghCheck(); dbxReturn(); }
         if (first && !S.hadView) fitView();
-        // servidor antigo não manda `fresh`; servidor novo manda false se os arquivos mudaram depois que ele iniciou
+        // an old server doesn't send `fresh`; a new server sends false if the files changed after it started
         S.stale = m.fresh !== true || !!S.oldServer;
         updateChips();
         if (S.stale) toast('The server is running an old version: stop it (Ctrl+C) and start it again');
@@ -140,14 +140,14 @@ export const net = {
             if (any) apply(op.k === 'dset' ? { k: 'dset', p } : { k: op.k, id: op.id, p });
           } else apply(op);
         }
-        if (S.sel.size && !S.ui.nodeEdit) S.sel = withGroups(S.sel); // alguém agrupou algo que eu tinha selecionado
+        if (S.sel.size && !S.ui.nodeEdit) S.sel = withGroups(S.sel); // someone grouped something I had selected
         selectionChanged(false);
         break;
       case 'ack':
         this.ack(m.n);
         break;
       case 'sync':
-        // o servidor recusou algo do último lote e mandou o desenho como ele está lá
+        // the server refused something in the last batch and sent the drawing as it is there
         this.ack(m.n);
         this.adopt(m.doc);
         if (m.fresh !== true) S.stale = true;
@@ -155,7 +155,7 @@ export const net = {
         updateChips();
         break;
       case 'lorder': {
-        // ordem oficial das camadas; as que só existem aqui (ainda não confirmadas) ficam por cima
+        // official order of the layers; those that only exist here (not confirmed yet) go on top
         const by = new Map(S.doc.layers.map((l) => [l.id, l]));
         const out = [];
         for (const id of m.order) if (by.has(id)) { out.push(by.get(id)); by.delete(id); }
@@ -184,7 +184,7 @@ export const net = {
         if (m.x !== undefined) { p.x = m.x; p.y = m.y; }
         if (m.d === null) dropDraft(p);
         else if (m.d) {
-          p.draft = { ...m.d, id: 'draft-' + p.id }; // id próprio: a hachura do rascunho usa o id
+          p.draft = { ...m.d, id: 'draft-' + p.id }; // its own id: the draft's hatching uses the id
           if (!p.dg) p.dg = el('g', { opacity: 0.6 }, G.drafts);
           drawObject(p.draft, p.dg);
         }
@@ -199,7 +199,7 @@ export const net = {
     }
   },
 
-  // ---- presença: cursor + rascunho do que estou desenhando (não é salvo)
+  // ---- presence: cursor + draft of what I am drawing (not saved)
   pres: { x: 0, y: 0, d: undefined, a: [], timer: 0, dirty: false },
   cursor(pt) { this.pres.x = r2(pt.x); this.pres.y = r2(pt.y); this.queuePres(); },
   draft(o) { this.pres.d = o; this.pres.a = []; if (o === null) this.sendPres(); else this.queuePres(); },

@@ -1,5 +1,5 @@
-// cloud.js — nuvem: GitHub, Dropbox e a gravação automática por uma aba só
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// cloud.js — cloud: GitHub, Dropbox and autosave by a single tab
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { el, store, STORE_PREFIX } from '../ui.js';
 import { DROPBOX_APP_KEY, dropbox, dropboxCanRedirect, dropboxLogin, dropboxLoginUrl } from '../dropbox.js';
@@ -11,20 +11,20 @@ import { toast } from './chips.js';
 import { openPopup } from './palettes.js';
 import { FILE_EXT, OLD_EXT, importDrawing } from './files.js';
 
-let ghDialog, ghForm, ghStatus; // valem depois do initCloud()
+let ghDialog, ghForm, ghStatus; // valid after initCloud()
 
-// ---- GitHub: as figuras num repositório da pessoa, um commit por gravação (ver github.js)
-// Ajustes guardados só neste navegador: repositório, pasta, ramo, token, e as duas opções.
+// ---- GitHub: the figures in the person's repository, one commit per save (see github.js)
+// Settings kept only in this browser: repository, folder, branch, token, and the two options.
 export const gh = {
   cfg: { repo: '', dir: 'figures', branch: '', token: '', svg: true, auto: false, every: 5, ...store.get('github', null) },
-  shas: store.get('ghsha', null) || {}, // o último estado de cada arquivo que este navegador viu ou gravou
-  lastText: null, // o desenho como estava na última gravação (para saber se mudou)
-  savedRev: -1, // S.rev do desenho que está no GitHub (-1: ainda não se sabe)
-  known: false, // já se conferiu com o GitHub nesta sessão?
+  shas: store.get('ghsha', null) || {}, // the last state of each file this browser saw or saved
+  lastText: null, // the drawing as it was at the last save (to know whether it changed)
+  savedRev: -1, // S.rev of the drawing that is on GitHub (-1: not known yet)
+  known: false, // already checked against GitHub in this session?
   busy: false, lastTry: Date.now(), warned: '', dot: null, dotState: '',
 };
-// ---- Dropbox: a outra nuvem (ver dropbox.js). O botão, a bolinha, o menu e a gravação são os
-// mesmos; só muda com quem se fala. `cloudKind` diz qual das duas está em uso neste navegador.
+// ---- Dropbox: the other cloud (see dropbox.js). The button, the dot, the menu and the saving are the
+// same; only who we talk to changes. `cloudKind` says which of the two is in use in this browser.
 const dbx = { cfg: { appKey: DROPBOX_APP_KEY, dir: '', refresh: '', access: '', expires: 0, account: '', who: '', svg: true, auto: false, every: 5, ...store.get('dropbox', null) } };
 const dbxStore = () => store.set('dropbox', dbx.cfg);
 let cloudKind = store.get('cloud', 'github') === 'dropbox' ? 'dropbox' : 'github';
@@ -35,46 +35,46 @@ const cloudApi = () => (isDbx() ? dropbox(dbx.cfg, dbxStore) : github(gh.cfg));
 export const ghReady = () => (isDbx() ? !!(dbx.cfg.appKey && dbx.cfg.refresh) : !!(gh.cfg.repo && gh.cfg.token));
 const ghPath = (ext, name = room) => (cloudCfg().dir ? cloudCfg().dir + '/' : '') + name + '.' + ext;
 const ghKey = (path) => (isDbx() ? `dropbox:${dbx.cfg.account}/${path}` : `${gh.cfg.repo}@${gh.cfg.branch}/${path}`);
-// Lido e gravado sempre no armazenamento (não só na memória): outra aba do mesmo navegador
-// pode ter gravado nesse meio tempo, e a aba que assume a gravação automática precisa saber.
+// Always read and written in storage (not only in memory): another tab of the same browser
+// may have saved in the meantime, and the tab that takes over autosave needs to know.
 const ghRemember = (path, sha) => { gh.shas = { ...store.get('ghsha', null), [ghKey(path)]: sha }; store.set('ghsha', gh.shas); };
 const ghKnownSha = (path) => (store.get('ghsha', null) || {})[ghKey(path)];
 
-// ---- Uma aba só grava sozinha. Com a mesma figura aberta em várias abas deste navegador, a
-// gravação automática (GitHub ou Dropbox) fica com uma delas: a que tem o "turno", um registro
-// no localStorage {id da aba, quando} renovado a cada volta do relógio. Se a aba fecha, ela larga
-// o turno; se morre sem largar, o turno vence em 90 s (abas escondidas só andam ~1 vez por minuto)
-// e outra aba assume. Não usa navigator.locks: ele não existe em http na rede local (o tablet).
+// ---- Only one tab saves on its own. With the same figure open in several tabs of this browser,
+// autosave (GitHub or Dropbox) belongs to one of them: the one holding the "turn", a record
+// in localStorage {tab id, when} renewed at every clock tick. If the tab closes, it releases
+// the turn; if it dies without releasing, the turn expires in 90 s (hidden tabs only tick ~once a minute)
+// and another tab takes over. Doesn't use navigator.locks: it doesn't exist over http on the local network (the tablet).
 const TAB_ID = Math.random().toString(36).slice(2) + Date.now().toString(36);
 const LEAD_TTL = 90000;
-const leads = {}; // nome do turno ('cloud') -> chave que esta aba tem agora
+const leads = {}; // turn name ('cloud') -> key this tab holds now
 function tabLetGo(name) {
   const k = leads[name];
   if (!k) return;
-  try { if (store.get(k, null)?.id === TAB_ID) localStorage.removeItem(STORE_PREFIX + k); } catch { /* sem armazenamento */ }
+  try { if (store.get(k, null)?.id === TAB_ID) localStorage.removeItem(STORE_PREFIX + k); } catch { /* no storage */ }
   leads[name] = '';
 }
-// `active`: esta aba quer gravar sozinha agora? Devolve se ela tem o turno de `key`.
+// `active`: does this tab want to save on its own now? Returns whether it holds the turn for `key`.
 function tabLead(name, key, active) {
   if (!active) { tabLetGo(name); return false; }
-  if (leads[name] && leads[name] !== key) tabLetGo(name); // mudou de figura ou de nuvem
+  if (leads[name] && leads[name] !== key) tabLetGo(name); // switched figure or cloud
   const now = Date.now(), cur = store.get(key, null);
-  if (cur && cur.id !== TAB_ID && now - cur.t < LEAD_TTL) return false; // outra aba viva tem o turno
+  if (cur && cur.id !== TAB_ID && now - cur.t < LEAD_TTL) return false; // another live tab holds the turn
   store.set(key, { id: TAB_ID, t: now });
-  if (store.get(key, null)?.id !== TAB_ID) return false; // outra aba pegou no mesmo instante
+  if (store.get(key, null)?.id !== TAB_ID) return false; // another tab took it at the same instant
   leads[name] = key;
   return true;
 }
 const ghLeadKey = () => (isDbx() ? 'dblead:' : 'ghlead:') + ghKey(ghPath(FILE_EXT));
 const ghLead = () => tabLead('cloud', ghLeadKey(), !!(cloudCfg().auto && ghReady() && !focus));
 
-// Avisa as outras abas que esta figura está gravada na nuvem assim (o hash do desenho), para a
-// bolinha delas ficar verde e o relógio delas recomeçar a contar.
+// Tells the other tabs that this figure is saved in the cloud like this (the drawing's hash), so
+// their dot turns green and their clock starts counting again.
 function ghHash(text) { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36) + ':' + text.length; }
 function ghTellTabs(path, docText) { store.set('ghsaved', { key: ghKey(path), h: ghHash(docText), t: Date.now(), tab: TAB_ID }); }
-// A bolinha no canto do botão da nuvem diz como a figura está em relação ao GitHub:
-//   verde = gravada lá;  vermelha = há mudanças que ainda não foram gravadas;
-//   laranja = gravando agora;  cinza = ainda não conferiu.  Sem ajustes, não aparece.
+// The dot on the corner of the cloud button says how the figure stands relative to GitHub:
+//   green = saved there;  red = there are changes not saved yet;
+//   orange = saving now;  gray = not checked yet.  Without settings, it doesn't show.
 const GH_DOT = {
   saved: ['#2f9e44', 'Saved to %'],
   dirty: ['#e03131', 'Changes not saved to % yet'],
@@ -85,7 +85,7 @@ export function ghDot(flash = false) {
   const b = actionButtons.github;
   if (!b) return;
   const state = !ghReady() || focus ? '' : gh.busy ? 'busy' : !gh.known ? 'unknown' : S.rev === gh.savedRev ? 'saved' : 'dirty';
-  if (state === gh.dotState && !flash) return; // chamada a cada mudança do desenho: só mexe na tela quando o estado muda
+  if (state === gh.dotState && !flash) return; // called on every drawing change: only touches the screen when the state changes
   gh.dotState = state;
   if (!gh.dot) {
     gh.dot = el('g', { transform: 'translate(41 9)', 'pointer-events': 'none' }, b.g);
@@ -97,40 +97,40 @@ export function ghDot(flash = false) {
   if (!state) return;
   gh.dotCircle.setAttribute('fill', GH_DOT[state][0]);
   gh.dotTip.textContent = GH_DOT[state][1].replace('%', cloudName());
-  if (flash) { // acabou de gravar: a bolinha cresce por um instante
+  if (flash) { // just saved: the dot grows for a moment
     gh.dotCircle.setAttribute('r', 10);
     setTimeout(() => gh.dotCircle.setAttribute('r', 6.5), 700);
   }
 }
-// marca que o desenho de número `rev` é o que está no GitHub
+// marks that drawing number `rev` is the one on GitHub
 function ghSaved(rev, flash = false) { gh.savedRev = rev; gh.known = true; ghDot(flash); }
 
-// ao abrir a sala (e ao mudar os ajustes): a figura que está no GitHub é igual a esta?
+// when opening the room (and when changing settings): is the figure on GitHub the same as this one?
 export async function ghCheck() {
   if (!ghReady() || focus || gh.busy) return ghDot();
   const rev = S.rev, docText = canonical(S.doc), path = ghPath(FILE_EXT), kind = cloudKind;
   try {
     const remote = await cloudApi().read(path);
-    if (kind !== cloudKind) return null; // trocaram de nuvem enquanto a resposta vinha
+    if (kind !== cloudKind) return null; // the cloud was switched while the answer was coming
     let same = false;
-    if (remote) try { same = canonical(JSON.parse(remote.text).doc) === docText; } catch { /* não é um arquivo nosso */ }
+    if (remote) try { same = canonical(JSON.parse(remote.text).doc) === docText; } catch { /* not one of our files */ }
     if (same) { gh.lastText = docText; ghRemember(path, remote.sha); ghTellTabs(path, docText); return ghSaved(rev); }
-    gh.known = true; // conferido: o que está lá é diferente (ou não há nada lá)
+    gh.known = true; // checked: what is there is different (or there is nothing there)
     return ghDot();
-  } catch { return ghDot(); } // sem conexão ou token recusado: continua "não conferido"
+  } catch { return ghDot(); } // no connection or token refused: stays "not checked"
 }
 
 const ghSpot = () => { const r = actionButtons.github.g.getBoundingClientRect(); return [r.left, r.bottom + 8]; };
 
-// Grava a figura. `auto`: chamada do relógio (não pergunta nada, não insiste);
-// `replace`: a pessoa já respondeu que quer substituir a versão que está lá.
+// Saves the figure. `auto`: called by the clock (asks nothing, doesn't insist);
+// `replace`: the person already answered that they want to replace the version there.
 async function saveToGitHub({ auto = false, replace = false } = {}) {
   if (focus) return auto ? null : toast(`Go back to the whole drawing to save it to ${cloudName()}`);
   if (!ghReady()) return auto ? null : openGitHubDialog();
   if (gh.busy) return null;
   const rev = S.rev, docText = canonical(S.doc);
   if (docText === gh.lastText) { ghSaved(rev); return auto ? null : toast(`No changes since the last save to ${cloudName()}`); }
-  // o que vai ser gravado é o desenho deste instante, mesmo que ele mude enquanto o GitHub responde
+  // what will be saved is the drawing as of this instant, even if it changes while GitHub answers
   const n = Object.keys(S.doc.objects).length;
   const fileText = repoFile(room, S.doc, new Date().toISOString()), svgText = cloudCfg().svg ? toSVG(S.doc) : null;
   gh.busy = true;
@@ -141,10 +141,10 @@ async function saveToGitHub({ auto = false, replace = false } = {}) {
     const remote = await api.read(path);
     if (remote) {
       let same = false;
-      try { same = canonical(JSON.parse(remote.text).doc) === docText; } catch { /* arquivo que não é nosso: será substituído se a pessoa quiser */ }
+      try { same = canonical(JSON.parse(remote.text).doc) === docText; } catch { /* a file that isn't ours: replaced if the person wants */ }
       if (same) { gh.lastText = docText; ghRemember(path, remote.sha); ghTellTabs(path, docText); gh.busy = false; ghSaved(rev); return auto ? null : toast(`${cloudName()} already has this version`); }
-      // Mudou lá desde a última vez que este navegador gravou (ou nunca gravou): outra pessoa,
-      // outro aparelho, ou uma figura diferente com o mesmo nome. Só a pessoa decide.
+      // Changed there since the last time this browser saved (or it never saved): another person,
+      // another device, or a different figure with the same name. Only the person decides.
       if (!replace && remote.sha !== ghKnownSha(path)) {
         if (!auto) return ghAskReplace();
         if (gh.warned !== remote.sha) { gh.warned = remote.sha; toast(`${cloudName()} has another version of this figure: use "Save to ${cloudName()} now" to decide`); }
@@ -157,7 +157,7 @@ async function saveToGitHub({ auto = false, replace = false } = {}) {
     gh.lastText = docText;
     gh.warned = '';
     gh.busy = false;
-    ghSaved(rev, true); // a bolinha fica verde e pisca
+    ghSaved(rev, true); // the dot turns green and blinks
     if (svgText !== null) {
       try {
         const sp = ghPath('svg'), old = await api.read(sp);
@@ -182,19 +182,19 @@ function ghAskReplace() {
   ], 300);
 }
 
-// Abre uma figura do repositório (ou uma versão antiga dela) numa aba nova, numa sala própria.
-// A aba é aberta já no toque (senão o navegador barra) e recebe o endereço quando o arquivo chega.
-// `tag` distingue a sala de cada versão (as revisões do Dropbox começam todas parecidas: lá vai a data).
-// `ext`: os arquivos antigos (.mexendo) abrem também; a figura passa a ser gravada como .zibzo.
+// Opens a figure from the repository (or an old version of it) in a new tab, in its own room.
+// The tab is opened right at the tap (otherwise the browser blocks it) and gets the address when the file arrives.
+// `tag` tells apart the room of each version (Dropbox revisions all start alike: the date goes there).
+// `ext`: old files (.mexendo) open too; the figure is then saved as .zibzo.
 function ghOpen(name, sha, tag = sha ? sha.slice(0, 7) : '', ext = FILE_EXT) {
   const target = roomName(sha ? `${name}-${tag}` : name);
   const tab = window.open('', '_blank');
   cloudApi().read(ghPath(ext, name), sha).then((f) => {
     if (!f) throw new Error(`That file is no longer on ${cloudName()}`);
-    // a sala nova pega o arquivo daqui ao abrir; se for a própria figura (não uma versão), continua a história dela
+    // the new room takes the file from here when it opens; if it is the figure itself (not a version), its history continues
     const pend = { text: f.text, path: sha || ext !== FILE_EXT ? null : ghPath(FILE_EXT, name), sha: f.sha };
     store.set('pending.' + target, pend);
-    // grande demais para o localStorage (com imagens): a aba nova pede o arquivo a esta por mensagem
+    // too big for localStorage (with images): the new tab asks this one for the file by message
     let big = false;
     if (!store.get('pending.' + target, null)) { if (!handOver(target, pend)) throw new Error('The figure is too large to hand over to a new tab'); big = true; }
     const url = pageUrl(big ? { room: target, handoff: 1 } : { room: target });
@@ -202,8 +202,8 @@ function ghOpen(name, sha, tag = sha ? sha.slice(0, 7) : '', ext = FILE_EXT) {
   }).catch((e) => { if (tab) tab.close(); toast(e.message); });
 }
 
-// ao abrir uma sala: há um arquivo do GitHub esperando por ela?
-// a figura grande que outra aba guardou para esta sala (ver ghOpen)
+// when opening a room: is there a GitHub file waiting for it?
+// the big figure another tab kept for this room (see ghOpen)
 const handoffs = new Map();
 let handoffCh = null;
 export function handOver(target, pend) {
@@ -252,7 +252,7 @@ async function ghHistory() {
 export async function ghList() {
   const at = ghSpot();
   try {
-    // .zibzo, e os .mexendo antigos que ainda não têm um .zibzo com o mesmo nome
+    // .zibzo, and the old .mexendo files that don't yet have a .zibzo with the same name
     const files = new Map();
     for (const f of await cloudApi().list(cloudCfg().dir)) {
       const m = /^(.+)\.(zibzo|mexendo)$/.exec(f.name);
@@ -281,11 +281,11 @@ function ghStore() {
   dbxStore();
   store.set('cloud', cloudKind);
   actionButtons.github?.setActive(ghReady() && cloudCfg().auto);
-  gh.dotState = '?'; // o nome da nuvem pode ter mudado: refaz a bolinha e a dica dela
+  gh.dotState = '?'; // the cloud's name may have changed: redo the dot and its tooltip
   ghDot();
 }
 
-// volta ao estado "ainda não conferido" depois de mudar de nuvem ou de ajustes
+// back to the "not checked yet" state after changing cloud or settings
 function cloudReset() {
   gh.lastText = null;
   gh.savedRev = -1;
@@ -296,18 +296,18 @@ function cloudReset() {
   ghCheck();
 }
 
-// Fim da entrada no Dropbox: troca o código pelas chaves e passa a usar o Dropbox.
-// `login` é o que foi guardado no começo (dropboxLoginUrl) mais os ajustes escolhidos.
+// End of Dropbox sign-in: exchanges the code for the keys and switches to Dropbox.
+// `login` is what was stored at the start (dropboxLoginUrl) plus the chosen settings.
 async function dbxConnect(code, login) {
   const cfg = { ...dbx.cfg, appKey: login.appKey, dir: login.dir, svg: !!login.svg, auto: !!login.auto, refresh: '', access: '', expires: 0, who: '' };
   await dropboxLogin(cfg, code, login);
-  try { cfg.who = (await dropbox(cfg).check()).name; } catch { /* ligou, só não disse o nome */ }
+  try { cfg.who = (await dropbox(cfg).check()).name; } catch { /* connected, just didn't say the name */ }
   dbx.cfg = cfg;
   cloudKind = 'dropbox';
   cloudReset();
   toast(`Dropbox connected${cfg.who ? ' as ' + cfg.who : ''}: figures go to the app's folder${cfg.dir ? ', in ' + cfg.dir : ''}`);
 }
-// ao abrir a página: a pessoa está voltando da entrada no Dropbox?
+// when the page opens: is the person coming back from Dropbox sign-in?
 export async function dbxReturn() {
   const b = S.ui.dbxBack;
   if (!b) return null;
@@ -316,14 +316,14 @@ export async function dbxReturn() {
   if (!b.code) return toast(`Dropbox was not connected${b.error ? ': ' + b.error : ''}`);
   try { return await dbxConnect(b.code, b); } catch (e) { return toast(e.message); }
 }
-let dbxLoginNow = null; // entrada pelo código colado: o que foi pedido ao Dropbox, à espera do código
+let dbxLoginNow = null; // sign-in by pasted code: what was asked of Dropbox, waiting for the code
 function ghShowKind() {
   const d = ghForm.elements.kind.value === 'dropbox';
   $('ghPart').style.display = d ? 'none' : '';
   $('dbxPart').style.display = d ? '' : 'none';
   ghForm.querySelector('[data-do=connect]').style.display = dropboxCanRedirect() ? '' : 'none';
   $('dbxCodeRow').style.display = dbxLoginNow ? '' : 'none';
-  // o endereço de volta tem de estar cadastrado no app, letra por letra: mostra qual é
+  // the return address must be registered in the app, letter by letter: show which one it is
   $('dbxBack').textContent = dropboxCanRedirect() ? `"Connect to Dropbox" only works if the app's Redirect URIs (Settings tab) has exactly: ${location.origin + location.pathname} — "Connect with a code" needs none.` : '';
   $('dbxWho').textContent = dbx.cfg.refresh ? `Connected${dbx.cfg.who ? ' as ' + dbx.cfg.who : ''}.` : 'Not connected yet.';
 }
@@ -355,15 +355,15 @@ function ghFormCfg() {
 }
 const ghSay = (text, bad = false) => { ghStatus.textContent = text; ghStatus.className = bad ? 'bad' : ''; };
 
-// os botões da janela quando a nuvem escolhida é o Dropbox
+// the dialog buttons when the chosen cloud is Dropbox
 async function dbxDialogDo(what) {
   const f = ghForm.elements, appKey = f.appKey.value.trim(), dir = cleanDir(f.dbxDir.value);
   if (!/^[a-z0-9]{6,40}$/i.test(appKey)) return ghSay('Paste the App key of your Dropbox app', true);
   const want = { appKey, dir, svg: f.svg.checked, auto: f.auto.checked };
   if (what === 'connect' || what === 'code') {
-    // 'connect': o Dropbox devolve a pessoa para cá;  'code': ele mostra um código para colar
+    // 'connect': Dropbox sends the person back here;  'code': it shows a code to paste
     const back = what === 'connect' ? location.origin + location.pathname : '';
-    const tab = back ? null : window.open('', '_blank'); // aberta já no toque, senão o navegador barra
+    const tab = back ? null : window.open('', '_blank'); // opened right at the tap, otherwise the browser blocks it
     let l;
     try { l = await dropboxLoginUrl({ ...dbx.cfg, appKey }, back); } catch (err) { if (tab) tab.close(); return ghSay(err.message, true); }
     const login = { ...want, verifier: l.verifier, state: l.state, redirect: l.redirect, room, mode: MODE };
@@ -406,7 +406,7 @@ async function dbxDialogDo(what) {
   return toast(`Dropbox: figures go to the app's folder${dir ? ', in ' + dir : ''}`);
 }
 
-// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
+// what runs when the page opens (app.js calls this, in the usual order)
 export function initCloud() {
   if (!dbx.cfg.appKey) dbx.cfg.appKey = DROPBOX_APP_KEY;
   addEventListener('pagehide', () => { for (const name in leads) tabLetGo(name); });
@@ -415,7 +415,7 @@ export function initCloud() {
     let v;
     try { v = JSON.parse(e.newValue); } catch { return; }
     if (e.key === 'zibzo.github' || e.key === 'zibzo.dropbox' || e.key === 'zibzo.cloud') {
-      // ajustes mudados em outra aba (ligar/desligar a gravação automática, trocar de nuvem, chave renovada)
+      // settings changed in another tab (turning autosave on/off, switching cloud, renewed key)
       if (e.key === 'zibzo.github') gh.cfg = { ...gh.cfg, ...v };
       else if (e.key === 'zibzo.dropbox') dbx.cfg = { ...dbx.cfg, ...v };
       else {
@@ -437,13 +437,13 @@ export function initCloud() {
     }
   });
 
-  // a cada 5 minutos, se a opção estiver ligada e o desenho tiver mudado; só na aba que tem o turno
+  // every 5 minutes, if the option is on and the drawing has changed; only in the tab holding the turn
   setInterval(() => {
     const every = Math.max(0.01, +cloudCfg().every || 5) * 60000;
     if (ghLead() && S.online && Date.now() - gh.lastTry >= every) saveToGitHub({ auto: true });
   }, Math.min(30000, Math.max(250, ((+cloudCfg().every || 5) * 60000) / 4)));
 
-  // a janela de ajustes (HTML): qual das nuvens, os campos de cada uma e as duas opções
+  // the settings dialog (HTML): which cloud, the fields of each one and the two options
   ghDialog = $('ghDialog');
   ghForm = $('ghForm');
   ghStatus = $('ghStatus');
@@ -456,7 +456,7 @@ export function initCloud() {
     const toDropbox = ghForm.elements.kind.value === 'dropbox';
     if (what === 'forget') {
       if (toDropbox) {
-        if (dbx.cfg.refresh) dropbox({ ...dbx.cfg }).revoke().catch(() => {}); // avisa o Dropbox, se der
+        if (dbx.cfg.refresh) dropbox({ ...dbx.cfg }).revoke().catch(() => {}); // tell Dropbox, if possible
         Object.assign(dbx.cfg, { refresh: '', access: '', expires: 0, who: '', auto: false });
       } else {
         gh.cfg.token = '';

@@ -1,5 +1,5 @@
-// object-buttons.js — botões de objeto (Copy object)
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// object-buttons.js — object buttons (Copy object)
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { membersOf } from '../boolean.js';
 import { pasteZibzo, selectionDoc, selectionObjects } from './clipboard.js';
@@ -17,19 +17,19 @@ import { handOff, refreshCursor, setCursor } from './cursor.js';
 import { setPickLock } from './lock-help.js';
 import { dragFigure, figureAt, outlineOn, setPickStyle } from './style-buttons.js';
 
-// ---- botões de objeto
-// O botão "Copy object" (Modify) guarda uma cópia da seleção (ou da figura tocada / onde ele é
-// solto, com o grupo dela) num botão novo, chamado "Object", cujo desenho é a miniatura dela.
-// Tocar no botão põe uma cópia idêntica no meio da tela; arrastá-lo até o desenho põe a cópia
-// onde ele for solto; segurá-lo abre o menu (pôr no meio, trocar pela seleção, mover para outra
-// paleta, remover). Ficam neste navegador: os objetos e a miniatura no localStorage
-// (`zibzo.objbtns`), as imagens que eles usam no IndexedDB (zibzo-objects), pelo hash.
-//   def = { id, objs: [objetos, com as formas guardadas nas combinadas], th: miniatura (PNG), im?: imagens (sem IndexedDB) }
+// ---- object buttons
+// The "Copy object" button (Modify) keeps a copy of the selection (or of the tapped figure / where it is
+// dropped, with its group) in a new button, called "Object", whose drawing is its thumbnail.
+// Tapping the button places an identical copy in the middle of the screen; dragging it onto the drawing places the copy
+// where it is dropped; holding it opens the menu (place in the middle, replace with the selection, move to another
+// palette, remove). They stay in this browser: the objects and the thumbnail in localStorage
+// (`zibzo.objbtns`), the images they use in IndexedDB (zibzo-objects), by hash.
+//   def = { id, objs: [objects, with the shapes kept in combined ones], th: thumbnail (PNG), im?: images (without IndexedDB) }
 
-export const objDefs = new Map(); // nome do botão ('obj:<id>') -> def
-// (S.ui.pickingObject: ver o estado, lá em cima)
+export const objDefs = new Map(); // button name ('obj:<id>') -> def
+// (S.ui.pickingObject: see the state, up above)
 
-// as imagens dos botões de objeto, no IndexedDB (uma imagem grande não cabe no localStorage)
+// the object buttons' images, in IndexedDB (a big image doesn't fit in localStorage)
 let objDBp = null;
 function objDB() {
   return (objDBp ||= new Promise((ok, fail) => {
@@ -54,7 +54,7 @@ function saveObjects() {
   try { localStorage.setItem(STORE_PREFIX + 'objbtns', JSON.stringify([...objDefs.values()])); return true; } catch { return false; }
 }
 
-// a figura e o grupo dela, com as formas guardadas nas combinadas
+// the figure and its group, with the shapes kept in combined ones
 function objectsWithMembers(ids) {
   const out = [], seen = new Set();
   const add = (o) => { if (!o || seen.has(o.id)) return; seen.add(o.id); out.push(o); for (const m of membersOf(S.doc, o.id)) add(m); };
@@ -62,7 +62,7 @@ function objectsWithMembers(ids) {
   return out;
 }
 
-// a miniatura: o desenho dos objetos num PNG de até 96 px (o botão mostra 40×40)
+// the thumbnail: the objects' drawing in a PNG of up to 96 px (the button shows 40×40)
 async function objectThumb(objs) {
   await fontsReady();
   const doc = selectionDoc(objs), box = drawingBox(doc, 4);
@@ -72,7 +72,7 @@ async function objectThumb(objs) {
     const img = new Image();
     img.src = url;
     await img.decode();
-    if (objs.some((o) => o.type === 'image')) await new Promise((r) => setTimeout(r, 250)); // o Safari ainda abrindo as imagens
+    if (objs.some((o) => o.type === 'image')) await new Promise((r) => setTimeout(r, 250)); // Safari still opening the images
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(box.w * k));
     c.height = Math.max(1, Math.round(box.h * k));
@@ -81,7 +81,7 @@ async function objectThumb(objs) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-// o desenho do botão: a miniatura numa caixa clara de 40×40
+// the button's drawing: the thumbnail in a light 40×40 box
 function objectPreview(parent, d) {
   const g = el('g', { 'pointer-events': 'none' }, parent);
   el('rect', { x: 5, y: 5, width: 40, height: 40, rx: 8, fill: '#ffffff', stroke: 'rgba(0,0,0,0.3)', 'stroke-width': 1 }, g);
@@ -101,7 +101,7 @@ function addObjectButton(d) {
     title: OBJ_TITLE,
     tap: () => dropObjectCopy(name, null),
     dragOut: (e) => handOff(e, () => objectDropAction(name, e)),
-    // segurar e arrastar também põe a cópia onde soltar; segurar e soltar sem mexer abre o menu
+    // hold and drag also places the copy where dropped; hold and release without moving opens the menu
     hold: (e) => handOff(e, () => objectDropAction(name, e, true)),
   });
   b.name = name;
@@ -138,7 +138,7 @@ export function setPickObject(on) {
   if (on) toast('Tap a figure to keep a copy of it in a button (or select objects first)');
 }
 
-// a paleta dos botões de objeto: a do mais recente; se não houver, uma nova perto do "Copy object"
+// the palette for object buttons: that of the most recent one; if none, a new one near "Copy object"
 function objectStrip() {
   for (const name of [...objDefs.keys()].reverse()) if (buttons[name]?.strip) return buttons[name].strip;
   const c = actionButtons.copyobject, r = c.g.getBoundingClientRect(), H = c.strip ? c.strip.horizontal : true;
@@ -148,11 +148,11 @@ function objectStrip() {
   return addStrip({ id: 'p' + uid(), ...spot, h: H, o: true, b: [] });
 }
 
-// guarda os objetos (e as imagens deles) no botão `name` (novo, se ele não existir)
+// stores the objects (and their images) in button `name` (new, if it doesn't exist)
 async function storeObject(objs, name = null) {
   if (!objs.length) return;
   const copy = objs.map(clone);
-  for (const o of copy) delete o.lock; // a cópia nasce livre
+  for (const o of copy) delete o.lock; // the copy is born unlocked
   if (JSON.stringify(copy).length > 2e6) return toast('Too big for a button: select fewer objects');
   let th = '';
   try { th = await objectThumb(copy); } catch { th = ''; }
@@ -160,7 +160,7 @@ async function storeObject(objs, name = null) {
   const imgs = usedImages(copy).map((id) => [id, imageOf(S.doc, id) || seenImages.get(id)]).filter(([, im]) => im);
   if (imgs.length) {
     try { await objImages('readwrite', (st) => { for (const [id, im] of imgs) st.put({ d: im.d, w: im.w, h: im.h }, id); }); }
-    catch { d.im = Object.fromEntries(imgs.map(([id, im]) => [id, { d: im.d, w: im.w, h: im.h }])); } // sem IndexedDB: junto do botão
+    catch { d.im = Object.fromEntries(imgs.map(([id, im]) => [id, { d: im.d, w: im.w, h: im.h }])); } // without IndexedDB: kept with the button
   }
   const old = name && objDefs.get(name);
   if (old) { objDefs.set(name, d); redrawObjectButton(name); }
@@ -171,7 +171,7 @@ async function storeObject(objs, name = null) {
     strip.clampToView();
   }
   if (!saveObjects()) {
-    // não coube no armazenamento do navegador: desfaz
+    // didn't fit in the browser's storage: undo
     if (old) { objDefs.set(name, old); redrawObjectButton(name); } else removeObject(name, true);
     saveObjects();
     return toast('Not enough room in this browser for this object button');
@@ -188,7 +188,7 @@ export function copyObjectFrom(ids) {
   storeObject(objs);
 }
 
-// as imagens que nenhum botão usa mais saem do IndexedDB
+// images no button uses anymore leave IndexedDB
 function pruneObjectImages() {
   const keep = new Set([...objDefs.values()].flatMap((d) => usedImages(d.objs)));
   objImages('readwrite', (st) => {
@@ -197,7 +197,7 @@ function pruneObjectImages() {
   }).catch(() => {});
 }
 
-// as imagens que os objetos usam, para a cópia levar junto (do botão, do IndexedDB ou deste desenho)
+// the images the objects use, so the copy brings them along (from the button, from IndexedDB or from this drawing)
 async function objectImages(d) {
   const out = {}, missing = [];
   for (const id of usedImages(d.objs)) {
@@ -209,25 +209,25 @@ async function objectImages(d) {
       await objImages('readonly', (st) => {
         for (const id of missing) { const r = st.get(id); r.onsuccess = () => { if (r.result?.d) out[id] = r.result; }; }
       });
-    } catch { /* sem IndexedDB */ }
+    } catch { /* no IndexedDB */ }
   }
   return out;
 }
 
-// põe uma cópia dos objetos do botão com o centro em `at` (no mundo; null = meio da tela)
+// places a copy of the button's objects centered at `at` (in the world; null = middle of the screen)
 async function dropObjectCopy(name, at) {
   const d = objDefs.get(name);
   if (!d || !activeLayerOK()) return;
   if (S.ui.pickingObject) setPickObject(false);
   const images = await objectImages(d);
-  // um objeto cuja imagem se perdeu (armazenamento do navegador limpo) fica de fora
+  // an object whose image was lost (browser storage cleared) is left out
   const objs = d.objs.filter((o) => o.type !== 'image' || images[o.img]);
   if (objs.length < d.objs.length) toast(objs.length ? 'Some images of this object were lost in this browser' : 'The image of this object was lost in this browser');
   if (!objs.length) return;
   pasteZibzo({ objects: objs, images, room: null }, at || toWorld(window.innerWidth / 2, window.innerHeight / 2));
 }
 
-// arrastar o botão de objeto até o desenho: a cópia fica onde ele for solto
+// drag the object button onto the drawing: the copy goes where it is dropped
 function objectDropAction(name, e, held = false) {
   const d = objDefs.get(name);
   if (!d) return null;
@@ -256,7 +256,7 @@ function objectDropAction(name, e, held = false) {
   };
 }
 
-// "Copy object" ligado: o toque numa figura guarda ela (e o grupo dela)
+// "Copy object" on: a tap on a figure stores it (and its group)
 export function pickObjectAction(e) {
   return {
     move() {},
@@ -270,7 +270,7 @@ export function pickObjectAction(e) {
   };
 }
 
-// arrastar o "Copy object" até uma figura: ela (e o grupo dela) vira um botão
+// drag "Copy object" onto a figure: it (and its group) becomes a button
 export function objectPickDropAction(e) {
   if (S.ui.pickingObject) setPickObject(false);
   const ghost = el('g', { class: 'nohit', color: 'var(--ink)' }, G.top);
@@ -338,20 +338,20 @@ export const label = (parent, x, y, text, attrs) => {
   return t;
 };
 
-// espessura: a barra é quadrática (mais precisão nos traços finos)
+// width: the bar is quadratic (more precision for thin strokes)
 export const swFromT = (t) => Math.round((1 + 59 * t * t) * 2) / 2;
 export const tFromSw = (sw) => Math.sqrt(clamp((sw - 1) / 59, 0, 1));
 
 export function swatchRow(body, y, key, pad, noNone = false) {
   const SZ = 36, GAP = 4;
   const current = S.style[key];
-  const items = [noNone ? '#868e96' : 'none', ...COLORS, 'custom']; // cor que não pode faltar: cinza no lugar de "sem cor"
+  const items = [noNone ? '#868e96' : 'none', ...COLORS, 'custom']; // a color that can't be missing: gray instead of "no color"
   const isCustom = !items.includes(current);
   items.forEach((c, i) => {
     const g = el('g', { transform: `translate(${pad + (i % 5) * (SZ + GAP)} ${y + Math.floor(i / 5) * (SZ + GAP)})` }, body);
     const on = c === 'custom' ? isCustom : c === current;
     el('title', null, g).textContent = c === 'none' ? 'No color' : c === 'custom' ? 'Pick another color' : c;
-    // a cor numa peça e a borda em outra
+    // the color in one piece and the border in another
     el('rect', { width: SZ, height: SZ, rx: 7, fill: c === 'none' ? 'white' : c === 'custom' ? (isCustom ? current : 'url(#rainbow)') : c }, g);
     el('rect', { width: SZ, height: SZ, rx: 7, fill: 'none', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
     if (on) el('rect', { x: 3, y: 3, width: SZ - 6, height: SZ - 6, rx: 5, fill: 'none', stroke: 'white', 'stroke-width': 1.5 }, g);
@@ -362,7 +362,7 @@ export function swatchRow(body, y, key, pad, noNone = false) {
         if (c !== 'custom') return setStyle(key, c);
         colorpick.value = isCustom ? current.slice(0, 7) : '#1971c2';
         colorpick.oninput = () => setStyle(key, colorpick.value);
-        colorpick.onchange = null; // (o seletor do fundo usa o onchange)
+        colorpick.onchange = null; // (the background picker uses onchange)
         colorpick.click();
       },
     });
@@ -375,30 +375,30 @@ export const HATCH_BUTTONS = [
   ['cross', 'Cross hatch'], ['grid', 'Grid'], ['checker', 'Checkerboard'], ['dots', 'Dots'], ['zig', 'Zigzag'],
 ];
 
-export const HGAP = [3, 60]; // menor e maior espaçamento da barra
+export const HGAP = [3, 60]; // smallest and largest spacing on the bar
 
 function setHatch(kind) {
-  // padrão sem cor não apareceria: usa a cor do traço
+  // a pattern without color wouldn't show: use the stroke color
   if (kind !== 'solid' && S.style.hcol === 'none') S.style.hcol = S.style.stroke === 'none' ? '#1e1e1e' : S.style.stroke;
-  if (kind !== 'solid' && S.style.hatch === 'solid') fillTarget = 'hcol'; // a próxima cor escolhida pinta o padrão
+  if (kind !== 'solid' && S.style.hatch === 'solid') fillTarget = 'hcol'; // the next color chosen paints the pattern
   setStyle('hatch', kind);
 }
 
-// Tipo do fundo: cor lisa ou degradê (linear, radial)
+// Background type: solid color or gradient (linear, radial)
 const GRAD_BUTTONS = [['none', 'Solid color'], ['linear', 'Linear gradient'], ['radial', 'Radial gradient']];
-// qual cor a grade de cores do preenchimento está mudando: 'fill' (fundo ou começo do degradê) ou
-// 'fill2' (fim do degradê) ou 'hcol' (padrão)
+// which color the fill color grid is changing: 'fill' (background or gradient start) or
+// 'fill2' (gradient end) or 'hcol' (pattern)
 export let fillTarget = 'stroke';
 
 function setGrad(kind) {
-  // degradê sem cor de começo não apareceria: usa a cor do traço
+  // a gradient without a start color wouldn't show: use the stroke color
   if (kind !== 'none' && S.style.fill === 'none') setStyle('fill', S.style.stroke === 'none' || S.style.stroke === S.style.fill2 ? '#1971c2' : S.style.stroke);
   if (kind !== 'none' && S.style.grad === 'none') fillTarget = 'fill2';
   if (kind !== S.style.grad) S.style.gpts = [];
   setStyle('grad', kind);
 }
 
-// Inverte as cores do degradê (começo <-> fim) no estilo e nos objetos selecionados
+// Swaps the gradient colors (start <-> end) in the style and in the selected objects
 function invertGrad() {
   const st = S.style;
   if (st.fill !== 'none' && st.fill2 !== 'none') [st.fill, st.fill2] = [st.fill2, st.fill];
@@ -433,16 +433,16 @@ export function gradRow(body, y, pad) {
   return y + SZ + GAP;
 }
 
-// Abas da grade de cores do preenchimento (só quando há mais de uma cor para escolher)
-// Abas da seção Colors: qual cor a grade muda. O traço sempre; com preenchimento, o fundo (ou, com
-// degradê, o começo e o fim, com o botão de inverter entre eles) e o padrão, se houver.
+// Tabs of the fill color grid (only when there is more than one color to choose)
+// Tabs of the Colors section: which color the grid changes. The stroke always; with a fill, the background (or, with a
+// gradient, the start and end, with the swap button between them) and the pattern, if any.
 export function colorTargets(body, y, pad, inner, withFill) {
   const st = S.style, grad = withFill && st.grad !== 'none', pat = withFill && st.hatch !== 'solid';
   const list = [['stroke', 'Stroke'], ...(withFill ? [['fill', grad ? 'Start' : 'Background']] : []), ...(grad ? [['fill2', 'End']] : []), ...(pat ? [['hcol', 'Pattern']] : [])];
   if (!list.some(([k]) => k === fillTarget)) fillTarget = 'stroke';
   if (list.length < 2) return y;
-  // duas abas por linha (os nomes não cabem em três); com degradê, a segunda linha é começo, inverter
-  // e fim, perto das duas cores, e o padrão vai ao lado do traço
+  // two tabs per row (the names don't fit in three); with a gradient, the second row is start, swap
+  // and end, near the two colors, and the pattern goes next to the stroke
   const GAP = 4, INV = 26;
   const find = (k) => list.find((it) => it[0] === k);
   const rows = grad ? [[find('stroke'), ...(pat ? [find('hcol')] : [])], [find('fill'), find('fill2')]] : [list.slice(0, 2), ...(list.length > 2 ? [list.slice(2)] : [])];
@@ -464,7 +464,7 @@ export function colorTargets(body, y, pad, inner, withFill) {
       const g = el('g', { transform: `translate(${r2(pad + w + GAP)} ${ty})` }, body);
       el('title', null, g).textContent = 'Swap the gradient colors (start <-> end)';
       el('rect', { width: INV, height: 26, rx: 6, fill: 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, g);
-      // duas setas em sentidos opostos
+      // two arrows in opposite directions
       el('path', { d: 'M5 10H19M15 6L19 10L15 14M19 17H5M9 13L5 17L9 21', fill: 'none', stroke: '#1b1b1b', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }, g);
       ui(g, { tap: invertGrad });
       tab(row[1], pad + w + INV + 2 * GAP, ty, w);
@@ -483,7 +483,7 @@ export function hatchRow(body, y, pad) {
     const on = kind === S.style.hatch;
     el('title', null, g).textContent = title;
     el('rect', { width: SZ, height: SZ, rx: 7, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
-    if (kind === 'solid') el('path', { d: `M8 ${SZ - 8} L${SZ - 8} 8`, stroke: '#e03131', 'stroke-width': 3, 'stroke-linecap': 'round' }, g); // sem padrão
+    if (kind === 'solid') el('path', { d: `M8 ${SZ - 8} L${SZ - 8} 8`, stroke: '#e03131', 'stroke-width': 3, 'stroke-linecap': 'round' }, g); // no pattern
     else {
       const id = 'ui-h-' + kind;
       buildTree(hatchTile(kind, 8, '#1b1b1b'), el('pattern', { id, patternUnits: 'userSpaceOnUse', width: 8, height: 8 }, g));

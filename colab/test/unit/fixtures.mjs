@@ -1,5 +1,5 @@
-// Desenhos de exemplo usados pelos testes. Um de cada tipo de objeto que não precisa do
-// navegador (fórmula LaTeX e imagem ficam para o teste de fumaça, que roda o app de verdade).
+// Sample drawings used by the tests. One of each object type that doesn't need the
+// browser (LaTeX formula and image are left for the smoke test, which runs the real app).
 import { cleanDoc } from '../../public/shared.js';
 
 export function sampleDoc() {

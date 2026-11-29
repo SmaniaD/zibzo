@@ -1,7 +1,7 @@
-// Unir, cruzar e subtrair formas. As contas são do Paper.js (./vendor/paper, licença MIT),
-// carregado só quando alguém usa: ele corta as curvas onde elas se cruzam e devolve curvas,
-// sem achatar nada em polígono. O resultado vira uma curva Bézier fechada, com um contorno
-// para cada pedaço e para cada furo (`parts`).
+// Unite, intersect and subtract shapes. The math is Paper.js (./vendor/paper, MIT license),
+// loaded only when someone uses it: it cuts the curves where they cross and returns curves,
+// without flattening anything into a polygon. The result becomes a closed Bézier curve, with one outline
+// for each piece and for each hole (`parts`).
 import { bezierNodes, bezierRings, boxCenter, localBox, rectRadius, spec } from './shared.js';
 
 let loading = null;
@@ -13,7 +13,7 @@ export function loadPaper() {
     s.onload = () => {
       const P = window.paper;
       if (!P) { loading = null; return fail(new Error('paper')); }
-      P.setup(new P.Size(1, 1)); // um projeto escondido, só para as contas
+      P.setup(new P.Size(1, 1)); // a hidden project, just for the math
       ok(P);
     };
     s.onerror = () => { loading = null; fail(new Error('paper')); };
@@ -21,11 +21,11 @@ export function loadPaper() {
   }));
 }
 
-// formas que têm um "dentro": retângulo, elipse, curva fechada, seta grossa
+// shapes that have an "inside": rectangle, ellipse, closed curve, thick arrow
 export const canCombine = (o) =>
   o.type === 'rect' || o.type === 'ellipse' || (o.type === 'bezier' && (o.closed || bezierRings(o.nodes.length / 6, o.parts).length > 1)) || (o.type === 'line' && o.thick > 0);
 
-// o objeto como caminho do Paper, em coordenadas do desenho (com a rotação aplicada)
+// the object as a Paper path, in drawing coordinates (with the rotation applied)
 function toItem(P, o) {
   let item;
   if (o.type === 'rect') {
@@ -44,7 +44,7 @@ function toItem(P, o) {
     });
     item = paths.length === 1 ? paths[0] : new P.CompoundPath({ children: paths, insert: false });
   } else {
-    // seta grossa: o contorno que o próprio desenho usa
+    // thick arrow: the outline the drawing itself uses
     const d = spec(o).els.filter((e) => e.tag === 'path').map((e) => e.a.d).join(' ');
     item = new P.CompoundPath({ pathData: d, insert: false });
   }
@@ -55,17 +55,17 @@ function toItem(P, o) {
   return item;
 }
 
-// Faz a conta em sequência, de trás para a frente: começa pela primeira forma e cada uma das
-// seguintes faz a sua operação (`ops[i]`: 'unite' | 'subtract' | 'intersect' | 'exclude') com o que
-// já se acumulou. Devolve { nodes, parts } em coordenadas do desenho, ou null se não sobra nada.
+// Does the math in sequence, back to front: starts with the first shape and each of the
+// following ones applies its operation (`ops[i]`: 'unite' | 'subtract' | 'intersect' | 'exclude') to what
+// has accumulated so far. Returns { nodes, parts } in drawing coordinates, or null if nothing is left.
 export function combineSeq(P, objs, ops) {
   if (!objs.length) return null;
   const items = objs.map((o) => toItem(P, o));
   try {
     let res = items[0];
     for (let i = 1; i < items.length; i++) res = res[ops[i]](items[i], { insert: false });
-    // furos no sentido contrário ao de fora: assim a regra de preenchimento padrão
-    // (a do SVG, do PDF, do EPS e do TikZ) mostra os furos
+    // holes run opposite to the outside: that way the default fill rule
+    // (the SVG, PDF, EPS and TikZ one) shows the holes
     if (typeof res.reorient === 'function') res.reorient(false, true);
     const paths = res instanceof P.CompoundPath ? res.children : [res];
     const nodes = [], parts = [];
@@ -83,12 +83,12 @@ export function combineSeq(P, objs, ops) {
   }
 }
 
-// as formas guardadas no resultado `rid`, de trás para a frente
+// the shapes kept in result `rid`, back to front
 export function membersOf(doc, rid) {
   return Object.values(doc.objects).filter((o) => o.cmp === rid).sort((a, b) => a.z - b.z || (a.id < b.id ? -1 : 1));
 }
 
-// refaz o resultado a partir das formas (as que estão fora da conta, `boff`, não entram)
+// rebuilds the result from the shapes (those left out of the operation, `boff`, don't count)
 export function compoundShape(P, doc, rid) {
   const list = membersOf(doc, rid).filter((o) => !o.boff && canCombine(o));
   return combineSeq(P, list, list.map((o) => o.bop || 'unite'));

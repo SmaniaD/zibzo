@@ -1,5 +1,5 @@
-// levels-panel.js — níveis: o painel Levels e levar a seleção para outro nível
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// levels-panel.js — levels: the Levels panel and moving the selection to another level
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { layerIndex } from '../shared.js';
 import { button, clamp, el, icon, slider, store, ui } from '../ui.js';
@@ -13,12 +13,12 @@ import { label } from './object-buttons.js';
 
 let layerScroll = 0, layerShown = null;
 
-// Níveis: 1 é o da frente; quanto maior o número, mais ao fundo. No documento eles são a
-// lista `layers` (do fundo para a frente), então o número é só a posição contada de trás.
+// Levels: 1 is the front one; the bigger the number, the further back. In the document they are the
+// `layers` list (back to front), so the number is just the position counted from the back.
 export const levelOf = (layerId) => S.doc.layers.length - layerIndex(S.doc, layerId);
 
-// Leva a seleção um nível para o fundo (ou para a frente). Passando do último, cria o nível
-// seguinte. Sem seleção, é o nível ativo inteiro que troca de lugar com o vizinho.
+// Moves the selection one level back (or forward). Going past the last one creates the
+// next level. With no selection, the whole active level swaps places with its neighbor.
 export function shiftLevel(deeper) {
   const L = S.doc.layers, objs = selected().sort((a, b) => a.z - b.z);
   if (!objs.length) {
@@ -32,10 +32,10 @@ export function shiftLevel(deeper) {
   const sets = [];
   objs.forEach((o, k) => {
     const to = layerIndex(S.doc, o.layer) + (deeper ? -1 : 1);
-    if (to >= L.length) return; // já está no nível 1
+    if (to >= L.length) return; // already on level 1
     if (to >= 0 && (L[to].locked || !L[to].visible)) { blocked = true; return; }
     if (to < 0) fresh = fresh || uid();
-    // indo para o fundo, chega por cima do que há no nível de baixo; para a frente, por baixo
+    // going back, it lands on top of what is on the level below; going forward, underneath
     sets.push({ k: 'set', id: o.id, p: { layer: to < 0 ? fresh : L[to].id, z: deeper ? nextZ() : zmin - objs.length + k } });
   });
   if (!sets.length) return toast(blocked ? 'The target level is hidden or locked' : 'The selection is already on level 1');
@@ -50,15 +50,15 @@ export function shiftLevel(deeper) {
 export function buildLayersPanel(body, width) {
   const pad = 8, inner = width - 2 * pad, RH = 38;
   let y = 8;
-  const all = S.doc.layers.slice().reverse(); // nível 1 (o da frente) aparece primeiro
-  // só cabem algumas linhas até o fim da tela; o resto rola arrastando a lista
+  const all = S.doc.layers.slice().reverse(); // level 1 (the front one) appears first
+  // only a few rows fit before the bottom of the screen; the rest scrolls by dragging the list
   const top = panels.layers ? panels.layers.y : 440;
-  applyDim(); // o destaque acompanha o nível ativo, e toda troca de nível ativo passa por aqui
+  applyDim(); // the highlight follows the active level, and every change of active level goes through here
   const maxRows = clamp(Math.floor((window.innerHeight - top - 130 - (hl.on ? 56 : 0)) / RH), 2, 12);
   const maxScroll = Math.max(0, all.length - maxRows);
   const ai = all.findIndex((l) => l.id === S.layer);
   if (layerShown !== S.layer) {
-    // o nível ativo mudou: garante que ele aparece
+    // the active level changed: make sure it shows
     if (ai < layerScroll) layerScroll = ai;
     if (ai >= layerScroll + maxRows) layerScroll = ai - maxRows + 1;
     layerShown = S.layer;
@@ -126,7 +126,7 @@ export function buildLayersPanel(body, width) {
   });
   y += 34 + 6;
 
-  // destaque: só o nível ativo fica vivo; os outros apagam e não respondem ao toque
+  // highlight: only the active level stays live; the others dim and don't respond to touch
   const hb = el('g', { transform: `translate(${pad} ${y})` }, body);
   el('title', null, hb).textContent = 'Highlight the active level: the others are dimmed and locked, on this screen only';
   el('rect', { width: inner, height: 32, rx: 7, fill: hl.on ? 'url(#gradOn)' : 'url(#gradOff)', 'fill-opacity': hl.on ? 1 : 0.88, stroke: 'var(--on-edge)', 'stroke-width': hl.on ? 2 : 0 }, hb);

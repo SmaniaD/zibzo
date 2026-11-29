@@ -1,19 +1,19 @@
-// app.js — o editor. Tudo o que aparece na tela é SVG.
+// app.js — the editor. Everything on screen is SVG.
 //
-// Este arquivo só liga as partes, que moram em editor/:
-//   state.js (S, a sala, o modo, a vista, as ferramentas), render.js (desenhar na tela),
-//   ops.js (mudar o desenho, desfazer), net.js (servidor ou abas), selection.js, actions.js
+// This file only wires the parts together; they live in editor/:
+//   state.js (S, the room, the mode, the view, the tools), render.js (drawing on screen),
+//   ops.js (changing the drawing, undo), net.js (server or tabs), selection.js, actions.js
 //   (gestos), pointers.js, keyboard.js, commands.js, chips.js (avisos), as ferramentas (pen,
-//   bezier, connectors-ui, textbox, snap, shape-options), os painéis (palettes, info-panel,
+//   bezier, connectors-ui, textbox, snap, shape-options), the panels (palettes, info-panel,
 //   styles-panel, levels-panel, shapes-panel, style-buttons, object-buttons, cursor, keep-away)
-//   e o resto (files, clipboard, cloud, library-ui, lock-help, theme).
-// Cada parte importa o que usa. O código que roda ao abrir a página fica no init<Parte>() de
-// cada uma, chamado aqui embaixo, nesta ordem.
+//   and the rest (files, clipboard, cloud, library-ui, lock-help, theme).
+// Each part imports what it uses. The code that runs when the page opens is in each part's
+// init<Part>(), called below, in this order.
 //
-//   #Canvas   o desenho (zoom + deslocamento); uma <g> por camada, uma <g> por objeto
-//   #Overlay  seleção, alças, cursores das outras pessoas (coordenadas de tela)
-//   #Menu     tiras e painéis móveis
-//   #Top      avisos e indicadores
+//   #Canvas   the drawing (zoom + offset); one <g> per layer, one <g> per object
+//   #Overlay  selection, handles, other people's cursors (screen coordinates)
+//   #Menu     movable strips and panels
+//   #Top      notices and indicators
 
 import { toSVG } from './shared.js';
 import './export.js';
@@ -81,5 +81,5 @@ updateChips();
 net.connect();
 if (!store.get('helpSeen', false) && !focus) setTimeout(() => toast('New here? Press ? or tap the Help button (?) to see what each button does'), 1500);
 
-// para depurar no console do navegador
+// for debugging in the browser console
 window.zibzo = { S, net, exec, undo, redo, select, toSVG: () => toSVG(S.doc), local: LOCAL, library: () => (LOCAL ? openLibrary() : null), openShapeTab };

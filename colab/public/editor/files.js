@@ -1,5 +1,5 @@
-// files.js — arquivos: baixar (SVG, PDF, EPS, TikZ, PNG, JPG), o formato .zibzo e o botão Open
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// files.js — files: download (SVG, PDF, EPS, TikZ, PNG, JPG), the .zibzo format and the Open button
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { MAX_OBJECTS, cleanDoc, docBg, drawingBox, imageOf, sortedObjects, toSVG } from '../shared.js';
 import { fontFiles, toEPS, toPDF, toPSfrag, toTikZ, zipStore } from '../export.js';
@@ -20,10 +20,10 @@ import { openPopup } from './palettes.js';
 import { setTool } from './cursor.js';
 import { insertImages } from './clipboard.js';
 
-// ---- baixar o desenho. Todos os formatos têm a mesma caixa (a do SVG): SVG, PDF e EPS são
-// vetoriais; PNG e JPG são o próprio SVG pintado pelo navegador numa tela.
+// ---- download the drawing. All formats have the same box (the SVG one): SVG, PDF and EPS are
+// vector; PNG and JPG are the SVG itself painted by the browser onto a canvas.
 
-// na aba de isolamento sai só o que está aberto
+// in the isolation tab only what is open comes out
 
 export const exportDoc = () => (focus ? { ...S.doc, objects: Object.fromEntries(Object.entries(S.doc.objects).filter(([, o]) => inFocus(o))) } : S.doc);
 
@@ -41,8 +41,8 @@ export function saveFile(parts, type, ext, note = '') {
 async function exportSVG() { await fontsReady(); const doc = exportDoc(); saveFile([toSVG(doc, { fontCSS: await embeddedFontCSS(doc) })], 'image/svg+xml', 'svg'); }
 export async function exportPDF() { await fontsReady(); const doc = exportDoc(); saveFile([toPDF(doc, { title: room, fonts: await loadFonts(fontFiles(doc, '.otf')) })], 'application/pdf', 'pdf'); }
 async function exportEPS() { await fontsReady(); const doc = exportDoc(); saveFile([toEPS(doc, { title: room, fonts: await loadFonts(fontFiles(doc, '.pfa')) })], 'application/postscript', 'eps'); }
-// TikZ: só a figura, para dar \input num documento; LaTeX: um .tex completo, que compila sozinho
-// Com imagens: um .zip com o arquivo e as imagens (o includegraphics procura ao lado dele)
+// TikZ: just the figure, to \input into a document; LaTeX: a complete .tex that compiles on its own
+// With images: a .zip with the file and the images (includegraphics looks next to it)
 async function exportTikZ(standalone) {
   await fontsReady();
   const ext = standalone ? 'tex' : 'tikz', name = (room + (focus ? '-object' : '')).replace(/[^A-Za-z0-9_-]/g, '_') || 'drawing', files = [];
@@ -50,33 +50,33 @@ async function exportTikZ(standalone) {
   if (!files.length) return saveFile([text], 'text/plain', ext);
   saveFile([zipStore([{ name: `${name}.${ext}`, data: text }, ...files])], 'application/zip', 'zip', ` (${name}.${ext} + ${files.length} image${files.length === 1 ? '' : 's'})`);
 }
-// LaTeX + PSfrag: um .zip com o EPS (textos e fórmulas trocados por etiquetas) e o .tex que
-// as substitui com \psfrag; os dois com o mesmo nome, simples, para o \includegraphics achar
+// LaTeX + PSfrag: a .zip with the EPS (texts and formulas replaced by tags) and the .tex that
+// replaces them with \psfrag; both with the same simple name, so \includegraphics finds it
 async function exportPSfrag() {
   await fontsReady();
   const name = (room + (focus ? '-object' : '')).replace(/[^A-Za-z0-9_-]/g, '_') || 'drawing';
   const doc = exportDoc();
-  // fontes: só para os textos com degradê, padrão ou contorno, que continuam desenhados no EPS
+  // fonts: only for texts with a gradient, pattern or outline, which stay drawn in the EPS
   const { eps, tex } = toPSfrag(doc, { title: room, name, fonts: await loadFonts(fontFiles(doc, '.pfa')) });
   saveFile([zipStore([{ name: `${name}.tex`, data: tex }, { name: `${name}.eps`, data: eps }])], 'application/zip', 'zip', ` (${name}.tex + ${name}.eps, compile with latex + dvips)`);
 }
 
-// PNG ou JPG; scale = pontos por px do desenho. O fundo é o do desenho: a cor escolhida (que
-// já vem no SVG), transparente se o fundo escolhido for transparente, ou branco, como o papel
-// do editor, se nada foi escolhido. JPG não tem transparência: fica branco. A opção "fundo
-// transparente" do menu tira qualquer fundo.
+// PNG or JPG; scale = points per drawing px. The background is the drawing's: the chosen color (which
+// is already in the SVG), transparent if the chosen background is transparent, or white, like the editor's
+// paper, if nothing was chosen. JPG has no transparency: it becomes white. The option "background
+// transparent" in the menu removes any background.
 async function exportImage(kind, scale, transparent = false) {
   await fontsReady();
   let doc = exportDoc();
   if (transparent) doc = { ...doc, bg: 'none' };
   else if (docBg(doc) === 'none') transparent = true;
   const box = drawingBox(doc);
-  // as telas de pintura dos navegadores têm limite de tamanho (o do iPad é o mais apertado)
+  // browser canvases have a size limit (the iPad's is the tightest)
   const k = Math.min(scale, 8192 / box.w, 8192 / box.h, Math.sqrt(16e6 / (box.w * box.h)));
   const url = URL.createObjectURL(new Blob([toSVG(doc, { fontCSS: await embeddedFontCSS(doc) })], { type: 'image/svg+xml' }));
   const img = new Image();
   const fail = () => { URL.revokeObjectURL(url); toast('Could not create the image'); };
-  // com imagens dentro do SVG, um respiro antes de pintar (o Safari pode ainda estar abrindo as imagens)
+  // with images inside the SVG, a pause before painting (Safari may still be opening the images)
   img.onload = () => setTimeout(() => {
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(box.w * k));
@@ -91,37 +91,37 @@ async function exportImage(kind, scale, transparent = false) {
   img.src = url;
 }
 
-// ---- formato próprio (.zibzo): o documento como ele é, para abrir de novo aqui ou no
-// zibzo de outra pessoa. É JSON: { format, version, room, saved, doc }. Os arquivos antigos
-// (.mexendo, formato 'mexendo-drawing') continuam abrindo.
+// ---- own format (.zibzo): the document as it is, to open again here or in
+// someone else's zibzo. It is JSON: { format, version, room, saved, doc }. The old files
+// (.mexendo, format 'mexendo-drawing') still open.
 export const FILE_FORMAT = 'zibzo-drawing';
 export const FILE_EXT = 'zibzo';
 export const OLD_EXT = 'mexendo';
 export const isDrawingFile = (raw) => !!raw && (raw.format === FILE_FORMAT || raw.format === 'mexendo-drawing');
 
 function exportNative() {
-  // (cleanDoc: só as imagens que os objetos usam)
+  // (cleanDoc: only the images the objects use)
   saveFile([JSON.stringify({ format: FILE_FORMAT, version: 1, room, saved: new Date().toISOString(), doc: cleanDoc(exportDoc()) })], 'application/json', FILE_EXT);
 }
 
-// Abrir um arquivo ACRESCENTA o desenho dele a este (numa sala vazia, dá o desenho do arquivo).
-// Tudo ganha identificadores novos, então abrir o mesmo arquivo duas vezes dá duas cópias. O
-// nível N do arquivo vai para o nível N daqui; os níveis que faltarem são criados no fundo.
-// Também aceita o .json que o servidor entrega em /api/room/<sala>.json.
+// Opening a file ADDS its drawing to this one (in an empty room, you get the file's drawing).
+// Everything gets new identifiers, so opening the same file twice gives two copies. The
+// file's level N goes to level N here; missing levels are created at the back.
+// Also accepts the .json the server serves at /api/room/<room>.json.
 export function importDrawing(text) {
   if (focus) return toast('Go back to the whole drawing to open a file');
   let raw;
   try { raw = JSON.parse(text); } catch { raw = null; }
   const src = isDrawingFile(raw) ? raw.doc : raw;
   if (!src || typeof src !== 'object' || !Array.isArray(src.layers) || !src.objects || typeof src.objects !== 'object') return toast('This is not a zibzo drawing file');
-  const doc = cleanDoc(src); // a mesma conferência que o servidor faz: o que não for válido fica de fora
+  const doc = cleanDoc(src); // the same check the server does: whatever isn't valid is left out
   const by = sortedObjects(doc, true), total = Object.keys(doc.objects).length;
   if (!total) return toast('The file has no objects');
   if (Object.keys(S.doc.objects).length + total > MAX_OBJECTS) return toast('Too many objects: the file does not fit in this drawing');
   const wasEmpty = !Object.keys(S.doc.objects).length;
   const ops = [], here = S.doc.layers.map((l) => l.id), shift = here.length - doc.layers.length, target = [];
   doc.layers.forEach((l, i) => { target[i] = i + shift >= 0 ? here[i + shift] : uid(); });
-  // os níveis novos entram um a um no fundo; começando pelo mais raso deles, o mais fundo termina embaixo
+  // new levels go in one by one at the back; starting with the shallowest, the deepest ends up at the bottom
   for (let i = Math.min(doc.layers.length, -shift) - 1; i >= 0; i--) {
     ops.push({ k: 'ladd', l: { id: target[i], name: doc.layers[i].name, visible: doc.layers[i].visible, locked: doc.layers[i].locked }, at: 0 });
   }
@@ -131,20 +131,20 @@ export function importDrawing(text) {
     for (const o of by.get(l.id)) {
       const c = clone(o);
       c.id = newId.get(o.id); c.layer = target[i];
-      if (c.cmp) c.cmp = newId.get(c.cmp) || ''; c.z = nextZ(); // na ordem em que eram pintados, por cima do que já existe no nível
-      remapHolds(c, newId); // conectores: as pontas presas seguem os ids novos (sem isto a seta perdia o ímã)
+      if (c.cmp) c.cmp = newId.get(c.cmp) || ''; c.z = nextZ(); // in the order they were painted, on top of what already exists in the level
+      remapHolds(c, newId); // connectors: attached ends follow the new ids (without this the arrow would lose its magnet)
       if (c.group) { if (!groups.has(c.group)) groups.set(c.group, uid()); c.group = groups.get(c.group); }
       ids.push(c.id);
       ops.push({ k: 'add', o: c });
     }
   });
-  // as imagens do arquivo (antes dos objetos que as usam), as que este desenho ainda não tem
+  // the file's images (before the objects that use them), those this drawing doesn't have yet
   const imgs = Object.entries(doc.images || {}).filter(([id]) => !imageOf(S.doc, id));
   for (const [id, im] of imgs) seenImages.set(id, im);
   ops.unshift(...imgs.map(([id, im]) => ({ k: 'img', id, im })));
-  // num desenho vazio, o fundo escolhido no arquivo vem junto
+  // in an empty drawing, the background chosen in the file comes along
   if (wasEmpty && docBg(doc) && docBg(doc) !== docBg(S.doc)) ops.unshift({ k: 'dset', p: { bg: docBg(doc) } });
-  // em pedaços, para nenhuma mensagem ao servidor passar do limite (cada pedaço é um passo do desfazer)
+  // in chunks, so no message to the server exceeds the limit (each chunk is one undo step)
   let part = [], size = 0;
   const flush = () => { if (part.length) exec(part); part = []; size = 0; };
   for (const op of ops) {
@@ -160,8 +160,8 @@ export function importDrawing(text) {
   toast(got.length === total ? `${got.length} object${got.length === 1 ? '' : 's'} added from the file` : `${got.length} of ${total} objects added from the file`);
 }
 
-// ---- Open (o botão "import"): um arquivo no lugar deste desenho (que continua guardado), numa
-// aba nova, ou acrescentado a este; e os desenhos deste aparelho ou da nuvem
+// ---- Open (the "import" button): a file in place of this drawing (which stays saved), in a
+// new tab, or added to this one; and the drawings on this device or in the cloud
 const openpick = Object.assign(document.createElement('input'), { id: 'openpick', type: 'file', accept: '.zibzo,.mexendo,.json,application/json' });
 let openWhere = 'here';
 const openSpot = () => { const r = actionButtons.import.g.getBoundingClientRect(); return [r.left, r.bottom + 8]; };
@@ -176,7 +176,7 @@ export function openMenu() {
   if (ghReady()) items.push([`Saved on ${cloudName()}…  (new tab)`, ghList]);
   openPopup(...openSpot(), items, 300);
 }
-// com servidor: uma sala vazia com o nome do arquivo (nome, nome-2, nome-3...)
+// with a server: an empty room named after the file (name, name-2, name-3...)
 async function freeRoom(base) {
   for (let i = 1; i < 40; i++) {
     const name = i === 1 ? base : `${base.slice(0, 60)}-${i}`;
@@ -207,12 +207,12 @@ export function exportMenu() {
   ]);
 }
 
-// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
+// what runs when the page opens (app.js calls this, in the usual order)
 export function initFiles() {
   filepick.onchange = () => {
     const file = filepick.files && filepick.files[0];
     if (file) file.text().then(importDrawing, () => toast('Could not read the file'));
-    filepick.value = ''; // para o mesmo arquivo poder ser aberto de novo
+    filepick.value = ''; // so the same file can be opened again
   };
   openpick.style.display = 'none';
   document.body.appendChild(openpick);
@@ -228,7 +228,7 @@ export function initFiles() {
     const title = (isDrawingFile(raw) && raw.title) || base;
     try {
       let target, big = false;
-      // sem servidor: vira um desenho da biblioteca; com servidor: a sala nova pega o arquivo ao abrir (como no ghOpen)
+      // without a server: becomes a library drawing; with a server: the new room takes the file when it opens (as in ghOpen)
       if (LOCAL) target = await createDrawing(roomName(base), title, cleanDoc(src));
       else {
         target = await freeRoom(roomName(base));
@@ -238,20 +238,20 @@ export function initFiles() {
       }
       const url = pageUrl(big ? { room: target, handoff: 1 } : { room: target });
       net.flush();
-      // a entrega por mensagem precisa desta página viva: um desenho grande abre numa aba nova
+      // delivery by message needs this page alive: a big drawing opens in a new tab
       if (where === 'here' && !big) { location.href = url; return; }
       if (window.open(url, '_blank')) return toast(`"${title}" opened in a new tab`);
-      // o navegador barrou a aba nova (passou tempo desde o toque): mais um toque abre
+      // the browser blocked the new tab (time passed since the tap): one more tap opens it
       openPopup(...openSpot(), [[`Open "${title.slice(0, 24)}" in a new tab`, () => { if (!window.open(url, '_blank')) location.href = url; }]], 300);
     } catch (e) { toast(e && e.message ? e.message : String(e)); }
   };
-  // também dá para arrastar o arquivo para cima do desenho
+  // the file can also be dragged onto the drawing
   window.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
   window.addEventListener('drop', (e) => {
     const files = [...((e.dataTransfer && e.dataTransfer.files) || [])];
     if (!files.length) return;
     e.preventDefault();
-    // imagens (PNG, JPG, PDF...) entram onde foram soltas; um desenho (.zibzo) é acrescentado
+    // images (PNG, JPG, PDF...) go where they were dropped; a drawing (.zibzo) is added
     const imgs = files.filter(isImageFile);
     if (imgs.length) return insertImages(imgs, toWorld(e.clientX, e.clientY));
     files[0].text().then(importDrawing, () => toast('Could not read the file'));

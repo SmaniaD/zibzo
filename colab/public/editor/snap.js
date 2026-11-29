@@ -1,5 +1,5 @@
-// snap.js — grudar na grade e alinhar (guias inteligentes)
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// snap.js — snap to grid and align (smart guides)
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { aabb, unionBox } from '../shared.js';
 import { el, store } from '../ui.js';
@@ -8,35 +8,35 @@ import { inFocus, layerOf } from './render.js';
 import { ov } from './selection.js';
 import { toast } from './chips.js';
 
-// ---- grudar na grade: com a opção ligada, os vértices só param nos cruzamentos da grade
-// miúda (8) ou da graúda (80). É uma preferência de quem desenha, guardada neste navegador.
+// ---- snap to grid: with the option on, vertices only stop at the crossings of the
+// small grid (8) or the large one (80). It is a preference of whoever draws, kept in this browser.
 
 export const GRID = { minor: 8, major: 80 };
 export const snapStep = () => GRID[S.snap] || 0;
 export const snapN = (v) => { const s = snapStep(); return s ? Math.round(v / s) * s : v; };
 export const snapPt = (p) => (snapStep() ? { x: snapN(p.x), y: snapN(p.y) } : p);
 
-// ---- alinhar (guias inteligentes): com a opção ligada, o que se arrasta ou se cria gruda nas
-// bordas e nos centros dos outros objetos e também em espaçamentos iguais (no meio entre os
-// vizinhos, ou com o mesmo espaço que já existe entre dois outros objetos). As guias mostram:
-// - linha cheia onde uma borda ou centro coincide com a de outro (no máximo duas por eixo, as
-//   dos objetos mais perto; no empate, os do mesmo tamanho e do mesmo nível);
-// - a distância até o vizinho à vista de cada lado (esquerda, direita, cima, baixo): só quem
-//   está de frente, na mesma faixa, sem outro objeto no meio; medida zero ou muito longe some;
-//   quanto mais longe, mais fraca;
-// - espaçamentos iguais em outra cor, junto com o espaço de referência.
-// Vale a caixa alinhada aos eixos (um objeto girado conta pela caixa que o envolve); um grupo
-// inteiro conta como um bloco só. As guias são só desta tela (não entram no desenho); a
-// preferência fica neste navegador.
-const ALIGN_PX = 6; // distância de atração, em pixels da tela
+// ---- align (smart guides): with the option on, whatever is dragged or created snaps to the
+// edges and centers of the other objects and also to equal spacings (in the middle between the
+// neighbors, or with the same space that already exists between two other objects). The guides show:
+// - a solid line where an edge or center matches another's (at most two per axis, those
+//   of the nearest objects; on a tie, those of the same size and the same level);
+// - the distance to the visible neighbor on each side (left, right, top, bottom): only what
+//   faces it, in the same band, with no other object in between; a zero or very far measure disappears;
+//   the farther, the fainter;
+// - equal spacings in another color, together with the reference space.
+// What counts is the axis-aligned box (a rotated object counts by its bounding box); a whole
+// group counts as a single block. The guides belong only to this screen (they don't go into the drawing); the
+// preference stays in this browser.
+const ALIGN_PX = 6; // attraction distance, in screen pixels
 const ALIGN_COLOR = '#d6336c';
-const EQUAL_COLOR = '#1098ad'; // espaçamentos iguais
+const EQUAL_COLOR = '#1098ad'; // equal spacings
 const boxXs = (b) => [b.x, b.x + b.w / 2, b.x + b.w];
 const boxYs = (b) => [b.y, b.y + b.h / 2, b.y + b.h];
 
-// as caixas dos outros objetos visíveis (e de cada grupo inteiro), fora os de `skip`.
-// `solid` são os blocos que contam para medir (um grupo inteiro no lugar dos membros);
-// `pairs`, os espaços que já existem entre vizinhos; `layer`, o nível de quem se move.
+// the boxes of the other visible objects (and of each whole group), except those in `skip`.
+// `solid` are the blocks that count for measuring (a whole group instead of its members);
+// `pairs`, the spaces that already exist between neighbors; `layer`, the level of what is moving.
 export function alignTargets(skip = new Set(), layer = S.layer) {
   if (!S.align) return null;
   const out = [], groups = new Map(), glayer = new Map(), broken = new Set();
@@ -58,12 +58,12 @@ export function alignTargets(skip = new Set(), layer = S.layer) {
   return list;
 }
 
-// quanto as faixas de a e c se cruzam (> 0: um está de frente para o outro naquele eixo)
+// how much the bands of a and c overlap (> 0: one faces the other on that axis)
 const overlapX = (a, c) => Math.min(a.x + a.w, c.x + c.w) - Math.max(a.x, c.x);
 const overlapY = (a, c) => Math.min(a.y + a.h, c.y + c.h) - Math.max(a.y, c.y);
 
-// o espaço entre a e c no eixo dado: as bordas que se encaram (e1 de a, e2 de c), a altura da
-// linha de medida (mid, no meio da faixa comum) e até onde vão as linhas de chamada (s0..s1)
+// the space between a and c on the given axis: the facing edges (e1 of a, e2 of c), the height of the
+// measure line (mid, in the middle of the common band) and how far the extension lines go (s0..s1)
 function gapInfo(a, c, axis) {
   const X = axis === 'x';
   const ap = X ? a.x : a.y, as = X ? a.w : a.h, cp = X ? c.x : c.y, cs = X ? c.w : c.h;
@@ -74,7 +74,7 @@ function gapInfo(a, c, axis) {
   return { axis, e1, e2, gap: Math.abs(e2 - e1), mid: (lo + hi) / 2, s0: Math.min(aq, cq), s1: Math.max(aq + ar, cq + cr) };
 }
 
-// há outro objeto atravessando o caminho da medida?
+// is another object crossing the measure's path?
 function gapBlocked(s, a, c, solid) {
   const lo = Math.min(s.e1, s.e2), hi = Math.max(s.e1, s.e2);
   return solid.some((u) => u !== a && u !== c && (s.axis === 'x'
@@ -82,7 +82,7 @@ function gapBlocked(s, a, c, solid) {
     : u.y < hi && u.y + u.h > lo && u.x < s.mid && u.x + u.w > s.mid));
 }
 
-// o vizinho à vista de cada lado de b: na mesma faixa, o mais perto, sem ninguém no meio
+// the visible neighbor on each side of b: in the same band, the nearest, with nobody in between
 function sideNeighbors(b, solid) {
   const out = { left: null, right: null, up: null, down: null };
   for (const t of solid) {
@@ -104,10 +104,10 @@ function sideNeighbors(b, solid) {
   return out;
 }
 
-// os espaços que já existem entre vizinhos (cada objeto com o da direita e o de baixo)
+// the spaces that already exist between neighbors (each object with the one to its right and below)
 function spacingPairs(solid) {
   const pairs = [];
-  if (solid.length > 300) return pairs; // desenho muito cheio: não vale a conta
+  if (solid.length > 300) return pairs; // drawing too crowded: not worth computing
   for (const a of solid) {
     let r = null, d = null;
     for (const c of solid) {
@@ -124,7 +124,7 @@ function spacingPairs(solid) {
   return pairs;
 }
 
-// quanto mover para que uma das linhas `mine` caia numa das linhas dos alvos (ou null)
+// how much to move so that one of the `mine` lines falls on one of the targets' lines (or null)
 function bestSnap(mine, targets, key, tol) {
   let best = null;
   for (const t of targets) for (const v of t[key]) for (const m of mine) {
@@ -134,8 +134,8 @@ function bestSnap(mine, targets, key, tol) {
   return best;
 }
 
-// quanto mover para ficar com espaços iguais: no meio entre os vizinhos dos dois lados, ou
-// com o mesmo espaço que já existe entre dois outros objetos (ou null)
+// how much to move to get equal spaces: in the middle between the neighbors on both sides, or
+// with the same space that already exists between two other objects (or null)
 function spacingSnap(b, targets, axis, tol) {
   const n = sideNeighbors(b, targets.solid), X = axis === 'x';
   const before = X ? n.left : n.up, after = X ? n.right : n.down;
@@ -153,7 +153,7 @@ function spacingSnap(b, targets, axis, tol) {
   return best;
 }
 
-// caixa `b` (já onde se quer pôr) → o deslocamento que a encaixa; fx/fy: eixos que podem mexer
+// box `b` (already where you want to put it) → the offset that snaps it; fx/fy: axes that may move
 export function alignBox(b, targets, fx = true, fy = true) {
   const tol = ALIGN_PX / S.view.k;
   const pick = (a, c) => (a === null ? c : c === null ? a : Math.abs(c) < Math.abs(a) - 1e-9 ? c : a);
@@ -163,7 +163,7 @@ export function alignBox(b, targets, fx = true, fy = true) {
   return { dx: dx ?? 0, dy: dy ?? 0, sx: dx !== null, sy: dy !== null };
 }
 
-// um ponto solto (o canto de uma figura sendo desenhada) gruda nas linhas dos outros
+// a loose point (the corner of a figure being drawn) snaps to the others' lines
 export function alignPoint(p, targets) {
   const tol = ALIGN_PX / S.view.k;
   const dx = bestSnap([p.x], targets, 'xs', tol), dy = bestSnap([p.y], targets, 'ys', tol);
@@ -172,8 +172,8 @@ export function alignPoint(p, targets) {
 
 export function clearGuides() { ov.guides.textContent = ''; }
 
-// desenha as guias da caixa `b` (mundo) em coordenadas de tela, sobre qualquer fundo:
-// cada traço leva um contorno claro por baixo e a medida vai numa etiqueta cheia
+// draws the guides of box `b` (world) in screen coordinates, over any background:
+// each stroke has a light outline underneath and the measure goes on a filled label
 export function drawGuides(b, targets) {
   clearGuides();
   if (!targets || !b) return;
@@ -190,7 +190,7 @@ export function drawGuides(b, targets) {
     el('rect', { x: r2(s.x - w / 2), y: r2(s.y - 9), width: w, height: 18, rx: 4, fill: color, stroke: 'rgba(255,255,255,0.9)', 'stroke-width': 1 }, g);
     el('text', { x: r2(s.x), y: r2(s.y + 4), 'font-size': 11, 'font-weight': 'bold', fill: 'white', 'text-anchor': 'middle', 'font-family': 'Helvetica, Arial, sans-serif' }, g).textContent = txt;
   };
-  // uma medida: a linha com as pontinhas e o valor; `ext` = com as linhas de chamada tracejadas
+  // a measure: the line with the little ticks and the value; `ext` = with dashed extension lines
   const measure = (s, ext) => {
     const P = (u, w) => (s.axis === 'x' ? { x: u, y: w } : { x: w, y: u });
     if (ext) { seg(P(s.e1, s.s0), P(s.e1, s.s1)); seg(P(s.e2, s.s0), P(s.e2, s.s1)); }
@@ -201,8 +201,8 @@ export function drawGuides(b, targets) {
     label(s.axis === 'x' ? { x: (s.e1 + s.e2) / 2, y: s.mid - 14 / k } : { x: s.mid + (14 + 3.5 * len) / k, y: (s.e1 + s.e2) / 2 }, s.gap);
   };
 
-  // 1) alinhamentos: no máximo dois por eixo, com os objetos mais perto (no empate de
-  // posição, o de mesmo tamanho e mesmo nível)
+  // 1) alignments: at most two per axis, with the nearest objects (on a position
+  // tie, the one of the same size and same level)
   const boxDist = (t) => Math.hypot(Math.max(0, t.x - (b.x + b.w), b.x - (t.x + t.w)), Math.max(0, t.y - (b.y + b.h), b.y - (t.y + t.h)));
   const rank = (t) => (Math.abs(t.w - b.w) < 0.5 && Math.abs(t.h - b.h) < 0.5 ? 2 : 0) + (t.layer === targets.layer ? 1 : 0);
   for (const axis of ['x', 'y']) {
@@ -222,8 +222,8 @@ export function drawGuides(b, targets) {
     });
   }
 
-  // 2) distâncias até o vizinho à vista de cada lado; zero (já alinhado) ou longe demais não
-  // aparece. Espaço igual ao do lado oposto ou a um que já existe: em destaque, com a referência.
+  // 2) distances to the visible neighbor on each side; zero (already aligned) or too far doesn't
+  // show. A space equal to the opposite side's or to one that already exists: highlighted, with the reference.
   const n = sideNeighbors(b, targets.solid);
   const far = (0.5 * Math.max(window.innerWidth, window.innerHeight)) / k;
   const opposite = { left: 'right', right: 'left', up: 'down', down: 'up' };

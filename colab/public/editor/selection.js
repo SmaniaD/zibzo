@@ -1,5 +1,5 @@
-// selection.js — seleção: selecionar, a moldura com as alças, a alça PDF e as alças do degradê
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// selection.js — selection: selecting, the frame with its handles, the PDF handle and the gradient handles
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { clamp, el, store } from '../ui.js';
 import { queueShapesPanel } from './shapes-panel.js';
@@ -18,17 +18,17 @@ import { BLUE, G, S, focus, panels, r2, room, toScreen, toWorld } from './state.
 import { fontsReady, isTexty, layerOf, loadFonts, usable } from './render.js';
 import { beginTx, exec, isPoly, transient } from './ops.js';
 
-// --------------------------------------------------------------- seleção
+// --------------------------------------------------------------- selection
 
-// Quem é de um grupo traz o grupo inteiro: tocar em um seleciona todos.
+// A group member brings the whole group: tapping one selects all.
 
-export let ov; // valem depois do initSelection()
+export let ov; // valid after initSelection()
 
 export function withGroups(ids) {
   const out = new Set(ids), groups = new Set();
   for (const id of out) {
     const g = S.doc.objects[id]?.group;
-    if (g && g !== focus?.gid) groups.add(g); // na aba de isolamento, os membros do grupo aberto se editam um a um
+    if (g && g !== focus?.gid) groups.add(g); // in the isolation tab, the open group's members are edited one by one
   }
   if (!groups.size) return out;
   for (const id in S.doc.objects) {
@@ -43,13 +43,13 @@ export function withGroups(ids) {
 export function select(ids, adopt = true) {
   S.ui.nodeEdit = null;
   S.sel = withGroups(ids);
-  // a seleção é toda travada ou toda livre: misturando, os travados ficam de fora
+  // the selection is all locked or all unlocked: when mixed, the locked ones are left out
   const objs = selected();
   if (objs.some((o) => o.lock) && objs.some((o) => !o.lock)) for (const o of objs) if (o.lock) S.sel.delete(o.id);
   selectionChanged(adopt);
 }
 
-// quando a seleção muda, o painel de traço passa a mostrar o estilo dela
+// when the selection changes, the stroke panel shows its style
 export function selectionChanged(adopt = true) {
   if (focus?.shape) queueShapesPanel();
   if (adopt && S.sel.size) {
@@ -59,7 +59,7 @@ export function selectionChanged(adopt = true) {
       S.style.dash = o.dash;
       S.style.dl = o.dl ?? 1;
       S.style.dg = o.dg ?? 1;
-      // opacidades: as que o objeto mostra (o `op` antigo, de tudo, entra nas três)
+      // opacities: those the object shows (the old `op`, for everything, goes into all three)
       if (o.type === 'image') { S.style.op = o.op; S.style.fo = o.fo ?? 1; }
       else Object.assign(S.style, { op: 1, ...opacities(o) });
       if (fillable(o)) {
@@ -68,15 +68,15 @@ export function selectionChanged(adopt = true) {
         if (o.fill2) S.style.fill2 = o.fill2;
         if (fl.pat) S.style.hcol = fl.pcol;
       }
-      // texto: a espessura é a do contorno das letras (sem contorno, a barra fica como estava)
+      // text: the width is that of the letter outline (without an outline, the bar stays as it was)
       if (isTexty(o)) { if (o.ow > 0) S.style.sw = Math.max(0.5, Math.round(o.ow * o.size * 2) / 2); }
       else S.style.sw = o.sw;
       refreshStyles();
     }
-    // o painel de níveis acompanha: mostra em que nível está o que foi selecionado
+    // the levels panel follows: shows which level the selection is on
     const line = selected().find((x) => x.type === 'line');
     if (line) {
-      // o painel Info passa a mostrar a seta selecionada
+      // the Info panel now shows the selected arrow
       const [h1, h2] = lineHeads(line), A = S.arrow;
       A.sides = h1 !== 'none' && h2 !== 'none' ? 'both' : h2 !== 'none' ? 'end' : h1 !== 'none' ? 'start' : 'none';
       if (A.sides !== 'none') A.head = h2 !== 'none' ? h2 : h1;
@@ -85,18 +85,18 @@ export function selectionChanged(adopt = true) {
       A.bend = line.bend || 0;
       A.hs = line.hs ?? 1;
     }
-    // e a letra do texto selecionado (o tamanho vale também o de uma fórmula, para as próximas)
+    // and the font of the selected text (the size also applies to a formula, for the next ones)
     const tsz = selected().find(isTexty);
     if (tsz) S.text.size = tsz.size;
     const txt = selected().find((x) => x.type === 'text');
     if (txt) { const f = textFont(txt); Object.assign(S.text, { font: f.family, bold: f.bold, italic: f.italic, size: txt.size }); }
-    // e a ponta do traço de caneta selecionado (para os próximos)
+    // and the tip of the selected pen stroke (for the next ones)
     const pen = selected().find((x) => x.type === 'path');
     if (pen) { S.pen.nib = nibOf(pen); if (pen.nang !== undefined) S.pen.nang = pen.nang; }
-    // e o raio dos cantos do retângulo selecionado
+    // and the corner radius of the selected rectangle
     const box = selected().find((x) => x.type === 'rect');
     if (box) S.rect.rr = box.rr || 0;
-    // e o número de lados do polígono selecionado
+    // and the number of sides of the selected polygon
     const poly = selected().find(isPoly);
     if (poly && poly.star > 0) Object.assign(S.star, { n: poly.sides, k: poly.star });
     else if (poly) S.poly.n = poly.sides;
@@ -118,12 +118,12 @@ export function queueOverlay() {
 
 function handle(parent, p, name, rot, round) {
   const g = el('g', { transform: `translate(${r2(p.x)} ${r2(p.y)}) rotate(${rot})`, 'data-h': name }, parent);
-  el('circle', { r: 17, fill: 'transparent' }, g); // área de toque folgada para dedo/caneta
+  el('circle', { r: 17, fill: 'transparent' }, g); // generous touch area for finger/pen
   if (round === 'dot') {
-    // ponta de linha/seta: bolinha azul, para não se confundir com os quadrados da moldura
+    // line/arrow end: blue dot, so it isn't confused with the frame's squares
     el('circle', { r: 6.5, fill: BLUE, stroke: 'white', 'stroke-width': 2 }, g);
   } else if (round) {
-    // alça de girar: círculos concêntricos, como no protótipo
+    // rotate handle: concentric circles, as in the prototype
     el('circle', { r: 8, fill: 'white', stroke: '#1b1b1b', 'stroke-width': 1.5 }, g);
     el('circle', { r: 3, fill: '#1b1b1b' }, g);
   } else {
@@ -149,11 +149,11 @@ function frame(cs, rot, { handles, rotate, movable, noNS, lock }) {
     handle(ov.sel, tip, 'rot', rot, true);
   }
   if (lock !== undefined) {
-    // cadeado de escala, para fora do canto superior direito (fica sempre em pé, para ler)
+    // scale padlock, outside the top-right corner (always upright, to read)
     const right = wpx > 0.5 ? { x: (ne.x - nw.x) / wpx, y: (ne.y - nw.y) / wpx } : rotatePoint({ x: 1, y: 0 }, { x: 0, y: 0 }, rot);
     const up = hpx > 0.5 ? { x: (nw.x - sw.x) / hpx, y: (nw.y - sw.y) / hpx } : rotatePoint({ x: 0, y: -1 }, { x: 0, y: 0 }, rot);
     lockHandle({ x: ne.x + right.x * 28 + up.x * 20, y: ne.y + right.y * 28 + up.y * 20 }, lock);
-    pdfSpot = { x: nw.x - right.x * 32 + up.x * 20, y: nw.y - right.y * 32 + up.y * 20 }; // a alça "PDF", fora do canto de cima à esquerda (longe do cadeado)
+    pdfSpot = { x: nw.x - right.x * 32 + up.x * 20, y: nw.y - right.y * 32 + up.y * 20 }; // the "PDF" handle, outside the top-left corner (away from the padlock)
   }
   if (wpx > 44 && !noNS) { handle(ov.sel, mid(nw, ne), 'n', rot); handle(ov.sel, mid(sw, se), 's', rot); }
   if (hpx > 44) { handle(ov.sel, mid(nw, sw), 'w', rot); handle(ov.sel, mid(ne, se), 'e', rot); }
@@ -163,20 +163,20 @@ function frame(cs, rot, { handles, rotate, movable, noNS, lock }) {
   handle(ov.sel, sw, 'sw', rot);
 }
 
-// ---- alça "PDF" da moldura: arrastar a seleção como um arquivo PDF para outro programa (Pages,
-// Keynote, Word, Finder), como no LaTeXiT. É um elemento HTML (só ele pode começar um arrasto para
-// fora do navegador), posto fora do canto de cima à esquerda da moldura. O PDF só é feito quando o ponteiro passa por cima
-// dela e fica guardado até a seleção ou o desenho mudarem; o arrasto não pode esperar, então se
-// ainda não ficou pronto o arrasto é recusado e pede para tentar de novo. Chrome e Edge entregam
-// o arquivo (DownloadURL); no Safari e no Firefox, clicar na alça baixa o PDF.
-// O arrasto para fora (DownloadURL) funciona numa aba do Chrome ou do Edge, com o endereço blob:
-// do PDF. Na janela de app instalado (PWA) o Chrome não entrega o arquivo ao soltar (nem com
-// blob:, nem data:, nem https pelo service worker): lá, e no Safari e no Firefox, a etiqueta só
-// salva o PDF ao clicar.
+// ---- the frame's "PDF" handle: drag the selection as a PDF file into another program (Pages,
+// Keynote, Word, Finder), as in LaTeXiT. It is an HTML element (only that can start a drag
+// out of the browser), placed outside the frame's top-left corner. The PDF is only made when the pointer passes over
+// it and is kept until the selection or the drawing changes; the drag can't wait, so if
+// it isn't ready yet the drag is refused and asks to try again. Chrome and Edge deliver
+// the file (DownloadURL); in Safari and Firefox, clicking the handle downloads the PDF.
+// Dragging out (DownloadURL) works in a Chrome or Edge tab, with the PDF's blob:
+// address. In the installed app window (PWA) Chrome doesn't deliver the file on drop (not with
+// blob:, nor data:, nor https through the service worker): there, and in Safari and Firefox, the label only
+// saves the PDF on click.
 const inAppWindow = () => !!(window.matchMedia?.('(display-mode: standalone)').matches || window.matchMedia?.('(display-mode: window-controls-overlay)').matches);
-// Arrastar o arquivo para fora só existe no Chrome/Edge de computador (DownloadURL), e não no
-// app instalado. navigator.userAgentData só existe nos navegadores Chromium (Safari e Firefox não
-// têm DownloadURL); `mobile` exclui o Android.
+// Dragging the file out only exists in desktop Chrome/Edge (DownloadURL), and not in the
+// installed app. navigator.userAgentData only exists in Chromium browsers (Safari and Firefox don't
+// have DownloadURL); `mobile` excludes Android.
 export const canDragOut = () => !!navigator.userAgentData && !navigator.userAgentData.mobile && !inAppWindow();
 export async function dragFileURL() { return ''; }
 let pdfSpot = null, pdfHandle = null, pdfCache = { key: '', url: '', name: '' }, pdfBuilding = '';
@@ -191,7 +191,7 @@ async function buildSelectionPDF() {
     await fontsReady();
     const doc = selectionDoc(objs);
     const blob = new Blob([toPDF(doc, { title: room, fonts: await loadFonts(fontFiles(doc, '.otf')) })], { type: 'application/pdf' });
-    if (pdfKey() !== key) return; // mudou enquanto fazia
+    if (pdfKey() !== key) return; // changed while it was being made
     const old = pdfCache.url;
     const name = ((room || 'drawing').replace(/[^A-Za-z0-9_-]/g, '_') || 'drawing') + '-selection.pdf';
     const drag = await dragFileURL(blob);
@@ -202,7 +202,7 @@ async function buildSelectionPDF() {
   } catch (e) { toast('Could not make the PDF: ' + (e && e.message ? e.message : e)); } finally { if (pdfBuilding === key) pdfBuilding = ''; }
 }
 export function placePdfHandle() {
-  if (pdfHandle) pdfHandle.draggable = canDragOut(); // o app pode ter sido aberto de novo como aba
+  if (pdfHandle) pdfHandle.draggable = canDragOut(); // the app may have been reopened as a tab
   if (!pdfHandle) {
     const a = (pdfHandle = document.createElement('a'));
     a.draggable = canDragOut();
@@ -218,7 +218,7 @@ export function placePdfHandle() {
       e.dataTransfer.setData('DownloadURL', `application/pdf:${pdfCache.name}:${pdfCache.drag || pdfCache.url}`);
     });
     a.addEventListener('click', (e) => {
-      if (pdfCache.key === pdfKey()) return; // o link já baixa o PDF
+      if (pdfCache.key === pdfKey()) return; // the link already downloads the PDF
       e.preventDefault();
       buildSelectionPDF().then(() => { if (pdfCache.key === pdfKey()) pdfHandle.click(); });
     });
@@ -234,15 +234,15 @@ export function placePdfHandle() {
   if (!ready) { pdfHandle.href = '#'; pdfHandle.removeAttribute('download'); }
 }
 
-// Cadeado de escala da moldura. Aberto: as alças esticam largura e altura à vontade.
-// Fechado: as alças só ampliam por igual (largura e altura na mesma proporção).
+// The frame's scale padlock. Open: the handles stretch width and height freely.
+// Closed: the handles only scale uniformly (width and height in the same proportion).
 function lockHandle(p, locked) {
   const g = el('g', { transform: `translate(${r2(p.x)} ${r2(p.y)})`, 'data-h': 'lock' }, ov.sel);
   el('title', null, g).textContent = locked ? 'Proportions locked (tap to unlock)' : 'Proportions free (tap to lock)';
-  el('circle', { r: 17, fill: 'transparent' }, g); // área de toque
+  el('circle', { r: 17, fill: 'transparent' }, g); // touch area
   el('circle', { r: 10.5, fill: locked ? BLUE : 'white', stroke: locked ? 'white' : '#1b1b1b', 'stroke-width': 1.5 }, g);
   const ink = locked ? 'white' : '#1b1b1b';
-  // alça do cadeado: fechada encaixa no corpo; aberta sobe e solta a perna da direita
+  // padlock shackle: closed it fits the body; open it rises and frees the right leg
   el('path', { d: locked ? 'M-3.2 -1 V-3.6 A3.2 3.2 0 0 1 3.2 -3.6 V-1' : 'M-3.2 -1 V-5.2 A3.2 3.2 0 0 1 3.2 -5.2 V-3.8', fill: 'none', stroke: ink, 'stroke-width': 1.6, 'stroke-linecap': 'round' }, g);
   el('rect', { x: -5, y: -1, width: 10, height: 7.5, rx: 1.5, fill: ink }, g);
   el('circle', { r: 1.2, cy: 2.6, fill: locked ? BLUE : 'white' }, g);
@@ -259,10 +259,10 @@ export function toggleScaleLock() {
   queueOverlay();
 }
 
-// ---- alças do degradê: com um objeto com degradê selecionado, duas bolinhas no desenho (nas
-// cores do começo e do fim) ligadas por uma reta. Linear: começo e fim. Radial: centro e borda
-// (com a elipse do raio tracejada). Ficam guardadas em frações da caixa do objeto (`gpts`), então
-// andam, esticam, giram e espelham junto com ele.
+// ---- gradient handles: with an object with a gradient selected, two dots on the drawing (in the
+// start and end colors) joined by a line. Linear: start and end. Radial: center and edge
+// (with the radius ellipse dashed). They are stored as fractions of the object's box (`gpts`), so
+// they move, stretch, rotate and flip along with it.
 
 function gradFrame(o) {
   const b = gradBox(o), rot = o.type === 'line' ? 0 : o.rot || 0, c = boxCenter(localBox(o));
@@ -273,8 +273,8 @@ function gradFrame(o) {
   };
 }
 
-// avoid: pontos da tela onde já há alças da moldura (cantos, meios das bordas). A bolinha que
-// cair em cima de uma delas aparece um pouco para dentro, ao longo da reta do degradê.
+// avoid: screen points where there are already frame handles (corners, edge midpoints). A dot that
+// lands on one of them appears a little inward, along the gradient line.
 function gradHandles(o, avoid) {
   if (!fillable(o)) return;
   const fl = fillLayers(o);
@@ -297,7 +297,7 @@ function gradHandles(o, avoid) {
     if (!spots.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < 20)) return p;
     const d = Math.hypot(q.x - p.x, q.y - p.y);
     if (d > 60) return { x: p.x + ((q.x - p.x) / d) * 26, y: p.y + ((q.y - p.y) / d) * 26 };
-    return { x: p.x + 18, y: p.y - 18 }; // pontas muito perto: de lado
+    return { x: p.x + 18, y: p.y - 18 }; // ends too close: to the side
   };
   const dot = (p, name, color, title) => {
     const h = el('g', { transform: `translate(${r2(p.x)} ${r2(p.y)})`, 'data-h': name }, g);
@@ -311,8 +311,8 @@ function gradHandles(o, avoid) {
   dot(place(p1, p2), 'g1', fl.base, radial ? 'Gradient center: drag to move' : 'Gradient start: drag to move');
 }
 
-// arrastar uma bolinha do degradê. No linear, o ângulo gruda em 0°, 45°, 90°… quando passa perto
-// (com Shift, de 15 em 15°). No radial, o centro leva a borda junto.
+// drag a gradient dot. In linear, the angle snaps to 0°, 45°, 90°… when passing near
+// (with Shift, every 15°). In radial, the center brings the edge along.
 export function gradAction(which, e) {
   const o0 = selected()[0];
   if (!o0 || !fillable(o0)) return null;
@@ -330,7 +330,7 @@ export function gradAction(which, e) {
       if (which === 'g1') { P[0] += du; P[1] += dv; if (kind === 'radial') { P[2] += du; P[3] += dv; } } else { P[2] += du; P[3] += dv; }
       const p = {};
       if (kind === 'linear') {
-        // o ângulo de verdade (em px, no espaço do objeto) e a cola nos ângulos redondos
+        // the real angle (in px, in the object's space) and the snap to round angles
         const W = F.b.w, H = F.b.h, vx = (P[2] - P[0]) * W, vy = (P[3] - P[1]) * H, len = Math.hypot(vx, vy);
         let ang = (Math.atan2(vy, vx) * 180) / Math.PI;
         const step = ev.shiftKey ? 15 : 45, snap = Math.round(ang / step) * step;
@@ -353,8 +353,8 @@ export function gradAction(which, e) {
   };
 }
 
-// folga entre a seta e a moldura dela: as alças da moldura têm de ficar fora da área de toque
-// (17 px de raio) das alças das pontas e do meio
+// gap between the arrow and its frame: the frame handles must stay outside the touch area
+// (17 px radius) of the end and middle handles
 export const framePad = () => 22 / S.view.k;
 export const LINE_KEYS = ['x1', 'y1', 'x2', 'y2', 'bend', 'thick', 'c1', 'c2'];
 export const geoKeys = (o) => (o.type === 'line' ? LINE_KEYS : GEO[o.type]);
@@ -363,8 +363,8 @@ const boxCorners = (b) => [{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }, { x: b.
 export const frameCorners = (F) => boxCorners({ x: F.c.x - F.w / 2, y: F.c.y - F.h / 2, w: F.w, h: F.h }).map((p) => rotatePoint(p, F.c, F.rot));
 export const normDeg = (r) => ((((r + 180) % 360) + 360) % 360) - 180;
 
-// enquanto se gira uma seleção solta, a moldura gira junto (ela não tem onde guardar o ângulo)
-// (S.ui.liveFrame: ver o estado, lá em cima)
+// while a loose selection rotates, the frame rotates along (it has nowhere to store the angle)
+// (S.ui.liveFrame: see the state, up above)
 
 function renderOverlay() {
   overlayQueued = false;
@@ -375,7 +375,7 @@ function renderOverlay() {
   drawBezierMarks();
   const objs = S.ui.nodeEdit ? [] : selected();
   if (objs.length && objs.every((o) => o.lock)) {
-    // travado: só a moldura, sem alças, e o cadeado fechado no canto (tocar destrava)
+    // locked: only the frame, no handles, and the closed padlock in the corner (tap unlocks)
     const F = objs.length === 1 && objs[0].type !== 'line' ? { c: boxCenter(localBox(objs[0])), w: localBox(objs[0]).w, h: localBox(objs[0]).h, rot: objs[0].rot || 0 } : selFrame(objs);
     const cs = frameCorners(F);
     frame(cs, F.rot, { handles: false });
@@ -388,13 +388,13 @@ function renderOverlay() {
   } else if (objs.length === 1 && !S.ui.editing) {
     const o = objs[0];
     if (o.type === 'line') {
-      // Linha/seta: a moldura de sempre (esticar, ampliar, girar), deitada ao longo dela e um
-      // pouco afastada, e por cima as alças próprias: as duas pontas (bolinhas azuis) e o meio.
+      // Line/arrow: the usual frame (stretch, scale, rotate), lying along it and a
+      // little apart, and on top its own handles: the two ends (blue dots) and the middle.
       const F = lineFrame(o, framePad());
       const cs = boxCorners({ x: F.c.x - F.w / 2, y: F.c.y - F.h / 2, w: F.w, h: F.h }).map((p) => rotatePoint(p, F.c, F.rot));
-      // para os lados só há o que esticar se a seta for grossa ou curva
+      // sideways there is only something to stretch if the arrow is thick or curved
       frame(cs, F.rot, { handles: true, rotate: true, movable: true, noNS: !(o.thick > 0 || o.bend), lock: !!o.slock });
-      handle(ov.sel, toScreen(lineCurve(o).apex), 'pm', 0, true); // alça do meio: puxar curva a seta
+      handle(ov.sel, toScreen(lineCurve(o).apex), 'pm', 0, true); // middle handle: pull to bend the arrow
       handle(ov.sel, toScreen({ x: o.x1, y: o.y1 }), 'p1', 0, 'dot');
       handle(ov.sel, toScreen({ x: o.x2, y: o.y2 }), 'p2', 0, 'dot');
       magnets(o);
@@ -404,14 +404,14 @@ function renderOverlay() {
       gradHandles(o, corners(o).map(toScreen));
     }
   } else if (objs.length > 1) {
-    // Vários objetos (ou um grupo): moldura em volta de todos. Um grupo girado mantém a
-    // moldura inclinada (ângulo em `grot`); seleção solta volta a ficar reta. Com algum
-    // objeto girado dentro, só estica mantendo a proporção (ver resizeAction).
+    // Several objects (or a group): frame around all of them. A rotated group keeps the
+    // tilted frame (angle in `grot`); a loose selection goes back to straight. With some
+    // rotated object inside, it only stretches keeping proportions (see resizeAction).
     const F = S.ui.liveFrame || selFrame(objs);
     frame(frameCorners(F), F.rot, { handles: true, rotate: true, movable: true, lock: scaleLocked(objs) });
   }
   placePdfHandle();
-  // cursores das outras pessoas
+  // other people's cursors
   for (const p of S.peers.values()) {
     if (p.x === undefined) continue;
     if (!p.cg) {
@@ -429,7 +429,7 @@ function renderOverlay() {
   }
 }
 
-// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
+// what runs when the page opens (app.js calls this, in the usual order)
 export function initSelection() {
   ov = { guides: el('g', { class: 'nohit' }, G.overlay), sel: el('g', null, G.overlay), marquee: el('g', { class: 'nohit' }, G.overlay), cursors: el('g', { class: 'nohit' }, G.overlay) };
 }

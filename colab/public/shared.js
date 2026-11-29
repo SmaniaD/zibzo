@@ -1,33 +1,33 @@
-// shared.js — modelo do desenho, usado pelo navegador E pelo servidor.
+// shared.js — the drawing model, used by the browser AND by the server.
 //
-// O desenho é um documento:
-//   { v, layers: [ {id, name, visible, locked} ... ]   os NÍVEIS, do fundo para a frente:
-//                                                      o último da lista é o nível 1
-//        objects: { id: {id, type, layer, z, stroke, fill, sw, dash, op, ...geometria} } }
+// The drawing is a document:
+//   { v, layers: [ {id, name, visible, locked} ... ]   the LEVELS, back to front:
+//                                                      the last in the list is level 1
+//        objects: { id: {id, type, layer, z, stroke, fill, sw, dash, op, ...geometry} } }
 //
-// Toda mudança é uma operação pequena (op). O servidor aplica as ops na ordem em
-// que chegam e repassa aos outros; a última escrita vence, propriedade por
-// propriedade (duas pessoas podem mexer no mesmo objeto: uma muda a cor, outra move).
+// Every change is a small operation (op). The server applies the ops in the order
+// they arrive and passes them on to the others; the last write wins, property by
+// property (two people can work on the same object: one changes the color, the other moves it).
 //
-//   {k:'add',  o}            cria (ou substitui) um objeto
-//   {k:'set',  id, p}        altera propriedades
-//   {k:'del',  id}           apaga
-//   {k:'ladd', l, at}        cria nível na posição `at` da lista
-//   {k:'lset', id, p}        nome / visível / bloqueada
-//   {k:'ldel', id}           apaga o nível e seus objetos
-//   {k:'lmove',id, to}       muda o nível de posição
+//   {k:'add',  o}            creates (or replaces) an object
+//   {k:'set',  id, p}        changes properties
+//   {k:'del',  id}           deletes
+//   {k:'ladd', l, at}        creates a level at position `at` of the list
+//   {k:'lset', id, p}        name / visible / locked
+//   {k:'ldel', id}           deletes the level and its objects
+//   {k:'lmove',id, to}       moves the level to another position
 
 export const MAX_OBJECTS = 20000;
 export const MAX_LAYERS = 40;
 export const FONT = 'Helvetica, Arial, sans-serif';
 export const LINE_HEIGHT = 1.25;
-// As famílias de letra de um texto. As três primeiras são as do aparelho (Helvetica, Times e
-// Courier, que todo PDF e PostScript já tem). As outras vêm com o editor (public/fonts), para a
-// tela, o PNG, o SVG e o PDF mostrarem a mesma letra: TeX Gyre (Palatino, Bookman, New Century
-// Schoolbook, Avant Garde e Zapf Chancery, com as medidas de cada uma) e Latin Modern (a do
-// LaTeX). faces: 4 = normal, negrito, itálico e os dois; 1 = só uma (negrito e itálico não mudam
-// nada). sym: fonte de símbolos, em que o código de cada letra escolhe o glifo, como na Symbol e
-// na ZapfDingbats do PDF ("a" vira α).
+// The font families of a text. The first three are the device's (Helvetica, Times and
+// Courier, which every PDF and PostScript already has). The others come with the editor (public/fonts), so the
+// screen, the PNG, the SVG and the PDF show the same letter: TeX Gyre (Palatino, Bookman, New Century
+// Schoolbook, Avant Garde and Zapf Chancery, with each one's metrics) and Latin Modern (LaTeX's
+// font). faces: 4 = regular, bold, italic and both; 1 = only one (bold and italic change
+// nothing). sym: symbol font, where each letter's code picks the glyph, as in Symbol and
+// in the PDF's ZapfDingbats ("a" becomes α).
 export const FONTS = {
   sans: { name: 'Helvetica', css: FONT, faces: 4 },
   serif: { name: 'Times', css: "Times, 'Times New Roman', serif", faces: 4 },
@@ -41,26 +41,26 @@ export const FONTS = {
   symbol: { name: 'Symbol', web: 'zibzo Symbol', also: "'Standard Symbols PS', Symbol", faces: 1, sym: true, generic: 'serif' },
   dingbats: { name: 'Zapf Dingbats', web: 'zibzo Dingbats', also: "D050000L, 'Zapf Dingbats', ZapfDingbats", faces: 1, sym: true, generic: 'serif' },
 };
-// reserva das fontes que vêm com o editor: gregos e símbolos de matemática, tirados da Symbol
+// fallback for the fonts that come with the editor: Greek letters and math symbols, taken from Symbol
 const GREEK = 'zibzo Greek';
-// (depois da que vem com o editor, a mesma instalada no aparelho: é o que o Inkscape, que não lê
-// as fontes de dentro do SVG, vai usar)
+// (after the one that comes with the editor, the same one installed on the device: that is what Inkscape, which doesn't read
+// the fonts inside the SVG, will use)
 for (const f of Object.values(FONTS)) if (f.web) f.css = `'${f.web}', ${f.also}, ${f.sym ? '' : `'${GREEK}', `}${f.generic}`;
-// na tela, a primeira que houver
+// on screen, the first one available
 export const FONT_FAMILIES = Object.fromEntries(Object.entries(FONTS).map(([k, f]) => [k, f.css]));
-// família, negrito e itálico de um texto (o que de fato aparece: família de uma face só não tem
-// negrito nem itálico)
+// family, bold and italic of a text (what actually shows: a single-face family has no
+// bold or italic)
 export const textFont = (o) => {
   const family = Object.hasOwn(FONTS, o.font) ? o.font : 'sans', one = FONTS[family].faces === 1;
   return { family, bold: !one && !!o.bold, italic: !one && !!o.italic };
 };
 const STY = ['r', 'b', 'i', 'bi'];
-// o arquivo (public/fonts/<id>.otf) da face de uma fonte que vem com o editor; null nas do aparelho
+// the file (public/fonts/<id>.otf) of a face of a font that comes with the editor; null for the device's
 export const faceId = (f) => {
   const F = FONTS[f.family];
   return !F?.web ? null : F.sym ? f.family : `${f.family}-${STY[(f.bold ? 1 : 0) + (f.italic ? 2 : 0)]}`;
 };
-// as regras @font-face; url(id) dá o endereço de cada arquivo; only: só essas faces
+// the @font-face rules; url(id) gives each file's address; only: only these faces
 export function fontFaceCSS(url, only) {
   const rules = [];
   const add = (family, id, i) => {
@@ -70,7 +70,7 @@ export function fontFaceCSS(url, only) {
   add(GREEK, 'greek', 0);
   return rules.join('\n');
 }
-// as faces que vêm com o editor usadas pelos textos do desenho ('greek': algum grego ou símbolo)
+// the faces that come with the editor used by the drawing's texts ('greek': some Greek letter or symbol)
 export function fontsUsed(doc) {
   const s = new Set();
   for (const o of Object.values(doc.objects)) {
@@ -94,12 +94,12 @@ export const isPts = (v, max = 40000) =>
   Array.isArray(v) && v.length >= 2 && v.length <= max && v.length % 2 === 0 &&
   v.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 1e7);
 
-// ---- fórmulas (LaTeX)
-// A fórmula é guardada já desenhada: uma árvore de elementos SVG que o MathJax gerou
-// no navegador de quem escreveu. Assim os outros (e o servidor, ao exportar) não
-// precisam do MathJax. Como esse conteúdo vem de fora, cada nó e cada atributo é
-// conferido contra uma lista do que é permitido.
-//   mj = { vb: [x, y, largura, altura],  n: [ nó ... ] }     nó = [tag, {atributos}, filhos | "texto"]
+// ---- formulas (LaTeX)
+// The formula is stored already drawn: a tree of SVG elements that MathJax generated
+// in the writer's browser. That way the others (and the server, when exporting) don't
+// need MathJax. Since this content comes from outside, each node and each attribute is
+// checked against a list of what is allowed.
+//   mj = { vb: [x, y, width, height],  n: [ node ... ] }     node = [tag, {attributes}, children | "text"]
 const F_TAGS = new Set(['g', 'path', 'rect', 'svg', 'line', 'ellipse', 'circle', 'polygon', 'polyline', 'text']);
 const F_NUM = /^[-+]?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?$/;
 const F_NUMS = /^[-+0-9.eE,\s]{0,5000}$/;
@@ -140,8 +140,8 @@ export function isFormula(mj) {
   return mj.n.every((n) => ok(n, 0)) && chars <= 600000;
 }
 
-// Tipos de linha: traços e vãos em múltiplos da espessura (0 = ponto). As pontas são
-// redondas, então cada traço ganha meia espessura de cada lado.
+// Line types: dashes and gaps in multiples of the width (0 = dot). The ends are
+// round, so each dash gains half a width on each side.
 export const DASHES = {
   dash: [3, 3],
   longdash: [7, 3.5],
@@ -158,122 +158,122 @@ export const HEADS = ['none', 'open', 'tri', 'dot', 'diamond', 'bar'];
 
 export const HATCHES = ['solid', 'diag1', 'diag2', 'horiz', 'vert', 'cross', 'grid', 'dots', 'checker', 'zig'];
 
-// Preenchimento em degradê: 'none' = cor lisa, 'linear' (na direção `gang`), 'radial' (do centro para a borda)
+// Gradient fill: 'none' = solid color, 'linear' (in direction `gang`), 'radial' (from the center to the edge)
 export const GRADS = ['none', 'linear', 'radial'];
 
 export const BOPS = ['unite', 'subtract', 'intersect', 'exclude'];
 const COMMON = {
   layer: isId,
-  // Grupo: objetos com o mesmo `group` andam juntos ('' = sem grupo). O grupo não tem
-  // registro próprio: é só esse vínculo.
+  // Group: objects with the same `group` move together ('' = no group). The group has no
+  // record of its own: it is only this link.
   group: (v) => v === '' || isId(v),
-  // Ângulo da moldura do grupo (graus), repetido em cada membro: depois de girar o grupo,
-  // a moldura continua inclinada, como a de um objeto girado. Só a direção importa; o
-  // tamanho e o centro saem dos membros.
+  // Angle of the group frame (degrees), repeated in each member: after rotating the group,
+  // the frame stays tilted, like that of a rotated object. Only the direction matters; the
+  // size and center come from the members.
   grot: num(-360, 360),
-  // Cadeado de escala (o da moldura): true = as alças só ampliam por igual (x e y juntos). Num grupo, vai
-  // repetido em cada membro, como o `grot`.
+  // Scale padlock (the frame's): true = the handles only scale uniformly (x and y together). In a group, it is
+  // repeated in each member, like `grot`.
   slock: bool,
-  // Objeto travado: true = não dá para selecionar, mover nem apagar com a borracha (o toque passa
-  // direto para o que está embaixo). Destrava pelo botão do cadeado, com nada selecionado.
+  // Locked object: true = it can't be selected, moved or erased with the eraser (the tap goes
+  // straight through to what is underneath). Unlocked by the padlock button, with nothing selected.
   lock: bool,
-  // Forma combinada "viva" (unir/cruzar/subtrair sem perder as formas usadas): cada forma usada
-  // continua no desenho, escondida, com `cmp` = id do resultado e `bop` = o que ela faz com as
-  // de baixo dela (a de baixo de todas é a base). `boff` = fica fora da conta por enquanto.
-  // O resultado é uma curva com `live: true`, refeita sempre que uma das formas muda.
+  // "Live" combined shape (unite/intersect/subtract without losing the shapes used): each shape used
+  // stays in the drawing, hidden, with `cmp` = the result's id and `bop` = what it does with the ones
+  // below it (the very bottom one is the base). `boff` = left out of the operation for now.
+  // The result is a curve with `live: true`, rebuilt whenever one of the shapes changes.
   cmp: (v) => v === '' || isId(v),
   bop: (v) => BOPS.includes(v),
   boff: bool,
-  // Preenchimento em duas camadas: o fundo (`fill`: cor lisa ou, com `grad`, degradê de `fill`
-  // para `fill2` no ângulo `gang`) e, por cima, um padrão (`hatch`, com linhas a cada `hgap` px)
-  // na cor `hcol`. `hcol` = '' é o formato antigo: o padrão usa a cor `fill` e não há fundo.
+  // Two-layer fill: the background (`fill`: solid color or, with `grad`, a gradient from `fill`
+  // to `fill2` at angle `gang`) and, on top, a pattern (`hatch`, with lines every `hgap` px)
+  // in color `hcol`. `hcol` = '' is the old format: the pattern uses the `fill` color and there is no background.
   hatch: (v) => HATCHES.includes(v),
   hgap: num(2, 200),
-  // espessura das linhas do padrão (px; o raio das bolinhas acompanha). 0 ou ausente = automática,
-  // proporcional ao espaçamento (ver hatchWidth)
+  // width of the pattern's lines (px; the dots' radius follows). 0 or absent = automatic,
+  // proportional to the spacing (see hatchWidth)
   hw: num(0, 100),
   hcol: (v) => v === '' || paint(v),
   grad: (v) => GRADS.includes(v),
   fill2: paint,
   gang: num(-360, 360),
-  // Pontas do degradê, arrastadas no desenho: [x1, y1, x2, y2] em frações da caixa do objeto
-  // (0 a 1 = de uma borda à outra; podem passar para fora). Linear: começo e fim. Radial: centro
-  // e um ponto da borda. [] = automático (linear no ângulo `gang`, radial no meio da forma).
+  // Gradient ends, dragged on the drawing: [x1, y1, x2, y2] as fractions of the object's box
+  // (0 to 1 = from one edge to the other; they may go outside). Linear: start and end. Radial: center
+  // and an edge point. [] = automatic (linear at angle `gang`, radial at the middle of the shape).
   gpts: (v) => Array.isArray(v) && (v.length === 0 || (v.length === 4 && v.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 50))),
   z: num(-1e12, 1e12),
   stroke: paint,
   fill: paint,
   sw: num(0.1, 500),
   dash: (v) => v === 'solid' || Object.hasOwn(DASHES, v),
-  // Espaçamento da linha interrompida: `dl` multiplica o comprimento visível de cada traço, `dg` o
-  // do vão entre eles (1 = o desenho do tipo de linha; ausente = 1). Os pontos continuam pontos.
+  // Dash spacing of a broken line: `dl` multiplies the visible length of each dash, `dg` that
+  // of the gap between them (1 = the line type's design; absent = 1). Dots stay dots.
   dl: num(0.2, 5),
   dg: num(0.2, 5),
   op: num(0.02, 1),
-  // Opacidades separadas (0 a 1; ausente = 1): `so` do traço, `fa` do fundo do preenchimento (cor
-  // lisa ou degradê) e `pa` do padrão por cima. Multiplicam `op`, que é a opacidade do objeto
-  // inteiro (formato antigo: um número só para tudo; o painel passa ele para as três ao mexer).
+  // Separate opacities (0 to 1; absent = 1): `so` for the stroke, `fa` for the fill background (solid
+  // color or gradient) and `pa` for the pattern on top. They multiply `op`, which is the opacity of the whole
+  // object (old format: a single number for everything; the panel moves it into all three when changed).
   so: num(0, 1),
   fa: num(0, 1),
   pa: num(0, 1),
 };
 const BOX = { x: num(), y: num(), w: num(0), h: num(0), rot: num(-360, 360) };
-// ponta de conector: '' (solta), [id] (flutuante) ou [id, u, v] (ponto fixo, em frações da caixa)
-// ou [id, u, v, dx, dy]: o ponto (u, v) da borda mais a distância (dx, dy) até a ponta, no referencial do objeto
+// connector end: '' (loose), [id] (floating) or [id, u, v] (fixed point, as fractions of the box)
+// or [id, u, v, dx, dy]: the border point (u, v) plus the distance (dx, dy) to the end, in the object's frame
 const isHold = (v) => v === '' || (Array.isArray(v) && [1, 3, 5].includes(v.length) && isId(v[0]) && v.slice(1).every((n, i) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= (i < 2 ? 50 : 1e6)));
 const PROPS = {
-  // rr: raio dos cantos arredondados (0 = cantos vivos). Fica limitado a meia largura/altura.
+  // rr: radius of the rounded corners (0 = sharp corners). Limited to half the width/height.
   rect: { ...COMMON, ...BOX, rr: num(0, 1e5) },
   ellipse: { ...COMMON, ...BOX },
-  // nib: ponta da caneta (ver NIBS); nang: ângulo da pena do tinteiro (graus); pw: pressão em cada ponto (0 a 100)
+  // nib: the pen tip (see NIBS); nang: the fountain pen's nib angle (degrees); pw: pressure at each point (0 to 100)
   path: { ...COMMON, ...BOX, pts: (v) => isPts(v), nib: (v) => NIBS.includes(v), nang: num(-360, 360), pw: (v) => Array.isArray(v) && v.length <= 20000 && v.every((n) => Number.isInteger(n) && n >= 0 && n <= 100) },
-  // Curva de Bézier: `nodes` tem 6 números por nó — âncora (x, y), alça de entrada, alça de
-  // saída — todos como pontos. Como no traço da caneta, mover/esticar muda só a caixa.
+  // Bézier curve: `nodes` has 6 numbers per node — anchor (x, y), incoming handle, outgoing
+  // handle — all as points. As with the pen stroke, moving/stretching only changes the box.
   bezier: {
     ...COMMON, ...BOX,
     nodes: (v) => isPts(v, 12000) && v.length >= 12 && v.length % 6 === 0,
     closed: bool,
-    // Vários contornos numa curva só (o resultado de unir, subtrair ou cruzar formas, que pode
-    // ter furos e pedaços soltos): quantos nós vai cada contorno, em ordem. Sem `parts` = um
-    // contorno só. Um furo é o contorno que corre no sentido contrário ao de fora.
+    // Several outlines in a single curve (the result of uniting, subtracting or intersecting shapes, which may
+    // have holes and loose pieces): how many nodes each outline takes, in order. Without `parts` = a
+    // single outline. A hole is an outline that runs opposite to the outer one.
     parts: (v) => Array.isArray(v) && v.length >= 1 && v.length <= 2000 && v.every((n) => Number.isInteger(n) && n >= 1),
     live: bool,
-    // Polígono regular: número de lados (0 = curva comum). Os nós são os cantos; mudar o número
-    // de lados refaz os nós. "Converter em forma" põe 0, e aí os pontos se editam como em qualquer curva.
+    // Regular polygon: number of sides (0 = ordinary curve). The nodes are the corners; changing the number
+    // of sides rebuilds the nodes. "Convert to shape" sets 0, and then the points are edited as in any curve.
     sides: (v) => Number.isInteger(v) && (v === 0 || (v >= 3 && v <= 100)),
-    // Estrela: com `sides` = número de pontas, `star` = raio de dentro ÷ raio de fora (0 = polígono).
-    // Os nós alternam ponta e vão, começando por uma ponta.
+    // Star: with `sides` = number of points, `star` = inner radius ÷ outer radius (0 = polygon).
+    // The nodes alternate point and notch, starting with a point.
     star: (v) => v === 0 || (typeof v === 'number' && v >= 0.05 && v <= 0.99),
   },
-  // Linha / seta. h1 e h2: ponta no começo e no fim. bend: curvatura (flecha do arco ÷ corda;
-  // 0 = reta, acima de 0,5 o arco passa de meia volta). thick: largura do corpo de uma seta
-  // grossa (0 = seta fina, só traço). `arrow` é o formato antigo: ponta aberta no fim.
+  // Line / arrow. h1 and h2: head at the start and at the end. bend: curvature (arc sagitta ÷ chord;
+  // 0 = straight, above 0.5 the arc goes past a half turn). thick: body width of a thick
+  // arrow (0 = thin arrow, stroke only). `arrow` is the old format: open head at the end.
   line: {
     ...COMMON, x1: num(), y1: num(), x2: num(), y2: num(), arrow: bool,
     h1: (v) => HEADS.includes(v), h2: (v) => HEADS.includes(v), bend: num(-5, 5), thick: num(0, 300), hs: num(0.2, 5),
-    // conector: a quem o começo (c1) e o fim (c2) estão presos ('' = solto; ver connect.js)
+    // connector: what the start (c1) and the end (c2) are attached to ('' = loose; see connect.js)
     c1: isHold, c2: isHold,
   },
-  // font: família ('sans' = Helvetica, o padrão; 'serif' = Times; 'mono' = Courier), bold e
-  // italic: as 12 fontes que todo PDF/PostScript já tem, então as exportações não embutem fonte
+  // font: family ('sans' = Helvetica, the default; 'serif' = Times; 'mono' = Courier), bold and
+  // italic: the 12 fonts every PDF/PostScript already has, so the exports don't embed a font
   text: {
     ...COMMON, x: num(), y: num(), rot: num(-360, 360), size: num(1, 5000),
     text: (v) => typeof v === 'string' && v.length <= 5000,
     font: (v) => Object.hasOwn(FONTS, v), bold: bool, italic: bool,
-    // contorno das letras, em fração do tamanho da letra (cresce junto quando o texto aumenta);
-    // 0 ou ausente = sem contorno. Ver textPaint.
+    // letter outline, as a fraction of the letter size (grows along when the text gets bigger);
+    // 0 or absent = no outline. See textPaint.
     ow: num(0, 0.5),
   },
   tex: {
     ...COMMON, x: num(), y: num(), rot: num(-360, 360), size: num(1, 5000),
-    tex: (v) => typeof v === 'string' && v.length >= 1 && v.length <= 4000, // o código LaTeX
-    mj: isFormula, // o desenho da fórmula
-    ow: num(0, 0.5), // contorno, como no texto
+    tex: (v) => typeof v === 'string' && v.length >= 1 && v.length <= 4000, // the LaTeX code
+    mj: isFormula, // the formula's drawing
+    ow: num(0, 0.5), // outline, as in text
   },
-  // Imagem (PNG, JPG ou a 1ª página de um PDF, já em pixels): `img` = id da imagem em doc.images
-  // (o conteúdo fica lá uma vez só, mesmo com várias cópias no desenho). A caixa é a de um
-  // retângulo; `flip` = espelhada na horizontal (no próprio referencial). Moldura: o traço
-  // (stroke/sw/dash, 'none' = sem moldura), com opacidade própria `fo` (0 a 1, ausente = 1).
+  // Image (PNG, JPG or the 1st page of a PDF, already in pixels): `img` = image id in doc.images
+  // (the content is there only once, even with several copies in the drawing). The box is a
+  // rectangle's; `flip` = mirrored horizontally (in its own frame). Frame: the stroke
+  // (stroke/sw/dash, 'none' = no frame), with its own opacity `fo` (0 to 1, absent = 1).
   image: { ...COMMON, ...BOX, img: isId, flip: bool, fo: num(0, 1) },
 };
 const REQUIRED = {
@@ -288,7 +288,7 @@ const REQUIRED = {
 };
 const DEFAULTS = { stroke: '#1e1e1e', fill: 'none', sw: 4, dash: 'solid', op: 1, z: 0 };
 
-// propriedades de geometria de cada tipo (usadas para mover/redimensionar/desfazer)
+// geometry properties of each type (used for move/resize/undo)
 export const GEO = {
   rect: ['x', 'y', 'w', 'h', 'rot'],
   ellipse: ['x', 'y', 'w', 'h', 'rot'],
@@ -361,10 +361,10 @@ export function newDoc() {
   return { v: 1, layers: [{ id: 'base', name: 'Level', visible: true, locked: false }], objects: {} };
 }
 
-// Propriedades do desenho inteiro (op 'dset'). bg = cor de fundo: '#rrggbb' ou 'none'
-// (transparente). Sem bg é o desenho de antes da opção: papel branco na tela, nada atrás
-// no SVG/PDF/EPS/TikZ e branco no PNG/JPG.
-// '' numa op tira a propriedade (volta ao padrão de antes: serve para desfazer).
+// Properties of the whole drawing (op 'dset'). bg = background color: '#rrggbb' or 'none'
+// (transparent). Without bg it is a drawing from before the option: white paper on screen, nothing behind
+// in SVG/PDF/EPS/TikZ and white in PNG/JPG.
+// '' in an op removes the property (back to the previous default: used for undo).
 const isBg = (v) => v === 'none' || (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v));
 const DOC_PROPS = { bg: (v) => v === '' || isBg(v) };
 export const docBg = (doc) => (doc && isBg(doc.bg) ? doc.bg : '');
@@ -381,7 +381,7 @@ function cleanDocPatch(p) {
   return n ? out : null;
 }
 
-// Confere um documento lido do disco (ou recebido); devolve um documento válido.
+// Checks a document read from disk (or received); returns a valid document.
 export function cleanDoc(raw) {
   const doc = newDoc();
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.layers)) return doc;
@@ -400,7 +400,7 @@ export function cleanDoc(raw) {
       if (o && o.id === id && seen.has(o.layer) && n < MAX_OBJECTS) { doc.objects[id] = o; n++; }
     }
   }
-  // só as imagens que algum objeto usa (as outras eram de objetos já apagados)
+  // only the images some object uses (the others belonged to objects already deleted)
   if (raw.images && typeof raw.images === 'object') {
     const used = new Set(Object.values(doc.objects).filter((o) => o.type === 'image').map((o) => o.img));
     let total = 0;
@@ -414,13 +414,13 @@ export function cleanDoc(raw) {
   return doc;
 }
 
-// ---- imagens do desenho: doc.images = { id: { d, w, h } }
-// d = data URL PNG ou JPEG (base64); w, h = pixels. O id sai do conteúdo (imageId), então a
-// mesma imagem colada duas vezes é guardada uma vez só, e o mesmo id quer dizer a mesma imagem
-// em qualquer desenho. Uma imagem entra com a op { k: 'img', id, im }, antes do objeto que a usa;
-// ao abrir/gravar (cleanDoc), as que nenhum objeto usa mais ficam de fora.
-export const MAX_IMAGE_CHARS = 6e6; // ~4,5 MB por imagem (cabe numa mensagem ao servidor)
-export const MAX_IMAGES_CHARS = 60e6; // todas as imagens de um desenho
+// ---- drawing images: doc.images = { id: { d, w, h } }
+// d = PNG or JPEG data URL (base64); w, h = pixels. The id comes from the content (imageId), so the
+// same image pasted twice is stored only once, and the same id means the same image
+// in any drawing. An image goes in with the op { k: 'img', id, im }, before the object that uses it;
+// when opening/saving (cleanDoc), those no object uses anymore are left out.
+export const MAX_IMAGE_CHARS = 6e6; // ~4.5 MB per image (fits in a message to the server)
+export const MAX_IMAGES_CHARS = 60e6; // all the images of a drawing
 const IMG_RE = /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
 export function cleanImage(im) {
   if (!im || typeof im !== 'object') return null;
@@ -429,7 +429,7 @@ export function cleanImage(im) {
   if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1 || w > 20000 || h > 20000) return null;
   return { d, w, h };
 }
-// id a partir do conteúdo: dois resumos de 53 bits (cyrb53) do texto, em base 36
+// id from the content: two 53-bit hashes (cyrb53) of the text, in base 36
 export function imageId(d) {
   const hash = (seed) => {
     let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
@@ -445,16 +445,16 @@ export function imageId(d) {
   return 'im' + hash(1) + hash(7);
 }
 const imagesChars = (doc) => Object.values(doc.images || {}).reduce((a, im) => a + im.d.length, 0);
-// a imagem de um objeto (ou null) e quem a consulta para desenhar: id -> { href, w, h }
+// an object's image (or null) and whoever looks it up to draw: id -> { href, w, h }
 export const imageOf = (doc, id) => (doc && doc.images && Object.hasOwn(doc.images, id) ? doc.images[id] : null);
 export const imageLookup = (doc) => (id) => { const im = imageOf(doc, id); return im ? { href: im.d, w: im.w, h: im.h } : null; };
 
 export const layerIndex = (doc, id) => doc.layers.findIndex((l) => l.id === id);
 
-// Aplica uma op. Devolve:
+// Applies an op. Returns:
 //   'ok'   aplicada
-//   'gone' alvo não existe mais (corrida inofensiva: alguém apagou antes)
-//   'bad'  inválida
+//   'gone' target no longer exists (harmless race: someone deleted it first)
+//   'bad'  invalid
 export function applyOp(doc, op) {
   if (!op || typeof op !== 'object') return 'bad';
   switch (op.k) {
@@ -507,7 +507,7 @@ export function applyOp(doc, op) {
       return 'ok';
     }
     case 'img': {
-      // imagem nova (o objeto que a usa vem depois); a que já existe fica como está
+      // new image (the object that uses it comes after); one that already exists stays as is
       if (!isId(op.id)) return 'bad';
       if (doc.images && Object.hasOwn(doc.images, op.id)) return 'gone';
       const im = cleanImage(op.im);
@@ -540,7 +540,7 @@ export const isLayerOp = (op) => op.k === 'ladd' || op.k === 'ldel' || op.k === 
 // ---------------------------------------------------------------- geometria
 
 const boxCache = new WeakMap();
-// caixa dos pontos originais de um traço (cacheada: os pontos nunca mudam no lugar)
+// box of a stroke's original points (cached: the points never change in place)
 export function ptsBox(pts) {
   let b = boxCache.get(pts);
   if (b) return b;
@@ -556,11 +556,11 @@ export function ptsBox(pts) {
   return b;
 }
 
-// ---- curvas de Bézier
+// ---- Bézier curves
 
-// os trechos da curva: cada um é [p0x,p0y, c1x,c1y, c2x,c2y, p1x,p1y]
-// Os contornos de uma curva: [{ s: primeiro nó, c: quantos nós }]. `parts` que não fecha a
-// conta com os nós é ignorado (vira um contorno só). Com vários contornos, todos são fechados.
+// the curve's segments: each one is [p0x,p0y, c1x,c1y, c2x,c2y, p1x,p1y]
+// The outlines of a curve: [{ s: first node, c: how many nodes }]. A `parts` that doesn't add up
+// with the nodes is ignored (becomes a single outline). With several outlines, all are closed.
 export function bezierRings(count, parts) {
   if (Array.isArray(parts) && parts.length > 1 && parts.reduce((a, b) => a + b, 0) === count) {
     let s = 0;
@@ -569,7 +569,7 @@ export function bezierRings(count, parts) {
   return [{ s: 0, c: count }];
 }
 
-// os trechos (cúbicas) da curva, com os nós de onde cada um sai e chega
+// the curve's segments (cubics), with the nodes each one leaves from and arrives at
 export function bezierSegRefs(count, closed, parts) {
   const rings = bezierRings(count, parts), shut = closed || rings.length > 1, out = [];
   rings.forEach(({ s, c }, r) => {
@@ -591,7 +591,7 @@ export const cubicAt = (p0, p1, p2, p3, t) => {
 };
 
 const bezCache = new WeakMap();
-// caixa justa da curva (pelos pontos extremos de cada trecho, não pelas alças)
+// tight box of the curve (by the extreme points of each segment, not by the handles)
 export function bezBox(nodes, closed, parts) {
   const hit = bezCache.get(nodes);
   if (hit && hit.closed === !!closed && hit.parts === parts) return hit.box;
@@ -599,7 +599,7 @@ export function bezBox(nodes, closed, parts) {
   const see = (x, y) => { if (x < x1) x1 = x; if (x > x2) x2 = x; if (y < y1) y1 = y; if (y > y2) y2 = y; };
   for (let i = 0; i < nodes.length; i += 6) see(nodes[i], nodes[i + 1]);
   for (const s of bezierSegments(nodes, closed, parts)) {
-    for (const k of [0, 1]) { // eixo x, depois y: onde a derivada zera
+    for (const k of [0, 1]) { // x axis, then y: where the derivative is zero
       const p0 = s[k], p1 = s[2 + k], p2 = s[4 + k], p3 = s[6 + k];
       const a = p3 - 3 * p2 + 3 * p1 - p0, b = 2 * (p2 - 2 * p1 + p0), c = p1 - p0;
       const ts = [];
@@ -618,7 +618,7 @@ export function bezBox(nodes, closed, parts) {
   return box;
 }
 
-// nós na posição/tamanho atuais do objeto (sem a rotação, que vai no <g>)
+// nodes at the object's current position/size (without the rotation, which goes on the <g>)
 export function bezierNodes(o) {
   const b = bezBox(o.nodes, o.closed, o.parts);
   const sx = b.w > 0 ? o.w / b.w : 1, sy = b.h > 0 ? o.h / b.h : 1;
@@ -639,13 +639,13 @@ export function bezierPath(n, closed, parts) {
   return d;
 }
 
-// ---- linhas e setas
+// ---- lines and arrows
 
-// pontas [começo, fim], aceitando o formato antigo (arrow: true = ponta aberta no fim)
+// ends [start, end], accepting the old format (arrow: true = open head at the end)
 export const lineHeads = (o) => [o.h1 ?? 'none', o.h2 ?? (o.arrow ? 'open' : 'none')];
 
-// A linha central: um segmento, ou um arco de círculo que passa pelas duas pontas.
-// Devolve o comprimento, `at(d)` = ponto a uma distância d do começo, e o ápice do arco.
+// The center line: a segment, or a circular arc through both ends.
+// Returns the length, `at(d)` = point at a distance d from the start, and the arc's apex.
 export function lineCurve(o) {
   const dx = o.x2 - o.x1, dy = o.y2 - o.y1, c = Math.hypot(dx, dy);
   const ux = c ? dx / c : 1, uy = c ? dy / c : 0, nx = -uy, ny = ux;
@@ -657,7 +657,7 @@ export function lineCurve(o) {
   const cx = mx + nx * k, cy = my + ny * k;
   const a1 = Math.atan2(o.y1 - cy, o.x1 - cx), a2 = Math.atan2(o.y2 - cy, o.x2 - cx), aA = Math.atan2(my + ny * s - cy, mx + nx * s - cx);
   const TAU = 2 * Math.PI, pos = (v) => ((v % TAU) + TAU) % TAU;
-  const dir = pos(aA - a1) < pos(a2 - a1) ? 1 : -1; // sentido que vai do começo ao fim passando pelo ápice
+  const dir = pos(aA - a1) < pos(a2 - a1) ? 1 : -1; // direction going from start to end through the apex
   const theta = dir === 1 ? pos(a2 - a1) : pos(a1 - a2);
   return {
     len: theta * r, arc: { cx, cy, r, dir }, n: { x: nx, y: ny }, apex: { x: mx + nx * s, y: my + ny * s },
@@ -665,7 +665,7 @@ export function lineCurve(o) {
   };
 }
 
-// trecho da linha central entre as distâncias d0 e d1, como comandos de <path>
+// stretch of the center line between distances d0 and d1, as <path> commands
 function curveTo(cv, d0, d1, k = 0, w = 0) {
   const p = offsetPoint(cv, d1, k, w);
   if (!cv.arc) return `L${r2(p.x)} ${r2(p.y)}`;
@@ -674,7 +674,7 @@ function curveTo(cv, d0, d1, k = 0, w = 0) {
   return `A${r2(R)} ${r2(R)} 0 ${large} ${sweep} ${r2(p.x)} ${r2(p.y)}`;
 }
 
-// ponto deslocado para um lado da linha central (k = +1 ou -1; no arco, +1 é o lado de fora)
+// point offset to one side of the center line (k = +1 or -1; on the arc, +1 is the outside)
 function offsetPoint(cv, d, k = 0, w = 0) {
   const p = cv.at(d);
   if (!k) return p;
@@ -685,12 +685,12 @@ function offsetPoint(cv, d, k = 0, w = 0) {
 
 const pt = (p) => `${r2(p.x)} ${r2(p.y)}`;
 
-// seta fina: o traço e, em cada ponta pedida, o desenho da ponta
+// thin arrow: the stroke and, at each requested end, the head's drawing
 function thinLine(o, cv, paintA) {
   const [h1, h2] = lineHeads(o), len = cv.len;
-  // tamanho da ponta: proporcional à espessura do traço, vezes o ajuste da seta (hs; 1 = normal)
+  // head size: proportional to the stroke width, times the arrow's adjustment (hs; 1 = normal)
   const L = Math.min(Math.max(12, o.sw * 4) * (o.hs ?? 1), len * (h1 !== 'none' && h2 !== 'none' ? 0.45 : 0.9));
-  const pull = (h) => (h === 'tri' ? L * 0.85 : h === 'diamond' ? L * 0.95 : 0); // ponta cheia: o traço para antes do bico
+  const pull = (h) => (h === 'tri' ? L * 0.85 : h === 'diamond' ? L * 0.95 : 0); // filled head: the stroke stops before the tip
   const d0 = pull(h1), d1 = len - pull(h2);
   const els = [{ tag: 'path', a: { d: `M${pt(cv.at(d0))}${curveTo(cv, d0, d1)}`, ...paintA, fill: 'none' }, geo: ['d'] }];
   if (len < 0.5) return els;
@@ -715,23 +715,23 @@ function thinLine(o, cv, paintA) {
   return els;
 }
 
-// seta grossa: um contorno fechado (corpo de largura `thick` + pontas em triângulo),
-// que recebe traço e preenchimento como qualquer forma
+// thick arrow: a closed outline (body of width `thick` + triangular heads),
+// which takes stroke and fill like any shape
 function thickArrow(o, cv, paintA) {
   const [h1, h2] = lineHeads(o), has1 = h1 !== 'none', has2 = h2 !== 'none';
   const len = cv.len;
-  // o corpo não pode ser mais largo do que a seta aguenta (seta curta, ou arco muito fechado)
+  // the body can't be wider than the arrow can take (short arrow, or a very tight arc)
   const w = Math.min(o.thick, len / 2.5, cv.arc ? cv.arc.r * 1.2 : Infinity);
-  // ponta proporcional ao corpo, vezes o ajuste da seta (hs): comprimento, e quanto as asas passam do corpo
+  // head proportional to the body, times the arrow's adjustment (hs): length, and how far the wings go past the body
   const hs = o.hs ?? 1;
   const HL = Math.min(Math.max(w * 1.6, 12) * hs, len * (has1 && has2 ? 0.45 : 0.85)), HW = w * (0.5 + 0.75 * hs);
   const dS = has1 ? HL : 0, dE = has2 ? len - HL : len;
-  // as duas "asas" e o bico de uma ponta; primeiro a asa do lado `k`
+  // the two "wings" and the tip of a head; first the wing on side `k`
   const head = (tipD, baseD, k) => {
     const tip = cv.at(tipD), B = cv.at(baseD), side = offsetPoint(cv, baseD, 1, w);
     const d = Math.hypot(tip.x - B.x, tip.y - B.y) || 1;
     let nx = -(tip.y - B.y) / d, ny = (tip.x - B.x) / d;
-    if (nx * (side.x - B.x) + ny * (side.y - B.y) < 0) { nx = -nx; ny = -ny; } // n aponta para o lado +1
+    if (nx * (side.x - B.x) + ny * (side.y - B.y) < 0) { nx = -nx; ny = -ny; } // n points to side +1
     return `L${pt({ x: B.x + nx * HW * k, y: B.y + ny * HW * k })}L${pt(tip)}L${pt({ x: B.x - nx * HW * k, y: B.y - ny * HW * k })}`;
   };
   let d = `M${pt(offsetPoint(cv, dS, 1, w))}${curveTo(cv, dS, dE, 1, w)}`;
@@ -741,16 +741,16 @@ function thickArrow(o, cv, paintA) {
   return [{ tag: 'path', a: { d: d + 'Z', ...paintA }, geo: ['d'] }];
 }
 
-// quanto a ponta passa para fora da linha central (para a caixa do SVG exportado)
+// how far the head goes outside the center line (for the exported SVG's box)
 export function lineMargin(o) {
   const [h1, h2] = lineHeads(o), hs = o.hs ?? 1;
   if (o.thick > 0) return o.thick * (0.5 + 0.75 * hs) + o.sw / 2;
   return o.sw / 2 + (h1 !== 'none' || h2 !== 'none' ? Math.max(12, o.sw * 4) * hs * 0.5 : 0);
 }
 
-// Moldura da linha/seta: uma caixa deitada ao longo da corda (do começo ao fim) que envolve o
-// desenho inteiro — arco, corpo grosso, pontas — com uma folga `pad`. Devolve o centro, o
-// tamanho e o ângulo; é ela que recebe as alças de esticar e de girar.
+// Frame of the line/arrow: a box lying along the chord (from start to end) that wraps the
+// whole drawing — arc, thick body, heads — with a margin `pad`. Returns the center, the
+// size and the angle; it is what gets the stretch and rotate handles.
 export function lineFrame(o, pad = 0) {
   const dx = o.x2 - o.x1, dy = o.y2 - o.y1, c = Math.hypot(dx, dy);
   const ux = c > 1e-6 ? dx / c : 1, uy = c > 1e-6 ? dy / c : 0;
@@ -759,11 +759,11 @@ export function lineFrame(o, pad = 0) {
   const N = cv.arc ? 48 : 1;
   for (let i = 0; i <= N; i++) {
     const p = cv.at((cv.len * i) / N);
-    // meia largura do desenho para cada lado, na direção perpendicular à curva
+    // half width of the drawing on each side, perpendicular to the curve
     const qx = cv.arc ? (p.x - cv.arc.cx) / cv.arc.r : cv.n.x, qy = cv.arc ? (p.y - cv.arc.cy) / cv.arc.r : cv.n.y;
     for (const k of [-1, 1]) {
       const X = p.x + qx * hw * k - mx, Y = p.y + qy * hw * k - my;
-      const lx = X * ux + Y * uy, ly = -X * uy + Y * ux; // no referencial da corda
+      const lx = X * ux + Y * uy, ly = -X * uy + Y * ux; // in the chord's frame
       if (lx < x1) x1 = lx; if (lx > x2) x2 = lx; if (ly < y1) y1 = ly; if (ly > y2) y2 = ly;
     }
   }
@@ -774,9 +774,9 @@ export function lineFrame(o, pad = 0) {
   };
 }
 
-// Estica a linha/seta no referencial dela: fx ao longo da corda, fy para os lados. O
-// comprimento segue fx; a largura do corpo grosso segue fy; a curvatura acompanha os dois
-// (a flecha do arco cresce com fy, a corda com fx). O meio da corda fica onde está.
+// Stretches the line/arrow in its own frame: fx along the chord, fy sideways. The
+// length follows fx; the thick body's width follows fy; the curvature follows both
+// (the arc's sagitta grows with fy, the chord with fx). The middle of the chord stays where it is.
 export function scaleLine(o, fx, fy) {
   const mx = (o.x1 + o.x2) / 2, my = (o.y1 + o.y2) / 2, hx = ((o.x2 - o.x1) / 2) * fx, hy = ((o.y2 - o.y1) / 2) * fx;
   const p = { x1: mx - hx, y1: my - hy, x2: mx + hx, y2: my + hy };
@@ -785,14 +785,14 @@ export function scaleLine(o, fx, fy) {
   return p;
 }
 
-// O navegador mede texto de verdade; o servidor usa uma estimativa.
+// The browser measures text for real; the server uses an estimate.
 let textMeasurer = null;
 export function setTextMeasurer(fn) { textMeasurer = fn; }
 
 const W_CHARS = ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\u00a0\u00a1\u00a2\u00a3\u00a4\u00a5\u00a6\u00a7\u00a8\u00a9\u00aa\u00ab\u00ac\u00ad\u00ae\u00af\u00b0\u00b1\u00b2\u00b3\u00b4\u00b5\u00b6\u00b7\u00b8\u00b9\u00ba\u00bb\u00bc\u00bd\u00be\u00bf\u00c0\u00c1\u00c2\u00c3\u00c4\u00c5\u00c6\u00c7\u00c8\u00c9\u00ca\u00cb\u00cc\u00cd\u00ce\u00cf\u00d0\u00d1\u00d2\u00d3\u00d4\u00d5\u00d6\u00d7\u00d8\u00d9\u00da\u00db\u00dc\u00dd\u00de\u00df\u00e0\u00e1\u00e2\u00e3\u00e4\u00e5\u00e6\u00e7\u00e8\u00e9\u00ea\u00eb\u00ec\u00ed\u00ee\u00ef\u00f0\u00f1\u00f2\u00f3\u00f4\u00f5\u00f6\u00f7\u00f8\u00f9\u00fa\u00fb\u00fc\u00fd\u00fe\u00ff\u20ac\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u017d\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u017e\u0178';
-// Larguras das letras (milésimos do tamanho), duas letras por número (base 64, abaixo). Geradas
-// das métricas: Helvetica e Times das AFM da Adobe; as fontes que vêm com o editor, dos próprios
-// arquivos (public/fonts); symbol e dingbats: por código, de 0 a 255. Courier tem 600 em todas.
+// Letter widths (thousandths of the size), two letters per number (base 64, below). Generated
+// from the metrics: Helvetica and Times from Adobe's AFM; the fonts that come with the editor, from their own
+// files (public/fonts); symbol and dingbats: by code, from 0 to 255. Courier has 600 for all.
 const W_B64 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
 const b64n = (t, i) => W_B64.indexOf(t[i]) * 64 + W_B64.indexOf(t[i + 1]);
 const W_TABLES = {
@@ -826,20 +826,20 @@ const W_TABLES = {
   'symbol': '00000000000000000000000000000000000000000000000000000000000000003w5DB97q8bD1CA6t5D5D7q8b3w8b3w4M7q7q7q7q7q7q7q7q7q7q4M4M8b8b8b6y8bBIARBI9a9ZBx9RBI5D9tBIAkDvBIBIC0Bb8i9G9ZAo6tC0A5CR9Z5DDV5DAI7q7q9t8b8b7k6t896R9R599R8b8b90898b8b898b9R6t90B9Ak7jAk7k7W387W8b00CM00000000000000000000000000000000000000000000000000000000000000Bk9i3t8b2dB97qBnBnBnBnGIFR9RFR9R6G8b6R8b8bB97k7C8b8b8b8bFe9RFeAICtAkCRFRC0C0CtC0C0B9B9B9B9B9B9B9C0B9CMCMDwCt8b3wB99R9RGIFR9RFR9R7k59CMCMCIB96060606060607k7k7k7k00594IAkAkAk6060606060607k7k7k00',
   'dingbats': '00000000000000000000000000000000000000000000000000000000000000004MFEF1FEFKBFCLCMCNAoF0Eh8bDNEFEbEFEnFEBpDEBwBv8xAbBxBuBtBo7k8e8P91AqCICKCKCMCPCQCmCtCLD9CtD1CmC_ERBeBJBjCMCOAtC8C0COBtB3B4AgAzCwClCLCLB3AlAuAnCICJB9CNCHCNDfBvBwBwBtBtDyDyCKCG6s2A4L6V6868ASAS0066664z4z4K4K7z7z6Q6Q3g3g5E5E0000000000000000000000000000000000004MBS8W8WEEARBuBuC89JAs9oCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKCKD-D6Fu7ABiESBiEMEVEWEWD2DfCyESESELEYEZ7FDpD4D4DZDZAuAuDg00DgBuEoC3DXC3DuF7DuC_DfEVFAEM00',
 };
-// gregos e símbolos de matemática que a fonte Symbol tem: caractere -> código nela. O PDF e o EPS
-// tiram dela o que a fonte do texto não tem; na tela, a fonte de reserva ("zibzo Greek") é a mesma.
+// Greek letters and math symbols the Symbol font has: character -> its code there. The PDF and the EPS
+// take from it what the text font lacks; on screen, the fallback font ("zibzo Greek") is the same.
 const SYM_CHARS = '\u0391\u0392\u0393\u0395\u0396\u0397\u0398\u0399\u039a\u039b\u039c\u039d\u039e\u039f\u03a0\u03a1\u03a3\u03a4\u03a5\u03a6\u03a7\u03a8\u03b1\u03b2\u03b3\u03b4\u03b5\u03b6\u03b7\u03b8\u03b9\u03ba\u03bb\u03bd\u03be\u03bf\u03c0\u03c1\u03c2\u03c3\u03c4\u03c5\u03c6\u03c7\u03c8\u03c9\u03d1\u03d2\u03d5\u03d6\u2022\u2026\u2032\u2033\u2044\u20ac\u2111\u2118\u211c\u2126\u2135\u2190\u2191\u2192\u2193\u2194\u21b5\u21d0\u21d1\u21d2\u21d3\u21d4\u2200\u2202\u2203\u2205\u2206\u2207\u2208\u2209\u220b\u220f\u2211\u2212\u2217\u221a\u221d\u221e\u2220\u2223\u2227\u2228\u2229\u222a\u222b\u2234\u223c\u2245\u2248\u2260\u2261\u2264\u2265\u2282\u2283\u2284\u2286\u2287\u2295\u2297\u22a5\u22c5\u2320\u2321\u2329\u232a\u25ca\u2660\u2663\u2665\u2666\uf6d9\uf6da\uf6db\uf8e5\uf8e6\uf8e7\uf8e8\uf8e9\uf8ea\uf8eb\uf8ec\uf8ed\uf8ee\uf8ef\uf8f0\uf8f1\uf8f2\uf8f3\uf8f4\uf8f5\uf8f6\uf8f7\uf8f8\uf8f9\uf8fa\uf8fb\uf8fc\uf8fd\uf8fe\uf8ff';
 const SYM_CODES = '111217151Q181H191B1C1D1E1O1F1G1I1J1K1L16131P1X1Y1d1a1b1w1e1n1f1h1i1k1u1l1m1o1M1p1q1r1c1Z1v1t1A2X1g1s2t2y2Y2o2a2W3133321N302i2j2k2l2h2_3S3T3U3V3R0Y2s0a36143H3E3F0d3L3b0j0g3M2r2b3G1y3P3Q37383o1S1-102x2v2w2Z2p3C393B3D3A35341U3N3p3r3X3n3W2g2d2f2e3J3I3K1W2z2-3Y3Z3a3c3d3e3f3g3h3i3j3k3l3q3s3t3u3v3w3x3y3z3-20';
 export const UNI2SYM = new Map([...SYM_CHARS].map((c, i) => [c, b64n(SYM_CODES, 2 * i)]));
 const W_INDEX = new Map([...W_CHARS].map((c, i) => [c, i]));
 const W_CACHE = {};
 export const widthsOf = (key) => (W_CACHE[key] ||= Array.from({ length: W_TABLES[key].length / 2 }, (_, i) => b64n(W_TABLES[key], 2 * i)));
-// largura (milésimos) de um caractere da tabela numa fonte (undefined: fora da tabela)
+// width (thousandths) of a table character in a font (undefined: outside the table)
 export const charWidth = (key, ch) => { const i = W_INDEX.get(ch); return i === undefined ? undefined : widthsOf(key)[i]; };
-// Largura de uma linha em "em" (frações do tamanho da letra), pelas métricas da fonte. Itálico
-// da Helvetica tem as larguras da normal; Courier tem 0,6 em todas. Grego e símbolos: os da
-// Symbol (como no PDF). Outra letra fora da tabela (outros alfabetos, emoji): a largura de um
-// "n" maiúsculo, mais ou menos.
+// Width of a line in "em" (fractions of the letter size), from the font metrics. Helvetica
+// italic has the regular widths; Courier has 0.6 for all. Greek and symbols: those of
+// Symbol (as in the PDF). Another letter outside the table (other alphabets, emoji): the width of a
+// capital "n", roughly.
 export function textWidth(str, f) {
   f = textFont({ font: f.family, bold: f.bold, italic: f.italic });
   const sym = widthsOf('symbol');
@@ -860,9 +860,9 @@ export function textWidth(str, f) {
   return t / 1000;
 }
 
-// Sem a medida do navegador (no servidor, ou antes de o texto aparecer): a conta pelas métricas.
-// Em cima, a caixa começa no topo das letras altas; embaixo vai até o fim das descendentes
-// (é o que o navegador mede, com ~1 px de diferença).
+// Without the browser's measurement (on the server, or before the text appears): computed from the metrics.
+// On top, the box starts at the top of the tall letters; at the bottom it goes to the end of the descenders
+// (that is what the browser measures, within ~1 px).
 function textBox(o) {
   const m = textMeasurer && textMeasurer(o);
   if (m) return m;
@@ -872,12 +872,12 @@ function textBox(o) {
   return { x: o.x, y: o.y, w: Math.max(longest * o.size, o.size * 0.3), h: o.size * ((lines.length - 1) * LINE_HEIGHT + 1.14) };
 }
 
-// caixa do objeto antes da rotação
+// object's box before rotation
 export function localBox(o) {
   switch (o.type) {
     case 'line': {
       if (!o.bend) return { x: Math.min(o.x1, o.x2), y: Math.min(o.y1, o.y2), w: Math.abs(o.x2 - o.x1), h: Math.abs(o.y2 - o.y1) };
-      // seta curva: a caixa vem de pontos tomados ao longo do arco
+      // curved arrow: the box comes from points taken along the arc
       const cv = lineCurve(o);
       let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
       for (let i = 0; i <= 32; i++) {
@@ -888,7 +888,7 @@ export function localBox(o) {
     }
     case 'text':
       return textBox(o);
-    case 'tex': // o MathJax desenha com 1000 unidades por "em"
+    case 'tex': // MathJax draws with 1000 units per "em"
       return { x: o.x, y: o.y, w: (o.mj.vb[2] * o.size) / 1000, h: (o.mj.vb[3] * o.size) / 1000 };
     default:
       return { x: o.x, y: o.y, w: o.w, h: o.h };
@@ -904,7 +904,7 @@ export function rotatePoint(p, c, deg) {
 
 export const boxCenter = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 
-// os 4 cantos já girados: nw, ne, se, sw
+// the 4 corners already rotated: nw, ne, se, sw
 export function corners(o) {
   const b = localBox(o), c = boxCenter(b), r = o.rot || 0;
   return [
@@ -915,7 +915,7 @@ export function corners(o) {
   ];
 }
 
-// caixa alinhada aos eixos que contém o objeto girado
+// axis-aligned box containing the rotated object
 export function aabb(o) {
   if (!o.rot) return localBox(o);
   const cs = corners(o);
@@ -931,32 +931,32 @@ export function unionBox(a, b) {
   return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
 }
 
-// raio dos cantos de um retângulo, já limitado ao que cabe nele
+// corner radius of a rectangle, already limited to what fits in it
 export const rectRadius = (o) => Math.max(0, Math.min(o.rr || 0, o.w / 2, o.h / 2));
 
 // ---- espelhar
-// Espelha o objeto numa reta que passa por c. A reta é um eixo da moldura de ângulo g (graus):
-// axis 'x' = espelho horizontal (troca esquerda e direita: a reta é o eixo vertical da moldura),
-// 'y' = espelho vertical (troca cima e baixo). Devolve as propriedades que mudam.
-// Um objeto girado de r espelhado assim fica girado de 2g − r, com o desenho espelhado por
-// dentro (no próprio referencial). Texto e fórmula só mudam de lugar e de ângulo: as letras
-// não ficam ao contrário.
+// Mirrors the object across a line through c. The line is an axis of the frame at angle g (degrees):
+// axis 'x' = horizontal mirror (swaps left and right: the line is the frame's vertical axis),
+// 'y' = vertical mirror (swaps top and bottom). Returns the properties that change.
+// An object rotated by r mirrored this way ends up rotated by 2g − r, with its drawing mirrored
+// inside (in its own frame). Text and formula only change place and angle: the letters
+// don't end up backwards.
 export function flipPatch(o, axis, c, g = 0) {
   const a = (g * Math.PI) / 180, ux = Math.cos(a), uy = Math.sin(a);
   const ref = (p) => {
     const dx = p.x - c.x, dy = p.y - c.y;
-    let lx = dx * ux + dy * uy, ly = -dx * uy + dy * ux; // no referencial da moldura
+    let lx = dx * ux + dy * uy, ly = -dx * uy + dy * ux; // in the frame's reference
     if (axis === 'x') lx = -lx; else ly = -ly;
     return { x: c.x + lx * ux - ly * uy, y: c.y + lx * uy + ly * ux };
   };
   const rd = (v) => Math.round(v * 100) / 100;
-  const mirror = (r) => rd(((((2 * g - r + 180) % 360) + 360) % 360) - 180); // ângulo espelhado
-  // a moldura do grupo também se espelha (num grupo sozinho, g = grot e ela fica igual)
+  const mirror = (r) => rd(((((2 * g - r + 180) % 360) + 360) % 360) - 180); // mirrored angle
+  // the group frame also mirrors (in a lone group, g = grot and it stays the same)
   const gp = o.grot !== undefined ? { grot: mirror(o.grot) } : {};
   if (o.type === 'line') {
     const p1 = ref({ x: o.x1, y: o.y1 }), p2 = ref({ x: o.x2, y: o.y2 });
     const p = { x1: rd(p1.x), y1: rd(p1.y), x2: rd(p2.x), y2: rd(p2.y), ...gp };
-    if (o.bend) p.bend = -o.bend; // o espelho inverte o lado para onde o arco se curva
+    if (o.bend) p.bend = -o.bend; // the mirror flips the side the arc bends to
     const k = axis === 'x' ? 0 : 1;
     if (o.gpts?.length === 4) p.gpts = o.gpts.map((v, i) => (i % 2 === k ? Math.round((1 - v) * 1e4) / 1e4 : v));
     if (o.grad === 'linear') { const ga = o.gang || 0; p.gang = rd(((((k ? -ga : 180 - ga) + 180) % 360) + 360) % 360 - 180); }
@@ -964,7 +964,7 @@ export function flipPatch(o, axis, c, g = 0) {
   }
   const oc = boxCenter(localBox(o)), nc = ref(oc);
   const p = { x: rd(o.x + nc.x - oc.x), y: rd(o.y + nc.y - oc.y), rot: mirror(o.rot || 0), ...gp };
-  const k = axis === 'x' ? 0 : 1; // índice par = x, ímpar = y
+  const k = axis === 'x' ? 0 : 1; // even index = x, odd = y
   if (o.type === 'path') {
     const b = ptsBox(o.pts), s = k ? 2 * b.y + b.h : 2 * b.x + b.w;
     p.pts = o.pts.map((v, i) => (i % 2 === k ? s - v : v));
@@ -972,34 +972,34 @@ export function flipPatch(o, axis, c, g = 0) {
     const b = bezBox(o.nodes, o.closed, o.parts), s = k ? 2 * b.y + b.h : 2 * b.x + b.w;
     p.nodes = o.nodes.map((v, i) => (i % 2 === k ? s - v : v));
   } else if (o.type === 'image') {
-    // a imagem se espelha de verdade: vira ao contrário na horizontal; o espelho vertical é o
-    // horizontal mais meia volta
+    // the image really mirrors: it flips horizontally; the vertical mirror is the
+    // horizontal one plus a half turn
     p.flip = !o.flip;
     if (axis === 'y') p.rot = rd(((((p.rot + 180) + 180) % 360) + 360) % 360 - 180);
   }
-  // hachura inclinada vira para o outro lado
+  // slanted hatching turns to the other side
   if (o.hatch === 'diag1') p.hatch = 'diag2';
   else if (o.hatch === 'diag2') p.hatch = 'diag1';
-  // o degradê linear também se espelha (no referencial do objeto)
+  // the linear gradient also mirrors (in the object's frame)
   if (o.grad === 'linear') { const ga = o.gang || 0; p.gang = rd(((((axis === 'x' ? 180 - ga : -ga) + 180) % 360) + 360) % 360 - 180); }
   if (o.gpts?.length === 4) p.gpts = o.gpts.map((v, i) => (i % 2 === k ? Math.round((1 - v) * 1e4) / 1e4 : v));
   return p;
 }
 
-// ---------------------------------------------------------- descrição em SVG
+// ---------------------------------------------------------- SVG description
 
 const r2 = (v) => Math.round(v * 100) / 100;
 
-// O ladrilho (g × g) que, repetido, forma a hachura. Mesma forma de árvore das fórmulas:
-// [tag, atributos, filhos].
-// Espessura das linhas de um padrão com espaçamento g: a escolhida (hw, no máximo o espaçamento)
-// ou a automática. Raio das bolinhas: proporcional a ela.
+// The tile (g × g) that, repeated, forms the hatching. Same tree shape as the formulas:
+// [tag, attributes, children].
+// Width of a pattern's lines with spacing g: the chosen one (hw, at most the spacing)
+// or the automatic one. Dot radius: proportional to it.
 export const hatchWidth = (g, hw) => (hw > 0 ? Math.min(hw, g) : Math.min(4, Math.max(1, g * 0.14)));
 export const hatchDot = (g, hw) => (hw > 0 ? Math.min(g * 0.48, hw * 1.15) : Math.max(0.8, g * 0.16));
 export function hatchTile(kind, g, color, hw = 0) {
   const line = (d) => ['path', { d, stroke: color, 'stroke-width': r2(hatchWidth(g, hw)), fill: 'none', 'stroke-linecap': 'square' }, []];
   const q = g / 4;
-  const up = `M0 ${g}L${g} 0M${-q} ${q}L${q} ${-q}M${3 * q} ${5 * q}L${5 * q} ${3 * q}`; // ╱ (com as pontas que vazam dos cantos)
+  const up = `M0 ${g}L${g} 0M${-q} ${q}L${q} ${-q}M${3 * q} ${5 * q}L${5 * q} ${3 * q}`; // ╱ (with the ends that spill past the corners)
   const down = `M0 0L${g} ${g}M${-q} ${3 * q}L${q} ${5 * q}M${3 * q} ${-q}L${5 * q} ${q}`; // ╲
   switch (kind) {
     case 'diag1': return [line(up)];
@@ -1009,7 +1009,7 @@ export function hatchTile(kind, g, color, hw = 0) {
     case 'cross': return [line(up + down)];
     case 'grid': return [line(`M0 ${g / 2}H${g}M${g / 2} 0V${g}`)];
     case 'dots': return [['circle', { cx: g / 2, cy: g / 2, r: r2(hatchDot(g, hw)), fill: color }, []]];
-    case 'checker': // xadrez: dois quadrados cheios por ladrilho
+    case 'checker': // checkerboard: two filled squares per tile
       return [['path', { d: `M0 0H${g / 2}V${g / 2}H0ZM${g / 2} ${g / 2}H${g}V${g}H${g / 2}Z`, fill: color, stroke: 'none' }, []]];
     case 'zig': return [line(`M0 ${3 * q}L${g / 2} ${q}L${g} ${3 * q}`)];
     default: return [];
@@ -1018,28 +1018,28 @@ export function hatchTile(kind, g, color, hw = 0) {
 
 const canFill = (o) => o.type === 'text' || o.type === 'tex' || o.type === 'rect' || o.type === 'ellipse' || (o.type === 'bezier' && o.closed) || (o.type === 'line' && o.thick > 0);
 
-// As duas camadas do preenchimento de um objeto:
-//   base: cor do fundo ('none' = sem fundo); grad: '' | 'linear' | 'radial'; c2: a outra cor do degradê
-//   pat: tipo do padrão por cima ('' = nenhum); pcol: cor do padrão
+// The two fill layers of an object:
+//   base: background color ('none' = no background); grad: '' | 'linear' | 'radial'; c2: the gradient's other color
+//   pat: type of the pattern on top ('' = none); pcol: pattern color
 export function fillLayers(o) {
   const hasPat = !!o.hatch && o.hatch !== 'solid';
-  const old = hasPat && !o.hcol; // formato antigo: hachura na cor do preenchimento, sem fundo
+  const old = hasPat && !o.hcol; // old format: hatching in the fill color, no background
   const base = old ? 'none' : o.fill;
   const pcol = hasPat ? (old ? o.fill : o.hcol) : 'none';
   const grad = base !== 'none' && (o.grad === 'linear' || o.grad === 'radial') && o.fill2 && o.fill2 !== 'none' ? o.grad : '';
   return { base, grad, c2: grad ? o.fill2 : base, pat: hasPat && pcol !== 'none' ? o.hatch : '', pcol };
 }
 
-// A caixa a que as pontas do degradê se referem (no espaço do objeto, antes da rotação). Na seta
-// grossa, a linha do meio mais a largura do corpo e das pontas.
+// The box the gradient ends refer to (in the object's space, before rotation). On a thick
+// arrow, the middle line plus the width of the body and the heads.
 export function gradBox(o) {
   const b = localBox(o), m = o.type === 'line' ? lineMargin(o) : 0;
   return { x: b.x - m, y: b.y - m, w: Math.max(b.w + 2 * m, 1), h: Math.max(b.h + 2 * m, 1) };
 }
 
-// As pontas do degradê em frações da caixa: as do objeto ou, sem elas, as automáticas
-// (linear: atravessa a caixa toda no ângulo `gang`; radial: do meio até a borda da elipse, ou
-// até os cantos nas outras formas)
+// The gradient ends as fractions of the box: the object's or, without them, the automatic ones
+// (linear: crosses the whole box at angle `gang`; radial: from the middle to the ellipse's edge, or
+// to the corners on other shapes)
 export function gradPts(o, kind = o.grad) {
   if (o.gpts?.length === 4) return o.gpts;
   if (kind === 'radial') return [0.5, 0.5, 0.5 + (o.type === 'ellipse' ? 0.5 : Math.SQRT1_2), 0.5];
@@ -1048,10 +1048,10 @@ export function gradPts(o, kind = o.grad) {
   return [0.5 - (c * he) / b.w, 0.5 - (s * he) / b.h, 0.5 + (c * he) / b.w, 0.5 + (s * he) / b.h];
 }
 
-// Geometria do degradê, no espaço do objeto (antes da rotação: gira junto com ele).
-//   linear: a reta (x1, y1) -> (x2, y2)
-//   radial: círculo de raio 1 levado pela matriz m = [rx, 0, 0, ry, cx, cy] (elipse que acompanha
-//   a proporção da caixa; o raio é a distância entre as pontas, em frações da caixa)
+// Gradient geometry, in the object's space (before rotation: rotates along with it).
+//   linear: the line (x1, y1) -> (x2, y2)
+//   radial: circle of radius 1 taken by the matrix m = [rx, 0, 0, ry, cx, cy] (an ellipse that follows
+//   the box's proportion; the radius is the distance between the ends, as fractions of the box)
 export function gradGeom(o, kind) {
   const b = gradBox(o), [u1, v1, u2, v2] = gradPts(o, kind);
   const x1 = b.x + u1 * b.w, y1 = b.y + v1 * b.h, x2 = b.x + u2 * b.w, y2 = b.y + v2 * b.h;
@@ -1059,15 +1059,15 @@ export function gradGeom(o, kind) {
     const r = Math.max(Math.hypot(u2 - u1, v2 - v1), 0.005);
     return { m: [r * b.w, 0, 0, r * b.h, x1, y1] };
   }
-  if (Math.hypot(x2 - x1, y2 - y1) < 0.5) return { x1, y1, x2: x1 + 0.5, y2: y1 }; // pontas juntas: corte seco
+  if (Math.hypot(x2 - x1, y2 - y1) < 0.5) return { x1, y1, x2: x1 + 0.5, y2: y1 }; // ends together: hard cut
   return { x1, y1, x2, y2 };
 }
 
 export function dashArray(o) {
   const d = Object.hasOwn(DASHES, o.dash) ? DASHES[o.dash] : null;
   if (!d) return 'none';
-  // as pontas redondas somam uma espessura a cada traço e tiram uma de cada vão: os fatores valem
-  // para o que se vê (traço = v + 1 espessuras, vão = v - 1)
+  // round caps add one width to each dash and take one from each gap: the factors apply
+  // to what is seen (dash = v + 1 widths, gap = v - 1)
   const dl = o.dl > 0 ? o.dl : 1, dg = o.dg > 0 ? o.dg : 1;
   return d.map((v, i) => {
     const u = i % 2 ? (v - 1) * dg + 1 : v ? Math.max(0, (v + 1) * dl - 1) : 0;
@@ -1075,7 +1075,7 @@ export function dashArray(o) {
   }).join(' ');
 }
 
-// pontos do traço na posição/tamanho atuais do objeto
+// stroke points at the object's current position/size
 export function pathPoints(o) {
   const b = ptsBox(o.pts);
   const sx = b.w > 0 ? o.w / b.w : 1, sy = b.h > 0 ? o.h / b.h : 1;
@@ -1087,7 +1087,7 @@ export function pathPoints(o) {
   return out;
 }
 
-// curva suave passando pelos pontos médios (quadráticas)
+// smooth curve through the midpoints (quadratics)
 export function smoothPath(p) {
   const n = p.length / 2;
   if (n === 1) return `M${r2(p[0])} ${r2(p[1])}l0.01 0`;
@@ -1100,15 +1100,15 @@ export function smoothPath(p) {
 }
 
 const matMul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
-// a geometria do degradê (gradGeom) levada pela matriz m
+// the gradient geometry (gradGeom) taken by the matrix m
 function innerGeom(gg, m) {
   if (gg.m) return { m: matMul(m, gg.m) };
   const ap = (x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
   const [x1, y1] = ap(gg.x1, gg.y1), [x2, y2] = ap(gg.x2, gg.y2);
   return { x1, y1, x2, y2 };
 }
-// A fórmula como um caminho só (d do SVG), no espaço dela: unidades do MathJax, a partir do
-// canto da viewBox. Quem sabe ler o desenho (export.js) registra a função; guardado por fórmula.
+// The formula as a single path (SVG d), in its own space: MathJax units, from the
+// viewBox corner. Whoever can read the drawing (export.js) registers the function; cached per formula.
 let formulaFlat = null;
 export const setFormulaFlattener = (fn) => { formulaFlat = fn; };
 const flatCache = new WeakMap();
@@ -1118,20 +1118,20 @@ function formulaPath(mj) {
   return flatCache.get(mj.n);
 }
 
-// ---- pontas da caneta
-// O traço da caneta pode ter uma ponta (`nib`): 'round' (o de sempre, um traço com espessura fixa),
-// 'fountain' (caneta tinteiro: a pena chata no ângulo `nang`, a largura muda com a direção),
-// 'brush' (pincel: afina no começo e no fim; com a pressão da caneta, mais grosso quanto mais forte),
-// 'marker' (marcador: largura igual, pontas retas), 'pencil' (lápis: fino, varia um pouco com a
-// pressão; na tela tem uma textura leve) e 'hl' (marca-texto: largo, pontas retas; nasce
-// semitransparente e atrás dos outros objetos). Fora o 'round', o traço é desenhado como uma forma
-// preenchida (o contorno do traço), na cor do traço: sai igual em todas as exportações.
-// `pw`: a pressão em cada ponto (0 a 100), quando o traço foi feito com caneta.
+// ---- pen tips
+// A pen stroke can have a tip (`nib`): 'round' (the usual, a stroke with a fixed width),
+// 'fountain' (fountain pen: the flat nib at angle `nang`, the width changes with direction),
+// 'brush' (brush: thins at the start and end; with pen pressure, thicker the harder),
+// 'marker' (marker: even width, square ends), 'pencil' (pencil: thin, varies a little with
+// pressure; on screen it has a light texture) and 'hl' (highlighter: wide, square ends; born
+// semi-transparent and behind the other objects). Except for 'round', the stroke is drawn as a filled
+// shape (the stroke's outline), in the stroke color: it comes out the same in all exports.
+// `pw`: the pressure at each point (0 to 100), when the stroke was made with a pen.
 export const NIBS = ['round', 'fountain', 'brush', 'marker', 'pencil', 'hl'];
 export const nibOf = (o) => (o.type === 'path' && NIBS.includes(o.nib) ? o.nib : 'round');
 
-// a linha do meio do traço: a mesma curva que smoothPath desenha (quadráticas pelos pontos médios),
-// amostrada a cada `step` px; com a pressão (0 a 1) em cada amostra
+// the stroke's middle line: the same curve smoothPath draws (quadratics through the midpoints),
+// sampled every `step` px; with the pressure (0 to 1) at each sample
 function nibCenter(p, pw, step) {
   const n = p.length / 2, xs = [], ys = [], ps = [];
   const pr = (i) => (pw ? pw[Math.min(i, pw.length - 1)] / 100 : 1);
@@ -1161,7 +1161,7 @@ function nibCenter(p, pw, step) {
   return { xs, ys, ps };
 }
 
-// o contorno do traço com ponta, como um caminho fechado (d do SVG)
+// the outline of a stroke with a tip, as a closed path (SVG d)
 export function nibOutline(o, p = pathPoints(o)) {
   const nib = nibOf(o), sw = o.sw, R = (v) => r2(v);
   const pw = Array.isArray(o.pw) && o.pw.length * 2 === p.length ? o.pw : null;
@@ -1173,7 +1173,7 @@ export function nibOutline(o, p = pathPoints(o)) {
   const m = xs.length;
   const circle = (cx, cy, r) => `M${R(cx - r)} ${R(cy)}a${R(r)} ${R(r)} 0 1 0 ${R(2 * r)} 0a${R(r)} ${R(r)} 0 1 0 ${R(-2 * r)} 0Z`;
   if (nib === 'fountain') {
-    // pena chata: os dois lados do traço são a linha do meio deslocada meia pena para cada lado
+    // flat nib: the two sides of the stroke are the middle line offset half a nib to each side
     const a = ((o.nang ?? 45) * Math.PI) / 180, hx = (sw / 2) * Math.cos(a), hy = -(sw / 2) * Math.sin(a);
     if (m === 1) return `M${R(xs[0] + hx)} ${R(ys[0] + hy)}L${R(xs[0] - hx)} ${R(ys[0] - hy)}Z`;
     let d = `M${R(xs[0] + hx)} ${R(ys[0] + hy)}`;
@@ -1181,7 +1181,7 @@ export function nibOutline(o, p = pathPoints(o)) {
     for (let i = m - 1; i >= 0; i--) d += `L${R(xs[i] - hx)} ${R(ys[i] - hy)}`;
     return d + 'Z';
   }
-  // comprimento até cada amostra (para afinar as pontas do pincel)
+  // length up to each sample (to taper the brush ends)
   const s = new Float64Array(m);
   for (let i = 1; i < m; i++) s[i] = s[i - 1] + Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]);
   const L = s[m - 1];
@@ -1193,7 +1193,7 @@ export function nibOutline(o, p = pathPoints(o)) {
       return sw * (pw ? 0.2 + 0.8 * ps[i] : 1) * (0.12 + 0.88 * tp);
     }
     if (nib === 'pencil') return sw * (pw ? 0.55 + 0.45 * ps[i] : 1);
-    return sw; // marcador e marca-texto
+    return sw; // marker and highlighter
   };
   if (m === 1 || L < 1e-3) {
     const w = width(0);
@@ -1213,7 +1213,7 @@ export function nibOutline(o, p = pathPoints(o)) {
     rx.push(xs[i] + ty * h); ry.push(ys[i] - tx * h);
   }
   const round = nib === 'brush' || nib === 'pencil';
-  // meia volta em torno da ponta (c), de um lado ao outro, passando pela frente (sentido do traço)
+  // half turn around the end (c), from one side to the other, through the front (stroke direction)
   const cap = (cx, cy, fx, fy, r) => {
     let out = '';
     const a0 = Math.atan2(fy - cy, fx - cx);
@@ -1232,12 +1232,12 @@ export function nibOutline(o, p = pathPoints(o)) {
   return d + 'Z';
 }
 
-// Como um texto é pintado:
-//   - sem preenchimento (fill 'none', sem padrão) e sem contorno: o formato de sempre, a letra
-//     inteira na cor do traço (`stroke`)
-//   - com preenchimento: o miolo das letras leva o fundo/degradê/padrão, como numa forma
-//   - contorno (`ow` > 0, em fração do tamanho da letra): na cor do traço, com o tipo de linha
-// legacy: true = formato de sempre (color = cor da letra); outline: há contorno; ow: a fração
+// How a text is painted:
+//   - without a fill (fill 'none', no pattern) and without an outline: the usual format, the whole
+//     letter in the stroke color (`stroke`)
+//   - with a fill: the inside of the letters takes the background/gradient/pattern, as in a shape
+//   - outline (`ow` > 0, as a fraction of the letter size): in the stroke color, with the line type
+// legacy: true = the usual format (color = letter color); outline: there is an outline; ow: the fraction
 export function textPaint(o, fl = fillLayers(o)) {
   const filled = fl.base !== 'none' || !!fl.pat, ow = o.ow > 0 ? o.ow : 0;
   const outline = ow > 0 && o.stroke !== 'none';
@@ -1245,9 +1245,9 @@ export function textPaint(o, fl = fillLayers(o)) {
   return { legacy: false, outline, ow };
 }
 
-// Descreve um objeto como elementos SVG:
-//   { opacity, transform, els: [ {tag, a:{atributos}, geo:[atributos de geometria], lines?} ] }
-// O navegador transforma isso em DOM; o servidor, em texto (exportação).
+// Describes an object as SVG elements:
+//   { opacity, transform, els: [ {tag, a:{attributes}, geo:[geometry attributes], lines?} ] }
+// The browser turns this into DOM; the server, into text (export).
 export function spec(o, img = null) {
   const paintA = {
     stroke: o.stroke,
@@ -1258,16 +1258,16 @@ export function spec(o, img = null) {
     'stroke-linejoin': 'round',
   };
   const els = [];
-  let under = null; // fundo que vai por baixo do padrão
-  let textLegacy = false; // texto/fórmula no formato de sempre: tudo na cor do traço
+  let under = null; // background that goes under the pattern
+  let textLegacy = false; // text/formula in the usual format: everything in the stroke color
   const fl = canFill(o) ? fillLayers(o) : null;
-  // Fórmula: o desenho do MathJax tem as próprias unidades (1000 por "em"); degradê, padrão e
-  // contorno vão nesse espaço de dentro. inner leva o espaço do objeto (px) para ele.
+  // Formula: the MathJax drawing has its own units (1000 per "em"); gradient, pattern and
+  // outline go in that inner space. inner takes the object's space (px) to it.
   const inner = o.type === 'tex' ? [1000 / o.size, 0, 0, 1000 / o.size, -(o.x * 1000) / o.size, -(o.y * 1000) / o.size] : null;
   if (fl) {
     paintA.fill = fl.base;
     if (fl.grad) {
-      // Degradê: um <linearGradient>/<radialGradient> do próprio objeto
+      // Gradient: a <linearGradient>/<radialGradient> of the object itself
       let gg = gradGeom(o, fl.grad);
       if (inner) gg = innerGeom(gg, inner);
       const stops = [['stop', { offset: 0, 'stop-color': fl.base }, []], ['stop', { offset: 1, 'stop-color': fl.c2 }, []]];
@@ -1278,7 +1278,7 @@ export function spec(o, img = null) {
       paintA.fill = `url(#g-${o.id})`;
     }
     if (fl.pat) {
-      // Padrão: um <pattern> do próprio objeto, ancorado no canto dele (anda e gira junto).
+      // Pattern: a <pattern> of the object itself, anchored at its corner (moves and rotates along).
       const g = o.hgap || 10;
       els.push({
         tag: 'pattern', defs: true, geo: [],
@@ -1308,8 +1308,8 @@ export function spec(o, img = null) {
     case 'path': {
       const nib = nibOf(o);
       if (nib === 'round') { els.push({ tag: 'path', a: { d: smoothPath(pathPoints(o)), ...paintA, fill: 'none' }, geo: ['d'] }); break; }
-      // traço com ponta: o contorno dele, preenchido na cor do traço (o tinteiro leva um traço
-      // fininho em volta, para a pena de lado não sumir)
+      // stroke with a tip: its outline, filled in the stroke color (the fountain pen gets a very
+      // thin stroke around it, so the sideways nib doesn't disappear)
       const hair = nib === 'fountain' ? r2(Math.max(0.3, o.sw * 0.1)) : null;
       els.push({
         tag: 'path', solid: true,
@@ -1331,7 +1331,7 @@ export function spec(o, img = null) {
       const tp = textPaint(o, fl), f = textFont(o), ow = tp.ow * o.size;
       els.push({
         tag: 'text',
-        // tudo sempre escrito (também 'normal' e null): a tela reaproveita o elemento
+        // everything always written (also 'normal' and null): the screen reuses the element
         a: {
           'font-size': r2(o.size), 'font-family': FONT_FAMILIES[f.family], 'font-weight': f.bold ? 'bold' : 'normal', 'font-style': f.italic ? 'italic' : 'normal',
           fill: tp.legacy ? tp.color : paintA.fill, style: 'white-space:pre',
@@ -1346,9 +1346,9 @@ export function spec(o, img = null) {
       break;
     }
     case 'image': {
-      // a imagem esticada na caixa; a moldura é um retângulo só com traço, por cima. A opacidade
-      // vai em cada parte (e não num grupo): a moldura translúcida pinta por cima da imagem do
-      // mesmo jeito no SVG, no PDF e no EPS
+      // the image stretched over the box; the frame is a stroke-only rectangle, on top. The opacity
+      // goes on each part (and not on a group): the translucent frame paints over the image of the
+      // the same way in SVG, PDF and EPS
       const im = img && img(o.img), x = r2(o.x), y = r2(o.y), w = r2(o.w), h = r2(o.h), op = o.op < 1 ? o.op : 1;
       els.push({
         tag: 'image', box: true, geo: [],
@@ -1364,10 +1364,10 @@ export function spec(o, img = null) {
       return { opacity: undefined, transform: o.rot ? `rotate(${r2(o.rot)} ${r2(o.x + o.w / 2)} ${r2(o.y + o.h / 2)})` : undefined, els };
     }
     case 'tex': {
-      // como o texto (ver textPaint): sem preenchimento nem contorno, a fórmula inteira na cor do
-      // traço (o desenho do MathJax como veio); com eles, a fórmula vira um caminho só, no espaço
-      // dela (1000 por "em", a partir do canto), pintado como uma forma: assim o degradê e o
-      // padrão atravessam a fórmula toda (dentro do desenho do MathJax cada símbolo tem o seu espaço)
+      // like text (see textPaint): without fill or outline, the whole formula in the stroke
+      // color (the MathJax drawing as it came); with them, the formula becomes a single path, in its own
+      // space (1000 per "em", from the corner), painted like a shape: that way the gradient and the
+      // pattern run across the whole formula (inside the MathJax drawing each symbol has its own space)
       const tp = textPaint(o, fl), d = tp.legacy ? '' : formulaPath(o.mj);
       const place = `translate(${r2(o.x)} ${r2(o.y)}) scale(${+(o.size / 1000).toFixed(6)})`;
       if (tp.legacy || !d) {
@@ -1392,7 +1392,7 @@ export function spec(o, img = null) {
     }
   }
   if (under) {
-    // fundo e padrão juntos: a mesma forma duas vezes, primeiro o fundo (sem traço), depois o padrão com o traço
+    // background and pattern together: the same shape twice, first the background (no stroke), then the pattern with the stroke
     const i = els.findIndex((e) => !e.defs);
     if (i >= 0) els.splice(i, 0, { tag: els[i].tag, a: { ...els[i].a, fill: under, stroke: 'none', 'stroke-width': null, 'stroke-dasharray': null }, geo: els[i].geo, ...(els[i].lines ? { lines: els[i].lines } : {}), ...(els[i].tree ? { tree: els[i].tree } : {}), under: true });
   }
@@ -1401,24 +1401,24 @@ export function spec(o, img = null) {
     const c = boxCenter(localBox(o));
     transform = `rotate(${r2(o.rot)} ${r2(c.x)} ${r2(c.y)})`;
   }
-  // Opacidades separadas (so, fa, pa). Sem preenchimento (ou texto no formato de sempre, que é
-  // todo na cor do traço) o objeto é só traço: a do traço vai no grupo inteiro, como `op` (a linha e
-  // as pontas da seta não escurecem onde se encontram). Com preenchimento, cada parte leva a sua:
-  // o traço stroke-opacity, o fundo e o padrão fill-opacity.
+  // Separate opacities (so, fa, pa). Without a fill (or text in the usual format, which is
+  // all in the stroke color) the object is stroke only: the stroke's goes on the whole group, like `op` (the line and
+  // the arrow heads don't darken where they meet). With a fill, each part takes its own:
+  // the stroke stroke-opacity, the background and the pattern fill-opacity.
   const SO = o.so ?? 1, FA = o.fa ?? 1, PA = o.pa ?? 1, al = (v) => (v < 1 ? +v.toFixed(4) : null);
   let gop = o.op < 1 ? o.op : 1;
   const whole = !fl || (fl.base === 'none' && !fl.pat) || textLegacy;
   if (whole) gop *= SO;
   for (const e of els) {
     if (e.defs) continue;
-    // (sempre escritos, também null: a tela reaproveita o elemento)
+    // (always written, also null: the screen reuses the element)
     Object.assign(e.a, whole ? { 'stroke-opacity': null, 'fill-opacity': null } : { 'stroke-opacity': al(SO), 'fill-opacity': al(fl.pat && !e.under ? PA : FA) });
   }
   return { opacity: gop < 1 ? +gop.toFixed(4) : undefined, transform, els };
 }
 
-// members = false: sem as formas guardadas dentro de uma forma combinada (elas não aparecem
-// no desenho nem nas exportações; só o resultado)
+// members = false: without the shapes kept inside a combined shape (they don't appear
+// in the drawing or in the exports; only the result)
 export function sortedObjects(doc, members = false) {
   const by = new Map(doc.layers.map((l) => [l.id, []]));
   for (const id in doc.objects) {
@@ -1442,9 +1442,9 @@ const treeText = ([tag, a, kids]) =>
   typeof kids === 'string' ? `<${tag}${attrText(a)}>${esc(kids)}</${tag}>`
     : kids.length ? `<${tag}${attrText(a)}>${kids.map(treeText).join('')}</${tag}>` : `<${tag}${attrText(a)}/>`;
 
-// O desenho inteiro como um arquivo SVG (níveis viram <g>, que o Inkscape lê como camadas).
-// A caixa do que é exportado: tudo o que está visível, mais uma margem, em números inteiros.
-// É a mesma para todos os formatos (SVG, PDF, EPS, PNG, JPG), para que tenham o mesmo tamanho.
+// The whole drawing as an SVG file (levels become <g>, which Inkscape reads as layers).
+// The box of what is exported: everything visible, plus a margin, in whole numbers.
+// It is the same for all formats (SVG, PDF, EPS, PNG, JPG), so they have the same size.
 export function drawingBox(doc, margin = 20) {
   const by = sortedObjects(doc);
   let box = null;
@@ -1459,8 +1459,8 @@ export function drawingBox(doc, margin = 20) {
   return { x: Math.floor(box.x - margin), y: Math.floor(box.y - margin), w: Math.ceil(box.w + 2 * margin), h: Math.ceil(box.h + 2 * margin) };
 }
 
-// fontCSS: regras @font-face (com os arquivos dentro, em data:) das fontes que vêm com o editor,
-// para o SVG mostrar a mesma letra em qualquer lugar (e no PNG, que é pintado a partir dele)
+// fontCSS: @font-face rules (with the files inside, as data:) for the fonts that come with the editor,
+// so the SVG shows the same letter anywhere (and in the PNG, which is painted from it)
 export function toSVG(doc, { margin = 20, fontCSS = '' } = {}) {
   const by = sortedObjects(doc), img = imageLookup(doc);
   const { x, y, w, h } = drawingBox(doc, margin);
@@ -1469,13 +1469,13 @@ export function toSVG(doc, { margin = 20, fontCSS = '' } = {}) {
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}">`,
   ];
   if (fontCSS) out.push(`  <defs><style>${fontCSS}</style></defs>`);
-  // fundo escolhido: um retângulo do tamanho da página, antes de tudo (fora dos níveis)
+  // chosen background: a page-sized rectangle, before everything (outside the levels)
   const bg = docBg(doc);
   if (bg && bg !== 'none') out.push(`  <rect id="background" x="${x}" y="${y}" width="${w}" height="${h}" fill="${bg}"/>`);
   doc.layers.forEach((l, li) => {
-    // nível 1 é o da frente, ou seja, o último a ser desenhado
+    // level 1 is the front one, that is, the last to be drawn
     out.push(`  <g id="level-${esc(l.id)}" inkscape:groupmode="layer" inkscape:label="Level ${doc.layers.length - li}"${l.visible ? '' : ' display="none"'}>`);
-    let open = ''; // grupo aberto: objetos vizinhos do mesmo grupo saem dentro de um <g>
+    let open = ''; // open group: neighboring objects of the same group go inside a <g>
     for (const o of by.get(l.id)) {
       const g = o.group || '';
       if (g !== open) {

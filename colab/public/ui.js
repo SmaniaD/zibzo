@@ -1,6 +1,6 @@
-// ui.js — a interface é toda SVG, no desenho do protótipo:
-// tiras de botões 50×50 (passo de 55) com gradiente laranja→amarelo, azuis quando
-// ativos, e "tampas" de 25px nas pontas que servem para arrastar, recolher e virar.
+// ui.js — the interface is all SVG, in the prototype's design:
+// strips of 50×50 buttons (step of 55) with an orange→yellow gradient, blue when
+// active, and 25px "covers" at the ends used to drag, collapse and flip.
 
 export const NS = 'http://www.w3.org/2000/svg';
 
@@ -22,10 +22,10 @@ export function el(tag, attrs, parent) {
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-// As chaves deste navegador começam com 'zibzo.'. Antes do nome novo eram 'mexendo.': na primeira
-// vez, cada chave antiga passa para o nome novo (se ele ainda não existe) e a antiga sai, para nada
-// do que estava guardado se perder (paletas, estilos, botões, nuvem, tema). O index.html faz o
-// mesmo antes do primeiro desenho; aqui fica para quem carrega este módulo sem ele.
+// This browser's keys start with 'zibzo.'. Before the new name they were 'mexendo.': the first
+// time, each old key moves to the new name (if it doesn't exist yet) and the old one goes away, so nothing
+// that was stored is lost (palettes, styles, buttons, cloud, theme). index.html does the
+// same before the first paint; this is here for whoever loads this module without it.
 export const STORE_PREFIX = 'zibzo.';
 const OLD_PREFIX = 'mexendo.';
 export function migrateOldStore() {
@@ -40,7 +40,7 @@ export function migrateOldStore() {
       if (localStorage.getItem(nk) === null) localStorage.setItem(nk, localStorage.getItem(k));
       localStorage.removeItem(k);
     }
-  } catch { /* sem armazenamento */ }
+  } catch { /* no storage */ }
 }
 migrateOldStore();
 
@@ -52,12 +52,12 @@ export const store = {
     } catch { return fallback; }
   },
   set(key, value) {
-    try { localStorage.setItem(STORE_PREFIX + key, JSON.stringify(value)); } catch { /* sem armazenamento: segue sem lembrar */ }
+    try { localStorage.setItem(STORE_PREFIX + key, JSON.stringify(value)); } catch { /* no storage: carry on without remembering */ }
   },
 };
 
-// ------------------------------------------------------- elementos tocáveis
-// Um elemento registrado aqui recebe o ponteiro no lugar do canvas.
+// ------------------------------------------------------- touchable elements
+// An element registered here gets the pointer instead of the canvas.
 // handler: { down(e), move(e, dx, dy, moved), up(e, moved), tap(e), cancel() }
 
 const handlers = new WeakMap();
@@ -75,7 +75,7 @@ export function findUI(target) {
   return null;
 }
 
-// ------------------------------------------------------------------ ícones
+// ------------------------------------------------------------------ icons
 
 const ICONS = {
   select: [{ d: 'M16 10 L16 37 L23 31 L27.5 41 L32 39 L27.5 29.5 L37 29 Z', fill: true }],
@@ -92,12 +92,12 @@ const ICONS = {
   bezier: ['M12 37 C 14 14, 30 40, 38 14', { d: 'M12 37 L20 22 M38 14 L30 29', 'stroke-width': 1.6 }, { tag: 'rect', x: 9, y: 34, width: 6, height: 6, fill: true }, { tag: 'rect', x: 35, y: 11, width: 6, height: 6, fill: true }],
   text: ['M14 15 V12 H36 V15', 'M25 12 V38 M20 38 H30'],
   tex: ['M35 17 V12 H15 L26 25 L15 38 H35 V33'],
-  // imagem: a moldura, um morro e o sol
+  // image: the frame, a hill and the sun
   image: [{ tag: 'rect', x: 10, y: 13, width: 30, height: 24, rx: 2.5 }, 'M13 34 L21 25 L27 31 L30 28 L37 34', { tag: 'circle', cx: 31, cy: 20, r: 2.6, fill: true }],
   undo: ['M17 21 H30 a8 8 0 0 1 0 16 H21', 'M23 14 L16 21 L23 28'],
   redo: ['M33 21 H20 a8 8 0 0 0 0 16 H29', 'M27 14 L34 21 L27 28'],
   duplicate: [{ tag: 'rect', x: 12, y: 12, width: 18, height: 18, rx: 2 }, 'M34 20 H38 V38 H20 V34'],
-  // copiar estilo: o conta-gotas e a amostra cheia
+  // copy style: the eyedropper and the filled sample
   copyobject: [{ tag: 'rect', x: 8.5, y: 8.5, width: 20, height: 20, rx: 3 }, { tag: 'circle', cx: 30, cy: 30, r: 11, fill: true }, 'M36.5 9.5 V19.5 M31.5 14.5 H41.5'],
   copystyle: [{ d: 'M31 11.5 a4.3 4.3 0 0 1 6.5 6.5 l-4.2 4.2 l-6.5 -6.5 Z', fill: true }, 'M29.5 18.5 L15.5 32.5 L13.5 38.5 L19.5 36.5 L33.5 22.5', { tag: 'rect', x: 9, y: 9, width: 12, height: 12, rx: 2.5, fill: true }],
   group: [
@@ -110,10 +110,10 @@ const ICONS = {
     { tag: 'rect', x: 24, y: 24, width: 17, height: 17, rx: 3, 'stroke-width': 2, 'stroke-dasharray': '4 3.5' },
     { tag: 'circle', cx: 32.5, cy: 32.5, r: 4.5, fill: true },
   ],
-  // espelhar: a reta do espelho tracejada, o triângulo cheio de um lado e o reflexo vazado do outro
+  // flip: the dashed mirror line, the filled triangle on one side and the hollow reflection on the other
   flipH: [{ d: 'M25 9 V41', 'stroke-width': 2, 'stroke-dasharray': '3 3.5' }, { d: 'M20 15 L10 34 H20 Z', fill: true }, 'M30 15 L40 34 H30 Z'],
   flipV: [{ d: 'M9 25 H41', 'stroke-width': 2, 'stroke-dasharray': '3 3.5' }, { d: 'M15 20 L34 10 V20 Z', fill: true }, 'M15 30 L34 40 V30 Z'],
-  // unir / cruzar / subtrair: dois quadrados que se sobrepõem; o cheio é o que fica
+  // unite / intersect / subtract: two overlapping squares; the filled one is what stays
   unite: [{ d: 'M10 10 H30 V20 H40 V40 H20 V30 H10 Z', fill: true }],
   intersect: [{ d: 'M10 10 H30 V30 H10 Z M20 20 H40 V40 H20 Z', 'stroke-width': 2, 'stroke-dasharray': '3 3' }, { tag: 'rect', x: 20, y: 20, width: 10, height: 10, fill: true }],
   subtract: [{ d: 'M10 10 H30 V20 H20 V30 H10 Z', fill: true }, { d: 'M20 20 H40 V40 H20 Z', 'stroke-width': 2, 'stroke-dasharray': '3 3' }],
@@ -122,23 +122,23 @@ const ICONS = {
   back: ['M12 12 H38 M12 19 H38', 'M25 26 V40 M19 34 L25 40 L31 34'],
   fit: ['M12 19 V12 H19 M31 12 H38 V19 M38 31 V38 H31 M19 38 H12 V31', { tag: 'rect', x: 20, y: 20, width: 10, height: 10 }],
   grid: ['M19 11 V39 M31 11 V39 M11 19 H39 M11 31 H39'],
-  // fundo do desenho: a folha com metade xadrez (transparente) e metade cheia (cor)
+  // drawing background: the sheet half checkerboard (transparent) and half filled (color)
   background: [{ tag: 'rect', x: 11, y: 11, width: 28, height: 28, rx: 2 }, { d: 'M39 11 V39 H11 Z', fill: true }, { tag: 'rect', x: 15, y: 15, width: 5, height: 5, fill: true }, { tag: 'rect', x: 20, y: 20, width: 5, height: 5, fill: true }],
   theme: ['M25 11 a14 14 0 1 0 0 28 a14 14 0 1 0 0 -28', { d: 'M25 11 a14 14 0 0 1 0 28 Z', fill: true }],
-  // grudar na grade: a bolinha presa num cruzamento (grade miúda / grade graúda)
+  // snap to grid: the dot pinned to a crossing (small grid / large grid)
   snap: ['M19 11 V39 M31 11 V39 M11 19 H39 M11 31 H39', { tag: 'circle', cx: 31, cy: 19, r: 5, fill: true }],
   snapMajor: ['M25 9 V41 M9 25 H41', { tag: 'circle', cx: 25, cy: 25, r: 6, fill: true }],
-  // alinhar: dois blocos com o topo na mesma guia tracejada
+  // align: two blocks with their tops on the same dashed guide
   align: [{ d: 'M7 14 H43', 'stroke-width': 2, 'stroke-dasharray': '3 3' }, { tag: 'rect', x: 11, y: 14, width: 11, height: 16, fill: true }, { tag: 'rect', x: 28, y: 14, width: 11, height: 24 }],
   export: ['M25 10 V30', 'M17 23 L25 31 L33 23', 'M12 35 V40 H38 V35'],
-  // biblioteca: quatro desenhos guardados, um deles aberto
+  // library: four stored drawings, one of them open
   library: [{ tag: 'rect', x: 10, y: 11, width: 13, height: 12, rx: 2, fill: true }, { tag: 'rect', x: 27, y: 11, width: 13, height: 12, rx: 2 }, { tag: 'rect', x: 10, y: 28, width: 13, height: 12, rx: 2 }, { tag: 'rect', x: 27, y: 28, width: 13, height: 12, rx: 2 }],
-  // abrir: a pasta aberta
+  // open: the open folder
   import: ['M10 37 V13 H20 L24 17 H37 V22', 'M10 37 L15 23 H42 L37 37 Z'],
   github: ['M17 33 H34 a6.5 6.5 0 0 0 0.6 -13 a9.5 9.5 0 0 0 -18.4 -1.2 a7.2 7.2 0 0 0 0.8 14.2', 'M25 41 V26', 'M20 30.5 L25 25.5 L30 30.5'],
   isolate: ['M27 12 H38 V23', 'M38 12 L23 27', 'M31 29 V38 H12 V19 H21'],
   finger: ['M21 29 V14 a3 3 0 0 1 6 0 V24', 'M27 24 a3 3 0 0 1 6 1.5 a3 3 0 0 1 5 2 V32 a9 9 0 0 1 -9 9 H26 a8 8 0 0 1 -7 -4 L14.5 30 a2.6 2.6 0 0 1 4.5 -2.5 L21 30'],
-  // ícones pequenos (painel de camadas), desenhados numa caixa 24×24
+  // small icons (layers panel), drawn in a 24×24 box
   eye: ['M3 12 Q12 2 21 12 Q12 22 3 12 Z', { tag: 'circle', cx: 12, cy: 12, r: 3, fill: true }],
   eyeoff: ['M3 12 Q12 2 21 12 Q12 22 3 12 Z', 'M5 20 L19 4'],
   lock: [{ tag: 'rect', x: 5, y: 11, width: 14, height: 10, rx: 2, fill: true }, 'M8 11 V8 a4 4 0 0 1 8 0 V11'],
@@ -146,7 +146,7 @@ const ICONS = {
   plus: ['M12 5 V19 M5 12 H19'],
   up: ['M12 19 V5 M6 11 L12 5 L18 11'],
   down: ['M12 5 V19 M6 13 L12 19 L18 13'],
-  // operação de uma forma dentro de uma forma combinada (no painel Shapes)
+  // operation of a shape inside a combined shape (in the Shapes panel)
   opUnite: [{ d: 'M3 3 H14 V9 H21 V21 H10 V15 H3 Z', fill: true }],
   opSubtract: [{ d: 'M3 3 H14 V9 H10 V15 H3 Z', fill: true }, { d: 'M10 9 H21 V21 H10 Z', 'stroke-dasharray': '2 2' }],
   opIntersect: [{ d: 'M3 3 H14 V15 H3 Z M10 9 H21 V21 H10 Z', 'stroke-dasharray': '2 2' }, { tag: 'rect', x: 10, y: 9, width: 4, height: 6, fill: true }],
@@ -154,11 +154,11 @@ const ICONS = {
   bin: ['M4 7 H20', 'M9 7 V4 H15 V7', 'M6.5 7 L8 21 H16 L17.5 7'],
   into: ['M4 12 H15 M10 7 L15 12 L10 17', 'M19 4 V20'],
   minus: ['M5 12 H19'],
-  // travar objeto: o cadeado fechado, grande (botão da paleta)
+  // lock object: the closed padlock, big (palette button)
   lockobj: [{ tag: 'rect', x: 14, y: 23, width: 22, height: 16, rx: 3, fill: true }, 'M18 23 V18 a7 7 0 0 1 14 0 V23'],
-  // ajuda: o ponto de interrogação num círculo
+  // help: the question mark in a circle
   help: [{ tag: 'circle', cx: 25, cy: 25, r: 15 }, 'M20 21 a5 5 0 1 1 7.2 4.5 c-1.4 0.7 -2.2 1.6 -2.2 3.2 V30', { tag: 'circle', cx: 25, cy: 35, r: 1.3, fill: true }],
-  // alinhar e distribuir (painel Info), numa caixa 24×24: a guia e as duas peças encostadas nela
+  // align and distribute (Info panel), in a 24×24 box: the guide and the two pieces against it
   alLeft: ['M4 3 V21', { tag: 'rect', x: 7, y: 6, width: 13, height: 4, fill: true }, { tag: 'rect', x: 7, y: 14, width: 8, height: 4, fill: true }],
   alCenter: ['M12 3 V21', { tag: 'rect', x: 5, y: 6, width: 14, height: 4, fill: true }, { tag: 'rect', x: 8, y: 14, width: 8, height: 4, fill: true }],
   alRight: ['M20 3 V21', { tag: 'rect', x: 4, y: 6, width: 13, height: 4, fill: true }, { tag: 'rect', x: 9, y: 14, width: 8, height: 4, fill: true }],
@@ -182,9 +182,9 @@ export function icon(name, { width = 3 } = {}) {
   return g;
 }
 
-// ------------------------------------------------------------------ botões
+// ------------------------------------------------------------------ buttons
 
-const DARK = 'var(--ink)'; // as cores da interface vêm das variáveis do tema (index.html)
+const DARK = 'var(--ink)'; // the interface colors come from the theme variables (index.html)
 
 export function button({ icon: iconName, title, tap, dragOut, hold, w = 50, h = 50, small = false }) {
   const g = el('g', { color: DARK });
@@ -194,7 +194,7 @@ export function button({ icon: iconName, title, tap, dragOut, hold, w = 50, h = 
     fill: 'url(#gradOff)', 'fill-opacity': 0.88, stroke: 'var(--off-edge)', 'stroke-width': 'var(--off-edge-w)',
   }, g);
   let ic = null, lab = null;
-  // com o nome embaixo (opção "mostrar o nome dos botões"), o ícone encolhe e sobe
+  // with the name below (option "show button names"), the icon shrinks and moves up
   const place = () => {
     const s = small ? 24 : 50;
     if (ic) ic.setAttribute('transform', lab ? `translate(${(w - s * 0.7) / 2} 1) scale(0.7)` : `translate(${(w - s) / 2} ${(h - s) / 2})`);
@@ -207,7 +207,7 @@ export function button({ icon: iconName, title, tap, dragOut, hold, w = 50, h = 
       g.appendChild(ic);
       place();
     },
-    // nome curto embaixo do ícone ('' tira)
+    // short name below the icon ('' removes it)
     setLabel(text) {
       if (lab) { lab.remove(); lab = null; }
       if (text && !small) {
@@ -229,19 +229,19 @@ export function button({ icon: iconName, title, tap, dragOut, hold, w = 50, h = 
   ui(g, {
     down() { out = false; r.setAttribute('fill-opacity', 0.6); },
     move(e, dx, dy) {
-      // arrastar o botão para fora da tira (como no protótipo): solta a figura no canvas
+      // drag the button out of the strip (as in the prototype): drops the figure on the canvas
       if (dragOut && !out && Math.hypot(dx, dy) > 16) { out = true; release(); dragOut(e); }
     },
     up: release,
     cancel: release,
     tap(e) { if (!out && tap) tap(e); },
-    // dedo parado em cima do botão: "descola" o botão para levá-lo a outra paleta
+    // finger resting on the button: "detaches" the button to take it to another palette
     hold: hold && ((e) => { out = true; release(); hold(e); }),
   });
   return api;
 }
 
-// barra deslizante: valor normalizado de 0 a 1
+// slider: value normalized from 0 to 1
 export function slider({ w, set }) {
   const g = el('g');
   el('rect', { x: 12, y: 15, width: w - 24, height: 6, rx: 3, fill: 'var(--track)' }, g);
@@ -255,7 +255,7 @@ export function slider({ w, set }) {
   };
   const at = (e, phase) => {
     const m = g.getScreenCTM();
-    if (!m) return; // a barra foi refeita no meio do arrasto
+    if (!m) return; // the bar was rebuilt mid-drag
     const t = clamp((e.clientX - m.e - 12) / (w - 24), 0, 1);
     render(t);
     set(t, phase);
@@ -280,7 +280,7 @@ export function animate(ms, step, done) {
   const t0 = performance.now();
   const tick = (now) => {
     const t = clamp((now - t0) / ms, 0, 1);
-    step(t * (2 - t)); // desacelera no fim
+    step(t * (2 - t)); // slows down at the end
     if (t < 1) requestAnimationFrame(tick); else if (done) done();
   };
   requestAnimationFrame(tick);
@@ -288,13 +288,13 @@ export function animate(ms, step, done) {
 
 let clipSeq = 0;
 
-// ---- aletas: uma paleta (ou painel) empurrada contra a borda da tela e segurada ali por um
-// instante vira uma aleta, uma abinha presa na borda. Tocar na aleta abre e fecha a paleta como
-// uma gaveta; segurar a aleta descola a paleta, que volta a flutuar e segue o dedo.
-//   dock = { s: 'l' | 'r' | 't' | 'b' (borda), p: posição ao longo da borda, o: gaveta aberta }
-const TAB_T = 26; // espessura da aleta
-const DOCK_MS = 700; // tempo parado contra a borda para virar aleta
-const movables = new Set(); // todas as paletas e painéis (para as aletas não se encavalarem)
+// ---- tabs: a palette (or panel) pushed against the screen edge and held there for a
+// moment becomes a tab, a little flap stuck to the edge. Tapping the tab opens and closes the palette like
+// a drawer; holding the tab detaches the palette, which floats again and follows the finger.
+//   dock = { s: 'l' | 'r' | 't' | 'b' (edge), p: position along the edge, o: drawer open }
+const TAB_T = 26; // tab thickness
+const DOCK_MS = 700; // time held against the edge to become a tab
+const movables = new Set(); // all palettes and panels (so the tabs don't overlap)
 let edgeHint = null, hintSeq = 0;
 
 export function validDock(d) {
@@ -303,7 +303,7 @@ export function validDock(d) {
 }
 
 function tabPath(s, w, h, r = 7) {
-  // a aleta é reta do lado da borda e arredondada do lado de dentro da tela
+  // the tab is straight on the edge side and rounded on the inner side of the screen
   if (s === 'l') return `M0 0 H${w - r} Q${w} 0 ${w} ${r} V${h - r} Q${w} ${h} ${w - r} ${h} H0 Z`;
   if (s === 'r') return `M${w} 0 H${r} Q0 0 0 ${r} V${h - r} Q0 ${h} ${r} ${h} H${w} Z`;
   if (s === 't') return `M0 0 V${h - r} Q0 ${h} ${r} ${h} H${w - r} Q${w} ${h} ${w} ${h - r} V0 Z`;
@@ -316,11 +316,11 @@ class Movable {
     this.y = y;
     this.horizontal = !!horizontal;
     this.open = !!open;
-    this.t = this.open ? 1 : 0; // fração aberta (animação de recolher)
+    this.t = this.open ? 1 : 0; // open fraction (collapse animation)
     this.g = el('g', null, parent);
-    raiseTabs(parent); // as aletas ficam na frente das paletas que vão sendo criadas
-    this.dock = null; // aleta (ver acima)
-    this.k = 0; // quanto a gaveta da aleta está aberta (animação)
+    raiseTabs(parent); // the tabs stay in front of the palettes being created
+    this.dock = null; // tab (see above)
+    this.k = 0; // how open the tab's drawer is (animation)
     this.tab = null;
     movables.add(this);
   }
@@ -329,7 +329,7 @@ class Movable {
     if (this.dock) this.placeDock();
     this.g.setAttribute('transform', `translate(${Math.round(this.x)} ${Math.round(this.y)})`);
   }
-  // nunca deixa a tampa sair da tela
+  // never lets the cover leave the screen
   clampToView() {
     if (this.dock) { this.place(); return; }
     const [w, h] = this.capSize();
@@ -349,7 +349,7 @@ class Movable {
       down: () => { x0 = this.x; y0 = this.y; this.front(); },
       move: (e, dx, dy, moved) => {
         if (!moved || this.docking) return;
-        if (this.dock) { this.undock(); this.calm = { x: e.clientX, y: e.clientY }; } // puxou a paleta de dentro da gaveta: volta a flutuar
+        if (this.dock) { this.undock(); this.calm = { x: e.clientX, y: e.clientY }; } // pulled the palette out of the drawer: floats again
         this.dragTo(e, x0 + dx, y0 + dy);
       },
       up: (e, moved) => {
@@ -362,8 +362,8 @@ class Movable {
       hold,
     };
   }
-  // move a paleta para (x, y) e, se ela está sendo empurrada contra uma borda, começa a contar
-  // o tempo para virar aleta
+  // moves the palette to (x, y) and, if it is being pushed against an edge, starts counting
+  // the time to become a tab
   dragTo(e, x, y) {
     this.x = x;
     this.y = y;
@@ -372,7 +372,7 @@ class Movable {
     const over = { l: -x, r: x + w - W, t: -y, b: y + h - H };
     let side = null;
     for (const s in over) if (over[s] > 2 && (!side || over[s] > over[side])) side = s;
-    // acabou de sair de uma aleta: só arma de novo depois que o dedo se afastar um pouco
+    // just left a tab: only arms again after the finger moves away a little
     if (this.calm) {
       if (Math.hypot(e.clientX - this.calm.x, e.clientY - this.calm.y) < 40) side = null;
       else this.calm = null;
@@ -392,7 +392,7 @@ class Movable {
       timer: setTimeout(() => {
         this.arm = null;
         hideEdgeHint();
-        this.docking = true; // o resto do gesto não move mais nada
+        this.docking = true; // the rest of the gesture doesn't move anything else
         this.dockTo(side);
       }, DOCK_MS),
     };
@@ -412,11 +412,11 @@ class Movable {
     this.sync();
     this.place();
     this.save();
-    // pulso: a aleta acabou de nascer
+    // pulse: the tab was just born
     const g = this.tab.g;
     animate(400, (k) => g.setAttribute('opacity', 0.35 + 0.65 * k));
   }
-  // aleta na mesma borda que outra: escorrega para não ficar uma em cima da outra
+  // tab on the same edge as another: slides so they don't sit on top of each other
   fitTab() {
     const d = this.dock, L = this.tabLen();
     const max = (d.s === 'l' || d.s === 'r' ? window.innerHeight : window.innerWidth) - L;
@@ -427,7 +427,7 @@ class Movable {
       const hit = others.find(([a, b]) => p < b + 4 && p + L > a - 4);
       if (!hit) break;
       p = hit[1] + 4;
-      if (p > max) { p = clamp(d.p, 0, Math.max(0, max)); break; } // não coube: aceita encostar
+      if (p > max) { p = clamp(d.p, 0, Math.max(0, max)); break; } // didn't fit: accept touching
     }
     d.p = p;
   }
@@ -436,13 +436,13 @@ class Movable {
     this.dock = null;
     this.slide = null;
     this.k = 0;
-    this.open = true; // a paleta sai da aleta aberta
+    this.open = true; // the palette comes out of the tab open
     this.t = 1;
     this.sync();
     this.layout();
     if (!quiet) this.save();
   }
-  // mostra a paleta, a aleta, ou as duas (gaveta aberta)
+  // shows the palette, the tab, or both (open drawer)
   sync() {
     const vis = this.shown !== false;
     this.g.style.display = vis && (!this.dock || this.k > 0.01 || this.dock.o) ? '' : 'none';
@@ -475,7 +475,7 @@ class Movable {
     ui(g, {
       down: (e) => { sx = e.clientX; sy = e.clientY; base = null; shape.setAttribute('fill-opacity', 0.6); },
       tap: () => this.setDrawer(!this.dock?.o),
-      // segurou: a paleta descola e segue o dedo
+      // held: the palette detaches and follows the finger
       hold: (e) => {
         shape.setAttribute('fill-opacity', 0.95);
         this.undock();
@@ -498,7 +498,7 @@ class Movable {
       cancel: () => { shape.setAttribute('fill-opacity', 0.95); base = null; this.endDrag(); },
     });
   }
-  // o que aparece na aleta: o nome (título do painel ou nome dado à paleta) ou o ícone do primeiro botão
+  // what shows on the tab: the name (panel title or name given to the palette) or the first button's icon
   tabFace(face, w, h, s) { this.tabText(face, w, h, s, this.label()); }
   label() { return ''; }
   tabKey() { return this.label(); }
@@ -514,12 +514,12 @@ class Movable {
   placeDock() {
     const d = this.dock, W = window.innerWidth, H = window.innerHeight;
     this.makeTab();
-    // gaveta aberta: a aleta encolhe e mostra só a seta de fechar (o nome não precisa aparecer)
+    // open drawer: the tab shrinks and shows only the close arrow (the name doesn't need to show)
     const [fw, fh] = this.fullSize(), L = d.o ? 36 : this.tabLen(), k = this.k;
     const side = d.s === 'l' || d.s === 'r';
     d.p = clamp(d.p, 0, Math.max(0, (side ? H : W) - L));
-    // a gaveta pode abrir um pouco deslocada ao longo da borda (this.slide, para não cobrir o que
-    // está selecionado); a aleta acompanha a gaveta enquanto ela abre
+    // the drawer may open slightly shifted along the edge (this.slide, so it doesn't cover what
+    // is selected); the tab follows the drawer while it opens
     const q = this.slide ?? d.p;
     let tx, ty;
     if (side) {
@@ -541,7 +541,7 @@ class Movable {
       t.face.textContent = '';
       if (!d.o) this.tabFace(t.face, tw, th, d.s);
       else {
-        // seta apontando para a borda: tocar fecha a gaveta
+        // arrow pointing to the edge: tapping closes the drawer
         const cx = tw / 2, cy = th / 2;
         const v = { l: [4, 0], r: [-4, 0], t: [0, 4], b: [0, -4] }[d.s];
         const pts = v[0] ? `M${cx + v[0]} ${cy - 7} L${cx - v[0]} ${cy} L${cx + v[0]} ${cy + 7}` : `M${cx - 7} ${cy + v[1]} L${cx} ${cy - v[1]} L${cx + 7} ${cy + v[1]}`;
@@ -558,9 +558,9 @@ class Movable {
   }
 }
 
-// a janela mudou de tamanho (maximizar, voltar ao normal, girar o tablet) ou o desenho acabou de abrir:
-// as aletas de cada borda se espalham para nenhuma ficar em cima da outra (uma aleta coberta por
-// outra não recebe o toque e parece travada)
+// the window changed size (maximize, restore, rotate the tablet) or the drawing just opened:
+// the tabs on each edge spread out so none sits on another (a tab covered by
+// another doesn't get the tap and looks stuck)
 export function spreadTabs() {
   const W = window.innerWidth, H = window.innerHeight;
   for (const s of 'lrtb') {
@@ -575,9 +575,9 @@ export function spreadTabs() {
   }
 }
 
-// as aletas ficam sempre na frente das paletas soltas: são finas, presas na borda, e uma aleta
-// coberta por uma paleta (a Modify, no alto) não recebe o toque e parece travada.
-// first: a aleta que acabou de ser tocada fica por cima das outras
+// tabs always stay in front of the loose palettes: they are thin, stuck to the edge, and a tab
+// covered by a palette (Modify, at the top) doesn't get the tap and looks stuck.
+// first: the tab just tapped goes on top of the others
 function raiseTabs(parent, first = null) {
   for (const m of movables) if (m.tab && m !== first && m.tab.g.parentNode === parent) parent.appendChild(m.tab.g);
   if (first?.tab) parent.appendChild(first.tab.g);
@@ -596,7 +596,7 @@ function showEdgeHint(m, side) {
   edgeHint.style.display = '';
   animate(DOCK_MS, (k) => {
     if (seq !== hintSeq) return;
-    const th = 3 + 7 * k; // engrossa enquanto o tempo corre
+    const th = 3 + 7 * k; // thickens as time runs
     setAttrs(edgeHint, {
       opacity: 0.25 + 0.65 * k,
       x: side === 'l' ? 0 : side === 'r' ? W - th : a, y: side === 't' ? 0 : side === 'b' ? H - th : a,
@@ -610,19 +610,19 @@ function hideEdgeHint() {
   if (edgeHint) edgeHint.style.display = 'none';
 }
 
-// Paleta de botões: uma tira vertical ou horizontal, com tampa nas duas pontas.
-// Os botões podem entrar e sair (insert/remove), então qualquer botão pode morar em qualquer paleta.
+// Button palette: a vertical or horizontal strip, with a cover at both ends.
+// Buttons can come in and go out (insert/remove), so any button can live in any palette.
 export class Strip extends Movable {
   constructor(parent, { id, x, y, horizontal, open, dock, name, cols, onChange, onHold }) {
     super(parent, { x, y, horizontal, open });
     this.id = id;
-    this.cols = clamp(Math.round(cols) || 1, 1, 8); // botões lado a lado (muda segurando e arrastando a tampa final)
-    this.name = typeof name === 'string' ? name.slice(0, 40) : ''; // nome da aleta (opcional)
+    this.cols = clamp(Math.round(cols) || 1, 1, 8); // buttons side by side (changes by holding and dragging the end cover)
+    this.name = typeof name === 'string' ? name.slice(0, 40) : ''; // tab name (optional)
     this.onChange = onChange;
     this.buttons = [];
-    this.gap = null; // posição do espaço aberto enquanto um botão é arrastado por cima
+    this.gap = null; // position of the open space while a button is dragged over it
     this.g.setAttribute('data-strip', id);
-    this.back = ui(el('rect', { fill: 'transparent' }, this.g), {}); // os vãos entre botões não deixam o toque vazar para o desenho
+    this.back = ui(el('rect', { fill: 'transparent' }, this.g), {}); // the gaps between buttons don't let the tap leak to the drawing
     this.clipId = 'clip-pal-' + ++clipSeq;
     this.clipRect = el('rect', null, el('clipPath', { id: this.clipId }, this.g));
     this.body = el('g', { 'clip-path': `url(#${this.clipId})` }, this.g);
@@ -637,21 +637,21 @@ export class Strip extends Movable {
     const hold = onHold && ((e) => onHold(this, e));
     ui(this.a.g, this.dragHandler(() => (this.dock ? this.setDrawer(false) : this.toggle()), hold));
     ui(this.b.g, this.resizeHandler(this.dragHandler(() => this.flip(), hold), hold));
-    // etiqueta com o nome, entre as duas tampas, quando a paleta está recolhida (tocar abre)
+    // label with the name, between the two covers, when the palette is collapsed (tap opens)
     this.tag = el('g', { visibility: 'hidden' }, this.g);
     el('title', null, this.tag).textContent = 'Palette: tap to open, drag to move';
     this.tagR = el('rect', { rx: 4, fill: 'var(--panel)', stroke: 'var(--cap-edge)', 'stroke-width': 1 }, this.tag);
     this.tagT = el('text', {
       'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 11, 'font-weight': 'bold',
-      'font-family': 'Helvetica, Arial, sans-serif', fill: 'var(--panel-text)', 'pointer-events': 'none', // letra clara/escura conforme o fundo do painel
+      'font-family': 'Helvetica, Arial, sans-serif', fill: 'var(--panel-text)', 'pointer-events': 'none', // light/dark letters depending on the panel background
     }, this.tag);
     ui(this.tag, this.dragHandler(() => this.toggle(), hold));
     this.dock = validDock(dock);
     if (this.dock) { this.k = this.dock.o ? 1 : 0; this.t = 1; this.sync(); }
   }
   persist() { this.onChange?.(); }
-  // Tampa final: segurar e arrastar muda o comprimento da paleta, e os botões se arrumam em mais
-  // ou menos colunas (fileiras, na horizontal). Segurar e soltar sem arrastar abre o menu.
+  // End cover: hold and drag changes the palette's length, and the buttons rearrange into more
+  // or fewer columns (rows, when horizontal). Hold and release without dragging opens the menu.
   resizeHandler(h, hold) {
     let rs = null;
     const { move, up, cancel } = h;
@@ -661,7 +661,7 @@ export class Strip extends Movable {
       rs = { x: e.clientX, y: e.clientY, changed: false };
       this.t = 1;
       this.open = true;
-      this.b.r.setAttribute('fill', 'var(--accent)'); // a tampa acende: agora arrastar muda o tamanho
+      this.b.r.setAttribute('fill', 'var(--accent)'); // the cover lights up: now dragging changes the size
       return 'drag';
     };
     h.move = (e, dx, dy, moved) => {
@@ -669,7 +669,7 @@ export class Strip extends Movable {
       if (Math.hypot(e.clientX - rs.x, e.clientY - rs.y) > 6) rs.changed = true;
       const n = this.buttons.length;
       const along = this.horizontal ? e.clientX - this.x : e.clientY - this.y;
-      const rows = clamp(Math.round((along - 42) / 55), 1, n); // a tampa final segue o ponteiro
+      const rows = clamp(Math.round((along - 42) / 55), 1, n); // the end cover follows the pointer
       const per = clamp(Math.ceil(n / rows), 1, 8);
       if (per !== this.cols) { this.cols = per; this.layout(); }
     };
@@ -677,7 +677,7 @@ export class Strip extends Movable {
       if (!rs) return up(e, moved);
       const changed = rs.changed;
       stop();
-      if (changed) { this.save(); this.onMoved?.(); } else hold?.(e); // não arrastou: o menu de sempre
+      if (changed) { this.save(); this.onMoved?.(); } else hold?.(e); // didn't drag: the usual menu
     };
     h.cancel = () => { if (rs) { stop(); this.save(); } else cancel?.(); };
     return h;
@@ -685,7 +685,7 @@ export class Strip extends Movable {
   fullSize() { return [+this.back.getAttribute('width') || this.span || 50, +this.back.getAttribute('height') || 50]; }
   label() { return this.name; }
   tabKey() { return this.name || '#' + (this.buttons[0]?.name || ''); }
-  // muda o nome mostrado na aleta ('' volta ao ícone)
+  // changes the name shown on the tab ('' goes back to the icon)
   setName(name) {
     this.name = String(name || '').trim().slice(0, 40);
     this.save();
@@ -694,7 +694,7 @@ export class Strip extends Movable {
   }
   tabFace(face, w, h, s) {
     if (this.name) return this.tabText(face, w, h, s, this.name);
-    // o desenho do primeiro botão: o ícone, ou a amostra de um botão de estilo (que não tem ícone)
+    // the first button's drawing: the icon, or the sample of a style button (which has no icon)
     const ic = [...(this.buttons[0]?.g.querySelectorAll(':scope > g') || [])].find((n) => n.childNodes.length);
     if (ic) {
       const c = ic.cloneNode(true);
@@ -711,7 +711,7 @@ export class Strip extends Movable {
     this.gap = null;
     this.layout();
   }
-  // tira o botão da paleta (quem chamou decide para onde vai o elemento); devolve a posição que ele ocupava
+  // removes the button from the palette (the caller decides where the element goes); returns the position it had
   remove(btn) {
     const i = this.buttons.indexOf(btn);
     if (i >= 0) this.buttons.splice(i, 1);
@@ -724,15 +724,15 @@ export class Strip extends Movable {
     this.gap = i;
     this.layout();
   }
-  // o ponteiro está em cima (ou bem perto) desta paleta?
+  // is the pointer over (or very near) this palette?
   near(cx, cy, margin = 18) {
-    if (this.g.style.display === 'none') return false; // guardada numa aleta fechada
+    if (this.g.style.display === 'none') return false; // tucked into a closed tab
     const r = this.back.getBoundingClientRect();
     return cx >= r.left - margin && cx <= r.right + margin && cy >= r.top - margin && cy <= r.bottom + margin;
   }
-  // em que posição um botão solto neste ponto entraria
+  // at what position a button dropped at this point would go in
   indexAt(cx, cy) {
-    if (this.t < 0.5) return this.buttons.length; // recolhida: entra no fim
+    if (this.t < 0.5) return this.buttons.length; // collapsed: goes in at the end
     const along = (this.horizontal ? cx - this.x : cy - this.y) - 30;
     const across = this.horizontal ? cy - this.y : cx - this.x;
     const row = Math.max(0, Math.floor(along / 55)), col = clamp(Math.floor(across / 55), 0, this.per - 1);
@@ -745,17 +745,17 @@ export class Strip extends Movable {
     const slots = this.buttons.slice();
     if (this.gap !== null) slots.splice(Math.min(this.gap, slots.length), 0, null);
     const empty = slots.length === 0;
-    const n = Math.max(slots.length, 1); // paleta vazia mostra um lugar tracejado: "solte um botão aqui"
+    const n = Math.max(slots.length, 1); // an empty palette shows a dashed spot: "drop a button here"
     const avail = (this.horizontal ? window.innerWidth : window.innerHeight) - 16;
-    let per = Math.min(this.cols, n); // quantos botões lado a lado; dobra a tira se não couber na tela
+    let per = Math.min(this.cols, n); // how many buttons side by side; folds the strip if it doesn't fit on screen
     while (per < 4 && 55 + 55 * Math.ceil(n / per) > avail) per++;
     this.per = per;
     const rows = Math.ceil(n / per);
     const span = (this.span = 55 * per - 5);
-    const len = 55 * rows; // comprimento do miolo
-    // recolhida e com nome: o nome aparece entre as tampas
+    const len = 55 * rows; // length of the middle part
+    // collapsed and with a name: the name shows between the covers
     const lab = this.name && !this.dock ? (this.horizontal ? Math.round(this.name.length * 6.8 + 18) : 22) : 0;
-    const end = 25 + this.t * (len + 5) + (1 - this.t) * lab; // onde começa a tampa final
+    const end = 25 + this.t * (len + 5) + (1 - this.t) * lab; // where the end cover starts
     const H = this.horizontal;
     const at = (i) => {
       const along = 30 + 55 * Math.floor(i / per), across = 55 * (i % per);
@@ -778,7 +778,7 @@ export class Strip extends Movable {
     setAttrs(this.a.r, H ? { x: 0, y: 0, width: 25, height: span } : { x: 0, y: 0, width: span, height: 25 });
     setAttrs(this.b.r, H ? { x: end, y: 0, width: 25, height: span } : { x: 0, y: end, width: span, height: 25 });
     const mid = span / 2, open = this.t > 0.5;
-    // tampa A: seta que indica recolher/abrir; tampa B: duas setas (virar a tira)
+    // cover A: arrow showing collapse/open; cover B: two arrows (flip the strip)
     const chev = H
       ? (open ? `M${15} ${mid - 6} L${9} ${mid} L${15} ${mid + 6}` : `M${10} ${mid - 6} L${16} ${mid} L${10} ${mid + 6}`)
       : (open ? `M${mid - 6} 15 L${mid} 9 L${mid + 6} 15` : `M${mid - 6} 10 L${mid} 16 L${mid + 6} 10`);
@@ -790,14 +790,14 @@ export class Strip extends Movable {
   }
 }
 
-// Painel (traço, camadas): tampa com título em cima e um corpo de conteúdo livre.
+// Panel (stroke, layers): cover with a title on top and a body of free content.
 export class Panel extends Movable {
   constructor(parent, { id, x, y, width, title, build, open }) {
     const saved = store.get('pal.' + id, null) || {};
     super(parent, { x: saved.x ?? x, y: saved.y ?? y, open: saved.o ?? open ?? true });
     this.id = id;
     this.title = title;
-    this.home = { x, y, open: open ?? true }; // posição de fábrica (para "restaurar")
+    this.home = { x, y, open: open ?? true }; // default position (for "restore")
     this.g.setAttribute('data-panel', id);
     this.width = width;
     this.build = build;
@@ -805,7 +805,7 @@ export class Panel extends Movable {
     this.clipRect = el('rect', { x: -2, y: 25, width: width + 4, height: 0 }, el('clipPath', { id: this.clipId }, this.g));
     this.wrap = el('g', { 'clip-path': `url(#${this.clipId})` }, this.g);
     this.bg = el('rect', { x: 0, y: 30, width, rx: 8, fill: 'var(--panel)', stroke: 'var(--panel-edge)', 'stroke-width': 1 }, this.wrap);
-    ui(this.bg, {}); // o fundo do painel engole o toque (não desenha por baixo)
+    ui(this.bg, {}); // the panel background swallows the tap (doesn't draw underneath)
     this.body = el('g', { transform: 'translate(0 30)' }, this.wrap);
     this.a = cap(this.g, `${title}: drag to move, tap to collapse`);
     setAttrs(this.a.r, { x: 0, y: 0, width, height: 25 });
@@ -821,7 +821,7 @@ export class Panel extends Movable {
   }
   capSize() { return [this.width, 25]; }
   fullSize() { return [this.width, this.height + 32]; }
-  // título novo (paleta Styles: o nome vem das seções que ela tem); a aleta acompanha
+  // new title (Styles palette: the name comes from the sections it has); the tab follows
   setTitle(t) {
     if (t === this.title) return;
     this.title = t;
@@ -831,16 +831,16 @@ export class Panel extends Movable {
     this.place();
   }
   destroy() { this.g.remove(); this.tab?.g.remove(); movables.delete(this); hideEdgeHint(); }
-  // o título na tampa: encurtado com "…" se não couber ao lado da seta
+  // the title on the cover: shortened with "…" if it doesn't fit next to the arrow
   fitTitle() {
     const t = this.titleText, max = this.width - 34;
     t.textContent = this.title;
     t.setAttribute('font-size', 12);
-    if (t.getComputedTextLength?.() > max) t.setAttribute('font-size', 9.5); // primeiro, letra menor
+    if (t.getComputedTextLength?.() > max) t.setAttribute('font-size', 9.5); // first, a smaller font
     for (let n = this.title.length; n > 4 && t.getComputedTextLength?.() > max; n--) t.textContent = this.title.slice(0, n - 1).trimEnd() + '…';
   }
   label() { return this.title; }
-  // muda a largura (painel que se redimensiona, como o Result)
+  // changes the width (a panel that resizes, like Result)
   setWidth(w) {
     this.width = w;
     this.clipRect.setAttribute('width', w + 4);
@@ -848,11 +848,11 @@ export class Panel extends Movable {
     this.a.r.setAttribute('width', w);
     this.refresh();
   }
-  // painel de contexto: some quando não tem o que mostrar (a posição continua guardada)
+  // context panel: hides when it has nothing to show (the position stays saved)
   setShown(on) {
     if (this.shown === on) return false;
     this.shown = on;
-    if (on && this.dock) spreadTabs(); // a aleta que reaparece não cai em cima de outra
+    if (on && this.dock) spreadTabs(); // the tab that reappears doesn't land on another
     this.sync();
     return true;
   }

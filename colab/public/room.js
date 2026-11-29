@@ -1,13 +1,13 @@
-// room.js — a "sala": o desenho de um documento e quem está nele.
+// room.js — the "room": a document's drawing and who is in it.
 //
-// É a mesma lógica nos dois modos do zibzo:
-//   - com servidor (server.mjs), cada cliente é uma conexão WebSocket;
-//   - sem servidor (localhub.js), cada cliente é uma aba deste navegador.
-// Por isso ela não sabe nada de rede: cada cliente traz a própria função send(obj).
+// It is the same logic in both zibzo modes:
+//   - with a server (server.mjs), each client is a WebSocket connection;
+//   - without a server (localhub.js), each client is a tab of this browser.
+// That's why it knows nothing about the network: each client brings its own send(obj) function.
 //
-// Protocolo (mensagens JSON):
-//   cliente → sala: hello {name} (feito por quem cria o cliente), op {n, ops}, pres {x,y,d,a}, name {name}
-//   sala → cliente: init, op, ack, sync, lorder, join, peer, leave, pres
+// Protocol (JSON messages):
+//   client → room: hello {name} (done by whoever creates the client), op {n, ops}, pres {x,y,d,a}, name {name}
+//   room → client: init, op, ack, sync, lorder, join, peer, leave, pres
 
 import { applyOp, cleanObject, isLayerOp, isPts } from './shared.js';
 
@@ -17,15 +17,15 @@ export const cleanName = (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u00
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 const pub = (c) => ({ id: c.id, name: c.name, color: c.color });
 
-// `onChange()`: o documento mudou (para gravar). `fresh()`: o código de quem hospeda a sala
-// está em dia com o da página (o servidor responde false depois de uma atualização dos arquivos).
+// `onChange()`: the document changed (to save). `fresh()`: the code of whoever hosts the room
+// is up to date with the page's (the server answers false after the files are updated).
 export function createRoom(name, doc, { onChange = () => {}, fresh = () => true } = {}) {
   const room = { name, doc, clients: new Set() };
 
   const others = (me, obj) => { for (const c of room.clients) if (c !== me) c.send(obj); };
   const everyone = (obj) => { for (const c of room.clients) c.send(obj); };
 
-  // `me`: { id, send(obj) }; ganha nome e cor aqui
+  // `me`: { id, send(obj) }; gets a name and color here
   room.join = (me, name) => {
     me.name = cleanName(name);
     const used = new Set([...room.clients].map((c) => c.color));
@@ -40,7 +40,7 @@ export function createRoom(name, doc, { onChange = () => {}, fresh = () => true 
     others(me, { t: 'leave', id: me.id });
   };
 
-  // Devolve false se a mensagem viola o protocolo (quem chama fecha a conexão).
+  // Returns false if the message violates the protocol (the caller closes the connection).
   room.handle = (me, m) => {
     if (!m || typeof m !== 'object' || !room.clients.has(me)) return true;
 
@@ -57,16 +57,16 @@ export function createRoom(name, doc, { onChange = () => {}, fresh = () => true 
         onChange();
         others(me, { t: 'op', from: me.id, ops: applied });
       }
-      // ordem das camadas: a sala manda a versão oficial para todos convergirem
+      // order of the layers: the room sends the official version so everyone converges
       if (layers) everyone({ t: 'lorder', order: room.doc.layers.map((l) => l.id) });
-      // op recusada: devolve o documento inteiro para esse cliente se realinhar
+      // refused op: sends the whole document back to that client so it realigns
       if (bad) me.send({ t: 'sync', n: m.n, doc: room.doc, fresh: fresh() });
       else me.send({ t: 'ack', n: m.n });
       return true;
     }
 
     if (m.t === 'pres') {
-      // cursor e rascunho do que a pessoa está desenhando agora (não é salvo)
+      // cursor and draft of what the person is drawing now (not saved)
       const out = { t: 'pres', id: me.id };
       if (finite(m.x) && finite(m.y)) { out.x = m.x; out.y = m.y; }
       if (m.d === null) out.d = null;

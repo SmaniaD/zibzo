@@ -1,9 +1,9 @@
-// Teste de fumaça: abre o zibzo de verdade num Chromium sem janela (modo sem servidor, como no
-// GitHub Pages), desenha um objeto de cada ferramenta, seleciona, move, desfaz, apaga, abre a
-// ajuda e um menu, exporta, recarrega a página e confere que nada deu erro no console.
-// É a rede de segurança para mexer no app.js: se uma função ficou sem import, algo aqui quebra.
+// Smoke test: opens the real zibzo in a headless Chromium (serverless mode, as on
+// GitHub Pages), draws one object with each tool, selects, moves, undoes, deletes, opens the
+// help and a menu, exports, reloads the page and checks that nothing logged an error in the console.
+// It is the safety net for working on app.js: if a function lost its import, something here breaks.
 //
-//   npm run test:smoke        (na primeira vez: npm install && npx playwright install chromium)
+//   npm run test:smoke        (the first time: npm install && npx playwright install chromium)
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -12,7 +12,7 @@ import { serve } from './serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 let server, url, browser, page;
-const problems = []; // erros de JavaScript, erros no console e arquivos que não carregaram
+const problems = []; // JavaScript errors, console errors and files that didn't load
 
 const count = () => page.evaluate(() => Object.keys(window.zibzo.S.doc.objects).length);
 const objects = () => page.evaluate(() => Object.values(window.zibzo.S.doc.objects));
@@ -27,14 +27,14 @@ async function drag(tool, from, to, steps = 8) {
   await settle();
 }
 
-// toca num botão ou item de menu pelo nome escrito nele (os botões são SVG: o nome fica embaixo do ícone)
+// taps a button or menu item by the name written on it (buttons are SVG: the name is below the icon)
 async function tap(label, { lowest = false } = {}) {
   const words = label.split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   const t = page.locator('#everything text').filter({ hasText: new RegExp(`^\\s*${words.join('\\s+')}\\s*$`) });
   let b = await t.last().boundingBox({ timeout: 3000 }).catch(() => null);
-  // lowest: com dois textos iguais na tela, o de mais baixo (os botões das paletas de baixo)
+  // lowest: with two identical texts on screen, the lowest one (the buttons of the bottom palettes)
   if (lowest) for (const h of await t.all()) { const bb = await h.boundingBox(); if (bb && (!b || bb.y > b.y)) b = bb; }
-  assert.ok(b, `botão "${label}" não está na tela`);
+  assert.ok(b, `button "${label}" is not on screen`);
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
   await settle();
 }
@@ -42,7 +42,7 @@ async function tap(label, { lowest = false } = {}) {
 async function open(query = '?room=smoke&mode=local') {
   await page.goto(url + query);
   await page.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
-  // a tela de abertura (logo) fica 1,6 s por cima de tudo e engole o primeiro toque: espera ela sair
+  // the splash screen (logo) stays 1.6 s on top of everything and swallows the first tap: wait for it to go
   await page.waitForFunction(() => { const s = document.getElementById('splash'); return !s || s.hidden; }, null, { timeout: 5000 });
   await settle();
 }
@@ -62,14 +62,14 @@ after(async () => {
   server?.close();
 });
 
-test('abre sem erros, num desenho vazio, com a ferramenta de selecionar', async () => {
+test('opens without errors, on an empty drawing, with the select tool', async () => {
   assert.equal(await count(), 0);
   assert.equal(await page.evaluate(() => window.zibzo.S.tool), 'select');
   assert.equal(await page.evaluate(() => window.zibzo.local), true);
   assert.deepEqual(problems, []);
 });
 
-test('desenha retângulo, elipse, linha, seta e um traço de caneta', async () => {
+test('draws a rectangle, ellipse, line, arrow and a pen stroke', async () => {
   await drag('r', [300, 520], [400, 600]);
   await drag('o', [450, 520], [540, 600]);
   await drag('l', [300, 650], [420, 700]);
@@ -90,7 +90,7 @@ test('escreve um texto', async () => {
   assert.equal(t?.text, 'Hello zibzo');
 });
 
-test('escreve uma fórmula LaTeX (MathJax)', async () => {
+test('writes a LaTeX formula (MathJax)', async () => {
   await page.keyboard.press('m');
   await page.mouse.click(600, 450);
   await page.keyboard.type('\\frac{a}{b}');
@@ -100,7 +100,7 @@ test('escreve uma fórmula LaTeX (MathJax)', async () => {
   assert.equal(f.tex, '\\frac{a}{b}');
 });
 
-test('seleciona tudo, move com a seta do teclado, desfaz e refaz', async () => {
+test('selects all, moves with the arrow key, undoes and redoes', async () => {
   await page.keyboard.press('Escape');
   await page.keyboard.press('v');
   await page.keyboard.press('Control+a');
@@ -113,7 +113,7 @@ test('seleciona tudo, move com a seta do teclado, desfaz e refaz', async () => {
   assert.ok((await rectX()) > x0, 'andou para a direita');
   await page.keyboard.press('Control+z');
   await settle();
-  assert.equal(await rectX(), x0, 'desfazer volta ao lugar');
+  assert.equal(await rectX(), x0, 'undo goes back to the place');
   await page.keyboard.press('Control+Shift+z');
   await settle();
   assert.ok((await rectX()) > x0, 'refazer anda de novo');
@@ -134,8 +134,8 @@ test('duplica, agrupa, apaga e desfaz', async () => {
   await page.keyboard.press('Control+z');
   await settle();
   assert.equal(await count(), 2 * n);
-  await page.keyboard.press('Control+z'); // desfaz o grupo
-  await page.keyboard.press('Control+z'); // desfaz a cópia
+  await page.keyboard.press('Control+z'); // undoes the group
+  await page.keyboard.press('Control+z'); // undoes the copy
   await settle();
   assert.equal(await count(), n);
 });
@@ -149,7 +149,7 @@ test('abre e fecha a ajuda', async () => {
   assert.equal(await page.locator('dialog[open]').count(), 0);
 });
 
-// cada item do menu Export baixa um arquivo com a extensão certa e sem erro
+// each item of the Export menu downloads a file with the right extension and without errors
 const EXPORTS = [
   ['zibzo file (to open again)', '.zibzo'],
   ['SVG (vector)', '.svg'],
@@ -167,7 +167,7 @@ const EXPORTS = [
 for (const [item, ext] of EXPORTS) {
   test(`Export → ${item}`, async () => {
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(400); // um respiro entre um toque e outro, como uma pessoa
+    await page.waitForTimeout(400); // a pause between one tap and the next, like a person
     await tap('Export');
     const download = page.waitForEvent('download', { timeout: 15000 });
     await tap(item);
@@ -176,11 +176,11 @@ for (const [item, ext] of EXPORTS) {
     assert.ok(name.endsWith(ext), `${name} deveria terminar em ${ext}`);
     const file = await dl.path();
     const { size } = await import('node:fs').then((fs) => fs.promises.stat(file));
-    assert.ok(size > 200, `${name} tem só ${size} bytes`);
+    assert.ok(size > 200, `${name} is only ${size} bytes`);
   });
 }
 
-// ---- as partes que vão sair do app.js: cada uma abre ou faz algo, sem erro
+// ---- the parts moving out of app.js: each one opens or does something, without errors
 const popupOpen = () => page.evaluate(() => !!window.zibzo.S.ui.popup);
 const dialogOpen = () => page.locator('dialog[open]').count();
 async function closeAll() {
@@ -207,13 +207,13 @@ test('Open, Theme e Background abrem os menus deles', async () => {
   for (const b of ['Open', 'Theme', 'Background']) {
     await closeAll();
     await page.waitForTimeout(300);
-    await tap(b, { lowest: true }); // "Background" também é uma aba do painel Styles: o botão é o de baixo
+    await tap(b, { lowest: true }); // "Background" is also a tab of the Styles panel: the button is the lower one
     assert.ok((await popupOpen()) || (await dialogOpen()) > 0, `${b} abriu algo`);
   }
   await closeAll();
 });
 
-test('menu do botão direito no desenho', async () => {
+test('right-click menu on the drawing', async () => {
   await closeAll();
   await page.mouse.click(640, 300, { button: 'right' });
   await settle();
@@ -221,7 +221,7 @@ test('menu do botão direito no desenho', async () => {
   await closeAll();
 });
 
-test('travar e destravar a seleção (Ctrl+Shift+L)', async () => {
+test('lock and unlock the selection (Ctrl+Shift+L)', async () => {
   await page.keyboard.press('v');
   await page.keyboard.press('Control+a');
   await page.keyboard.press('Control+Shift+l');
@@ -232,31 +232,31 @@ test('travar e destravar a seleção (Ctrl+Shift+L)', async () => {
   assert.ok((await objects()).every((o) => !o.lock), 'desfazer destrava');
 });
 
-test('cadeado sem nada selecionado: espera o toque num objeto, não mexe no último selecionado', async () => {
+test('padlock with nothing selected: waits for a tap on an object, does not touch the last selected one', async () => {
   await closeAll();
   await page.keyboard.press('Escape');
-  await drag('r', [900, 520], [1000, 600]); // sai selecionado
+  await drag('r', [900, 520], [1000, 600]); // comes out selected
   const id = await page.evaluate(() => [...window.zibzo.S.sel][0]);
   const lockOf = () => page.evaluate((i) => !!window.zibzo.S.doc.objects[i].lock, id);
-  await tap('Lock'); // com seleção: trava
-  assert.ok(await lockOf(), 'travado pelo botão');
+  await tap('Lock'); // with a selection: locks
+  assert.ok(await lockOf(), 'locked by the button');
   await page.keyboard.press('Escape');
   await settle();
-  await tap('Lock'); // sem seleção: não destrava nada, espera o toque
-  assert.ok(await lockOf(), 'o botão sozinho não destravou o último selecionado');
+  await tap('Lock'); // without a selection: unlocks nothing, waits for the tap
+  assert.ok(await lockOf(), 'the button alone did not unlock the last selected one');
   assert.ok(await page.evaluate(() => window.zibzo.S.ui.pickingLock), 'esperando o toque');
-  // passando por cima: cadeado aberto (vai destravar) e o objeto contornado; fora dele, nada
+  // hovering: open padlock (will unlock) and the object outlined; outside it, nothing
   const hover = () => page.evaluate(() => ({ cur: getComputedStyle(document.getElementById('everything')).cursor, hi: [...document.querySelectorAll('#Overlay polygon')].filter((p) => p.getAttribute('stroke-dasharray') === '6 4' && p.getAttribute('visibility') === 'visible').map((p) => p.getAttribute('stroke')) }));
   await page.mouse.move(950, 560); await settle();
   let h = await hover();
-  assert.deepEqual(h.hi, ['#e8590c'], 'contorno laranja no travado');
+  assert.deepEqual(h.hi, ['#e8590c'], 'orange outline on the locked one');
   const openCur = h.cur;
-  assert.match(openCur, /^url\(/, 'cursor desenhado (cadeado), não a seta comum');
+  assert.match(openCur, /^url\(/, 'drawn cursor (padlock), not the plain arrow');
   await page.mouse.move(700, 700); await settle();
-  assert.deepEqual((await hover()).hi, [], 'sem contorno fora do objeto');
+  assert.deepEqual((await hover()).hi, [], 'no outline outside the object');
   await page.mouse.click(950, 560);
   await settle();
-  assert.ok(!(await lockOf()), 'o toque no objeto travado destrava');
+  assert.ok(!(await lockOf()), 'tapping the locked object unlocks it');
   await page.keyboard.press('Escape');
   await settle();
   await tap('Lock');
@@ -264,15 +264,15 @@ test('cadeado sem nada selecionado: espera o toque num objeto, não mexe no últ
   h = await hover();
   assert.deepEqual(h.hi, ['var(--accent)'], 'contorno azul no livre');
   assert.match(h.cur, /^url\(/, 'cadeado fechado');
-  assert.notEqual(h.cur, openCur, 'cadeado fechado (travar) é outro cursor que o aberto (destravar)');
+  assert.notEqual(h.cur, openCur, 'the closed padlock (lock) is a different cursor from the open one (unlock)');
   await page.mouse.click(950, 560);
   await settle();
-  assert.ok(await lockOf(), 'o toque num objeto livre trava');
-  assert.deepEqual((await hover()).hi, [], 'o contorno some depois do toque');
+  assert.ok(await lockOf(), 'tapping an unlocked object locks it');
+  assert.deepEqual((await hover()).hi, [], 'the outline goes away after the tap');
   await page.keyboard.press('Escape');
-  await page.keyboard.press('Control+Shift+l'); // sem seleção: destrava tudo
+  await page.keyboard.press('Control+Shift+l'); // without a selection: unlocks everything
   await settle();
-  assert.ok(!(await lockOf()), 'Ctrl+Shift+L sem seleção destrava tudo');
+  assert.ok(!(await lockOf()), 'Ctrl+Shift+L without a selection unlocks everything');
   await page.keyboard.press('Delete');
   await settle();
 });
@@ -305,7 +305,7 @@ test('trocar o tema da interface', async () => {
   assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-theme')), before);
 });
 
-test('painéis: Info mostra a posição, Styles muda a cor da seleção', async () => {
+test('panels: Info shows the position, Styles changes the selection color', async () => {
   await closeAll();
   await page.keyboard.press('v');
   const r = (await objects()).find((o) => o.type === 'rect');
@@ -313,7 +313,7 @@ test('painéis: Info mostra a posição, Styles muda a cor da seleção', async 
   await settle();
   const texts = () => page.evaluate(() => [...document.querySelectorAll('#everything text')].map((t) => t.textContent.trim()));
   assert.ok((await texts()).includes('Position and size'), 'Info mostra os campos');
-  // um quadradinho de cor do painel Styles: o vermelho
+  // a color swatch of the Styles panel: the red one
   const red = page.locator('#everything rect[fill="#e03131"]').first();
   const b = await red.boundingBox();
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
@@ -324,28 +324,28 @@ test('painéis: Info mostra a posição, Styles muda a cor da seleção', async 
   await settle();
 });
 
-test('Copy style e Copy object criam botões novos', async () => {
+test('Copy style and Copy object create new buttons', async () => {
   const r = (await objects()).find((o) => o.type === 'rect');
   await page.evaluate((id) => window.zibzo.select([id]), r.id);
   const labels = () => page.evaluate(() => [...document.querySelectorAll('#everything text')].map((t) => t.textContent.trim()));
   const nStyle = (await labels()).filter((t) => t === 'Style').length;
   await tap('Copy style');
-  // o conta-gotas: o toque seguinte numa figura copia o estilo dela (aqui, na borda do retângulo)
+  // the eyedropper: the next tap on a figure copies its style (here, on the rectangle's border)
   const edge = await page.evaluate(({ x, y, h }) => { const v = window.zibzo.S.view; return [x * v.k + v.x, (y + h / 2) * v.k + v.y]; }, (await objects()).find((o) => o.id === r.id));
   await page.mouse.click(edge[0], edge[1]);
   await page.waitForTimeout(300);
-  assert.ok((await labels()).filter((t) => t === 'Style').length > nStyle, 'apareceu um botão Style');
+  assert.ok((await labels()).filter((t) => t === 'Style').length > nStyle, 'a Style button appeared');
   await closeAll();
   await page.evaluate((id) => window.zibzo.select([id]), r.id);
   const nObj = (await labels()).filter((t) => t === 'Object').length;
   await tap('Copy object');
   await page.waitForTimeout(300);
-  assert.ok((await labels()).filter((t) => t === 'Object').length > nObj, 'apareceu um botão Object');
+  assert.ok((await labels()).filter((t) => t === 'Object').length > nObj, 'an Object button appeared');
   await closeAll();
 });
 
-// ---- ferramentas que saíram do app.js
-test('curva de Bézier, polígono e estrela', async () => {
+// ---- tools that moved out of app.js
+test('Bézier curve, polygon and star', async () => {
   await closeAll();
   const before = await count();
   await page.keyboard.press('b');
@@ -357,11 +357,11 @@ test('curva de Bézier, polígono e estrela', async () => {
   await page.keyboard.press('Escape');
   const added = (await objects()).slice(-3);
   assert.equal(await count(), before + 3);
-  assert.ok(added.every((o) => o.type === 'bezier'), 'três curvas');
-  assert.ok(added.some((o) => o.sides >= 3 && !o.star) && added.some((o) => o.star > 0), 'um polígono e uma estrela');
+  assert.ok(added.every((o) => o.type === 'bezier'), 'three curves');
+  assert.ok(added.some((o) => o.sides >= 3 && !o.star) && added.some((o) => o.star > 0), 'a polygon and a star');
 });
 
-test('borracha apaga o que ela toca', async () => {
+test('the eraser erases what it touches', async () => {
   await closeAll();
   await drag('l', [460, 250], [620, 250]);
   await page.keyboard.press('Escape');
@@ -371,17 +371,17 @@ test('borracha apaga o que ela toca', async () => {
   assert.equal(await count(), n - 1);
 });
 
-test('conector: uma seta de uma forma a outra fica presa às duas', async () => {
+test('connector: an arrow from one shape to another stays attached to both', async () => {
   await closeAll();
   await drag('r', [460, 300], [520, 350]);
   await drag('o', [660, 300], [720, 350]);
   await page.keyboard.press('Escape');
   await drag('a', [535, 325], [645, 325]);
-  await page.keyboard.press('v'); // os ímãs se arrastam com a seta de selecionar (a seta nova continua selecionada)
-  // a seta nova fica selecionada e mostra um ímã além de cada ponta: arrastar o ímã até a forma liga a ponta
+  await page.keyboard.press('v'); // the magnets are dragged with the select arrow (the new arrow stays selected)
+  // the new arrow stays selected and shows a magnet beyond each end: dragging the magnet onto the shape links the end
   for (const [m, to] of [['m1', [470, 342]], ['m2', [710, 342]]]) {
     const b = await page.locator(`#everything g[data-h="${m}"]`).boundingBox();
-    assert.ok(b, `ímã ${m} na tela`);
+    assert.ok(b, `magnet ${m} on screen`);
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
     await page.mouse.down();
     await page.mouse.move(to[0], to[1], { steps: 8 });
@@ -391,7 +391,7 @@ test('conector: uma seta de uma forma a outra fica presa às duas', async () => 
   await page.keyboard.press('Escape');
   const line = (await objects()).filter((o) => o.type === 'line').pop();
   assert.ok(Array.isArray(line.c1) && Array.isArray(line.c2), 'presa nas duas pontas');
-  // mover a elipse puxa a ponta junto
+  // moving the ellipse pulls the end along
   const e = (await objects()).filter((o) => o.type === 'ellipse').pop();
   await page.keyboard.press('v');
   await page.evaluate((id) => window.zibzo.select([id]), e.id);
@@ -424,9 +424,9 @@ test('Snap gruda na grade e Guides liga o alinhamento', async () => {
   assert.equal(await page.evaluate(() => window.zibzo.S.align), al0);
 });
 
-// Converter texto e fórmula em formas guarda as cores e as opacidades (bugs de 29/11/2026: a
-// opacidade do texto comum, a do fundo e a do padrão sumiam; a peça \color{red} sumia)
-test('converter texto e fórmula em formas mantém cores e opacidades', async () => {
+// Converting text and formula to shapes keeps the colors and opacities (bugs of 2026-11-29: the
+// opacity of plain text, of the background and of the pattern were lost; the \color{red} piece was lost)
+test('converting text and formula to shapes keeps colors and opacities', async () => {
   await closeAll();
   await page.keyboard.press('v');
   const base = await page.evaluate(async () => {
@@ -452,20 +452,20 @@ test('converter texto e fórmula em formas mantém cores e opacidades', async ()
   const objs = await objects();
   const a = objs.find((o) => o.id === 'cvA');
   assert.equal(a.fill, '#1864ab');
-  assert.equal(a.fa, 0.5, 'a opacidade da letra comum vai para o preenchimento');
+  assert.equal(a.fa, 0.5, 'the plain letter opacity goes to the fill');
   const b = objs.filter((o) => o.group && o.group === objs.find((x) => x.id === 'cvB').group);
   assert.equal(b.length, 2);
   for (const o of b) assert.deepEqual([o.so, o.fa, o.pa, o.hatch, o.hcol], [0.6, 0.7, 0.4, 'diag1', '#1864ab']);
   const c = objs.filter((o) => o.group && o.group === objs.find((x) => x.id === 'cvC').group);
-  assert.ok(c.some((o) => o.fill === '#ff0000'), 'a peça \\color{red} continua lá, em vermelho');
+  assert.ok(c.some((o) => o.fill === '#ff0000'), 'the \\color{red} piece is still there, in red');
   assert.ok(c.length >= 3);
-  // desfaz as três conversões e os objetos de teste
+  // undoes the three conversions and the test objects
   for (let i = 0; i < 4; i++) await page.keyboard.press('Control+z');
   await settle();
   assert.equal(await count(), base - 3);
 });
 
-test('o SVG exportado é um SVG válido com todos os objetos', async () => {
+test('the exported SVG is a valid SVG with all the objects', async () => {
   const r = await page.evaluate(() => {
     const s = window.zibzo.toSVG();
     const d = new DOMParser().parseFromString(s, 'image/svg+xml');
@@ -475,17 +475,17 @@ test('o SVG exportado é um SVG válido com todos os objetos', async () => {
   assert.equal(r.root, 'svg');
 });
 
-test('o desenho continua lá depois de recarregar a página', async () => {
+test('the drawing is still there after reloading the page', async () => {
   const n = await count();
-  await page.waitForTimeout(1500); // a gravação no navegador (IndexedDB) é logo depois da mudança
+  await page.waitForTimeout(1500); // saving in the browser (IndexedDB) happens right after the change
   await open();
   await page.waitForFunction((want) => Object.keys(window.zibzo.S.doc.objects).length === want, n, { timeout: 10000 });
   assert.equal(await count(), n);
 });
 
-test('duas abas do mesmo desenho ficam iguais (sincronização sem servidor)', async () => {
+test('two tabs of the same drawing stay the same (serverless sync)', async () => {
   const other = await page.context().newPage();
-  other.on('pageerror', (e) => problems.push(`erro de JavaScript (outra aba): ${e.message}`));
+  other.on('pageerror', (e) => problems.push(`JavaScript error (other tab): ${e.message}`));
   await other.goto(url + '?room=smoke&mode=local');
   await other.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
   const n = await count();
@@ -498,6 +498,6 @@ test('duas abas do mesmo desenho ficam iguais (sincronização sem servidor)', a
   await other.close();
 });
 
-test('nenhum erro no console do começo ao fim', () => {
+test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

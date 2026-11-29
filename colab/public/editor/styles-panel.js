@@ -1,5 +1,5 @@
-// styles-panel.js — painel Styles: seção Pen e as paletas Styles (seções, ordem, grupos)
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// styles-panel.js — Styles panel: Pen section and the Styles palettes (sections, order, groups)
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { Panel, el, setAttrs, slider, store, ui } from '../ui.js';
 import { dashArray, fillLayers, hatchWidth, nibOf, nibOutline, ptsBox, smoothPath } from '../shared.js';
@@ -13,9 +13,9 @@ import { setCursor } from './cursor.js';
 import { HGAP, colorTargets, fillTarget, gradRow, hatchRow, label, swFromT, swatchRow, tFromSw } from './object-buttons.js';
 import { LINE_BUTTONS, colorName, dashSum, dspaceAt, dspaceT, fmtX, hasDashes, nameOf, styleSection } from './info-panel.js';
 
-// ---- seção Pen do painel Styles: a ponta, o ângulo da pena, a suavização e as formas
-// Com traços de caneta selecionados, a ponta e o ângulo mudam neles; sem seleção, valem para os
-// próximos traços (e cada ponta lembra a sua espessura; o marca-texto, a sua cor).
+// ---- Pen section of the Styles panel: the tip, the nib angle, the smoothing and the shapes
+// With pen strokes selected, the tip and angle change on them; with no selection, they apply to the
+// next strokes (and each tip remembers its width; the highlighter, its color).
 
 function setNib(nib, targets) {
   if (targets.length) {
@@ -24,7 +24,7 @@ function setNib(nib, targets) {
       if (nibOf(o) === nib) continue;
       const p = { nib };
       if (nib === 'fountain' && o.nang === undefined) p.nang = S.pen.nang;
-      // virar marca-texto: fica semitransparente e vai para trás
+      // becoming a highlighter: turns semi-transparent and goes to the back
       if (nib === 'hl') { if ((o.op ?? 1) > HL_OP) p.op = HL_OP; p.z = bottomZ(); }
       ops.push({ k: 'set', id: o.id, p });
     }
@@ -60,7 +60,7 @@ function setNang(v, phase, targets) {
   if (phase === 'end') { nangTx.commit(); nangTx = null; }
 }
 
-// a miniatura de uma ponta (um S), na caixa w×h
+// the thumbnail of a tip (an S), in a w×h box
 export function nibSample(parent, nib, w, h, color, nang = 45) {
   const pts = [];
   for (let i = 0; i <= 12; i++) {
@@ -109,7 +109,7 @@ function penSection(body, y, width, targets) {
     body.appendChild(sl.g);
     y += 54;
   }
-  // suavização dos traços novos: à esquerda fiel à mão, à direita bem liso (e com menos pontos)
+  // smoothing of new strokes: on the left true to the hand, on the right very smooth (and with fewer points)
   const smText = () => `Smoothing ${Math.round(S.pen.smooth * 100)}%`;
   const t2 = label(body, pad, y, smText());
   el('title', null, t2).textContent = 'For new strokes: left = faithful to the hand, right = smoother, with fewer points';
@@ -126,7 +126,7 @@ function penSection(body, y, width, targets) {
   s2.render(S.pen.smooth);
   body.appendChild(s2.g);
   y += 50;
-  // reconhecimento de formas: liga/desliga
+  // shape recognition: on/off
   const g = el('g', { transform: `translate(${pad} ${y - 12})`, class: 'fold' }, body);
   el('title', null, g).textContent = 'Draw a line, circle, ellipse, rectangle or triangle and hold still at the end: it becomes the perfect shape';
   el('rect', { width: inner, height: 22, fill: 'transparent' }, g);
@@ -137,21 +137,21 @@ function penSection(body, y, width, targets) {
   return y + 20;
 }
 
-// As seções do painel Styles. Cada uma desenha a partir de y (a linha do título dela) e devolve
-// o y do título da seguinte; assim a ordem delas, e em qual paleta Styles cada uma mora, pode ser
-// de cada pessoa (ver styleGroups).
-// só imagens selecionadas: elas não têm preenchimento (nem fundo, degradê ou padrão)
+// The Styles panel sections. Each draws from y (its title line) and returns
+// the y of the next one's title; that way their order, and which Styles palette each lives in, can be
+// each person's own (see styleGroups).
+// only images selected: they have no fill (no background, gradient or pattern)
 const styleNoFill = () => { const t = styleTargets(); return t.length > 0 && t.every((o) => o.type === 'image'); };
 const styleSecs = {
   colors(body, y, width) {
     const pad = 8, inner = width - 2 * pad, st = S.style, noFill = styleNoFill();
     let sec;
-    // cores: uma grade só; as abas escolhem qual cor ela muda (traço, fundo ou começo e fim do
-    // degradê, padrão), como as abas da opacidade
+    // colors: a single grid; the tabs choose which color it changes (stroke, background or start and end of the
+    // gradient, pattern), like the opacity tabs
     const colorList = [st.stroke, ...(noFill ? [] : [st.fill, ...(st.grad !== 'none' ? [st.fill2] : []), ...(st.hatch !== 'solid' ? [st.hcol] : [])])];
     sec = styleSection(body, y, width, 'colors', 'Colors', { colors: colorList });
     if (sec.open) {
-      // (só traços sem preenchimento possível selecionados, como linhas finas: só a aba do traço)
+      // (only strokes that can't have a fill selected, like thin lines: only the stroke tab)
       const t = styleTargets();
       y = colorTargets(body, sec.y, pad, inner, !noFill && (!t.length || t.some(fillable)));
       y = swatchRow(body, y, fillTarget, pad, fillTarget === 'fill2' || fillTarget === 'hcol') + 16;
@@ -161,8 +161,8 @@ const styleSecs = {
   stroke(body, y, width) {
     const pad = 8, inner = width - 2 * pad, st = S.style, noFill = styleNoFill();
     let sec;
-    // espessura: uma barra só, com abas como as de Colors e Opacity: a do traço (num texto, a do
-    // contorno das letras) e, havendo um padrão de linhas ou bolinhas, a das linhas do padrão
+    // width: a single bar, with tabs like those of Colors and Opacity: the stroke's (on a text, the
+    // letter outline's) and, when there is a line or dot pattern, that of the pattern's lines
     const swList = [['sw', 'Stroke', 'Thickness of the stroke (text: letter outline)'], ...(patLines() ? [['hw', 'Pattern', 'Thickness of the pattern lines (and size of its dots)']] : [])];
     if (!swList.some(([k]) => k === swTarget)) swTarget = 'sw';
     const hwNow = () => r2(hatchWidth(S.style.hgap || 10, S.style.hw));
@@ -184,7 +184,7 @@ const styleSecs = {
         });
         y += 26 + 16;
       } else y += 16;
-      // espessura, com amostra ao lado do nome (do traço, ou de uma linha do padrão na cor dele)
+      // width, with a sample next to the name (of the stroke, or of a pattern line in its color)
       const swName = () => (swTarget === 'hw' ? `Pattern lines ${S.style.hw > 0 ? '' : '(auto) '}${hwNow()} px` : `Thickness ${S.style.sw} px`);
       const swLabel = label(body, pad, y, swName());
       const sample = el('line', { x1: pad + 130, x2: width - pad - 6, 'stroke-linecap': 'round', 'pointer-events': 'none' }, body);
@@ -194,7 +194,7 @@ const styleSecs = {
         strokeText.textContent = strokeSum();
         setAttrs(sample, {
           y1: y - 4, y2: y - 4, stroke: c === 'none' || c === '#1e1e1e' ? 'var(--panel-text)' : c, 'stroke-opacity': c === 'none' ? 0.25 : 1,
-          // amostra: com linha interrompida a espessura é limitada, para o desenho dela caber
+          // sample: with a broken line the width is limited, so its drawing fits
           'stroke-width': pat ? Math.min(hwNow(), 10) : Math.min(s.sw, s.dash === 'solid' ? 10 : 4),
           'stroke-dasharray': pat || s.dash === 'solid' ? null : dashArray({ dash: s.dash, dl: s.dl, dg: s.dg, sw: Math.min(s.sw, 4) }),
         });
@@ -212,7 +212,7 @@ const styleSecs = {
       s1.render(tFromSw(swVal(swTarget)));
       body.appendChild(s1.g);
       y += 52;
-      // padrão com a espessura escolhida: volta à automática (acompanha o espaçamento)
+      // pattern with the chosen width: back to automatic (follows the spacing)
       if (swTarget === 'hw' && S.style.hw > 0) {
         const g = el('g', { transform: `translate(${pad} ${y - 14})`, class: 'fold' }, body);
         el('title', null, g).textContent = 'The pattern lines follow the pattern spacing again';
@@ -225,15 +225,15 @@ const styleSecs = {
     return y;
   },
   pen(body, y, width) {
-    // caneta: com a ferramenta Pen ou com traços de caneta selecionados
+    // pen: with the Pen tool or with pen strokes selected
     const penTargets = styleTargets().filter((o) => o.type === 'path');
     return S.tool === 'pen' || penTargets.length ? penSection(body, y, width, penTargets) : y;
   },
   fill(body, y, width) {
     const pad = 8, inner = width - 2 * pad, st = S.style, noFill = styleNoFill();
     let sec;
-    // preenchimento: o fundo (cor lisa ou degradê) e o padrão por cima, com uma grade de cores só;
-    // as abas escolhem qual cor ela muda (fundo ou começo do degradê, fim do degradê, padrão)
+    // fill: the background (solid color or gradient) and the pattern on top, with a single color grid;
+    // the tabs choose which color it changes (background or gradient start, gradient end, pattern)
     const PAT_SHORT = { diag1: 'Hatch /', diag2: 'Hatch \\', horiz: 'Horizontal', vert: 'Vertical', cross: 'Cross', grid: 'Grid', checker: 'Checker', dots: 'Dots', zig: 'Zigzag' };
     const fillSum = () => {
       const s = S.style, pat = s.hatch !== 'solid' ? PAT_SHORT[s.hatch] || s.hatch : '';
@@ -247,7 +247,7 @@ const styleSecs = {
       label(body, pad, y, 'Pattern on top');
       y = hatchRow(body, y + 7, pad) + 14;
       if (st.grad !== 'none') {
-        // a direção e o tamanho do degradê se ajustam no próprio desenho, pelas bolinhas
+        // the gradient's direction and size are adjusted on the drawing itself, by the dots
         const t = label(body, pad, y, 'Drag the gradient dots on the drawing');
         t.setAttribute('opacity', 0.75);
         y += st.hatch !== 'solid' ? 16 : 26;
@@ -274,7 +274,7 @@ const styleSecs = {
   dash(body, y, width) {
     const pad = 8, inner = width - 2 * pad, st = S.style, noFill = styleNoFill();
     let sec;
-    // tipos de linha, no mesmo formato dos tipos de preenchimento
+    // line types, in the same format as the fill types
     sec = styleSection(body, y, width, 'dash', 'Line type', { text: dashSum(st) });
     if (sec.open) {
       y = sec.y;
@@ -283,12 +283,12 @@ const styleSecs = {
         const g = el('g', { transform: `translate(${pad + (i % 5) * (SZ + 4)} ${y + Math.floor(i / 5) * (SZ + 4)})` }, body);
         el('title', null, g).textContent = title;
         el('rect', { width: SZ, height: SZ, rx: 7, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
-        // amostra em diagonal: cabe mais do desenho da linha no botão
+        // diagonal sample: more of the line's design fits in the button
         el('line', { x1: 6, y1: 30, x2: 30, y2: 6, stroke: '#1b1b1b', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-dasharray': dashArray({ dash, sw: 2 }) }, g);
         ui(g, { tap: () => setStyle('dash', dash) });
       });
       y += 2 * 40 + 16;
-      // espaçamento: comprimento dos traços e dos vãos, em relação ao desenho do tipo de linha
+      // spacing: length of the dashes and gaps, relative to the line type's design
       if (st.dash !== 'solid') {
         const dashText = sec.text;
         const rows = [...(hasDashes(st.dash) ? [['dl', 'Dash length']] : []), ['dg', 'Gap']];
@@ -315,8 +315,8 @@ const styleSecs = {
   op(body, y, width) {
     const pad = 8, inner = width - 2 * pad, st = S.style, noFill = styleNoFill();
     let sec;
-    // opacidade: uma barra só; as abas escolhem o que ela muda (traço, fundo, padrão), como as da
-    // grade de cores do preenchimento. Numa imagem: a imagem e a moldura.
+    // opacity: a single bar; the tabs choose what it changes (stroke, background, pattern), like those of
+    // fill color grid. On an image: the image and the frame.
     const list = opTabs(), pct = (v) => `${Math.round(v * 100)}%`;
     if (!list.some(([k]) => k === opTarget)) opTarget = list[0][0];
     const opVal = (k) => (k === 'fo' ? S.style.fo ?? 1 : S.style[k] ?? 1);
@@ -352,13 +352,13 @@ const styleSecs = {
   },
 };
 
-// ---- as paletas Styles: arrastar o título de uma seção muda a ordem dela; solta fora dos painéis,
-// ela vira uma paleta Styles só dela (que pode virar aleta como as outras); solta em outra paleta
-// Styles, entra nela, no lugar marcado. Arrastar uma paleta Styles pela tampa e soltá-la em cima de
-// outra junta as duas. Todas as paletas Styles são iguais: o nome vem das seções que têm
-// ("Styles: Colors and Thickness"), e a que fica vazia some.
-// Guardado no navegador: [{ id: 'style' | 'style-<uid>', s: [seções, na ordem] }];
-// a posição de cada paleta fica com ela (pal.<id>), como a dos outros painéis.
+// ---- the Styles palettes: dragging a section's title changes its order; dropped outside the panels,
+// it becomes a Styles palette of its own (which can become a tab like the others); dropped on another
+// Styles palette, it goes into it, at the marked spot. Dragging a Styles palette by its cover and dropping it on
+// another merges the two. All Styles palettes are the same: the name comes from the sections they have
+// ("Styles: Colors and Thickness"), and the one left empty disappears.
+// Kept in the browser: [{ id: 'style' | 'style-<uid>', s: [sections, in order] }];
+// each palette's position stays with it (pal.<id>), like the other panels'.
 const STYLE_SECS = [['colors', 'Colors'], ['stroke', 'Thickness'], ['pen', 'Pen'], ['fill', 'Fill'], ['dash', 'Line type'], ['op', 'Opacity']];
 const secName = (k) => nameOf(STYLE_SECS, k);
 const defaultStyleGroups = () => [{ id: 'style', s: STYLE_SECS.map(([k]) => k) }];
@@ -371,8 +371,8 @@ function loadStyleGroups() {
     if (s.length) out.push({ id: g.id, s });
   }
   if (!out.length) return defaultStyleGroups();
-  // seção que não está em nenhuma (nova, de uma versão mais nova): entra na primeira paleta, perto
-  // do lugar dela na ordem de fábrica
+  // a section that isn't in any (new, from a newer version): goes into the first palette, near
+  // its place in the default order
   const first = out[0];
   keys.forEach((k, i) => {
     if (seen.has(k)) return;
@@ -382,19 +382,19 @@ function loadStyleGroups() {
   return out;
 }
 let styleGroups = loadStyleGroups();
-// o nome: "Styles" com todas as seções; senão "Styles: Colors and Thickness" (encurtado na tampa
-// se não couber; a aleta mostra o nome inteiro)
+// the name: "Styles" with all sections; otherwise "Styles: Colors and Thickness" (shortened on the cover
+// if it doesn't fit; the tab shows the full name)
 const styleGroupTitle = (g) => {
-  if (STYLE_SECS.every(([k]) => k === 'pen' || g.s.includes(k))) return 'Styles'; // (a Pen só aparece com a caneta: não conta)
+  if (STYLE_SECS.every(([k]) => k === 'pen' || g.s.includes(k))) return 'Styles'; // (Pen only shows with the pen: it doesn't count)
   const n = g.s.map(secName);
   return 'Styles: ' + (n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1] : n[0] || '');
 };
-// tudo que muda o estilo refaz todas as paletas Styles
+// everything that changes the style rebuilds all the Styles palettes
 export function refreshStyles() {
   for (const g of styleGroups) panels[g.id]?.refresh();
 }
 
-export let curStyle = null; // a paleta Styles sendo desenhada (os títulos das seções se registram nela)
+export let curStyle = null; // the Styles palette being drawn (the section titles register in it)
 function buildStyleGroup(id, body, width) {
   const g = styleGroups.find((x) => x.id === id) || { id, s: [] }, P = panels[id];
   curStyle = [];
@@ -403,7 +403,7 @@ function buildStyleGroup(id, body, width) {
   const heads = curStyle;
   curStyle = null;
   if (P) P.heads = heads;
-  // paleta só com seções que agora não aparecem (como a Pen, sem a caneta): some junto
+  // a palette with only sections that don't show now (like Pen, without the pen): disappears along
   if (P?.setShown(heads.length > 0) && heads.length) P.fitTitle();
   if (!heads.length) return 32;
   return y - 6;
@@ -416,8 +416,8 @@ function makeStylePanel(g, x, y, open = true) {
   return P;
 }
 
-// a primeira fica no lugar de fábrica do painel Styles; as outras, à esquerda dela (até cada uma
-// ter o seu lugar guardado)
+// the first one stays at the Styles panel's default place; the others, to its left (until each one
+// have its place saved)
 export function makeStylePanels(h) {
   styleGroups.forEach((g, i) => makeStylePanel(g, Math.max(0, h.style.x - i * (PW + 10)), h.style.y, i ? true : h.style.open));
 }
@@ -436,7 +436,7 @@ function saveStyleGroups() {
   refreshStyles();
 }
 
-// uma paleta Styles solta (pela tampa) em cima de outra: as seções dela vão para o fim da outra
+// a Styles palette dropped (by its cover) on another: its sections go to the end of the other
 function joinIfOver(P) {
   const src = styleGroups.find((g) => panels[g.id] === P);
   if (!src || P.dock) return;
@@ -454,7 +454,7 @@ function joinIfOver(P) {
   toast(`Joined: ${styleGroupTitle(dst)}`);
 }
 
-// "restaurar as paletas": todas as seções voltam para uma paleta Styles só, na ordem de fábrica
+// "restore the palettes": all sections go back to a single Styles palette, in the default order
 export function resetStyleGroups() {
   for (const g of styleGroups) if (g.id !== 'style') dropStylePanel(g.id);
   styleGroups = defaultStyleGroups();
@@ -466,7 +466,7 @@ export function resetStyleGroups() {
   panels.style.setTitle('Styles');
 }
 
-// o arrasto do título de uma seção (o toque, sem arrastar, recolhe ou abre a seção)
+// dragging a section's title (a tap, without dragging, collapses or opens the section)
 export function secDrag(key, title) {
   let d = null;
   return {
@@ -481,16 +481,16 @@ export function secDrag(key, title) {
 }
 
 function startSecDrag(key, title) {
-  // o título que vai junto com o ponteiro, com a cara das tampas e dos menus
+  // the title that goes with the pointer, looking like the covers and menus
   const ghost = el('g', { class: 'nohit' }, G.top);
   el('rect', { width: PW - 16, height: 24, rx: 6, fill: 'url(#gradOff)', stroke: 'var(--pick)', 'stroke-width': 2 }, ghost);
   el('text', { x: 12, y: 16.5, 'font-size': 12, 'font-weight': 'bold', 'font-family': 'Helvetica, Arial, sans-serif', fill: 'var(--ink)' }, ghost).textContent = title;
   const mark = el('line', { class: 'nohit', stroke: 'var(--pick)', 'stroke-width': 3, 'stroke-linecap': 'round', visibility: 'hidden' }, G.top);
-  let at = null; // { g: a paleta (grupo), i: posição } onde a seção entraria
+  let at = null; // { g: the palette (group), i: position } where the section would go in
   const inside = (r, x, y, m = 6) => r.width > 0 && x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m;
   const track = (ev) => {
     const x = ev.clientX, y = ev.clientY;
-    ghost.setAttribute('transform', `translate(${x - 30} ${y + 10})`); // embaixo do ponteiro: a marca de onde entra fica à vista
+    ghost.setAttribute('transform', `translate(${x - 30} ${y + 10})`); // below the pointer: the insertion mark stays in view
     setCursor('grabbing');
     at = null;
     for (const g of [...styleGroups].reverse()) {
@@ -500,7 +500,7 @@ function startSecDrag(key, title) {
       const tab = P.tab && P.tab.g.style.display !== 'none' ? P.tab.g.getBoundingClientRect() : null;
       const onBody = body && inside(body, x, y), onTab = tab && inside(tab, x, y);
       if (!onBody && !onTab) continue;
-      // em cima de uma seção: entra antes dela se o ponteiro está na metade de cima
+      // over a section: goes in before it if the pointer is on the top half
       let i = g.s.length, ly = body ? body.bottom - 5 : tab.bottom + 3, r = body || tab;
       if (onBody && P.t > 0.5) {
         for (const h of P.heads || []) {
@@ -528,12 +528,12 @@ function startSecDrag(key, title) {
       at.g.s.splice(i, 0, key);
       return saveStyleGroups();
     }
-    // fora: em cima de outra paleta ou painel não é lugar
+    // outside: on another palette or panel is not a place for it
     const t = document.elementFromPoint(ev.clientX, ev.clientY);
     if (t && (G.menu.contains(t) || G.top.contains(t))) return toast('Drop the section on an empty spot, or on a Styles palette');
     const px = ev.clientX - 30, py = ev.clientY - 12;
     if (src.s.length === 1) {
-      // a única seção da paleta: é a paleta que muda de lugar
+      // the palette's only section: it is the palette that moves
       const P = panels[src.id];
       P.undock(true);
       Object.assign(P, { x: px, y: py, open: true, t: 1 });
@@ -548,7 +548,7 @@ function startSecDrag(key, title) {
     const P = makeStylePanel(g, px, py);
     saveStyleGroups();
     P.clampToView();
-    P.save(); // o lugar dela fica guardado, como o dos outros painéis
+    P.save(); // its place is saved, like the other panels'
     if (!store.get('styleSplitTip', false)) {
       store.set('styleSplitTip', true);
       toast('New Styles palette: drag a section title onto another Styles palette to join them');
@@ -557,7 +557,7 @@ function startSecDrag(key, title) {
   return { track, drop, end };
 }
 
-// A aba Pattern da espessura: há um padrão de linhas ou bolinhas (o xadrez não tem espessura)
+// The Pattern tab of the width: there is a line or dot pattern (the checkerboard has no width)
 let swTarget = 'sw';
 function patLines() {
   const t = styleTargets(), ok = (k) => !!k && k !== 'solid' && k !== 'checker';
@@ -565,8 +565,8 @@ function patLines() {
   return ok(S.style.hatch) && S.style.hcol !== 'none';
 }
 
-// As abas da opacidade: o traço sempre; o fundo e o padrão quando há (na seleção ou, sem
-// seleção, no estilo das formas novas). Só imagens: a imagem e a moldura.
+// The opacity tabs: the stroke always; the background and the pattern when present (in the selection or, with no
+// selection, in the style of new shapes). Only images: the image and the frame.
 let opTarget = 'so';
 function opTabs() {
   const t = styleTargets();

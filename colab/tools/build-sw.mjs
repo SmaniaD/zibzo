@@ -1,9 +1,9 @@
-// tools/build-sw.mjs — refaz a lista de arquivos e a versão em public/sw.js.
+// tools/build-sw.mjs — regenerates the file list and the version in public/sw.js.
 //
 //   node tools/build-sw.mjs
 //
-// O workflow do GitHub Pages roda isto antes de publicar. A versão é um resumo do conteúdo de
-// todos os arquivos: mudou qualquer coisa, o navegador baixa o sw.js novo e guarda tudo de novo.
+// The GitHub Pages workflow runs this before publishing. The version is a hash of the content of
+// all the files: if anything changed, the browser downloads the new sw.js and stores everything again.
 
 import fs from 'node:fs';
 import path from 'node:path';

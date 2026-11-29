@@ -1,8 +1,8 @@
-// zibzo — transformar um traço de caneta (centenas de pontos) numa curva de Bézier com
-// poucos pontos, para que dê para editar. É o método clássico de Schneider ("An algorithm for
-// automatically fitting digitized curves", Graphics Gems, 1990): tenta uma única cúbica; se
-// o erro passa do tolerado, divide no ponto pior e tenta de novo em cada metade. Antes disso
-// o traço é cortado nos bicos (mudanças bruscas de direção), para eles ficarem pontiagudos.
+// zibzo — turning a pen stroke (hundreds of points) into a Bézier curve with
+// few points, so it can be edited. It is Schneider's classic method ("An algorithm for
+// automatically fitting digitized curves", Graphics Gems, 1990): tries a single cubic; if
+// the error exceeds the tolerance, splits at the worst point and tries again on each half. Before that
+// the stroke is cut at the corners (abrupt direction changes), so they stay sharp.
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
@@ -26,7 +26,7 @@ function chord(d, first, last) {
   return u.map((v) => v / total);
 }
 
-// a melhor cúbica (mínimos quadrados) com as pontas e as direções das pontas fixas
+// the best cubic (least squares) with the ends and the end directions fixed
 function generate(d, first, last, u, t1, t2) {
   const p0 = d[first], p3 = d[last], n = last - first + 1;
   let c00 = 0, c01 = 0, c11 = 0, x0 = 0, x1 = 0;
@@ -40,7 +40,7 @@ function generate(d, first, last, u, t1, t2) {
   const det = c00 * c11 - c01 * c01;
   let al = Math.abs(det) > 1e-12 ? (x0 * c11 - x1 * c01) / det : 0, ar = Math.abs(det) > 1e-12 ? (c00 * x1 - c01 * x0) / det : 0;
   const seg = len(sub(p3, p0)), eps = 1e-6 * seg;
-  if (al < eps || ar < eps || al > seg * 3 || ar > seg * 3) al = ar = seg / 3; // conta instável: alças de um terço
+  if (al < eps || ar < eps || al > seg * 3 || ar > seg * 3) al = ar = seg / 3; // unstable math: handles of one third
   return [p0, add(p0, mul(t1, al)), add(p3, mul(t2, ar)), p3];
 }
 
@@ -53,7 +53,7 @@ function maxError(d, first, last, b, u) {
   return [worst, at];
 }
 
-// aproxima cada parâmetro do ponto mais perto na curva (um passo de Newton)
+// approximates each parameter to the nearest point on the curve (one Newton step)
 function reparam(d, first, last, u, b) {
   const q1 = [0, 1, 2].map((i) => mul(sub(b[i + 1], b[i]), 3)), q2 = [0, 1].map((i) => mul(sub(q1[i + 1], q1[i]), 2));
   return u.map((t, i) => {
@@ -86,30 +86,30 @@ function fitCubic(d, first, last, t1, t2, err, out, depth = 0) {
   fitCubic(d, split, last, mul(tc, -1), t2, err, out, depth + 1);
 }
 
-// direção do traço numa ponta, olhando alguns pontos à frente para o tremor não mandar
+// stroke direction at one end, looking a few points ahead so the jitter doesn't throw
 function endTangent(d, at, dir, reach) {
   let i = at + dir;
   while (i + dir >= 0 && i + dir < d.length && len(sub(d[i], d[at])) < reach) i += dir;
   return unit(sub(d[i], d[at]));
 }
 
-// Devolve os nós da curva: [x, y, alça de entrada x, y, alça de saída x, y] por ponto, no
-// mesmo formato dos objetos "bezier". `flat` = [x0, y0, x1, y1, ...]; `tol` = erro aceito.
+// Returns the curve's nodes: [x, y, incoming handle x, y, outgoing handle x, y] per point, in the
+// same format as "bezier" objects. `flat` = [x0, y0, x1, y1, ...]; `tol` = accepted error.
 export function strokeToNodes(flat, tol = 1.5) {
   const d = [];
   for (let i = 0; i + 1 < flat.length; i += 2) {
     const p = [flat[i], flat[i + 1]];
-    if (!d.length || len(sub(p, d[d.length - 1])) > 1e-6) d.push(p); // sem pontos repetidos
+    if (!d.length || len(sub(p, d[d.length - 1])) > 1e-6) d.push(p); // no repeated points
   }
   if (d.length < 2) return null;
-  // bicos: onde a direção vira mais de ~60° de um lado para o outro do ponto
+  // corners: where the direction turns more than ~60° from one side of the point to the other
   const reach = Math.max(tol * 4, 6), cuts = [0];
   for (let i = 1; i < d.length - 1; i++) {
     if (len(sub(d[i], d[cuts[cuts.length - 1]])) < reach) continue;
     if (len(sub(d[d.length - 1], d[i])) < reach) break;
     const a = endTangent(d, i, -1, reach), b = endTangent(d, i, 1, reach);
-    if (dot(a, b) > -0.5) { // os dois lados deveriam apontar para lados opostos; aqui não apontam
-      // dentro do bico, fica o ponto mais agudo
+    if (dot(a, b) > -0.5) { // the two sides should point in opposite directions; here they don't
+      // within the corner, the sharpest point stays
       let best = i, sharp = dot(a, b);
       for (let j = i + 1; j < d.length - 1 && len(sub(d[j], d[i])) < reach; j++) {
         const s = dot(endTangent(d, j, -1, reach), endTangent(d, j, 1, reach));

@@ -1,5 +1,5 @@
-// chips.js — indicadores e avisos: as etiquetas da sala, de quem está junto e o toast
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// chips.js — indicators and notices: the room labels, who is here, and the toast
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { el, icon, setAttrs, store, ui } from '../ui.js';
 import { applyBg } from './theme.js';
@@ -9,7 +9,7 @@ import { inFocus } from './render.js';
 import { net } from './net.js';
 import { selected } from './selection.js';
 
-// ------------------------------------------------- indicadores e avisos
+// ------------------------------------------------- indicators and notices
 
 const chips = {};
 
@@ -18,7 +18,7 @@ function chipBg(parent, w, h) {
 }
 
 export function buildChips() {
-  // embaixo à esquerda: sala, conexão e quem está online
+  // bottom left: room, connection and who is online
   chips.room = el('g', null, G.top);
   chips.roomBg = chipBg(chips.room, 100, 34);
   chips.dot = el('circle', { cx: 17, cy: 17, r: 6 }, chips.room);
@@ -31,7 +31,7 @@ export function buildChips() {
       catch { toast(location.href); }
     },
   });
-  // embaixo à direita: zoom
+  // bottom right: zoom
   chips.zoom = el('g', null, G.top);
   chipBg(chips.zoom, 132, 34);
   const zb = (x, name, f) => {
@@ -47,8 +47,8 @@ export function buildChips() {
   el('title', null, zt).textContent = 'Back to 100%';
   ui(zt, { tap: () => zoomAt(window.innerWidth / 2, window.innerHeight / 2, 1 / S.view.k) });
   if (focus) {
-    // embaixo no meio: aviso de que esta aba mostra só um objeto, e o caminho de volta
-    applyBg(); // sem cor de fundo escolhida, o papel desta aba fica levemente amarelado
+    // bottom middle: notice that this tab shows only one object, and the way back
+    applyBg(); // with no background color chosen, this tab's paper is slightly yellowish
     chips.focus = el('g', null, G.top);
     chips.focusBg = chipBg(chips.focus, 100, 34);
     chips.focusBg.setAttribute('fill', 'url(#gradOn)');
@@ -123,7 +123,7 @@ export function toast(text) {
   chips.toastText.textContent = text;
   const w = chips.toastText.getComputedTextLength() + 36;
   setAttrs(chips.toastBg, { x: -w / 2, width: w });
-  // acima das paletas de baixo que passem pelo meio da tela
+  // above the bottom palettes that cross the middle of the screen
   let ty = window.innerHeight - 92;
   for (const s of S.ui.strips) {
     const b = s.back.getBoundingClientRect();
@@ -135,7 +135,7 @@ export function toast(text) {
   toastTimer = setTimeout(() => chips.toast.setAttribute('opacity', 0), 2600);
 }
 
-// abre o objeto (ou grupo) selecionado sozinho em outra aba do navegador
+// opens the selected object (or group) alone in another browser tab
 export function openIsolated() {
   const objs = selected();
   if (!objs.length) return toast('Select an object or a group to open in another tab');
@@ -144,5 +144,5 @@ export function openIsolated() {
   }
   const url = pageUrl({ room, focus: objs[0].id });
   net.flush();
-  if (!window.open(url, '_blank')) location.href = url; // o navegador barrou a aba nova: abre nesta
+  if (!window.open(url, '_blank')) location.href = url; // the browser blocked the new tab: open in this one
 }

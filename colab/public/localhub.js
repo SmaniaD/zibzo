@@ -1,14 +1,14 @@
-// localhub.js — o modo sem servidor. O papel do server.mjs passa para dentro do navegador:
+// localhub.js — the serverless mode. The role of server.mjs moves into the browser:
 //
-//   - Uma aba por desenho é a "líder" (navigator.locks): ela guarda o documento, aplica as
-//     mudanças com a mesma lógica do servidor (room.js) e grava no IndexedDB (library.js).
-//   - As abas falam com a líder por um BroadcastChannel, com as mesmas mensagens que usariam
-//     com o servidor. Para app.js, LocalSocket parece um WebSocket.
-//   - Se a líder fecha (ou trava), o navegador passa o lock para outra aba, que lê o desenho do
-//     IndexedDB e assume; as abas se reconectam e reenviam o que ainda não tinha sido confirmado.
+//   - One tab per drawing is the "leader" (navigator.locks): it keeps the document, applies the
+//     changes with the same logic as the server (room.js) and saves to IndexedDB (library.js).
+//   - The tabs talk to the leader through a BroadcastChannel, with the same messages they would use
+//     with the server. For app.js, LocalSocket looks like a WebSocket.
+//   - If the leader closes (or freezes), the browser passes the lock to another tab, which reads the drawing from
+//     IndexedDB and takes over; the tabs reconnect and resend what hadn't been confirmed yet.
 //
-// Sem navigator.locks (página em http fora de localhost), cada aba fica sozinha: funciona e
-// grava, mas as abas não se sincronizam (app.js avisa).
+// Without navigator.locks (page over http outside localhost), each tab is on its own: it works and
+// saves, but the tabs don't sync (app.js warns).
 
 import { cleanDoc, newDoc } from './shared.js';
 import { createRoom } from './room.js';
@@ -17,29 +17,29 @@ import { getDrawing, saveDoc } from './library.js';
 export const canSyncTabs = typeof navigator !== 'undefined' && !!navigator.locks && typeof BroadcastChannel === 'function';
 
 const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-const BEAT = 5000; // cada aba dá sinal de vida
-const GONE = 180000; // aba sem sinal por 3 min (abas escondidas só andam ~1 vez por minuto) sai da sala
+const BEAT = 5000; // each tab sends a sign of life
+const GONE = 180000; // a tab without a signal for 3 min (hidden tabs only tick ~once a minute) leaves the room
 
-// Um canal por sala. Sem locks, o canal é só desta aba.
+// One channel per room. Without locks, the channel belongs only to this tab.
 const solo = canSyncTabs ? '' : ':' + rid();
 const channelName = (room) => 'zibzo-room:' + room + solo;
 
-// ------------------------------------------------------------------ a líder
+// ------------------------------------------------------------------ the leader
 
-const hubs = new Map(); // sala -> promessa (uma só vez por aba)
+const hubs = new Map(); // room -> promise (only once per tab)
 
 export function startHub(roomName) {
   if (hubs.has(roomName)) return hubs.get(roomName);
   const run = async () => {
     const rec = await getDrawing(roomName).catch(() => null);
     let doc = newDoc();
-    if (rec?.doc) { try { doc = cleanDoc(rec.doc); } catch { /* registro estragado: começa vazio */ } }
+    if (rec?.doc) { try { doc = cleanDoc(rec.doc); } catch { /* broken record: start empty */ } }
     const hubId = rid();
     const bc = new BroadcastChannel(channelName(roomName));
-    const clients = new Map(); // cid -> cliente da sala
+    const clients = new Map(); // cid -> room client
 
-    // grava sem relógio: uma gravação por vez, e a próxima já leva tudo o que mudou nesse meio
-    // tempo (relógios ficam lentos em abas escondidas, e a líder pode estar escondida)
+    // saves without a timer: one save at a time, and the next one already carries everything that changed in the
+    // meantime (timers are slow in hidden tabs, and the leader may be hidden)
     let saving = false, dirty = false;
     const save = () => {
       dirty = true;
@@ -50,7 +50,7 @@ export function startHub(roomName) {
         .finally(() => { saving = false; if (dirty) save(); });
     };
     const room = createRoom(roomName, doc, { onChange: save });
-    if (!rec) save(); // o desenho passa a existir na biblioteca
+    if (!rec) save(); // the drawing now exists in the library
 
     const sendTo = (cid) => (obj) => bc.postMessage({ k: 'h2c', hub: hubId, to: cid, text: JSON.stringify(obj) });
     const drop = (cid) => { const c = clients.get(cid); if (!c) return; clients.delete(cid); room.leave(c); };
@@ -59,7 +59,7 @@ export function startHub(roomName) {
       const m = e.data;
       if (!m || typeof m !== 'object' || typeof m.cid !== 'string') return;
       if (m.k === 'ping') return bc.postMessage({ k: 'pong', hub: hubId, to: m.cid });
-      if (m.to !== hubId) return; // falando com uma líder antiga
+      if (m.to !== hubId) return; // talking to an old leader
       if (m.k === 'bye') return drop(m.cid);
       let c = clients.get(m.cid);
       if (m.k === 'beat') { if (c) c.seen = Date.now(); return; }
@@ -73,7 +73,7 @@ export function startHub(roomName) {
         room.join(c, msg.name);
         return;
       }
-      if (!c) return bc.postMessage({ k: 'gone', hub: hubId, to: m.cid }); // não conheço: que se reconecte
+      if (!c) return bc.postMessage({ k: 'gone', hub: hubId, to: m.cid }); // I don't know it: let it reconnect
       c.seen = Date.now();
       if (!room.handle(c, msg)) { drop(m.cid); bc.postMessage({ k: 'gone', hub: hubId, to: m.cid }); }
     };
@@ -89,16 +89,16 @@ export function startHub(roomName) {
   };
 
   const p = canSyncTabs
-    // a aba espera na fila do lock; quando ele chega, ela é a líder até fechar
+    // the tab waits in the lock's queue; when it gets it, it is the leader until it closes
     ? navigator.locks.request('zibzo-hub:' + roomName, () => run().then(() => new Promise(() => {})))
     : run();
   hubs.set(roomName, p);
   return p;
 }
 
-// ------------------------------------------------------------ cada aba
+// ------------------------------------------------------------ each tab
 
-// Imita o que app.js usa de um WebSocket: readyState, send(texto), close() e os on*.
+// Imitates what app.js uses from a WebSocket: readyState, send(text), close() and the on* handlers.
 export class LocalSocket {
   constructor(roomName) {
     this.readyState = 0;
@@ -109,14 +109,14 @@ export class LocalSocket {
     this.bc.onmessage = (e) => this.got(e.data);
     startHub(roomName);
     this.post({ k: 'ping' });
-    // ninguém respondeu (a líder ainda está carregando, ou acabou de sair): tenta de novo
+    // nobody answered (the leader is still loading, or just left): try again
     this.wait = setTimeout(() => { if (this.readyState === 0) this.finish(); }, 2500);
     this.beat = setInterval(() => this.post({ k: 'beat' }), BEAT);
     this.bye = () => this.close();
     addEventListener('pagehide', this.bye);
   }
 
-  post(m) { try { this.bc.postMessage({ ...m, cid: this.cid, to: m.to ?? this.hub }); } catch { /* canal fechado */ } }
+  post(m) { try { this.bc.postMessage({ ...m, cid: this.cid, to: m.to ?? this.hub }); } catch { /* channel closed */ } }
 
   got(m) {
     if (!m || typeof m !== 'object' || this.readyState > 1) return;
@@ -127,7 +127,7 @@ export class LocalSocket {
         this.readyState = 1;
         clearTimeout(this.wait);
         this.onopen?.();
-      } else if (m.hub !== this.hub) this.finish(); // outra líder assumiu: reconecta nela
+      } else if (m.hub !== this.hub) this.finish(); // another leader took over: reconnect to it
       return;
     }
     if (m.hub !== this.hub) return;
@@ -153,7 +153,7 @@ export class LocalSocket {
     clearTimeout(this.wait);
     clearInterval(this.beat);
     removeEventListener('pagehide', this.bye);
-    try { this.bc.close(); } catch { /* já fechado */ }
+    try { this.bc.close(); } catch { /* already closed */ }
     this.onclose?.();
   }
 }

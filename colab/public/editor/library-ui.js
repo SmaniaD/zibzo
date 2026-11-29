@@ -1,5 +1,5 @@
-// library-ui.js — biblioteca de desenhos (sem servidor) e app instalável/offline
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// library-ui.js — drawing library (without a server) and installable/offline app
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { TRASH_DAYS, createDrawing, getDrawing, keepStorage, listDrawings, onLibraryChange, removeDrawing, updateDrawing } from '../library.js';
 import { cleanDoc, newDoc, toSVG } from '../shared.js';
@@ -10,12 +10,12 @@ import { net } from './net.js';
 import { toast, updateChips } from './chips.js';
 import { FILE_EXT, FILE_FORMAT, isDrawingFile } from './files.js';
 
-// ---------------------------------------------------- biblioteca (sem servidor)
+// ---------------------------------------------------- library (without a server)
 //
-// Os desenhos deste aparelho (library.js): novo, abrir, renomear, duplicar, baixar, lixeira,
-// abrir arquivos como desenhos novos e um backup .zip de todos. Cada desenho é uma sala.
+// The drawings on this device (library.js): new, open, rename, duplicate, download, trash,
+// open files as new drawings and a .zip backup of all of them. Each drawing is a room.
 
-let libDialog, libForm, libPick; // valem depois do initLibrary()
+let libDialog, libForm, libPick; // valid after initLibrary()
 
 const libSay = (text, bad = false) => { $('libStatus').textContent = text; $('libStatus').className = bad ? 'bad' : ''; };
 const libWhen = (t) => new Date(t).toLocaleString('en', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -143,7 +143,7 @@ async function libImport(files) {
   if (made) { libRender(); libSay(made === 1 ? `Created the drawing ${last}` : `Created ${made} drawings`); }
 }
 
-// ---- app instalável e offline (service worker, só sem servidor)
+// ---- installable and offline app (service worker, only without a server)
 let installPrompt = null;
 async function installApp() {
   if (!installPrompt) return libSay('Use the browser menu to install (on iPad: Share, then Add to Home Screen)');
@@ -154,7 +154,7 @@ async function installApp() {
   if (r?.outcome === 'accepted') libSay('zibzo is installed: it opens from the dock / home screen and works offline');
 }
 
-// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
+// what runs when the page opens (app.js calls this, in the usual order)
 export function initLibrary() {
   libDialog = $('libDialog');
   libForm = $('libForm');
@@ -194,15 +194,15 @@ export function initLibrary() {
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
       const hadWorker = !!navigator.serviceWorker.controller;
       navigator.serviceWorker.register('sw.js').catch((e) => console.warn('zibzo: no offline mode', e));
-      // versão nova publicada: avisa uma vez (o código novo vale a partir do próximo carregamento)
+      // new version published: notify once (the new code applies from the next load)
       navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadWorker) toast('zibzo was updated: reload the page to use the new version'); });
     }
-    // voltou do cache de páginas do navegador (botão voltar): recarrega para a sincronização das abas recomeçar
+    // came back from the browser's page cache (back button): reload so tab syncing starts again
     addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
     if (!canSyncTabs) setTimeout(() => toast('Here the tabs of the same drawing do not sync (this needs https or localhost)'), 1500);
-    // Um server.mjs antigo (iniciado antes desta versão) entrega o mode.js de "sem servidor": a página
-    // cairia aqui, com os desenhos do navegador e não os do servidor. Se há um servidor respondendo, avisa.
-    if (!params.has('mode') && location.protocol === 'http:') { // o server.mjs é http; o GitHub Pages, https
+    // An old server.mjs (started before this version) serves the "no server" mode.js: the page
+    // would land here, with the browser's drawings and not the server's. If a server is answering, warn.
+    if (!params.has('mode') && location.protocol === 'http:') { // server.mjs is http; GitHub Pages, https
       fetch('api/room/main.json', { cache: 'no-store' }).then((r) => {
         if (r.ok && /json/.test(r.headers.get('content-type') || '')) {
           S.stale = S.oldServer = true;
@@ -211,7 +211,7 @@ export function initLibrary() {
         }
       }).catch(() => {});
     }
-    // o nome dado na biblioteca vai para o título da aba
+    // the name given in the library goes into the tab title
     if (!focus) getDrawing(room).then((r) => { if (r?.title && r.title !== room) document.title = `${r.title} — zibzo`; }).catch(() => {});
   }
 }

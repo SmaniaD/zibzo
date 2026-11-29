@@ -1,5 +1,5 @@
-// textbox.js — caixa de texto: o <textarea> por cima do desenho enquanto se digita
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// textbox.js — text box: the <textarea> on top of the drawing while typing
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { FONT_FAMILIES, textFont } from '../shared.js';
 import { setTool } from './cursor.js';
@@ -13,17 +13,17 @@ import { opGaps, styleFor } from './commands.js';
 import { toast } from './chips.js';
 import { showInfo, textStyleNew } from './shape-options.js';
 
-// --------------------------------------------------------- caixa de texto
-// Único pedaço que não é SVG: um <textarea> por cima, só enquanto se digita.
+// --------------------------------------------------------- text box
+// The only piece that isn't SVG: a <textarea> on top, only while typing.
 
-// (S.ui.editing: ver o estado, lá em cima)
+// (S.ui.editing: see the state, up above)
 
-// anchorBottom: em vez de crescer para baixo a partir de y, a caixa fica com a base presa nessa altura
+// anchorBottom: instead of growing down from y, the box keeps its base fixed at that height
 
 export function openEditor({ x, y = 0, size, color = '#1e1e1e', value = '', single = false, width = null, mono = false, font = null, placeholder = '', anchorBottom = null, onInput = null, onTab = null, done }) {
   if (S.ui.editing) closeEditor(true);
   S.ui.editing = { done, single, width, anchorBottom, onInput, onTab, font: font && { ...font } };
-  if (S.tool === 'text') showInfo(false); // texto novo: o Info mostra a letra enquanto se digita
+  if (S.tool === 'text') showInfo(false); // new text: Info shows the font while typing
   Object.assign(editor.style, {
     display: 'block', left: x + 'px', top: y + 'px', fontSize: size + 'px',
     color: color === '#ffffff' ? '#888' : color,
@@ -92,12 +92,12 @@ export function editText(o, at) {
   });
 }
 
-// depois de criar um texto ou fórmula, a ferramenta volta para a seleção (a próxima tecla não
-// vai parar num texto novo)
+// after creating a text or formula, the tool goes back to selection (the next key doesn't
+// end up in a new text)
 function leaveTextTool() { if (S.tool === 'text' || S.tool === 'tex') setTool('select'); }
 
-// Fórmula LaTeX: digita-se o código numa caixa acima; a fórmula aparece desenhada
-// embaixo, no lugar onde vai ficar, e é refeita a cada tecla.
+// LaTeX formula: you type the code in a box above; the formula shows up drawn
+// below, where it will stay, and is redone on every key.
 export function editTex(o, at, initial) {
   const size = o ? o.size : S.text.size;
   const st = o || styleFor('tex');
@@ -113,7 +113,7 @@ export function editTex(o, at, initial) {
   const show = (r) => {
     if (r.mj) { drawObject({ ...preview, tex: r.src, mj: r.mj }, fg); preview.mj = r.mj; }
     else if (!r.src) { fg.textContent = ''; fg._sig = null; preview.mj = null; }
-    // com erro (fórmula pela metade), fica a última versão boa e o aviso em vermelho
+    // with an error (half-typed formula), the last good version stays plus the warning in red
     const h = preview.mj ? (preview.mj.vb[3] * size) / 1000 : 0;
     setAttrs(errText, { x: origin.x, y: origin.y + h + 18 / S.view.k });
     errText.textContent = r.error ? `LaTeX: ${r.error}` : '';
@@ -147,7 +147,7 @@ export function editTex(o, at, initial) {
       const commit = (r) => {
         close();
         if (!r.mj) {
-          // código com erro: reabre a caixa para corrigir (Esc desiste)
+          // code with an error: reopens the box to fix it (Esc gives up)
           toast(`LaTeX: ${r.error}`);
           setTimeout(() => { if (!S.ui.editing) editTex(o, at, src); }, 0);
           return;
@@ -166,7 +166,7 @@ export function editTex(o, at, initial) {
   if (initial !== undefined) render(initial);
 }
 
-// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
+// what runs when the page opens (app.js calls this, in the usual order)
 export function initTextbox() {
   editor.addEventListener('input', () => { fitEditor(); S.ui.editing?.onInput?.(editor.value); });
   editor.addEventListener('blur', () => closeEditor(true));
@@ -176,7 +176,7 @@ export function initTextbox() {
     else if (e.key === 'Tab' && S.ui.editing?.onTab) { e.preventDefault(); const go = S.ui.editing.onTab; closeEditor(true); go(e.shiftKey); }
     else if (e.key === 'Enter' && (S.ui.editing?.single || e.ctrlKey || e.metaKey)) { e.preventDefault(); closeEditor(true); }
     else if (S.ui.editing?.font && (e.ctrlKey || e.metaKey) && !e.altKey && /^[bi]$/i.test(e.key)) {
-      // negrito / itálico do texto inteiro enquanto se digita
+      // bold / italic of the whole text while typing
       e.preventDefault();
       const key = e.key.toLowerCase() === 'b' ? 'bold' : 'italic';
       S.ui.editing.font[key] = !S.ui.editing.font[key];

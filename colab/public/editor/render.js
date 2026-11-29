@@ -1,5 +1,5 @@
-// render.js — desenhar na tela: objetos viram elementos SVG, destaque de nível, aba de isolamento
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// render.js — drawing on screen: objects become SVG elements, level highlight, isolation tab
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { FONTS, fontFaceCSS, fontsUsed, layerIndex, localBox, nibOf, setTextMeasurer, sortedObjects, spec, textFont } from '../shared.js';
 import { clamp, el, setAttrs, store } from '../ui.js';
@@ -15,9 +15,9 @@ import { G, S, focus, pageUrl, panels, params, r2, room, uid } from './state.js'
 
 // --------------------------------------------------- objetos -> elementos
 
-export const nodes = new Map(); // id do objeto -> <g>
-const layerNodes = new Map(); // id da camada -> <g>
-export const metrics = new Map(); // medidas reais dos textos, relativas ao tamanho da fonte
+export const nodes = new Map(); // object id -> <g>
+const layerNodes = new Map(); // layer id -> <g>
+export const metrics = new Map(); // real text measurements, relative to the font size
 const fontSig = (o) => { const f = textFont(o); return `${f.family}${f.bold ? 'b' : ''}${f.italic ? 'i' : ''}`; };
 
 export const layerOf = (id) => S.doc.layers[layerIndex(S.doc, id)];
@@ -25,7 +25,7 @@ function remeasureTexts() {
   for (const o of Object.values(S.doc.objects)) if (o.type === 'text' && nodes.has(o.id)) { metrics.delete(o.id); drawObject(o, nodes.get(o.id)); }
   queueOverlay();
 }
-// antes de exportar: as fontes carregadas e os textos medidos com elas
+// before exporting: the fonts loaded and the texts measured with them
 export async function fontsReady() {
   if (!document.fonts) return;
   const want = new Set();
@@ -39,7 +39,7 @@ export async function fontsReady() {
   await Promise.all([...want].map((w) => document.fonts.load(w).catch(() => null)));
   remeasureTexts();
 }
-// os arquivos, para pôr dentro do PDF, do EPS, do SVG e do PNG
+// the files, to put inside the PDF, the EPS, the SVG and the PNG
 const fontCache = new Map();
 export function loadFont(file) {
   if (!fontCache.has(file)) {
@@ -52,7 +52,7 @@ export async function loadFonts(files) {
   for (const [f, v] of await Promise.all(files.map(async (f) => [f, await loadFont(f)]))) if (v) out[f] = v;
   return out;
 }
-// @font-face com os arquivos dentro (data:), para o SVG e o PNG
+// @font-face with the files inside (data:), for the SVG and the PNG
 export async function embeddedFontCSS(doc) {
   const ids = [...fontsUsed(doc)], urls = {};
   for (const [id, b] of await Promise.all(ids.map(async (id) => [id, await loadFont(id + '.otf')]))) {
@@ -72,18 +72,18 @@ export function buildTree(list, parent) {
   }
 }
 
-export const isTexty = (o) => o.type === 'text' || o.type === 'tex'; // tamanho de letra em vez de espessura
+export const isTexty = (o) => o.type === 'text' || o.type === 'tex'; // font size instead of stroke width
 
-// ---- destaque de nível
-// Só nesta tela: o nível ativo fica normal e os outros aparecem apagados (mais transparentes
-// e mais cinzas, na medida do ajuste: de totalmente visíveis a invisíveis) e não respondem ao toque. Não muda o desenho nem trava nada para os outros
-// colaboradores; desligar volta tudo como estava.
+// ---- level highlight
+// Only on this screen: the active level stays normal and the others look faded (more transparent
+// and grayer, by the setting: from fully visible to invisible) and don't respond to touch. Doesn't change the drawing or lock anything for the other
+// collaborators; turning it off puts everything back as it was.
 
 export const hl = { on: false, amount: clamp(store.get('dim', 0.6), 0, 1) };
 export const dimmed = (layerId) => hl.on && layerId !== S.layer;
-export const usable = (l) => l.visible && !l.locked && !dimmed(l.id); // dá para selecionar o que há nele?
+export const usable = (l) => l.visible && !l.locked && !dimmed(l.id); // can what is in it be selected?
 
-// mistura a cor com o cinza de mesma luminosidade: a = 0 não muda, a = 1 vira cinza
+// mixes the color with the gray of the same luminance: a = 0 doesn't change, a = 1 becomes gray
 function grayer(c, a) {
   if (typeof c !== 'string' || c[0] !== '#') return c;
   const h = c.length <= 5 ? c.slice(1).replace(/./g, '$&$&') : c.slice(1);
@@ -93,7 +93,7 @@ function grayer(c, a) {
 }
 
 let dimKey = '', dimQueued = false;
-// aplica (ou tira) o destaque; refaz as cores só quando algo mudou
+// applies (or removes) the highlight; redoes the colors only when something changed
 export function applyDim(force = false) {
   const key = hl.on ? `${S.layer}|${hl.amount}` : '';
   if (!force && key === dimKey) return;
@@ -104,7 +104,7 @@ export function applyDim(force = false) {
     if (!g) continue;
     const d = dimmed(l.id);
     g.classList.toggle('dim', d);
-    // o ajuste vai de 0 (os outros níveis inteiros, com todas as cores) a 1 (invisíveis)
+    // the setting goes from 0 (the other levels whole, with all colors) to 1 (invisible)
     setAttrs(g, { opacity: d ? r2(1 - hl.amount) : null });
   }
   if (!changed) return;
@@ -118,12 +118,12 @@ export function queueDim() {
   requestAnimationFrame(() => { dimQueued = false; applyDim(); });
 }
 
-// Sincroniza o <g> de um objeto com a sua descrição (reaproveita os elementos).
+// Syncs an object's <g> with its description (reuses the elements).
 export function drawObject(o, g) {
-  // nível fora do destaque: as mesmas formas, com as cores puxadas para o cinza
+  // level outside the highlight: the same shapes, with the colors pulled toward gray
   if (g._id && dimmed(o.layer)) o = { ...o, stroke: grayer(o.stroke, hl.amount), fill: grayer(o.fill, hl.amount), fill2: grayer(o.fill2, hl.amount), hcol: o.hcol && grayer(o.hcol, hl.amount) };
   if (focus?.shape && o.cmp === curLevel()) o = memberLook(o, g);
-  if (o.type === 'image' && g._id && dimmed(o.layer)) o = { ...o, op: Math.max(0.05, o.op * (1 - hl.amount)) }; // imagem fora do destaque: mais apagada
+  if (o.type === 'image' && g._id && dimmed(o.layer)) o = { ...o, op: Math.max(0.05, o.op * (1 - hl.amount)) }; // image outside the highlight: more faded
   let s = spec(o, imgLook);
   const sig = o.type + s.els.map((e) => e.tag).join();
   if (g._sig !== sig) {
@@ -137,7 +137,7 @@ export function drawObject(o, g) {
   s.els.forEach((e, i) => {
     const { m, hit } = g._kids[i];
     if (e.box) {
-      // imagem: o endereço só é trocado quando muda (trocar faz o navegador ler a imagem de novo)
+      // image: the address is only swapped when it changes (swapping makes the browser read the image again)
       const { href, ...rest } = e.a;
       setAttrs(m, rest);
       if ((m.getAttribute('href') || null) !== (href || null)) setAttrs(m, { href });
@@ -147,16 +147,16 @@ export function drawObject(o, g) {
     }
     setAttrs(m, e.a);
     if (e.tree) {
-      // fórmula: a árvore só é reconstruída quando o desenho da fórmula muda
+      // formula: the tree is only rebuilt when the formula's drawing changes
       if (m._tree !== e.tree) { m.textContent = ''; buildTree(e.tree, m); m._tree = e.tree; }
-      if (!hit) return; // ladrilho de hachura: não é tocável
+      if (!hit) return; // hatching tile: not touchable
       const b = localBox(o);
       setAttrs(hit, { x: b.x, y: b.y, width: b.w, height: b.h });
       return;
     }
     if (!e.lines) {
       for (const k of e.geo) hit.setAttribute(k, e.a[k]);
-      // traço com ponta: a textura do lápis (só na tela) e o toque em qualquer ponto do traço largo
+      // stroke with a tip: the pencil texture (only on screen) and touch at any point of the wide stroke
       if (o.type === 'path') {
         setAttrs(m, { filter: e.solid && nibOf(o) === 'pencil' ? 'url(#pencilTex)' : null });
         hit.style.pointerEvents = e.solid ? 'all' : '';
@@ -170,9 +170,9 @@ export function drawObject(o, g) {
       setAttrs(ts, { x: ln.x, y: ln.y });
       if (ts.textContent !== ln.t) ts.textContent = ln.t;
     });
-    // mede o texto de verdade (para seleção, alças e rotação em torno do centro)
+    // measures the text for real (for selection, handles and rotation around the center)
     let bb = null;
-    try { bb = m.getBBox(); } catch { /* camada oculta: sem medida */ }
+    try { bb = m.getBBox(); } catch { /* hidden layer: no measurement */ }
     if (bb && (bb.width > 0 || bb.height > 0)) {
       metrics.set(o.id, { text: o.text, font: fontSig(o), rx: (bb.x - o.x) / o.size, ry: (bb.y - o.y) / o.size, rw: bb.width / o.size, rh: bb.height / o.size });
       s = spec(o);
@@ -183,20 +183,20 @@ export function drawObject(o, g) {
   setAttrs(g, { opacity: s.opacity, transform: s.transform });
 }
 
-// ---- aba de isolamento: quem aparece
+// ---- isolation tab: who shows up
 
-// As formas guardadas dentro de uma forma combinada (`cmp`) não aparecem no desenho: só na
-// aba das formas dela.
+// The shapes kept inside a combined shape (`cmp`) don't appear in the drawing: only in
+// its shapes tab.
 export const inFocus = (o) => {
   if (!focus) return !o.cmp;
   if (focus.shape) return o.id === focus.id || o.cmp === curLevel();
   return !o.cmp && (o.id === focus.id || (!!focus.gid && o.group === focus.gid));
 };
-// Na aba das formas, o nível aberto: a forma combinada cujas formas aparecem para editar. Começa
-// na de fora (focus.id); escolher na árvore uma forma de dentro de outra abre aquele nível.
+// In the shapes tab, the open level: the combined shape whose shapes appear for editing. Starts
+// at the outer one (focus.id); choosing in the tree a shape inside another opens that level.
 export function curLevel() {
   let c = focus.cur && S.doc.objects[focus.cur];
-  // só vale se for uma forma combinada que está (em qualquer profundidade) dentro da aberta
+  // only counts if it is a combined shape that is (at any depth) inside the open one
   for (let o = c, n = 0; o && n < 50; o = S.doc.objects[o.cmp], n++) if (o.id === focus.id) return isLive(c) ? c.id : focus.id;
   return focus.id;
 }
@@ -208,7 +208,7 @@ export function setLevel(id) {
   for (const m of membersOf(S.doc, curLevel())) { const g = nodes.get(m.id); if (g) drawObject(m, g); }
   queueShapesPanel();
 }
-// dá para tocar/selecionar? (na aba das formas, o resultado é só para ver)
+// can it be tapped/selected? (in the shapes tab, the result is view-only)
 export const pickable = (o) => inFocus(o) && !o.lock && !(focus?.shape && o.id === focus.id);
 
 export function showHide(o, g) {
@@ -216,10 +216,10 @@ export function showHide(o, g) {
   const want = inFocus(o) ? '' : 'none';
   if (g.style.display === want) return false;
   g.style.display = want;
-  return want === ''; // acabou de aparecer
+  return want === ''; // just appeared
 }
 
-// Acompanha o objeto aberto: o grupo dele pode nascer, mudar ou sumir (aqui ou em outra aba).
+// Follows the open object: its group may be born, change or disappear (here or in another tab).
 export function syncFocus() {
   if (!focus) {
     for (const [id, g] of nodes) { const o = S.doc.objects[id]; if (o) showHide(o, g); }
@@ -227,7 +227,7 @@ export function syncFocus() {
   }
   let root = S.doc.objects[focus.id];
   if (!root && focus.gid) {
-    // o objeto aberto foi apagado, mas o grupo continua: passa a seguir outro membro
+    // the open object was deleted, but the group remains: start following another member
     root = Object.values(S.doc.objects).find((o) => o.group === focus.gid);
     if (root) {
       focus.id = root.id;
@@ -236,9 +236,9 @@ export function syncFocus() {
     }
   }
   focus.missing = !root;
-  // Aba de um objeto comum que virou parte de uma forma combinada (por exemplo: a estrela daqui
-  // teve um círculo subtraído). A natureza do objeto mudou: a aba passa a ser a das formas da
-  // combinação de fora, com o painel Result e a árvore de construção.
+  // Tab of an ordinary object that became part of a combined shape (for example: the star here
+  // had a circle subtracted). The object's nature changed: the tab becomes the shapes tab of the
+  // outer combination, with the Result panel and the construction tree.
   if (!focus.shape && root) {
     if (root.cmp && focus.wasMember === false && !focus.leaving) {
       focus.leaving = true;
@@ -247,7 +247,7 @@ export function syncFocus() {
         for (let n = 0; top?.cmp && S.doc.objects[top.cmp] && n < 50; n++) top = S.doc.objects[top.cmp];
         if (!top || top.cmp) { focus.leaving = false; return; }
         net.flush();
-        // só sai depois que a mudança foi confirmada (sem servidor, quem guarda pode ser esta aba)
+        // only leaves after the change was confirmed (without a server, the keeper may be this tab)
         const t0 = Date.now();
         const go = () => (net.unacked.length && Date.now() - t0 < 3000 ? setTimeout(go, 50) : location.replace(pageUrl({ room, focus: top.id, shape: '1' })));
         go();
@@ -259,14 +259,14 @@ export function syncFocus() {
   if (focus.gid) focus.pending = null;
   for (const [id, g] of nodes) {
     const o = S.doc.objects[id];
-    if (o && showHide(o, g) && o.type === 'text') drawObject(o, g); // texto que estava escondido ainda não foi medido
+    if (o && showHide(o, g) && o.type === 'text') drawObject(o, g); // text that was hidden hasn't been measured yet
   }
   for (const id of [...S.sel]) if (!S.doc.objects[id] || !pickable(S.doc.objects[id])) S.sel.delete(id);
   queueOverlay();
 }
 
-// Lugares na pilha colados ao grupo aberto: logo acima do membro de cima (ou logo abaixo
-// do de baixo), sem passar por nenhum objeto de fora. `skip`: membros que estão sendo movidos.
+// Stack places stuck to the open group: right above the top member (or right below
+// the bottom one), without passing any outside object. `skip`: members being moved.
 export function focusSlots(n, front = true, skip = new Set()) {
   const members = Object.values(S.doc.objects).filter((o) => inFocus(o) && !skip.has(o.id));
   if (!members.length) return null;
@@ -281,7 +281,7 @@ export function focusSlots(n, front = true, skip = new Set()) {
   return { layer: edge.layer, zs: Array.from({ length: n }, (_, i) => edge.z + step * (front ? i + 1 : n - i)) };
 }
 
-// camada, altura na pilha e grupo de um objeto novo
+// layer, stack height and group of a new object
 export function newProps() {
   if (focus?.shape) return { ...memberSlot(), cmp: curLevel(), bop: 'unite' };
   const slot = focus && focusSlots(1);
@@ -290,11 +290,11 @@ export function newProps() {
   return { layer: slot.layer, z: slot.zs[0], group: focus.gid || focus.pending };
 }
 
-// Cria objetos. Na aba de isolamento, se o objeto aberto ainda estava sozinho, ele e os
-// novos viram um grupo na mesma operação (um só "desfazer").
+// Creates objects. In the isolation tab, if the open object was still alone, it and the
+// new ones become a group in the same operation (a single "undo").
 export function addNew(list, pre = []) {
   if (focus?.shape) {
-    // na aba das formas, só entra o que tem um "dentro"
+    // in the shapes tab, only what has an "inside" goes in
     if (!list.every(canCombine)) { toast('Only rectangles, ellipses, closed curves and thick arrows can join this shape'); return false; }
     return exec(list.map((o) => ({ k: 'add', o: { ...o, cmp: curLevel(), group: '' } })));
   }
@@ -313,7 +313,7 @@ export function nodeFor(o) {
   return g;
 }
 
-// põe o <g> na camada certa, na ordem de z (empate: id)
+// puts the <g> in the right layer, in z order (tie: id)
 export function placeObject(o, g) {
   const L = layerNodes.get(o.layer);
   if (!L) return;
@@ -334,7 +334,7 @@ export function syncLayers() {
     let g = layerNodes.get(l.id);
     if (!g) { g = el('g'); layerNodes.set(l.id, g); }
     g.setAttribute('class', 'layer' + (l.visible ? '' : ' hidden') + (l.locked ? ' locked' : ''));
-    G.layers.appendChild(g); // reanexar na ordem do documento reordena
+    G.layers.appendChild(g); // re-appending in document order reorders
   }
   for (const [id, g] of nodes) {
     if (!S.doc.objects[id]) { g.remove(); nodes.delete(id); metrics.delete(id); S.sel.delete(id); }
@@ -344,7 +344,7 @@ export function syncLayers() {
     const l = layerOf(S.doc.objects[id]?.layer);
     if (!l || !usable(l)) S.sel.delete(id);
   }
-  applyDim(true); // as classes dos níveis acabaram de ser refeitas
+  applyDim(true); // the level classes were just rebuilt
   panels.layers?.refresh();
 }
 
@@ -370,10 +370,10 @@ export function renderAll() {
   queueOverlay();
 }
 
-// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
+// what runs when the page opens (app.js calls this, in the usual order)
 export function initRender() {
-  // As fontes que vêm com o editor (public/fonts): o navegador só baixa as que algum texto usa.
-  // Quando uma chega, os textos são medidos de novo (antes, a medida era da fonte de reserva).
+  // The fonts that come with the editor (public/fonts): the browser only downloads those some text uses.
+  // When one arrives, the texts are measured again (before, the measure was from the fallback font).
   document.head.appendChild(document.createElement('style')).textContent = fontFaceCSS((id) => `fonts/${id}.otf`);
   document.fonts?.addEventListener('loadingdone', remeasureTexts);
 

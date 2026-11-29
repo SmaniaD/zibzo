@@ -1,5 +1,5 @@
-// keyboard.js — teclado: atalhos
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// keyboard.js — keyboard: shortcuts
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { lockSelection, openHelp, setPickLock } from './lock-help.js';
 import { refreshCursor, setTool } from './cursor.js';
@@ -23,13 +23,13 @@ import { cancelAction } from './pointers.js';
 
 const KEY_TOOLS = { v: 'select', h: 'pan', p: 'pen', e: 'eraser', l: 'line', a: 'arrow', r: 'rect', o: 'ellipse', t: 'text', m: 'tex', b: 'bezier', y: 'polyline', g: 'polygon', s: 'star' };
 
-// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
+// what runs when the page opens (app.js calls this, in the usual order)
 export function initKeyboard() {
   window.addEventListener('keydown', (e) => {
-    if (S.ui.editing || document.querySelector('dialog[open]')) return; // digitando num campo: as teclas não são atalhos
+    if (S.ui.editing || document.querySelector('dialog[open]')) return; // typing in a field: keys are not shortcuts
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     if (S.ui.bez) {
-      // curva em construção: Enter termina, Esc desiste, apagar/desfazer tira o último ponto
+      // curve being built: Enter finishes, Esc cancels, delete/undo removes the last point
       if (e.key === 'Enter') { e.preventDefault(); return finishBezier(false); }
       if (e.key === 'Escape') return cancelBezier();
       if (e.key === 'Backspace' || e.key === 'Delete' || (mod && k === 'z' && !e.shiftKey)) { e.preventDefault(); return popBezier(); }
@@ -40,10 +40,10 @@ export function initKeyboard() {
     if (mod && k === 'd') { e.preventDefault(); return duplicate(); }
     if (mod && k === 'g') { e.preventDefault(); return e.shiftKey ? ungroupSelection() : groupSelection(); }
     if (mod && e.shiftKey && k === 'l') { e.preventDefault(); return lockSelection(); }
-    if (mod && k === 'c') { S.ui.clipboard = selected().map(clone); return; } // o resto no evento 'copy'
+    if (mod && k === 'c') { S.ui.clipboard = selected().map(clone); return; } // the rest in the 'copy' event
     if (mod && k === 'x' && S.sel.size) { e.preventDefault(); return cutSelection(); }
     if (mod && k === 'v') {
-      // espera o evento de colar: se ele trouxer uma imagem, cola a imagem (ver 'paste')
+      // waits for the paste event: if it brings an image, pastes the image (see 'paste')
       clearTimeout(S.ui.internalPaste);
       S.ui.internalPaste = setTimeout(() => { S.ui.internalPaste = 0; if (S.ui.clipboard.length) addCopies(S.ui.clipboard, 20 / S.view.k, 20 / S.view.k); }, 120);
       return;
@@ -58,7 +58,7 @@ export function initKeyboard() {
     if (e.key === 'Escape') { closePopup(); cancelAction(); S.ui.styleMove = null; if (S.ui.pickingStyle) setPickStyle(false); if (S.ui.pickingObject) setPickObject(false); if (S.ui.pickingLock) setPickLock(false); return select([]); }
     if (e.key.startsWith('Arrow') && S.sel.size) {
       e.preventDefault();
-      const step = snapStep() || (e.shiftKey ? 10 : 1) / S.view.k; // com a grade ligada, anda de casa em casa
+      const step = snapStep() || (e.shiftKey ? 10 : 1) / S.view.k; // with the grid on, moves cell by cell
       const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
       const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
       return exec(selected().map((o) => ({ k: 'set', id: o.id, p: movePatch(o.type, o, dx, dy) })));

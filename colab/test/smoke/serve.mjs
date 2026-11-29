@@ -1,4 +1,4 @@
-// Servidor estático mínimo de colab/public, para os testes (o mesmo que o GitHub Pages faz).
+// Minimal static server for colab/public, for the tests (the same thing GitHub Pages does).
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';

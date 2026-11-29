@@ -1,5 +1,5 @@
-// lock-help.js — travar objetos, nomes dos botões e a ajuda
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// lock-help.js — locking objects, button names and help
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { aabb } from '../shared.js';
 import { el, icon, store } from '../ui.js';
@@ -15,14 +15,14 @@ import { dragFigure, figureAt, outlineOn, setPickStyle, styleDefs, styleLabel } 
 import { objDefs, objectLabel, setPickObject } from './object-buttons.js';
 
 // ------------------------------------------------------- travar objetos
-// Travado (`lock`), o objeto continua no desenho e sai nas exportações, mas não dá para
-// selecionar, mover nem apagar com a borracha: o toque passa direto para o que está embaixo
-// (bom para um fundo ou um contorno em que se desenha por cima). O botão do cadeado trava a
-// seleção; com nada selecionado, espera o toque num objeto (trava esse, ou destrava se já estava
-// travado). Ctrl+Shift+L sem nada selecionado e "Unlock all" no menu do botão direito destravam
-// tudo o que está à vista e selecionam o que destravou.
+// Locked (`lock`), the object stays in the drawing and in the exports, but it can't be
+// selected, moved or erased with the eraser: the tap goes straight through to what is underneath
+// (good for a background or an outline you draw over). The padlock button locks the
+// selection; with nothing selected, it waits for a tap on an object (locks it, or unlocks if it was already
+// locked). Ctrl+Shift+L with nothing selected and "Unlock all" in the right-click menu unlock
+// everything in view and select what was unlocked.
 
-// o botão do cadeado na paleta
+// the padlock button on the palette
 export function lockButton() {
   if (S.sel.size) return lockSelection();
   setPickLock(!S.ui.pickingLock);
@@ -38,12 +38,12 @@ export function setPickLock(on) {
   if (on) toast('Tap an object to lock it, or a locked one to unlock it');
 }
 
-// o objeto que o toque com o cadeado esperando vai travar ou destravar (o mesmo de pickLockAction)
+// the object a tap with the waiting padlock will lock or unlock (the same as pickLockAction)
 const lockTargetAt = (ev) => figureAt(ev) || lockedAt(ev);
 
-// com o cadeado esperando, o ponteiro passando no desenho: contorna o objeto (e o grupo dele) que
-// o toque vai atingir, azul se vai travar, laranja se vai destravar. Devolve 'lock', 'unlock' ou
-// null (nada embaixo), para o cursor mostrar o cadeado fechado ou aberto. ev null = apagar o contorno.
+// with the padlock waiting, the pointer passing over the drawing: outlines the object (and its group) that
+// the tap will hit, blue if it will lock, orange if it will unlock. Returns 'lock', 'unlock' or
+// null (nothing underneath), so the cursor shows the closed or open padlock. ev null = clear the outline.
 let lockHi = null;
 export function lockHover(ev) {
   const o = ev ? S.doc.objects[lockTargetAt(ev)] : null;
@@ -54,7 +54,7 @@ export function lockHover(ev) {
   return o.lock ? 'unlock' : 'lock';
 }
 
-// o toque no desenho com o cadeado esperando: trava ou destrava o objeto tocado (e o grupo dele)
+// the tap on the drawing with the padlock waiting: locks or unlocks the tapped object (and its group)
 export function pickLockAction(e) {
   return {
     move() {},
@@ -77,7 +77,7 @@ function toggleLock(o) {
   toast(unlock ? 'Unlocked' : 'Locked: it can be selected but not changed');
 }
 
-// há algum objeto travado à vista? (para o menu do botão direito)
+// is any locked object in view? (for the right-click menu)
 export const anyLocked = () => Object.values(S.doc.objects).some((o) => o.lock && inFocus(o) && usable(layerOf(o.layer)));
 
 export function lockSelection() {
@@ -100,13 +100,13 @@ export function lockSelection() {
   toast(locked.length === 1 ? '1 object unlocked' : `${locked.length} objects unlocked`);
 }
 
-// o grupo inteiro trava e destrava junto
+// the whole group locks and unlocks together
 function lockMates(o) {
   if (!o.group || o.group === focus?.gid) return [o];
   return Object.values(S.doc.objects).filter((m) => m.group === o.group && inFocus(m) && usable(layerOf(m.layer)));
 }
 
-// o objeto travado debaixo do ponteiro (o toque atravessa os travados, então vai pela caixa: a menor que contém o ponto)
+// the locked object under the pointer (taps go through locked ones, so it goes by box: the smallest containing the point)
 function lockedAt(ev) {
   const p = toWorld(ev.clientX, ev.clientY);
   let best = null, area = Infinity;
@@ -118,7 +118,7 @@ function lockedAt(ev) {
   return best;
 }
 
-// figureAt pula os travados; aqui vale qualquer objeto debaixo do ponteiro (fora das paletas)
+// figureAt skips locked ones; here any object under the pointer counts (outside the palettes)
 function objectUnderDrag(ev) {
   const top = document.elementFromPoint(ev.clientX, ev.clientY);
   if (top && (G.menu.contains(top) || G.top.contains(top))) return null;
@@ -126,7 +126,7 @@ function objectUnderDrag(ev) {
   return id && S.doc.objects[id]?.lock ? id : null;
 }
 
-// arrastar o cadeado da paleta até um objeto: solto num objeto livre, trava; num travado, destrava
+// drag the padlock from the palette onto an object: dropped on an unlocked one, locks; on a locked one, unlocks
 export function lockDropAction(e) {
   if (S.ui.pickingLock) setPickLock(false);
   const ghost = el('g', { class: 'nohit', color: 'var(--ink)' }, G.top);
@@ -143,9 +143,9 @@ export function lockDropAction(e) {
       const top = document.elementFromPoint(ev.clientX, ev.clientY);
       if (!(top && (G.menu.contains(top) || G.top.contains(top)))) { id = lockedAt(ev); unlock = !!id; }
     }
-    // travar: contorno azul tracejado; destravar: laranja
+    // lock: dashed blue outline; unlock: orange
     hi.setAttribute('stroke', unlock ? '#e8590c' : BLUE);
-    setCursor(!id ? 'copy' : unlock ? CURSORS.unlockAct : CURSORS.lockAct); // o cursor diz o que soltar aqui faz
+    setCursor(!id ? 'copy' : unlock ? CURSORS.unlockAct : CURSORS.lockAct); // the cursor says what dropping here does
     outlineOn(hi, id && S.doc.objects[id] ? lockMates(S.doc.objects[id]) : []);
   };
   const done = () => { ghost.remove(); hi.remove(); };
@@ -163,8 +163,8 @@ export function lockDropAction(e) {
   };
 }
 
-// ------------------------------------------------- nomes dos botões e ajuda
-// Nome curto de cada botão, para mostrar embaixo do ícone (opção no menu do tema e na ajuda).
+// ------------------------------------------------- button names and help
+// Short name of each button, shown below the icon (option in the theme menu and in help).
 const SHORT = {
   select: 'Select', pan: 'Pan', pen: 'Pen', eraser: 'Eraser', line: 'Line', arrow: 'Arrow', rect: 'Rectangle', ellipse: 'Ellipse',
   polygon: 'Polygon', star: 'Star', polyline: 'Polyline', bezier: 'Curve', text: 'Text', tex: 'Formula', image: 'Image',
@@ -179,8 +179,8 @@ export function setLabels(on) {
   S.labels = !!on;
   store.set('btnNames', S.labels);
   for (const [name, b] of Object.entries(buttons)) {
-    if (styleDefs.has(name)) styleLabel(b); // botões criados com o Copy style
-    else if (objDefs.has(name)) objectLabel(b); // e com o Copy object
+    if (styleDefs.has(name)) styleLabel(b); // buttons created with Copy style
+    else if (objDefs.has(name)) objectLabel(b); // and with Copy object
     else b.setLabel?.(S.labels ? SHORT[name] || '' : '');
   }
   const box = document.getElementById('helpLabels');
@@ -244,9 +244,9 @@ export function openHelp() {
   store.set('helpSeen', true);
   const list = document.getElementById('helpButtons');
   list.textContent = '';
-  // os botões que existem nesta página, com o ícone, o nome e o que fazem (o mesmo texto da dica)
+  // the buttons that exist on this page, with the icon, the name and what they do (the same text as the tooltip)
   for (const [name, b] of Object.entries(buttons)) {
-    if (!SHORT[name]) continue; // botões de estilo copiado: não são fixos
+    if (!SHORT[name]) continue; // copied-style buttons: not fixed
     const row = document.createElement('div');
     row.className = 'hbtn';
     const ic = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -278,12 +278,12 @@ export function openHelp() {
   dlg.showModal();
 }
 
-// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
+// what runs when the page opens (app.js calls this, in the usual order)
 export function initLockHelp() {
   {
     const dlg = document.getElementById('helpDialog');
     dlg?.querySelector('[data-do="close"]')?.addEventListener('click', () => dlg.close());
-    dlg?.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // tocar fora fecha
+    dlg?.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // tapping outside closes
     document.getElementById('helpLabels')?.addEventListener('change', (e) => setLabels(e.target.checked));
   }
 }

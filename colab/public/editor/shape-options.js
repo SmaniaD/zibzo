@@ -1,5 +1,5 @@
-// shape-options.js — opções das formas: setas, cantos, letras, polígono e texto virando formas
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// shape-options.js — shape options: arrows, corners, letters, polygon and text turning into shapes
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { store } from '../ui.js';
 import { LINE_HEIGHT, bezBox, boxCenter, fillLayers, gradBox, gradPts, localBox, rotatePoint, textFont, textPaint } from '../shared.js';
@@ -14,10 +14,10 @@ import { select, selected } from './selection.js';
 import { styleFor } from './commands.js';
 import { toast } from './chips.js';
 
-// ---- setas: o que o painel Info escolhe
-// sides: 'end' | 'start' | 'both' | 'none'; head: formato da ponta; thick: seta grossa (corpo
-// com contorno e preenchimento, largura tw); bend: curvatura (0 reta, 0,3 curva, 1,2 circular);
-// hs: tamanho da ponta em relação ao traço (1 = normal)
+// ---- arrows: what the Info panel chooses
+// sides: 'end' | 'start' | 'both' | 'none'; head: head shape; thick: thick arrow (body
+// with outline and fill, width tw); bend: curvature (0 straight, 0.3 curved, 1.2 circular);
+// hs: head size relative to the stroke (1 = normal)
 
 const arrowProps = () => {
   const A = S.arrow;
@@ -29,15 +29,15 @@ const arrowProps = () => {
   };
 };
 
-// estilo de um objeto novo; a seta leva as opções do painel Info (a grossa também o preenchimento)
+// style of a new object; the arrow takes the Info panel options (the thick one also the fill)
 export function lineStyle(tool, type) {
-  if (tool === 'polygon' || tool === 'star') return styleFor('rect'); // forma fechada: aceita preenchimento
+  if (tool === 'polygon' || tool === 'star') return styleFor('rect'); // closed shape: accepts a fill
   if (type === 'rect' && S.rect.rr > 0) return { ...styleFor(type), rr: S.rect.rr };
   if (tool !== 'arrow') return styleFor(type);
   return { ...styleFor(S.arrow.thick ? 'rect' : 'line'), ...arrowProps() };
 }
 
-// (S.ui.arrowTx: ver o estado, lá em cima)
+// (S.ui.arrowTx: see the state, up above)
 export function setArrow(key, val, phase = 'set') {
   S.arrow[key] = val;
   store.set('arrow', S.arrow);
@@ -53,7 +53,7 @@ export function setArrow(key, val, phase = 'set') {
   if (phase === 'end') { S.ui.arrowTx.commit(); S.ui.arrowTx = null; panels.info.refresh(); }
 }
 
-// (S.ui.rectTx: ver o estado, lá em cima)
+// (S.ui.rectTx: see the state, up above)
 export function setCorner(rr, phase = 'set') {
   S.rect.rr = rr;
   store.set('rect', S.rect);
@@ -64,7 +64,7 @@ export function setCorner(rr, phase = 'set') {
   transient(ops);
   if (phase === 'end') { S.ui.rectTx.commit(); S.ui.rectTx = null; }
 }
-// só o que foge do padrão vai para o objeto novo
+// only what differs from the default goes into the new object
 export const textStyleNew = () => ({ ...(S.text.font !== 'sans' ? { font: S.text.font } : {}), ...(S.text.bold ? { bold: true } : {}), ...(S.text.italic ? { italic: true } : {}) });
 export function setTextStyle(key, val) {
   S.text[key] = val;
@@ -73,16 +73,16 @@ export function setTextStyle(key, val) {
   if (ops.length) exec(ops);
   panels.info?.refresh();
 }
-export const SIDES_MAX = 24; // a barra vai até aqui
+export const SIDES_MAX = 24; // the bar goes up to here
 const starMode = () => infoKind() === 'star';
 
 let polyTx = null, polyBase0 = null;
-// what: 'n' = lados/pontas, 'k' = profundidade da estrela
+// what: 'n' = sides/points, 'k' = star depth
 export function setSides(n, phase = 'set', what = 'n') {
   const st = starMode();
   if (st) { S.star[what] = n; store.set('star', S.star); } else { S.poly.n = n; store.set('poly', S.poly); }
   const polys = selected().filter(st ? isStar : isPoly);
-  // durante o arraste, cada valor sai do polígono como estava no começo (sem acumular arredondamentos)
+  // while dragging, each value comes from the polygon as it was at the start (no accumulated rounding)
   if (phase !== 'set' && !polyBase0) polyBase0 = new Map(polys.map((o) => [o.id, clone(o)]));
   const from = (o) => (polyBase0?.get(o.id)) || o;
   const patch = (o) => (what === 'k' ? sidesPatch(o, o.sides, n) : sidesPatch(o, n));
@@ -97,7 +97,7 @@ export function endSidesDrag() {
   polyTx = null; polyBase0 = null;
 }
 
-// botão "Convert to shape" do painel Info
+// "Convert to shape" button in the Info panel
 export function convertSelection() {
   const list = selected().filter(convertible);
   if (!list.length) return;
@@ -107,10 +107,10 @@ export function convertSelection() {
   toast(`${list.length} shapes are now editable curves: double-tap one to edit its points`);
 }
 
-// ---- texto -> formas: cada letra vira contorno (curva de Bézier), com o mesmo desenho do PDF
-// (as mesmas fontes e larguras). O texto todo vira uma curva só (com os furos das letras), para o
-// degradê atravessar as letras como antes; texto longo demais para uma curva vira várias,
-// agrupadas. O estilo vai junto: preenchimento, degradê, padrão e contorno das letras.
+// ---- text -> shapes: each letter becomes an outline (Bézier curve), with the same design as the PDF
+// (the same fonts and widths). The whole text becomes a single curve (with the letters' holes), so the
+// gradient runs across the letters as before; text too long for one curve becomes several,
+// grouped. The style goes along: fill, gradient, pattern and letter outline.
 let opentypeLib = null;
 const glyphFonts = new Map();
 function loadOpentype() {
@@ -132,17 +132,17 @@ async function glyphFont(file) {
   return glyphFonts.get(file);
 }
 
-const MAX_NODES = 1900; // uma curva guarda no máximo 2000 nós
+const MAX_NODES = 1900; // a curve holds at most 2000 nodes
 
-// os contornos de um caminho do opentype.js (M, L, C, Q, Z) como listas de nós [x, y, entra, sai]
+// the outlines of an opentype.js path (M, L, C, Q, Z) as lists of nodes [x, y, in, out]
 function glyphRings(cmds) {
   const rings = [];
   let pts = null, segs = null;
   const close = () => {
     if (!pts || pts.length < 2) { pts = null; return; }
     const a = pts[0], z = pts[pts.length - 1];
-    if (Math.hypot(a[0] - z[0], a[1] - z[1]) < 1e-3) pts.pop(); // a última volta ao começo
-    else segs.push([z[0], z[1], a[0], a[1]]); // fecha com uma reta
+    if (Math.hypot(a[0] - z[0], a[1] - z[1]) < 1e-3) pts.pop(); // the last one returns to the start
+    else segs.push([z[0], z[1], a[0], a[1]]); // close with a straight line
     const n = pts.length;
     if (n >= 2) {
       const nodes = [];
@@ -168,11 +168,11 @@ function glyphRings(cmds) {
   return rings;
 }
 
-// as formas de um texto: ops para trocar o texto por elas (null: nada para desenhar)
-// perLetter: uma forma por letra, todas num grupo (o do texto, se ele já estava num)
+// the shapes of a text: ops to swap the text for them (null: nothing to draw)
+// perLetter: one shape per letter, all in a group (the text's, if it was already in one)
 async function textShapeOps(o, perLetter = false) {
-  // as letras, no espaço do texto antes da rotação; uma lista de contornos por letra (numa
-  // fórmula, por peça do desenho do MathJax, com a cor própria dela, se tiver)
+  // the letters, in the text's space before rotation; one list of outlines per letter (in a
+  // formula, per piece of the MathJax drawing, with its own color, if any)
   const letters = [];
   if (o.type === 'tex') {
     for (const pc of formulaPieces(o)) {
@@ -195,30 +195,30 @@ async function textShapeOps(o, perLetter = false) {
     }
   }
   if (!letters.length) return null;
-  // pedaços de até MAX_NODES nós
+  // chunks of up to MAX_NODES nodes
   const pieces = [];
   let cur = null;
   const tp = textPaint(o);
   for (const { rings, color } of letters) {
     const n = rings.reduce((a, r) => a + r.length / 6, 0);
-    // na cor de sempre, peças de cores diferentes (\color) não se juntam
+    // in the usual color, pieces of different colors (\color) don't merge
     const c = tp.legacy ? color || tp.color : null;
     if (!cur || perLetter || cur.color !== c || (cur.n + n > MAX_NODES && cur.n > 0) || cur.rings.length + rings.length > 1990) pieces.push((cur = { rings: [], n: 0, color: c }));
     cur.rings.push(...rings);
     cur.n += n;
   }
-  // o estilo: o que pinta a letra passa a pintar a forma
+  // the style: what paints the letter now paints the shape
   const fl = fillLayers(o), rot = o.rot || 0, ct = boxCenter(localBox(o));
   const keep = pick(o, ['layer', 'z', 'group', 'grot', 'slock', 'op', 'so', 'fa', 'pa', 'dash', 'dl', 'dg', 'cmp', 'bop', 'boff']);
   const paint = tp.legacy
-    // (a letra de sempre é pintada na cor do traço, com a opacidade dele, `so`: na forma ela vira
-    // o preenchimento, então a opacidade vai para o fundo, `fa`)
+    // (the usual letter is painted in the stroke color, with its opacity, `so`: in the shape it becomes
+    // the fill, so the opacity goes to the background, `fa`)
     ? { stroke: 'none', fill: tp.color, sw: DEFAULTS_SW, so: 1, fa: o.so ?? 1, pa: 1 }
     : {
       fill: o.fill, ...pick(o, ['grad', 'fill2', 'gang', 'hatch', 'hgap', 'hcol', 'hw']),
       stroke: tp.outline ? o.stroke : 'none', sw: tp.outline ? Math.max(0.1, r2(tp.ow * o.size)) : DEFAULTS_SW,
     };
-  // degradê: as pontas, em px no espaço do texto (para ficar no mesmo lugar em cada pedaço)
+  // gradient: the ends, in px in the text's space (so they land in the same place in each chunk)
   let gAbs = null;
   if (!tp.legacy && fl.grad) {
     const B = gradBox(o), P = gradPts(o, fl.grad);
@@ -231,7 +231,7 @@ async function textShapeOps(o, perLetter = false) {
     const T = pc.rings.flat();
     const parts = pc.rings.map((r) => r.length / 6);
     const b0 = bezBox(T, true, parts.length > 1 ? parts : undefined), c0 = boxCenter(b0);
-    // mesma rotação, em torno do meio do pedaço: desloca para cair no mesmo lugar
+    // same rotation, around the middle of the chunk: offset so it lands in the same place
     const q = R({ x: ct.x - c0.x, y: ct.y - c0.y }), d = { x: ct.x - c0.x - q.x, y: ct.y - c0.y - q.y };
     const nodes = T.map((v, j) => r2(v + (j % 2 ? d.y : d.x)));
     const b = bezBox(nodes, true, parts.length > 1 ? parts : undefined);
@@ -246,10 +246,10 @@ async function textShapeOps(o, perLetter = false) {
       const [u1, v1] = u(L(gAbs.p1));
       if (gAbs.kind === 'linear') n.gpts = [u1, v1, ...u(L(gAbs.p2))].map((v) => +v.toFixed(4));
       else {
-        // radial: o mesmo centro. O degradê radial é uma elipse na proporção da caixa, e a caixa de
-        // uma letra não tem a proporção da do texto: o raio acerta na direção em que o texto é bem
-        // maior que o pedaço (na horizontal, numa letra de uma linha), onde as letras se espalham.
-        // (Antes, a média das duas direções deixava as letras longe do centro na cor de fora.)
+        // radial: the same center. The radial gradient is an ellipse in the box's proportion, and the box of
+        // a letter doesn't have the text's proportion: the radius is right in the direction where the text is much
+        // larger than the chunk (horizontally, for a one-line letter), where the letters spread out.
+        // (Before, the average of the two directions left the letters far from the center in the outer color.)
         const rr = gAbs.r * Math.max(gAbs.B.w / Math.max(b.w, 1), gAbs.B.h / Math.max(b.h, 1));
         n.gpts = [u1, v1, u1 + rr, v1].map((v) => +v.toFixed(4));
       }
@@ -277,29 +277,29 @@ export async function textToShapes(perLetter = false) {
   toast(perLetter ? 'Each letter or symbol is now a shape, all in one group' : 'Now it is a shape: double-tap to edit the points');
 }
 
-// O painel Info é de contexto. O que ele mostra:
-//   'draw'   pondo os pontos de uma curva/polilinha/polígono: terminar, fechar, tirar o último
-//   'nodes'  editando os pontos de uma curva: acrescentar, remover, canto ↔ suave, abrir ↔ fechar
-//   'points' uma curva ou um traço de caneta selecionado: o botão para editar os pontos
-//   'arrow'  ferramenta de seta, ou uma linha/seta selecionada: as opções da seta
-//   'rect'   ferramenta de retângulo, ou um retângulo selecionado: o raio dos cantos
-//   'star'   ferramenta de estrela, ou uma estrela selecionada: as pontas e a profundidade delas
-//   'poly'   ferramenta de polígono, ou um polígono regular selecionado: o número de lados
-//   'shape'  uma elipse selecionada: o botão de converter em forma editável
-// ('rect', 'poly' e 'shape' têm o botão de converter em forma, quando há o que converter)
+// The Info panel is contextual. What it shows:
+//   'draw'   placing the points of a curve/polyline/polygon: finish, close, remove the last one
+//   'nodes'  editing a curve's points: add, remove, corner ↔ smooth, open ↔ close
+//   'points' a curve or pen stroke selected: the button to edit the points
+//   'arrow'  arrow tool, or a line/arrow selected: the arrow options
+//   'rect'   rectangle tool, or a rectangle selected: the corner radius
+//   'star'   star tool, or a star selected: the points and their depth
+//   'poly'   polygon tool, or a regular polygon selected: the number of sides
+//   'shape'  an ellipse selected: the convert-to-editable-shape button
+// ('rect', 'poly' and 'shape' have the convert-to-shape button, when there is something to convert)
 export function infoKind() {
   if (S.ui.bez) return 'draw';
   if (S.ui.nodeEdit) return 'nodes';
   const sel = selected();
-  // um grupo selecionado não é uma seta: as opções só aparecem para linhas/setas soltas
-  // (ou uma única linha escolhida sozinha, mesmo que faça parte de um grupo)
+  // a selected group is not an arrow: the options only show for loose lines/arrows
+  // (or a single line chosen alone, even if it is part of a group)
   const loose = sel.length === 1 || !sel.some((o) => o.group);
-  // só com o objeto já criado (selecionado): escolher a ferramenta não abre o Info
+  // only with the object already created (selected): choosing the tool doesn't open Info
   if (loose && sel.some((o) => o.type === 'line')) return 'arrow';
   if (loose && sel.some(isStar)) return 'star';
   if (loose && sel.some(isPoly)) return 'poly';
   if (sel.length === 1 && hasPoints(sel[0])) return 'points';
-  // texto novo: a letra aparece enquanto se digita (a caixa já aberta), não ao escolher a ferramenta
+  // new text: the font shows while typing (the box already open), not when choosing the tool
   if ((S.tool === 'text' && S.ui.editing) || (loose && sel.length && sel.every((o) => o.type === 'text'))) return 'text';
   if (loose && sel.length && sel.every((o) => o.type === 'tex')) return 'tex';
   if (loose && sel.length && sel.every((o) => o.type === 'image')) return 'image';
@@ -308,16 +308,16 @@ export function infoKind() {
   return null;
 }
 
-// com algo selecionado, o painel Info começa pela posição e o tamanho (e, com várias peças,
-// alinhar/distribuir); o desenho dessa parte depende de ser uma linha e de quantas peças são
+// with something selected, the Info panel starts with position and size (and, with several pieces,
+// align/distribute); the layout of that part depends on whether it is a line and on how many pieces there are
 function geoKey() {
   const objs = !S.ui.bez && !S.ui.nodeEdit ? selected() : [];
   if (!objs.length) return '';
   return (objs.every((o) => o.lock) ? 'K' : '') + (objs.length === 1 && objs[0].type === 'line' ? 'L' : 'B') + Math.min(selUnits().length, 3);
 }
 
-let infoShown = null; // o que o painel está mostrando agora
-let infoSel = ''; // a seleção para a qual o Info já procurou lugar
+let infoShown = null; // what the panel is showing now
+let infoSel = ''; // the selection for which Info already looked for a place
 export function showInfo(refresh = true) {
   if (!panels.info) return;
   const kind = infoKind(), geo = geoKey(), on = kind !== null || geo !== '';
@@ -326,25 +326,25 @@ export function showInfo(refresh = true) {
   infoShown = key;
   if (toggled || (on && refresh)) { panels.info.refresh(); panels.info.clampToView(); }
   if (!on) panelBack(panels.info);
-  // o Info abriu, ou a seleção mudou: Info, Shapes e Result saem de cima do que está selecionado
+  // Info opened, or the selection changed: Info, Shapes and Result get off what is selected
   const sk = [...S.sel].sort().join();
   if (sk !== infoSel || (on && toggled)) { infoSel = sk; keepAllAway(); }
 }
 
-// o que roda ao abrir a página (o app.js chama isto, na ordem de sempre)
+// what runs when the page opens (app.js calls this, in the usual order)
 export function initShapeOptions() {
   S.arrow = { sides: 'end', head: 'open', thick: false, tw: 14, bend: 0, hs: 1, ...store.get('arrow', null) };
 
-  // ---- retângulo: raio dos cantos (o painel Info mostra a barra)
+  // ---- rectangle: corner radius (the Info panel shows the bar)
   S.rect = { rr: 0, ...store.get('rect', null) };
 
-  // ---- texto: família da letra, negrito e itálico (o painel Info mostra os botões). Vale para os
-  // textos selecionados e para os próximos que forem escritos.
+  // ---- text: font family, bold and italic (the Info panel shows the buttons). Applies to the
+  // selected texts and to the next ones written.
   S.text = { font: 'sans', bold: false, italic: false, size: 24, ...store.get('text', null) };
 
-  // ---- polígono regular: número de lados (o painel Info mostra a barra)
+  // ---- regular polygon: number of sides (the Info panel shows the bar)
   S.poly = { n: 5, ...store.get('poly', null) };
 
-  // estrela: número de pontas e profundidade (raio de dentro ÷ raio de fora)
+  // star: number of points and depth (inner radius ÷ outer radius)
   S.star = { n: 5, k: 0.5, ...store.get('star', null) };
 }

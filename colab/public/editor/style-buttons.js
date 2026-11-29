@@ -1,5 +1,5 @@
-// style-buttons.js — botões de estilo (Copy style, conta-gotas)
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// style-buttons.js — style buttons (Copy style, eyedropper)
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { button, clamp, el, icon, setAttrs, store, ui } from '../ui.js';
 import { HATCH_BUTTONS, setPickObject } from './object-buttons.js';
@@ -17,26 +17,26 @@ import { addStrip, closePopup, freeSpot, liftAction, openPopup, removeStrip, sav
 import { handOff, refreshCursor, setCursor } from './cursor.js';
 import { setPickLock } from './lock-help.js';
 
-// ---- botões de estilo
-// O conta-gotas de estilo (botão "copystyle") copia o estilo de uma figura para um botão novo,
-// que mora numa paleta como qualquer outro botão. Tocar no botão aplica o estilo à seleção;
-// arrastá-lo para cima de uma figura aplica a ela (e ao grupo dela); segurá-lo abre o menu:
-// escolher o que ele muda, mover para outra paleta, remover. Segurar e arrastar move o botão,
-// como nos outros. Os botões ficam neste navegador, junto com o arranjo das paletas.
-//   def = { id, s: { stroke, sw | size, dash, dl, dg, op, fill, grad, fill2, gang, hatch, hgap, hcol, h1, h2, hs }, a: [aspectos] }
+// ---- style buttons
+// The style eyedropper ("copystyle" button) copies a figure's style into a new button,
+// which lives in a palette like any other button. Tapping the button applies the style to the selection;
+// dragging it over a figure applies it to that figure (and its group); holding it opens the menu:
+// choose what it changes, move to another palette, remove. Hold and drag moves the button,
+// as with the others. The buttons stay in this browser, together with the palette arrangement.
+//   def = { id, s: { stroke, sw | size, dash, dl, dg, op, fill, grad, fill2, gang, hatch, hgap, hcol, h1, h2, hs }, a: [aspects] }
 
 const STYLE_ASPECTS = [
   ['stroke', 'Stroke color'], ['sw', 'Thickness (text: letter outline)'], ['dash', 'Line type and dash spacing'], ['op', 'Opacity'],
   ['fill', 'Fill color'], ['grad', 'Gradient'], ['hatch', 'Pattern and its color'], ['heads', 'Arrowheads'],
   ['thick', 'Thick arrow body width'], ['rr', 'Rounded corners'], ['font', 'Font, bold and italic'], ['nib', 'Pen tip'],
 ];
-export const styleDefs = new Map(); // nome do botão ('style:<id>') -> def
+export const styleDefs = new Map(); // button name ('style:<id>') -> def
 const saveStyles = () => store.set('styles', [...styleDefs.values()]);
-// os aspectos que um estilo tem como mudar (um traço não tem preenchimento; só a seta tem pontas)
+// the aspects a style can change (a stroke has no fill; only the arrow has heads)
 const styleHas = (s, k) => (k === 'fill' || k === 'grad' || k === 'hatch' ? 'fill' in s : k === 'heads' ? 'h1' in s : k === 'thick' ? 'thick' in s : k === 'rr' ? 'rr' in s : k === 'font' ? 'font' in s : k === 'nib' ? 'nib' in s : k === 'sw' ? 'sw' in s || 'size' in s : true);
 
-// (S.ui.pickingStyle: ver o estado, lá em cima)
-// (S.ui.styleMove: ver o estado, lá em cima)
+// (S.ui.pickingStyle: see the state, up above)
+// (S.ui.styleMove: see the state, up above)
 
 export function setPickStyle(on) {
   S.ui.pickingStyle = on;
@@ -50,10 +50,10 @@ export function setPickStyle(on) {
 function captureStyle(o) {
   const s = { stroke: o.stroke, dash: o.dash || 'solid', dl: o.dl ?? 1, dg: o.dg ?? 1, op: o.op ?? 1, so: o.so ?? 1, fa: o.fa ?? 1, pa: o.pa ?? 1 };
   if (isTexty(o)) s.size = o.size; else s.sw = o.sw;
-  if (isTexty(o)) s.sw = o.ow > 0 ? Math.round(o.ow * o.size * 100) / 100 : 0; // contorno das letras
+  if (isTexty(o)) s.sw = o.ow > 0 ? Math.round(o.ow * o.size * 100) / 100 : 0; // letter outline
   const a = ['stroke', 'sw', 'dash', 'op'];
   if (fillable(o)) {
-    // o preenchimento em duas camadas (fundo e padrão), já no formato novo
+    // the fill in two layers (background and pattern), already in the new format
     const fl = fillLayers(o);
     Object.assign(s, { fill: fl.base, grad: fl.grad || 'none', fill2: o.fill2 && o.fill2 !== 'none' ? o.fill2 : '#ffffff', gang: o.gang || 0, gpts: o.gpts || [], hatch: fl.pat || 'solid', hgap: o.hgap || 10, hw: o.hw || 0, hcol: fl.pat ? fl.pcol : '#1e1e1e' });
     a.push('fill', 'grad', 'hatch');
@@ -65,7 +65,7 @@ function captureStyle(o) {
   }
   if (o.type === 'rect') { s.rr = o.rr || 0; a.push('rr'); }
   if (o.type === 'path') { s.nib = nibOf(o); s.nang = o.nang ?? 45; a.push('nib'); }
-  if (o.type === 'image') s.fo = o.fo ?? 1; // a opacidade da moldura vai junto com a opacidade
+  if (o.type === 'image') s.fo = o.fo ?? 1; // the frame's opacity goes along with the opacity
   if (o.type === 'text') {
     const f = textFont(o);
     Object.assign(s, { font: f.family, bold: f.bold, italic: f.italic });
@@ -74,7 +74,7 @@ function captureStyle(o) {
   return { s, a };
 }
 
-// a figura debaixo do ponteiro; sem acerto no contorno (forma vazada), a menor cuja caixa contém o ponto
+// the figure under the pointer; with no hit on the outline (hollow shape), the smallest whose box contains the point
 export function figureAt(ev) {
   const id = objectUnder(ev);
   if (id) return id;
@@ -91,33 +91,33 @@ export function figureAt(ev) {
 
 const visible = (o) => isTexty(o) || o.type === 'image' || o.stroke !== 'none' || (fillable(o) && (() => { const fl = fillLayers(o); return fl.base !== 'none' || !!fl.pat; })());
 
-// o que muda no objeto o para ele ficar com o estilo (só os aspectos escolhidos)
+// what changes in object o for it to take the style (only the chosen aspects)
 function styleOnto(o, s, a) {
   const on = (k) => a.includes(k) && styleHas(s, k);
   const p = {};
   if (on('stroke')) {
     p.stroke = s.stroke;
-    // de um texto para outro, o contorno das letras vai junto com a cor do traço
+    // from one text to another, the letter outline goes along with the stroke color
   }
   if (on('op')) p.op = s.op;
   if (on('op') && o.type === 'image' && 'fo' in s) p.fo = s.fo;
-  // as opacidades do traço, do fundo e do padrão (um botão de antes delas só tem o `op`)
+  // the opacities of the stroke, background and pattern (a button from before them only has `op`)
   if (on('op') && o.type !== 'image' && 'so' in s) Object.assign(p, { so: s.so, ...(fillable({ ...o, ...p }) ? { fa: s.fa, pa: s.pa } : {}) });
-  // tipo de linha e espaçamento do tracejado (nos textos e fórmulas, o do contorno das letras)
+  // line type and dash spacing (in texts and formulas, that of the letter outline)
   if (on('dash')) Object.assign(p, { dash: s.dash, dl: s.dl ?? 1, dg: s.dg ?? 1 });
-  // espessura de traço vai para traços; tamanho de letra, para textos
-  // espessura: traço nas formas, contorno das letras nos textos, tamanho nas fórmulas
+  // stroke width goes to strokes; font size, to texts
+  // width: stroke on shapes, letter outline on texts, size on formulas
   if (on('sw')) {
     if (isTexty(o)) { if ('sw' in s) Object.assign(p, s.sw > 0 ? textOutline({ ...o, ...p }, s.sw) : { ow: 0 }); }
     else if (s.sw) p.sw = s.sw;
   }
-  // seta grossa: a largura do corpo (0 = seta fina); retângulo: o raio dos cantos
+  // thick arrow: the body width (0 = thin arrow); rectangle: the corner radius
   if (o.type === 'line' && on('thick')) p.thick = s.thick;
   if (o.type === 'rect' && on('rr')) p.rr = s.rr;
   if (o.type === 'path' && on('nib')) { p.nib = s.nib; if (s.nib === 'fountain') p.nang = s.nang ?? 45; }
-  // (a seta que fica grossa passa a ter preenchimento)
+  // (the arrow that becomes thick gets a fill)
   if (fillable({ ...o, ...p }) && (on('fill') || on('grad') || on('hatch'))) {
-    // formato antigo (hachura na cor do preenchimento, sem fundo): passa para o de duas camadas
+    // old format (hatching in the fill color, no background): converts to the two-layer one
     if (o.hatch && o.hatch !== 'solid' && !o.hcol) { p.hcol = o.fill; p.fill = 'none'; }
     if (on('fill')) p.fill = s.fill;
     if (on('grad')) {
@@ -130,13 +130,13 @@ function styleOnto(o, s, a) {
   }
   if (o.type === 'line' && on('heads')) Object.assign(p, { h1: s.h1, h2: s.h2, hs: s.hs });
   if (o.type === 'text' && on('font')) Object.assign(p, { font: s.font, bold: !!s.bold, italic: !!s.italic });
-  // não deixa o objeto ficar invisível (sem traço, sem fundo e sem padrão): aí o traço fica como estava
+  // don't let the object become invisible (no stroke, no background and no pattern): then the stroke stays as it was
   if (!visible({ ...o, ...p })) { delete p.stroke; if (!visible({ ...o, ...p })) return null; }
   for (const k of Object.keys(p)) if (current(o, k) === p[k]) delete p[k];
   return Object.keys(p).length ? p : null;
 }
 
-// aplica o estilo do botão `name` aos objetos `ids` (um passo só no desfazer)
+// applies the style of button `name` to objects `ids` (a single undo step)
 function applyStyle(name, ids, adopt) {
   const d = styleDefs.get(name);
   if (!d) return false;
@@ -149,17 +149,17 @@ function applyStyle(name, ids, adopt) {
   }
   if (!ops.length) { toast('Nothing to change: it already has this style'); return false; }
   exec(ops);
-  if (adopt) selectionChanged(); // o painel de traço mostra o estilo novo
+  if (adopt) selectionChanged(); // the stroke panel shows the new style
   return true;
 }
 
-// a miniatura do estilo, numa caixa 50×50 (o desenho do botão)
+// the style thumbnail, in a 50×50 box (the button's drawing)
 function stylePreview(parent, d, key) {
   const { s, a } = d, on = (k) => a.includes(k) && styleHas(s, k);
   const g = el('g', { 'pointer-events': 'none' }, parent);
   el('rect', { x: 5, y: 5, width: 40, height: 40, rx: 8, fill: '#ffffff', stroke: 'rgba(0,0,0,0.3)', 'stroke-width': 1 }, g);
   const art = el('g', { opacity: on('op') ? s.op * ('fill' in s ? 1 : s.so ?? 1) : 1 }, g);
-  // o que o botão não muda aparece neutro (cinza, fino, contínuo, sem preenchimento)
+  // what the button doesn't change shows as neutral (gray, thin, solid, no fill)
   const stroke = on('stroke') ? s.stroke : '#adb5bd';
   const w = on('sw') && s.sw ? clamp(s.sw, 1, 7) : 2;
   const line = {
@@ -187,7 +187,7 @@ function stylePreview(parent, d, key) {
   } else if (s.size) {
     el('text', { x: 25, y: 32, 'text-anchor': 'middle', 'font-size': 19, 'font-weight': on('font') ? (s.bold ? 'bold' : 'normal') : 'bold', 'font-style': on('font') && s.italic ? 'italic' : 'normal', 'font-family': FONT_FAMILIES[on('font') ? s.font : 'sans'] || FONT_FAMILIES.sans, fill: stroke === 'none' ? '#1e1e1e' : stroke }, art).textContent = 'Aa';
   } else if (on('nib') && s.nib && s.nib !== 'round') {
-    // traço com ponta: a miniatura da ponta, na cor do traço
+    // stroke with a tip: the tip's thumbnail, in the stroke color
     const box = el('g', { transform: 'translate(5 8)' }, art);
     nibSample(box, s.nib, 40, 34, stroke, s.nang ?? 45);
   } else {
@@ -211,7 +211,7 @@ function addStyleButton(d) {
     title: styleTitle(d),
     tap: () => (S.sel.size ? applyStyle(name, [...S.sel], true) : toast('Select figures first, or drag this style onto a figure')),
     dragOut: (e) => handOff(e, () => styleDropAction(name, e)),
-    // segurar: o botão descola (dá para levá-lo a outra paleta); soltando no mesmo lugar, abre o menu
+    // hold: the button comes loose (it can be taken to another palette); released in the same place, it opens the menu
     hold: (e) => handOff(e, () => liftAction(b, e, (ev) => styleMenu(name, ev))),
   });
   b.name = name;
@@ -222,8 +222,8 @@ function addStyleButton(d) {
   return b;
 }
 
-// com os nomes dos botões ligados, o botão de estilo se chama "Style" e a amostra encolhe e sobe,
-// como os ícones dos outros botões
+// with button names on, the style button is called "Style" and the sample shrinks and moves up,
+// like the other buttons' icons
 export function styleLabel(b) {
   b.setLabel(S.labels ? 'Style' : '');
   b.preview.setAttribute('transform', S.labels ? `translate(${(b.w - 35) / 2} 1) scale(0.7)` : '');
@@ -237,7 +237,7 @@ function redrawStyleButton(name) {
   b.g.querySelector('title').textContent = styleTitle(d);
 }
 
-// os botões guardados neste navegador (conferidos: o armazenamento pode ter qualquer coisa)
+// the buttons saved in this browser (checked: storage can hold anything)
 export function loadStyles() {
   const list = store.get('styles', []);
   if (!Array.isArray(list)) return;
@@ -247,11 +247,11 @@ export function loadStyles() {
   }
 }
 
-// a paleta dos estilos: a do botão de estilo mais recente; se não houver, uma nova perto do conta-gotas
+// the styles palette: that of the most recent style button; if none, a new one near the eyedropper
 function styleStrip() {
   for (const name of [...styleDefs.keys()].reverse()) if (buttons[name]?.strip) return buttons[name].strip;
   const c = actionButtons.copystyle, r = c.g.getBoundingClientRect(), H = c.strip ? c.strip.horizontal : true;
-  // logo depois da paleta do conta-gotas (na mesma fila); se não couber, procura embaixo
+  // right after the eyedropper's palette (in the same row); if it doesn't fit, look below
   const spot = c.strip
     ? freeSpot(Math.round(c.strip.x + (H ? stripLen(c.strip) + 15 : 0)), Math.round(c.strip.y + (H ? 0 : stripLen(c.strip) + 15)), H ? 110 : 50, H ? 50 : 110)
     : freeSpot(Math.round(r.left), Math.round(r.bottom + 15), H ? 110 : 50, H ? 50 : 110);
@@ -268,7 +268,7 @@ export function copyStyleFrom(o) {
   toast('Style copied: tap it to apply to the selection, or drag it onto a figure');
 }
 
-// conta-gotas ligado: toque numa figura copia o estilo dela
+// eyedropper on: a tap on a figure copies its style
 export function pickStyleAction(e) {
   return {
     move() {},
@@ -283,19 +283,19 @@ export function pickStyleAction(e) {
   };
 }
 
-// contorno, na tela, de um conjunto de objetos (a figura que o arrasto vai atingir)
+// on-screen outline of a set of objects (the figure the drag will hit)
 export function outlineOn(poly, objs) {
   if (!objs.length) return poly.setAttribute('visibility', 'hidden');
   const pts = frameCorners(selFrame(objs)).map(toScreen);
   setAttrs(poly, { visibility: 'visible', points: pts.map((p) => `${r2(p.x)},${r2(p.y)}`).join(' ') });
 }
-// a figura debaixo do ponteiro durante um arrasto vindo das paletas (nada se o ponteiro está numa paleta)
+// the figure under the pointer during a drag coming from the palettes (nothing if the pointer is on a palette)
 export function dragFigure(ev) {
   const top = document.elementFromPoint(ev.clientX, ev.clientY);
   return top && (G.menu.contains(top) || G.top.contains(top)) ? null : figureAt(ev);
 }
 
-// arrastar o conta-gotas até uma figura: o estilo dela vira um botão
+// drag the eyedropper onto a figure: its style becomes a button
 export function pickDropAction(e) {
   if (S.ui.pickingStyle) setPickStyle(false);
   const ghost = el('g', { class: 'nohit', color: 'var(--ink)' }, G.top);
@@ -323,7 +323,7 @@ export function pickDropAction(e) {
   };
 }
 
-// arrastar o botão de estilo para uma figura: ela (e o grupo dela) fica com o estilo
+// drag the style button onto a figure: it (and its group) takes the style
 function styleDropAction(name, e) {
   const d = styleDefs.get(name);
   if (!d) return null;
@@ -356,7 +356,7 @@ function styleDropAction(name, e) {
   };
 }
 
-// menu do botão de estilo (segurar o botão e soltar sem arrastar)
+// style button menu (hold the button and release without dragging)
 function styleMenu(name, ev) {
   const items = [];
   if (S.sel.size) items.push(['Apply to the selection', () => applyStyle(name, [...S.sel], true)]);
@@ -368,8 +368,8 @@ function styleMenu(name, ev) {
   openPopup(ev.clientX + 14, ev.clientY + 14, items);
 }
 
-// editar: cada aspecto é uma linha com o valor que o botão guarda (cor, espessura, tipo de linha…);
-// as linhas ligadas ficam destacadas, como o nível ativo no painel Levels. Tocar liga/desliga.
+// edit: each aspect is a row with the value the button keeps (color, width, line type…);
+// the rows that are on are highlighted, like the active level in the Levels panel. Tap toggles.
 const HEAD_NAME = { none: 'None', open: 'Open', tri: 'Triangle', dot: 'Dot', diamond: 'Diamond', bar: 'Bar' };
 function styleValue(s, k) {
   const pct = (v) => `${Math.round(v * 100)}%`;
@@ -421,7 +421,7 @@ function styleEditor(name, x, y) {
     val.textContent = v.text;
     let vx = RW - 24 - (val.getComputedTextLength?.() || v.text.length * 7) - 8;
     if (v.dash) {
-      // amostra do tipo de linha
+      // line type sample
       el('line', { x1: vx - 34, y1: 18, x2: vx, y2: 18, stroke: 'currentColor', 'stroke-width': 2.5, 'stroke-linecap': 'round', opacity: fade, 'stroke-dasharray': v.dash === 'solid' ? null : dashArray({ dash: v.dash, dl: v.dl, dg: v.dg, sw: 2.5 }), 'pointer-events': 'none' }, row);
     }
     for (const c of (v.colors || []).slice().reverse()) {
@@ -454,7 +454,7 @@ function removeStyle(name) {
   toast('Style removed');
 }
 
-// "Move to another palette": o toque seguinte escolhe a paleta (ou um lugar vazio: paleta nova)
+// "Move to another palette": the next tap chooses the palette (or an empty spot: new palette)
 export function finishStyleMove(e) {
   const b = buttons[S.ui.styleMove];
   S.ui.styleMove = null;

@@ -1,5 +1,5 @@
-// shapes-panel.js — painéis Shapes e Result (as formas guardadas numa forma combinada)
-// (saiu do app.js; as partes se ligam por import/export, ver o app.js)
+// shapes-panel.js — Shapes and Result panels (the shapes kept in a combined shape)
+// (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { membersOf } from '../boolean.js';
 import { button, clamp, el, icon, setAttrs, store, ui } from '../ui.js';
@@ -12,10 +12,10 @@ import { toast } from './chips.js';
 import { nodesPatch } from './bezier.js';
 import { label } from './object-buttons.js';
 
-// ---- painel Shapes (só na aba das formas de uma forma combinada)
-// Como o painel de níveis: as formas da frente para trás; cada uma com o olho (entra ou não na
-// conta) e a sua operação com as de baixo (tocar troca: unir → subtrair → cruzar → excluir).
-// Tocar a linha seleciona a forma. "Destacar" apaga as outras e deixa só a escolhida tocável.
+// ---- Shapes panel (only in the shapes tab of a combined shape)
+// Like the levels panel: the shapes front to back; each with the eye (counts or not in the
+// operation) and its operation with those below (tap cycles: unite → subtract → intersect → exclude).
+// Tapping the row selects the shape. "Highlight" fades the others and leaves only the chosen one tappable.
 
 const shl = { on: false };
 const BOP_LABEL = { unite: 'Unite', subtract: 'Subtract', intersect: 'Intersect', exclude: 'Exclude' };
@@ -23,7 +23,7 @@ const BOP_ICON = { unite: 'opUnite', subtract: 'opSubtract', intersect: 'opInter
 const shapeName = (o) => (isLive(o) ? 'Combined shape' : o.type === 'rect' ? (o.rr > 0 ? 'Rounded rectangle' : 'Rectangle')
   : o.type === 'ellipse' ? (Math.abs(o.w - o.h) < 0.5 ? 'Circle' : 'Ellipse') : o.type === 'line' ? 'Thick arrow' : isStar(o) ? `Star (${o.sides} points)` : isPoly(o) ? (o.sides === 3 ? 'Triangle' : `Polygon (${o.sides} sides)`) : o.type === 'bezier' ? 'Curve' : o.type);
 
-// como uma forma guardada aparece na aba das formas: só o contorno (a cor é a do resultado)
+// how a stored shape shows in the shapes tab: only the outline (the color is the result's)
 export function memberLook(o, g) {
   const act = S.sel.has(o.id), faded = shl.on && !act;
   if (g) g.classList.toggle('nopick', faded);
@@ -50,14 +50,14 @@ function toggleButton(body, x, y, w, text, title, on, tap) {
   ui(b, { tap });
 }
 
-// as linhas da árvore: a forma de fora, e embaixo dela as formas de cada forma combinada aberta
+// the tree rows: the outer shape, and below it the shapes of each open combined shape
 const shapeOpen = new Set();
 function shapeRows() {
   const rows = [], root = S.doc.objects[focus.id];
-  // o caminho até o nível aberto fica sempre aberto
+  // the path to the open level always stays open
   for (let o = S.doc.objects[curLevel()], n = 0; o && n < 50; o = S.doc.objects[o.cmp], n++) shapeOpen.add(o.id);
   const walk = (rid, depth) => {
-    const ms = membersOf(S.doc, rid).reverse(); // a da frente primeiro, como nos níveis
+    const ms = membersOf(S.doc, rid).reverse(); // the front one first, as in the levels
     ms.forEach((m, i) => {
       rows.push({ m, depth, parent: rid, base: i === ms.length - 1, above: i > 0 ? ms[i - 1] : null });
       if (isLive(m) && shapeOpen.has(m.id)) walk(m.id, depth + 1);
@@ -71,9 +71,9 @@ function shapeRows() {
 let shapeScroll = 0, rowHits = [], opPick = null;
 const BOP_SYM = { unite: '∪', subtract: '−', intersect: '∩', exclude: '⊕' };
 
-// Arrastar a forma A sobre a forma B: nasce uma forma combinada nova no lugar de B (mesmo nível,
-// mesma operação), com B embaixo e A em cima, unidas; tocar o símbolo entre elas troca a operação.
-// Soltar sobre "Result" leva A para o topo do nível de fora.
+// Dragging shape A over shape B: a new combined shape is born in place of B (same level,
+// same operation), with B below and A on top, united; tapping the symbol between them changes the operation.
+// Dropping on "Result" takes A to the top of the outer level.
 function forkShapes(A, row) {
   const B = row.m, from = A.cmp;
   if (membersOf(S.doc, from).length <= 1) return toast('That would leave a combined shape empty');
@@ -114,13 +114,13 @@ export function buildShapesPanel(body, width) {
   }
   rowHits = [];
   shapesListH = maxRows * RH;
-  // A árvore: cada nível tem a sua coluna à esquerda (mais larga quando o painel é largo), com
-  // uma linha ligando as formas do nível e, nela, o símbolo da operação entre uma forma e as de baixo.
-  // A largura que sobra além do texto das linhas é dividida entre as profundidades: com o painel
-  // largo, cada nível vai mais para a direita e os símbolos crescem.
+  // The tree: each level has its column on the left (wider when the panel is wide), with
+  // a line joining the level's shapes and, on it, the operation symbol between a shape and those below.
+  // The width left beyond the rows' text is split among the depths: with a wide
+  // panel, each level goes further right and the symbols grow.
   const maxDepth = Math.max(1, ...rows.map((r) => Math.min(r.depth, 6)));
-  // As formas ficam todas encostadas à direita, com largura fixa; todo o resto da largura é da
-  // árvore, dividida em uma faixa por profundidade (como um dendrograma).
+  // The shapes all sit against the right, with a fixed width; the rest of the width belongs to the
+  // tree, split into one band per depth (like a dendrogram).
   const RW = clamp(inner - 34 * maxDepth, 172, 200), B = (inner - RW) / maxDepth, BR = clamp(Math.round(B * 0.3), 9, RH / 2 - 2);
   const linesG = el('g', { 'pointer-events': 'none' }, body), y0 = y;
   let pickAt = null;
@@ -146,7 +146,7 @@ export function buildShapesPanel(body, width) {
       },
       tap() {
         if (r.root) return setLevel(focus.id);
-        // a forma escolhida pode estar em qualquer profundidade: o nível dela passa a ser o aberto
+        // the chosen shape can be at any depth: its level becomes the open one
         setLevel(r.parent);
         select([m.id], false);
       },
@@ -159,7 +159,7 @@ export function buildShapesPanel(body, width) {
       ui(g, { tap });
     };
     if (isLive(m) && !r.root) {
-      // triângulo: abre/fecha as formas de dentro na árvore
+      // triangle: opens/closes the inner shapes in the tree
       const g = el('g', { transform: `translate(${ind + 2} 0)` }, row);
       el('title', null, g).textContent = shapeOpen.has(m.id) ? 'Hide the shapes inside' : 'Show the shapes inside';
       el('rect', { width: 14, height: RH - 4, fill: 'transparent' }, g);
@@ -168,7 +168,7 @@ export function buildShapesPanel(body, width) {
     }
     if (!r.root) {
       small(ind + 18, m.boff ? 'eyeoff' : 'eye', m.boff ? 'Use this shape again' : 'Leave this shape out for now', () => exec([{ k: 'set', id: m.id, p: { boff: !m.boff } }]));
-      // alça para arrastar a forma sobre outra: as duas viram um par novo, no lugar da de baixo
+      // handle to drag the shape over another: the two become a new pair, in place of the bottom one
       const gr = el('g', { transform: `translate(${inner - 20} 0)` }, row);
       el('title', null, gr).textContent = 'Drag onto another shape to pair them in a new branch (or onto Result to bring it to the top)';
       el('rect', { width: 20, height: RH - 4, fill: 'transparent' }, gr);
@@ -193,10 +193,10 @@ export function buildShapesPanel(body, width) {
     }
     y += RH;
   }
-  // A árvore, estritamente binária: num nível com as formas A, B, C (A na frente) o resultado é
-  // A op (B op C), então cada símbolo é um nó com exatamente dois ramos — a forma dele em cima e,
-  // embaixo, o nó seguinte (ou a forma da base). Os nós de um nível ocupam a coluna à esquerda das
-  // formas dele, o de fora mais à esquerda.
+  // The tree, strictly binary: in a level with shapes A, B, C (A in front) the result is
+  // A op (B op C), so each symbol is a node with exactly two branches — its shape on top and,
+  // below, the next node (or the base shape). A level's nodes take the column to the left of its
+  // shapes, the outer one furthest left.
   const listTop = y0, listBot = y0 + maxRows * RH - 4, cy = (v) => clamp(v, listTop, listBot);
   const levels = new Map();
   rows.forEach((r, k) => { if (!r.root) (levels.get(r.parent) || levels.set(r.parent, []).get(r.parent)).push({ r, yb: y0 + (k - shapeScroll) * RH + 17 }); });
@@ -204,7 +204,7 @@ export function buildShapesPanel(body, width) {
   const seg = (x1, y1, x2, y2) => { if ((y1 < listTop && y2 < listTop) || (y1 > listBot && y2 > listBot)) return; el('line', { x1, y1: cy(y1), x2, y2: cy(y2), ...line }, linesG); };
   const ybOf = {};
   rows.forEach((r, k) => { ybOf[r.m.id] = y0 + (k - shapeScroll) * RH + 17; });
-  const xr = pad + inner - RW; // borda esquerda das formas
+  const xr = pad + inner - RW; // left edge of the shapes
   for (const [pid, list] of levels) {
     const n = list.length, d = Math.min(list[0].r.depth, 6), bs = pad + (d - 1) * B, off = Math.min(14, B * 0.2);
     const col = (B - off) / Math.max(1, n - 1), br = clamp(Math.min(BR, col / 2 - 1), 7, BR);
@@ -217,23 +217,23 @@ export function buildShapesPanel(body, width) {
       const c = a.boff ? null : a.bop || 'unite', picking = opPick === a.id;
       const g = el('g', { transform: `translate(${x} ${mid})` }, body);
       el('title', null, g).textContent = c ? `${shapeName(a)} ${BOP_LABEL[c].toLowerCase()} the shapes below — tap to choose another operation` : 'The shape above is left out';
-      el('circle', { r: br + 4, fill: 'transparent' }, g); // área de toque
+      el('circle', { r: br + 4, fill: 'transparent' }, g); // touch area
       el('circle', { r: br, fill: c ? '#0667C2' : '#8a94a0', stroke: picking ? '#e8590c' : 'white', 'stroke-width': picking ? 2.5 : 1.5 }, g);
       el('text', { y: br * 0.5, 'font-size': br * 1.45, 'font-weight': 'bold', 'text-anchor': 'middle', fill: 'white', 'pointer-events': 'none' }, g).textContent = BOP_SYM[a.bop || 'unite'];
       ui(g, { tap() { opPick = picking ? null : a.id; panels.shapes.refresh(); } });
       if (picking) pickAt = { a, x, y: mid };
     }
-    // o resultado do nível sobe até a forma combinada de que ele é feito (ou até "Result")
+    // the level's result goes up to the combined shape it makes up (or up to "Result")
     const xc = bs + off / 2;
     if (pid in ybOf) { seg(xc, ybOf[pid], xc, ay); seg(xc, ay, ax, ay); }
   }
-  // escolha da operação: as quatro, lado a lado, ao lado do símbolo tocado
+  // choosing the operation: all four, side by side, next to the tapped symbol
   if (pickAt) {
     const pr = Math.max(BR, 13), n = BOPS.length, cw = Math.max(2 * pr + 6, 56), w = n * cw + 6, h = 2 * pr + 24;
     const px = clamp(pickAt.x + BR + 6, 2, width - w - 2), py = pickAt.y - h / 2;
     const pg = el('g', { transform: `translate(${px} ${py})` }, body);
     el('rect', { width: w, height: h, rx: 9, fill: 'var(--panel)', stroke: '#e8590c', 'stroke-width': 2 }, pg);
-    ui(pg.firstChild, {}); // o fundo engole o toque
+    ui(pg.firstChild, {}); // the background swallows the tap
     BOPS.forEach((op, i) => {
       const on = (pickAt.a.bop || 'unite') === op, g = el('g', { transform: `translate(${3 + cw / 2 + i * cw} ${pr + 5})` }, pg);
       el('title', null, g).textContent = BOP_LABEL[op];
@@ -244,7 +244,7 @@ export function buildShapesPanel(body, width) {
     });
   }
   y += 4;
-  // trocar a ordem: a da frente age sobre as de baixo
+  // changing the order: the front one acts on those below
   const swap = (dir) => {
     if (!act) return toast('Tap a shape in the list first');
     const order = membersOf(S.doc, cur), i = order.findIndex((o) => o.id === act.id), j = i + dir;
@@ -280,8 +280,8 @@ export function buildShapesPanel(body, width) {
   y += 38;
   toggleButton(body, pad, y, inner, 'Make plain curve', nested ? 'The level being edited becomes an ordinary curve' : 'Keep only the result, as an ordinary curve', false, () => breakCompound(cur, 'flatten'));
   y += 32;
-  shapesGripEl?.setAttribute('transform', `translate(${width - 3} ${30 + y + 8 - 3})`); // no canto de baixo à direita
-  // as bordas da direita e de baixo também redimensionam (só na largura / só na altura)
+  shapesGripEl?.setAttribute('transform', `translate(${width - 3} ${30 + y + 8 - 3})`); // in the bottom-right corner
+  // the right and bottom edges also resize (width only / height only)
   if (shapesEdges) {
     setAttrs(shapesEdges.r, { x: width - 5, y: 30, width: 10, height: y + 8 - 16 });
     setAttrs(shapesEdges.b, { x: 0, y: 30 + y + 8 - 5, width: width - 16, height: 10 });
@@ -289,8 +289,8 @@ export function buildShapesPanel(body, width) {
   return y + 8;
 }
 
-// Tamanho do painel Shapes: largura e altura da lista (quantas linhas aparecem), mudando
-// ao arrastar o cantinho de baixo à direita; fica guardado neste navegador.
+// Size of the Shapes panel: width and height of the list (how many rows show), changed
+// when dragging the little bottom-right corner; kept in this browser.
 export const shapesSize = (() => {
   const v = store.get('shapesSize', null);
   return { w: clamp(+v?.w || 340, 190, 900), h: v?.h ? clamp(+v.h, 72, 2000) : null };
@@ -328,20 +328,20 @@ function resizeShapes(w, h) {
   shapesSize.w = Math.round(clamp(w, 190, Math.min(900, window.innerWidth - P.x - 4)));
   shapesSize.h = Math.round(clamp(h, 72, 2000));
   P.setWidth(shapesSize.w);
-  // os painéis logo à direita (Result, Info) abrem espaço em vez de ficar por cima
+  // the panels just to the right (Result, Info) make room instead of sitting on top
   for (const Q of [panels.result, panels.info]) {
     if (Q && Q.x >= P.x && Q.x < P.x + shapesSize.w + 10) { Q.x = P.x + shapesSize.w + 10; Q.clampToView(); }
   }
 }
 
-// `id` está dentro de `rid` (em qualquer profundidade)?
+// is `id` inside `rid` (at any depth)?
 function isInside(id, rid) {
   for (let o = S.doc.objects[id], n = 0; o && n < 50; o = S.doc.objects[o.cmp], n++) if (o.cmp === rid) return true;
   return false;
 }
 
-// painel Result: o resultado em miniatura, para ver o efeito enquanto mexe nas formas.
-// O tamanho muda arrastando o cantinho de baixo à direita, e fica guardado neste navegador.
+// Result panel: the result as a thumbnail, to see the effect while working on the shapes.
+// The size changes by dragging the little bottom-right corner, and it is kept in this browser.
 export const resultSize = (() => {
   const v = store.get('resultSize', null);
   return { w: clamp(+v?.w || 212, 150, 1200), h: clamp(+v?.h || 150, 80, 1000) };
@@ -368,19 +368,19 @@ export function resultGrip() {
 
 export function buildResultPanel(body, width) {
   const pad = 8, inner = width - 2 * pad, H = resultSize.h;
-  // o cantinho de redimensionar fica no canto de baixo à direita da miniatura
+  // the little resize corner sits at the bottom-right corner of the thumbnail
   gripEl?.setAttribute('transform', `translate(${width - pad - 2} ${30 + 8 + H - 2})`);
   const R = S.doc.objects[focus.id];
   if (!isLive(R)) { label(body, pad, 22, 'Not a combined shape anymore'); return 38; }
   el('rect', { x: pad, y: 8, width: inner, height: H, rx: 7, fill: 'var(--paper, #fff)', stroke: 'var(--on-edge)', 'stroke-width': 1 }, body);
   const b = aabb(R);
   if (b.w > 0 && b.h > 0) {
-    const sw = R.stroke && R.stroke !== 'none' ? +R.sw || 0 : 0; // o traço grosso também cabe
+    const sw = R.stroke && R.stroke !== 'none' ? +R.sw || 0 : 0; // the thick stroke fits too
     const k = Math.min((inner - 16) / (b.w + sw), (H - 16) / (b.h + sw));
     const g = el('g', { transform: `translate(${r2(pad + inner / 2)} ${r2(8 + H / 2)}) scale(${k}) translate(${r2(-(b.x + b.w / 2))} ${r2(-(b.y + b.h / 2))})`, 'pointer-events': 'none' }, body);
     const s = spec(R), inner2 = el('g', { transform: s.transform, opacity: s.opacity }, g);
-    // a miniatura é o resultado como no desenho: degradê, padrão, espessura e tracejado (em
-    // escala). Os degradês/padrões ganham ids próprios para não depender dos da tela.
+    // the thumbnail is the result as in the drawing: gradient, pattern, width and dashes (to
+    // scale). The gradients/patterns get their own ids so they don't depend on the screen's.
     const sfx = '-res', fix = (v) => (typeof v === 'string' ? v.replace(/url\(#([^)]+)\)/g, `url(#$1${sfx})`) : v);
     for (const e of s.els) {
       if (e.lines || e.box) continue;

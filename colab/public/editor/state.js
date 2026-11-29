@@ -1,8 +1,8 @@
-// editor/state.js — o estado do editor, que todas as partes importam.
+// editor/state.js — the editor's state, which every part imports.
 //
-// As referências da página ($, svg, G), a sala e o modo (lidos do endereço), o estado S
-// (o desenho, a seleção, o estilo, S.ui com o gesto em andamento...), a vista (zoom e
-// deslocamento) e a lista das ferramentas. Só define coisas: quem liga tudo é o app.js.
+// The page references ($, svg, G), the room and the mode (read from the address), the state S
+// (the drawing, the selection, the style, S.ui with the gesture in progress...), the view (zoom and
+// offset) and the list of tools. It only defines things: app.js wires it all together.
 
 import { aabb, newDoc, unionBox } from '../shared.js';
 import { clamp, store } from '../ui.js';
@@ -18,23 +18,23 @@ export const colorpick = $('colorpick');
 export const filepick = $('filepick');
 
 export const COLORS = ['#1e1e1e', '#ffffff', '#e03131', '#f08c00', '#ffd43b', '#2f9e44', '#1971c2', '#9c36b5'];
-export const BLUE = 'var(--accent)'; // cor da seleção: vem do tema
+export const BLUE = 'var(--accent)'; // selection color: comes from the theme
 export const r2 = (v) => Math.round(v * 100) / 100;
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
 // ------------------------------------------------------------------- modo
 //
-// Com servidor (server.mjs): as salas e a colaboração passam pelo servidor, por WebSocket.
-// Sem servidor (GitHub Pages, app instalado, offline): os desenhos ficam neste navegador e as
-// abas se sincronizam entre si (localhub.js). Quem decide é public/mode.js, que o servidor
-// substitui; ?mode=local ou ?mode=server forçam um dos dois (e os endereços que o editor monta
-// para outras abas levam o ?mode junto: ver pageUrl). MODE e LOCAL são definidos logo abaixo.
+// With a server (server.mjs): rooms and collaboration go through the server, over WebSocket.
+// Without a server (GitHub Pages, installed app, offline): the drawings stay in this browser and the
+// tabs sync among themselves (localhub.js). public/mode.js decides, and the server
+// replaces it; ?mode=local or ?mode=server force one of the two (and the addresses the editor builds
+// for other tabs carry the ?mode along: see pageUrl). MODE and LOCAL are defined right below.
 
 // ------------------------------------------------------------------- sala
 
 export const params = new URLSearchParams(location.search);
-// Volta da entrada no Dropbox (?code=…&state=…): tira isso do endereço e retoma a sala em que
-// a pessoa estava. O código é trocado pelas chaves mais adiante (dbxReturn).
+// Return from Dropbox sign-in (?code=…&state=…): removes that from the address and resumes the room
+// the person was in. The code is exchanged for the keys further on (dbxReturn).
 let dbxReturning = null;
 if (params.has('state') && (params.has('code') || params.has('error'))) {
   const saved = store.get('dbxlogin', null);
@@ -48,11 +48,11 @@ if (params.has('state') && (params.has('code') || params.has('error'))) {
 }
 export const MODE = ['local', 'server'].includes(params.get('mode')) ? params.get('mode') : '';
 export const LOCAL = MODE === 'local' || (MODE !== 'server' && !window.ZIBZO_SERVER);
-// endereço de outra sala/aba deste editor, mantendo o modo forçado (?mode=…)
+// address of another room/tab of this editor, keeping the forced mode (?mode=…)
 export const pageUrl = (q) => `${location.pathname}?${new URLSearchParams({ ...q, ...(MODE ? { mode: MODE } : {}) })}`;
-// ?room=name (links antigos usavam ?sala= e a sala padrão se chamava "principal")
+// ?room=name (old links used ?sala= and the default room was called "principal")
 const legacyRoom = params.get('room') === null ? params.get('sala') : null;
-// nome de sala: minúsculas, sem acentos, só letras, números, - e _
+// room name: lowercase, no accents, only letters, numbers, - and _
 export const roomName = (text) => String(text).toLowerCase().normalize('NFD')
   .replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64) || 'main';
 export const room = roomName(params.get('room') || (legacyRoom === 'principal' ? 'main' : legacyRoom) || 'main');
@@ -62,19 +62,19 @@ if (params.get('room') !== room || params.has('sala') || params.has('foco')) {
   const f = params.get('focus'), sh = params.get('shape');
   for (const k of ['sala', 'foco', 'room', 'focus', 'shape']) params.delete(k);
   params.set('room', room);
-  if (f) params.set('focus', f); // sempre ?room=…&focus=…
+  if (f) params.set('focus', f); // always ?room=…&focus=…
   if (f && sh) params.set('shape', sh);
   history.replaceState(null, '', '?' + params);
 }
 
-// Aba de isolamento (?focus=<id de um objeto>): mostra só esse objeto, ou o grupo dele, na
-// mesma sala. É o mesmo desenho, então o que se edita aqui aparece na hora para todos.
-// O que for desenhado nesta aba entra no grupo do objeto aberto (o grupo nasce se não existia).
+// Isolation tab (?focus=<an object's id>): shows only that object, or its group, in the
+// same room. It is the same drawing, so what is edited here shows up for everyone right away.
+// Whatever is drawn in this tab goes into the open object's group (the group is born if it didn't exist).
 const focusParam = params.get('focus');
 export const focus = focusParam && /^[A-Za-z0-9_-]{1,40}$/.test(focusParam)
   ? { id: focusParam, gid: null, pending: null, missing: false, key: focusParam, shape: params.get('shape') === '1' } : null;
-// focus.shape: a aba abre as formas guardadas dentro de uma forma combinada (?shape=1), para
-// editar cada uma; o resultado aparece clarinho embaixo e se refaz a cada mudança
+// focus.shape: the tab opens the shapes kept inside a combined shape (?shape=1), to
+// edit each one; the result shows faintly below and is rebuilt on every change
 const viewKey = 'view.' + room + (focus ? '.' + focus.key : '');
 document.title = focus ? `zibzo — ${room} › ${focus.shape ? 'shapes' : 'object'}` : `zibzo — ${room}`;
 
@@ -84,57 +84,57 @@ export const S = {
   doc: newDoc(),
   view: store.get(viewKey, null) || { x: 0, y: 0, k: 1 },
   hadView: !!store.get(viewKey, null),
-  tool: 'select', // abre sempre na ferramenta de selecionar e mover
+  tool: 'select', // always opens on the select-and-move tool
   style: { stroke: '#1e1e1e', fill: 'none', sw: 4, dash: 'solid', dl: 1, dg: 1, op: 1, so: 1, fa: 1, pa: 1, hw: 0, hatch: 'solid', hgap: 10, hcol: '#1e1e1e', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], ...store.get('style', null) },
   layer: 'base',
   sel: new Set(),
   peers: new Map(),
   me: { id: null, name: store.get('name', '') || 'Guest ' + Math.floor(100 + Math.random() * 900), color: '#888' },
   grid: store.get('grid', true),
-  theme: document.documentElement.getAttribute('data-theme') || 'dark', // tema da interface, deste navegador
-  rev: 0, // conta as mudanças do desenho
-  align: store.get('align', false), // alinhar com os outros objetos (guias inteligentes)
-  snap: store.get('snap', 'off'), // grudar na grade: 'off' | 'minor' (8) | 'major' (80)
-  // mostrar o nome curto embaixo do ícone de cada botão: ligado por padrão. Chave nova ('btnNames'): a antiga
-  // ('labels') era gravada como false na abertura para todos, então não dava para saber quem desligou de propósito.
+  theme: document.documentElement.getAttribute('data-theme') || 'dark', // interface theme, of this browser
+  rev: 0, // counts the drawing's changes
+  align: store.get('align', false), // align with the other objects (smart guides)
+  snap: store.get('snap', 'off'), // snap to grid: 'off' | 'minor' (8) | 'major' (80)
+  // show the short name below each button's icon: on by default. New key ('btnNames'): the old one
+  // ('labels') was saved as false on opening for everyone, so there was no way to know who turned it off on purpose.
   labels: store.get('btnNames', true),
-  fingerDraws: true, // desligado sozinho quando uma caneta aparece: aí o dedo só move a tela
+  fingerDraws: true, // turned off by itself when a pen shows up: then the finger only pans
   online: false,
-  stale: false, // o servidor está rodando código mais antigo que o desta página
+  stale: false, // the server is running older code than this page's
   zmax: 0,
-  // Estado da interface que várias partes do editor leem e mudam: o gesto em andamento, o texto
-  // sendo digitado, a curva em construção, o menu aberto... Fica num objeto só para que todos os
-  // módulos vejam e mudem o mesmo valor (uma variável importada não pode ser mudada por quem importa).
+  // Interface state that several parts of the editor read and change: the gesture in progress, the text
+  // being typed, the curve being built, the open menu... It is in a single object so that all the
+  // modules see and change the same value (an imported variable can't be changed by the importer).
   ui: {
-    strips: [], // as paletas de botões
-    action: null, // o gesto em andamento no canvas (desenhar, mover, girar...); null = nenhum
-    actionPointer: null, // o ponteiro (dedo, caneta, mouse) que comanda a ação
-    actionType: null, // o tipo desse ponteiro ('mouse' | 'pen' | 'touch')
-    pinch: null, // dois dedos dando zoom ou movendo a tela
-    uiDrag: null, // um botão ou tampa de paleta sendo segurado/arrastado
-    spaceDown: false, // barra de espaço apertada: arrastar move a tela
-    editing: null, // a caixa de texto aberta (ver openEditor); null = ninguém digitando
-    bez: null, // curva em construção: { nodes, g, path, hover }
-    nodeEdit: null, // edição dos pontos de uma curva: { id, active: índice do nó em destaque }
-    liveFrame: null, // enquanto se gira uma seleção solta, a moldura gira junto (ela não tem onde guardar o ângulo)
-    arrowTx: null, // mudança de seta em andamento no painel Info (um passo só no desfazer)
-    rectTx: null, // mudança do raio dos cantos em andamento (um passo só no desfazer)
-    clipboard: [], // cópias guardadas pelo Ctrl+C (área de transferência interna)
-    popup: null, // o menu aberto (segurar uma tampa, botão direito...)
-    pickingStyle: false, // conta-gotas ligado: o próximo toque numa figura copia o estilo dela
-    styleMove: null, // botão de estilo esperando o toque na paleta para onde vai
-    pickingObject: false, // "Copy object" ligado sem seleção: o próximo toque numa figura a guarda
-    pickingLock: false, // cadeado tocado sem seleção: o próximo toque num objeto o trava (ou destrava, se já estava travado)
-    internalPaste: 0, // Ctrl+V esperando o evento de colar (timer): se não vier imagem, cola as cópias internas
-    dbxBack: dbxReturning, // volta da entrada no Dropbox (?code=…&state=…), à espera de dbxReturn; null = nada
+    strips: [], // the button palettes
+    action: null, // the gesture in progress on the canvas (draw, move, rotate...); null = none
+    actionPointer: null, // the pointer (finger, pen, mouse) driving the action
+    actionType: null, // that pointer's type ('mouse' | 'pen' | 'touch')
+    pinch: null, // two fingers zooming or panning
+    uiDrag: null, // a button or palette cover being held/dragged
+    spaceDown: false, // space bar pressed: dragging pans
+    editing: null, // the open text box (see openEditor); null = nobody typing
+    bez: null, // curve being built: { nodes, g, path, hover }
+    nodeEdit: null, // editing a curve's points: { id, active: index of the highlighted node }
+    liveFrame: null, // while a loose selection rotates, the frame rotates along (it has nowhere to store the angle)
+    arrowTx: null, // arrow change in progress in the Info panel (a single undo step)
+    rectTx: null, // corner radius change in progress (a single undo step)
+    clipboard: [], // copies kept by Ctrl+C (internal clipboard)
+    popup: null, // the open menu (holding a cover, right click...)
+    pickingStyle: false, // eyedropper on: the next tap on a figure copies its style
+    styleMove: null, // style button waiting for the tap on the palette it goes to
+    pickingObject: false, // "Copy object" on with no selection: the next tap on a figure stores it
+    pickingLock: false, // padlock tapped with no selection: the next tap on an object locks it (or unlocks, if it was already locked)
+    internalPaste: 0, // Ctrl+V waiting for the paste event (timer): if no image comes, pastes the internal copies
+    dbxBack: dbxReturning, // return from Dropbox sign-in (?code=…&state=…), waiting for dbxReturn; null = nothing
   },
 };
-// estilo guardado de antes das opacidades separadas: a opacidade única passa para as três
+// style saved from before separate opacities: the single opacity goes into all three
 if (S.style.op < 1 && (store.get('style', null) || {}).so === undefined) Object.assign(S.style, { so: S.style.op, fa: S.style.op, pa: S.style.op, op: 1 });
 
 export const panels = {}, toolButtons = {}, actionButtons = {};
-export const buttons = {}; // todos os botões, pelo nome; cada um mora em alguma paleta
-// (S.ui.strips: ver o estado, lá em cima)
+export const buttons = {}; // all buttons, by name; each one lives in some palette
+// (S.ui.strips: see the state, up above)
 
 // ------------------------------------------------------------------ vista
 
@@ -167,7 +167,7 @@ export function fitView() {
     const o = S.doc.objects[id];
     if (layerOf(o.layer)?.visible && inFocus(o)) b = unionBox(b, aabb(o));
   }
-  // a área livre: descontando as paletas encostadas nas bordas e os painéis abertos à direita
+  // the free area: minus the palettes against the edges and the panels open on the right
   const W = window.innerWidth, H = window.innerHeight;
   let left = 0, top = 0, right = W, bottom = H - 50;
   for (const s of S.ui.strips) {
@@ -176,7 +176,7 @@ export function fitView() {
     if (s.horizontal && s.y > (H * 2) / 3) bottom = Math.min(bottom, s.y);
   }
   for (const p of Object.values(panels)) if (p.open && p.shown && p.x > W / 2) right = Math.min(right, p.x);
-  if (right - left < 300) { left = 0; right = W; } // tela pequena demais para descontar
+  if (right - left < 300) { left = 0; right = W; } // screen too small to subtract
   const cx = (left + right) / 2, cy = (top + bottom) / 2, fw = right - left - 80, fh = bottom - top - 80;
   if (!b) return setView({ x: cx, y: cy, k: 1 });
   const k = clamp(Math.min(fw / Math.max(b.w, 1), fh / Math.max(b.h, 1)), 0.05, 4);
@@ -202,6 +202,6 @@ export const TOOLS = [
   ['tex', 'LaTeX formula (M) — or drag the button onto the drawing for a sample formula'],
 ];
 export const DROPPABLE = new Set(['line', 'arrow', 'rect', 'ellipse', 'polygon', 'star', 'polyline', 'bezier', 'text', 'tex']);
-// ferramentas que põem ponto a ponto (as duas fazem um objeto "bezier"; na polilinha os
-// pontos são sempre cantos, e fechada ela é um polígono)
+// tools that place point by point (both make a "bezier" object; on the polyline the
+// points are always corners, and closed it is a polygon)
 export const isPointTool = (t) => t === 'bezier' || t === 'polyline';
