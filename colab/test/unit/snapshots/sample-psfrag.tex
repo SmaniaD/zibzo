@@ -1,0 +1,27 @@
+% drawing - drawn with zibzo. LaTeX + PSfrag: drawing.eps has short tags (tx1, eq2, ...) where
+% the texts and formulas go; each \psfrag below replaces one tag by text typeset by LaTeX.
+% Edit them freely: \psfrag{tag}[where on the LaTeX text][where on the tag][scale][rotation]{text}.
+% The reference point Bl = baseline, left (as on the screen); B,t,b,c x l,r,c also work.
+%
+% PSfrag does not work with pdflatex directly. Compile with latex + dvips + ps2pdf:
+%   latex drawing.tex && dvips drawing.dvi && ps2pdf drawing.ps
+% The page comes out with exactly the size of the drawing (do not use dvips -E: it gets the box wrong).
+% dvips may warn that Helvetica is "not in the mapping file": harmless, the tags are all replaced.
+% For pdflatex, the auto-pst-pdf package runs these steps for you (pdflatex -shell-escape).
+\documentclass[border=0pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}  % scalable fonts: text and formulas at the exact size of the drawing
+\DeclareFontFamily{OMX}{lmex}{}\DeclareFontShape{OMX}{lmex}{m}{n}{<->lmex10}{}  % big symbols (sums, integrals, brackets) scale too
+\usepackage{helvet}   % plain text in Helvetica, as on the screen (remove to use the default sans serif)
+\renewcommand{\rmdefault}{ptm}\renewcommand{\ttdefault}{pcr}  % serif text in Times and monospaced in Courier, as on the screen
+\DeclareFontFamily{T1}{mxlmr}{}\DeclareFontShape{T1}{mxlmr}{m}{n}{<->ec-lmr10}{}\DeclareFontShape{T1}{mxlmr}{b}{n}{<->ec-lmbx10}{}\DeclareFontShape{T1}{mxlmr}{m}{it}{<->ec-lmri10}{}\DeclareFontShape{T1}{mxlmr}{b}{it}{<->ec-lmbxi10}{}  % Latin Modern at its 10 pt design, at any size (as on the screen)
+\usepackage{amsmath, amssymb}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{psfrag}
+\begin{document}
+% text
+\psfrag{tx1}[Bl][Bl]{\color[RGB]{224,49,49}\fontsize{18bp}{22.5bp}\selectfont \rmfamily\bfseries Hello zibzo}
+\includegraphics[hiresbb]{drawing.eps}
+\end{document}

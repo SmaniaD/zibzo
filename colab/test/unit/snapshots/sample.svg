@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="-12 -16 328 284" width="328" height="284">
+  <rect id="background" x="-12" y="-16" width="328" height="284" fill="#fafafa"/>
+  <g id="level-front" inkscape:groupmode="layer" inkscape:label="Level 2">
+    <g><path d="M130 50A51.27 51.27 0 0 0 191.16 65.06" stroke="#1e1e1e" stroke-width="2" fill="none" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M200 60L191.91 70.19L187.06 61.36Z" stroke="#1e1e1e" stroke-width="2" fill="#1e1e1e" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <path d="M20 160Q50 120 65 135Q80 150 100 137.5L120 125" stroke="#1e1e1e" stroke-width="4" fill="none" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text font-size="24" font-family="Times, 'Times New Roman', serif" font-weight="bold" font-style="normal" fill="#e03131" style="white-space:pre"><tspan x="30" y="242.08">Hello zibzo</tspan></text>
+  </g>
+  <g id="level-base" inkscape:groupmode="layer" inkscape:label="Level 1">
+    <rect x="10" y="20" width="120" height="60" rx="8" ry="8" stroke="#1e1e1e" stroke-width="3" fill="#ffd43b" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <g transform="rotate(30 240 60)"><ellipse cx="240" cy="60" rx="40" ry="40" stroke="#1971c2" stroke-width="2" fill="none" stroke-dasharray="6 6" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <path d="M200 120C200 120 250 180 250 180C250 180 150 180 150 180C150 180 200 120 200 120Z" stroke="#1e1e1e" stroke-width="4" fill="#2f9e44" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

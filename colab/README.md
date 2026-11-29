@@ -394,9 +394,26 @@ public/vendor/      MathJax 3.2.2 (Apache 2.0 license, LICENSE file included),
                     pdf.js 4.10.38 legacy build (Apache 2.0, vendor/pdfjs/LICENSE)
                     and fflate 0.8.2 (MIT, vendor/fflate/LICENSE; PNG pixels for PDF/EPS)
 public/icons/       app icons and the zibzo logo (zibzo-logo.svg, -white.svg)
+test/unit/          tests without a browser (node --test): drawing model, geometry, connectors,
+                    pen curve fitting, and every export compared with saved copies in snapshots/
+test/smoke/         the real app in a headless Chromium (Playwright): draw, type, formula, select,
+                    undo, group, help, all 12 Export menu items, reload, zero console errors
 ```
 
 The interface is in English; the comments in the code are still in Portuguese.
+
+## Tests
+
+Needs Node 22 or newer. Once, in `colab/`: `npm install` and `npx playwright install chromium`.
+
+```
+npm test             # without a browser, under a second
+npm run test:smoke   # the app in a headless Chromium, about 15 seconds
+npm run test:update  # after a change that alters an export on purpose: saves the new copies
+                     # in test/unit/snapshots/ (check the diff before committing)
+```
+
+GitHub runs both on every push (`.github/workflows/tests.yml`).
 
 ## License
 

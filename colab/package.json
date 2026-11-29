@@ -5,7 +5,14 @@
   "description": "Collaborative SVG drawing editor (local test version)",
   "type": "module",
   "scripts": {
-    "start": "node --watch server.mjs"
+    "start": "node --watch server.mjs",
+    "test": "node --test \"test/unit/*.test.mjs\"",
+    "test:update": "UPDATE_SNAPSHOTS=1 node --test \"test/unit/*.test.mjs\"",
+    "test:smoke": "node --test test/smoke/smoke.test.mjs",
+    "test:all": "npm test && npm run test:smoke"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
   },
   "engines": {
     "node": ">=18"

@@ -1,0 +1,24 @@
+% drawing - drawn with zibzo. Compile with pdflatex (or xelatex): the PDF has exactly the size of the drawing.
+\documentclass[tikz, border=0pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}  % scalable fonts: text and formulas at the exact size of the drawing
+\DeclareFontFamily{OMX}{lmex}{}\DeclareFontShape{OMX}{lmex}{m}{n}{<->lmex10}{}  % big symbols (sums, integrals, brackets) scale too
+\usepackage{helvet}   % plain text in Helvetica, as on the screen (remove to use the default sans serif)
+\renewcommand{\rmdefault}{ptm}\renewcommand{\ttdefault}{pcr}  % serif text in Times and monospaced in Courier, as on the screen
+\DeclareFontFamily{T1}{mxlmr}{}\DeclareFontShape{T1}{mxlmr}{m}{n}{<->ec-lmr10}{}\DeclareFontShape{T1}{mxlmr}{b}{n}{<->ec-lmbx10}{}\DeclareFontShape{T1}{mxlmr}{m}{it}{<->ec-lmri10}{}\DeclareFontShape{T1}{mxlmr}{b}{it}{<->ec-lmbxi10}{}  % Latin Modern at its 10 pt design, at any size (as on the screen)
+\usepackage{amsmath, amssymb}
+\begin{document}
+\begin{tikzpicture}[x=0.75bp, y=-0.75bp]
+  % the page: same box as the SVG and PDF exports (328 x 284 px = 246 x 213 bp)
+  \useasboundingbox (0,0) rectangle (328,284);
+  \path[fill={rgb,255:red,250;green,250;blue,250}] (0,0) -- (328,0) -- (328,284) -- (0,284) -- cycle;
+  \path[draw={rgb,255:red,30;green,30;blue,30}, line width=1.5bp, line cap=round, line join=round] (142,66) .. controls (156.54,84.43) and (181.73,90.63) .. (203.16,81.06);
+  \path[fill={rgb,255:red,30;green,30;blue,30}, draw={rgb,255:red,30;green,30;blue,30}, line width=1.5bp, line cap=round, line join=round] (212,76) -- (203.91,86.19) -- (199.06,77.36) -- cycle;
+  \path[draw={rgb,255:red,30;green,30;blue,30}, line width=3bp, line cap=round, line join=round] (32,176) .. controls (52,149.33) and (67,141) .. (77,151) .. controls (87,161) and (98.67,161.83) .. (112,153.5) -- (132,141);
+  \node[anchor=base west, inner sep=0pt, outer sep=0pt, text={rgb,255:red,224;green,49;blue,49}, font=\fontsize{18bp}{22.5bp}\selectfont\rmfamily\bfseries] at (42,258.08) {Hello zibzo};
+  \path[fill={rgb,255:red,255;green,212;blue,59}, draw={rgb,255:red,30;green,30;blue,30}, line width=2.25bp, line cap=round, line join=round] (30,36) -- (134,36) .. controls (138.42,36) and (142,39.58) .. (142,44) -- (142,88) .. controls (142,92.42) and (138.42,96) .. (134,96) -- (30,96) .. controls (25.58,96) and (22,92.42) .. (22,88) -- (22,44) .. controls (22,39.58) and (25.58,36) .. (30,36) -- cycle;
+  \path[draw={rgb,255:red,25;green,113;blue,194}, line width=1.5bp, line cap=round, line join=round, dash pattern=on 4.5bp off 4.5bp] (286.64,96) .. controls (275.6,115.13) and (251.13,121.69) .. (232,110.64) .. controls (212.87,99.6) and (206.31,75.13) .. (217.36,56) .. controls (228.4,36.87) and (252.87,30.31) .. (272,41.36) .. controls (291.13,52.4) and (297.69,76.87) .. (286.64,96) -- cycle;
+  \path[fill={rgb,255:red,47;green,158;blue,68}, draw={rgb,255:red,30;green,30;blue,30}, line width=3bp, line cap=round, line join=round] (212,136) .. controls (212,136) and (262,196) .. (262,196) .. controls (262,196) and (162,196) .. (162,196) .. controls (162,196) and (212,136) .. (212,136) -- cycle;
+\end{tikzpicture}
+\end{document}

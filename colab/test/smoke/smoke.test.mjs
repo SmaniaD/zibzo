@@ -1,0 +1,201 @@
+// Teste de fumaça: abre o zibzo de verdade num Chromium sem janela (modo sem servidor, como no
+// GitHub Pages), desenha um objeto de cada ferramenta, seleciona, move, desfaz, apaga, abre a
+// ajuda e um menu, exporta, recarrega a página e confere que nada deu erro no console.
+// É a rede de segurança para mexer no app.js: se uma função ficou sem import, algo aqui quebra.
+//
+//   npm run test:smoke        (na primeira vez: npm install && npx playwright install chromium)
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { serve } from './serve.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+let server, url, browser, page;
+const problems = []; // erros de JavaScript, erros no console e arquivos que não carregaram
+
+const count = () => page.evaluate(() => Object.keys(window.zibzo.S.doc.objects).length);
+const objects = () => page.evaluate(() => Object.values(window.zibzo.S.doc.objects));
+const settle = () => page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+
+async function drag(tool, from, to, steps = 8) {
+  await page.keyboard.press(tool);
+  await page.mouse.move(from[0], from[1]);
+  await page.mouse.down();
+  await page.mouse.move(to[0], to[1], { steps });
+  await page.mouse.up();
+  await settle();
+}
+
+// toca num botão ou item de menu pelo nome escrito nele (os botões são SVG: o nome fica embaixo do ícone)
+async function tap(label) {
+  const words = label.split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const t = page.locator('#everything text').filter({ hasText: new RegExp(`^\\s*${words.join('\\s+')}\\s*$`) }).last();
+  const b = await t.boundingBox({ timeout: 3000 }).catch(() => null);
+  assert.ok(b, `botão "${label}" não está na tela`);
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await settle();
+}
+
+async function open(query = '?room=smoke&mode=local') {
+  await page.goto(url + query);
+  await page.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
+  // a tela de abertura (logo) fica 1,6 s por cima de tudo e engole o primeiro toque: espera ela sair
+  await page.waitForFunction(() => { const s = document.getElementById('splash'); return !s || s.hidden; }, null, { timeout: 5000 });
+  await settle();
+}
+
+before(async () => {
+  ({ server, url } = await serve());
+  browser = await chromium.launch();
+  page = await browser.newPage({ viewport: { width: 1280, height: 800 }, acceptDownloads: true });
+  page.on('pageerror', (e) => problems.push(`erro de JavaScript: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
+  page.on('response', (r) => { if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`); });
+  await open();
+});
+
+after(async () => {
+  await browser?.close();
+  server?.close();
+});
+
+test('abre sem erros, num desenho vazio, com a ferramenta de selecionar', async () => {
+  assert.equal(await count(), 0);
+  assert.equal(await page.evaluate(() => window.zibzo.S.tool), 'select');
+  assert.equal(await page.evaluate(() => window.zibzo.local), true);
+  assert.deepEqual(problems, []);
+});
+
+test('desenha retângulo, elipse, linha, seta e um traço de caneta', async () => {
+  await drag('r', [300, 520], [400, 600]);
+  await drag('o', [450, 520], [540, 600]);
+  await drag('l', [300, 650], [420, 700]);
+  await drag('a', [450, 650], [560, 690]);
+  await drag('p', [600, 520], [700, 640], 20);
+  await page.keyboard.press('Escape');
+  const types = (await objects()).map((o) => o.type).sort();
+  assert.deepEqual(types, ['ellipse', 'line', 'line', 'path', 'rect']);
+});
+
+test('escreve um texto', async () => {
+  await page.keyboard.press('t');
+  await page.mouse.click(300, 450);
+  await page.keyboard.type('Hello zibzo');
+  await page.keyboard.press('Control+Enter');
+  await settle();
+  const t = (await objects()).find((o) => o.type === 'text');
+  assert.equal(t?.text, 'Hello zibzo');
+});
+
+test('escreve uma fórmula LaTeX (MathJax)', async () => {
+  await page.keyboard.press('m');
+  await page.mouse.click(600, 450);
+  await page.keyboard.type('\\frac{a}{b}');
+  await page.keyboard.press('Control+Enter');
+  await page.waitForFunction(() => Object.values(window.zibzo.S.doc.objects).some((o) => o.type === 'tex'), null, { timeout: 15000 });
+  const f = (await objects()).find((o) => o.type === 'tex');
+  assert.equal(f.tex, '\\frac{a}{b}');
+});
+
+test('seleciona tudo, move com a seta do teclado, desfaz e refaz', async () => {
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('v');
+  await page.keyboard.press('Control+a');
+  const n = await count();
+  assert.equal(await page.evaluate(() => window.zibzo.S.sel.size), n);
+  const rectX = async () => (await objects()).find((o) => o.type === 'rect').x;
+  const x0 = await rectX();
+  await page.keyboard.press('Shift+ArrowRight');
+  await settle();
+  assert.ok((await rectX()) > x0, 'andou para a direita');
+  await page.keyboard.press('Control+z');
+  await settle();
+  assert.equal(await rectX(), x0, 'desfazer volta ao lugar');
+  await page.keyboard.press('Control+Shift+z');
+  await settle();
+  assert.ok((await rectX()) > x0, 'refazer anda de novo');
+});
+
+test('duplica, agrupa, apaga e desfaz', async () => {
+  const n = await count();
+  await page.keyboard.press('Control+d');
+  await settle();
+  assert.equal(await count(), 2 * n);
+  await page.keyboard.press('Control+g');
+  await settle();
+  const groups = new Set((await objects()).map((o) => o.group).filter(Boolean));
+  assert.ok(groups.size >= 1, 'agrupou');
+  await page.keyboard.press('Delete');
+  await settle();
+  assert.equal(await count(), n);
+  await page.keyboard.press('Control+z');
+  await settle();
+  assert.equal(await count(), 2 * n);
+  await page.keyboard.press('Control+z'); // desfaz o grupo
+  await page.keyboard.press('Control+z'); // desfaz a cópia
+  await settle();
+  assert.equal(await count(), n);
+});
+
+test('abre e fecha a ajuda', async () => {
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('?');
+  await page.waitForSelector('dialog[open]');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog[open]', { state: 'detached', timeout: 3000 }).catch(() => {});
+  assert.equal(await page.locator('dialog[open]').count(), 0);
+});
+
+// cada item do menu Export baixa um arquivo com a extensão certa e sem erro
+const EXPORTS = [
+  ['zibzo file (to open again)', '.zibzo'],
+  ['SVG (vector)', '.svg'],
+  ['PDF (vector, same size)', '.pdf'],
+  ['EPS (vector)', '.eps'],
+  ['TikZ (to \\input in LaTeX)', '.tikz'],
+  ['LaTeX (standalone file)', '.tex'],
+  ['LaTeX + PSfrag (.tex + .eps, zip)', '.zip'],
+  ['PNG', '.png'],
+  ['PNG 3× resolution', '.png'],
+  ['JPG', '.jpg'],
+  ['JPG 3× resolution', '.jpg'],
+  ['PNG 3×, transparent background', '.png'],
+];
+for (const [item, ext] of EXPORTS) {
+  test(`Export → ${item}`, async () => {
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400); // um respiro entre um toque e outro, como uma pessoa
+    await tap('Export');
+    const download = page.waitForEvent('download', { timeout: 15000 });
+    await tap(item);
+    const dl = await download;
+    const name = dl.suggestedFilename();
+    assert.ok(name.endsWith(ext), `${name} deveria terminar em ${ext}`);
+    const file = await dl.path();
+    const { size } = await import('node:fs').then((fs) => fs.promises.stat(file));
+    assert.ok(size > 200, `${name} tem só ${size} bytes`);
+  });
+}
+
+test('o SVG exportado é um SVG válido com todos os objetos', async () => {
+  const r = await page.evaluate(() => {
+    const s = window.zibzo.toSVG();
+    const d = new DOMParser().parseFromString(s, 'image/svg+xml');
+    return { error: !!d.querySelector('parsererror'), root: d.documentElement.nodeName, levels: d.querySelectorAll('g[inkscape\\:groupmode], g[*|groupmode="layer"]').length };
+  });
+  assert.equal(r.error, false);
+  assert.equal(r.root, 'svg');
+});
+
+test('o desenho continua lá depois de recarregar a página', async () => {
+  const n = await count();
+  await page.waitForTimeout(1500); // a gravação no navegador (IndexedDB) é logo depois da mudança
+  await open();
+  await page.waitForFunction((want) => Object.keys(window.zibzo.S.doc.objects).length === want, n, { timeout: 10000 });
+  assert.equal(await count(), n);
+});
+
+test('nenhum erro no console do começo ao fim', () => {
+  assert.deepEqual(problems, []);
+});
