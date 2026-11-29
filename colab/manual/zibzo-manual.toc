@@ -66,43 +66,43 @@
 \contentsline {subsection}{\numberline {7.1.4}Styled text}{34}{subsection.7.1.4}%
 \contentsline {subsection}{\numberline {7.1.5}Converting text to shapes}{34}{subsection.7.1.5}%
 \contentsline {section}{\numberline {7.2}\LaTeX \ formulas}{34}{section.7.2}%
-\contentsline {chapter}{\numberline {8}Combining shapes}{35}{chapter.8}%
-\contentsline {section}{\numberline {8.1}Unite, intersect, subtract}{35}{section.8.1}%
-\contentsline {section}{\numberline {8.2}A live result}{35}{section.8.2}%
-\contentsline {section}{\numberline {8.3}Editing the shapes: the construction tree}{36}{section.8.3}%
-\contentsline {chapter}{\numberline {9}Levels}{37}{chapter.9}%
-\contentsline {section}{\numberline {9.1}Highlighting a level}{37}{section.9.1}%
-\contentsline {chapter}{\numberline {10}Files, library and cloud}{39}{chapter.10}%
-\contentsline {section}{\numberline {10.1}Saving happens by itself}{39}{section.10.1}%
-\contentsline {section}{\numberline {10.2}The zibzo file}{39}{section.10.2}%
-\contentsline {section}{\numberline {10.3}The library of drawings}{40}{section.10.3}%
-\contentsline {section}{\numberline {10.4}Keep copies elsewhere}{40}{section.10.4}%
-\contentsline {section}{\numberline {10.5}Saving to GitHub}{40}{section.10.5}%
-\contentsline {paragraph}{\nonumberline Set it up once.}{41}{paragraph*.54}%
-\contentsline {paragraph}{\nonumberline The cloud menu.}{41}{paragraph*.57}%
-\contentsline {paragraph}{\nonumberline The status dot.}{42}{paragraph*.59}%
-\contentsline {section}{\numberline {10.6}Saving to Dropbox}{42}{section.10.6}%
-\contentsline {paragraph}{\nonumberline Set it up once.}{42}{paragraph*.61}%
-\contentsline {chapter}{\numberline {11}Working together}{43}{chapter.11}%
-\contentsline {section}{\numberline {11.1}Several tabs of the same drawing}{43}{section.11.1}%
-\contentsline {section}{\numberline {11.2}Drawing with other people}{43}{section.11.2}%
-\contentsline {section}{\numberline {11.3}How it works}{43}{section.11.3}%
-\contentsline {chapter}{\numberline {12}Exporting}{45}{chapter.12}%
-\contentsline {section}{\numberline {12.1}SVG}{45}{section.12.1}%
-\contentsline {section}{\numberline {12.2}PDF}{46}{section.12.2}%
-\contentsline {section}{\numberline {12.3}EPS}{46}{section.12.3}%
-\contentsline {section}{\numberline {12.4}TikZ and standalone \LaTeX }{46}{section.12.4}%
-\contentsline {section}{\numberline {12.5}\LaTeX \ + PSfrag}{46}{section.12.5}%
-\contentsline {section}{\numberline {12.6}PNG and JPG}{47}{section.12.6}%
-\contentsline {section}{\numberline {12.7}Background in the exports}{47}{section.12.7}%
-\contentsline {section}{\numberline {12.8}Limits to know}{47}{section.12.8}%
-\contentsline {chapter}{\numberline {A}Button reference}{48}{appendix.A}%
-\contentsline {chapter}{\numberline {B}Keyboard shortcuts and gestures}{51}{appendix.B}%
-\contentsline {chapter}{\numberline {C}For administrators}{53}{appendix.C}%
-\contentsline {section}{\numberline {C.1}Running your own copy}{53}{section.C.1}%
-\contentsline {section}{\numberline {C.2}Choosing the mode}{53}{section.C.2}%
-\contentsline {section}{\numberline {C.3}Files of the program}{54}{section.C.3}%
-\contentsline {section}{\numberline {C.4}License}{54}{section.C.4}%
-\contentsline {section}{\numberline {C.5}Licenses of bundled components}{54}{section.C.5}%
-\contentsline {chapter}{Index}{55}{section*.69}%
+\contentsline {chapter}{\numberline {8}Combining shapes}{36}{chapter.8}%
+\contentsline {section}{\numberline {8.1}Unite, intersect, subtract}{36}{section.8.1}%
+\contentsline {section}{\numberline {8.2}A live result}{36}{section.8.2}%
+\contentsline {section}{\numberline {8.3}Editing the shapes: the construction tree}{37}{section.8.3}%
+\contentsline {chapter}{\numberline {9}Levels}{38}{chapter.9}%
+\contentsline {section}{\numberline {9.1}Highlighting a level}{38}{section.9.1}%
+\contentsline {chapter}{\numberline {10}Files, library and cloud}{40}{chapter.10}%
+\contentsline {section}{\numberline {10.1}Saving happens by itself}{40}{section.10.1}%
+\contentsline {section}{\numberline {10.2}The zibzo file}{40}{section.10.2}%
+\contentsline {section}{\numberline {10.3}The library of drawings}{41}{section.10.3}%
+\contentsline {section}{\numberline {10.4}Keep copies elsewhere}{41}{section.10.4}%
+\contentsline {section}{\numberline {10.5}Saving to GitHub}{41}{section.10.5}%
+\contentsline {paragraph}{\nonumberline Set it up once.}{42}{paragraph*.54}%
+\contentsline {paragraph}{\nonumberline The cloud menu.}{42}{paragraph*.57}%
+\contentsline {paragraph}{\nonumberline The status dot.}{43}{paragraph*.59}%
+\contentsline {section}{\numberline {10.6}Saving to Dropbox}{43}{section.10.6}%
+\contentsline {paragraph}{\nonumberline Set it up once.}{43}{paragraph*.61}%
+\contentsline {chapter}{\numberline {11}Working together}{44}{chapter.11}%
+\contentsline {section}{\numberline {11.1}Several tabs of the same drawing}{44}{section.11.1}%
+\contentsline {section}{\numberline {11.2}Drawing with other people}{44}{section.11.2}%
+\contentsline {section}{\numberline {11.3}How it works}{44}{section.11.3}%
+\contentsline {chapter}{\numberline {12}Exporting}{46}{chapter.12}%
+\contentsline {section}{\numberline {12.1}SVG}{46}{section.12.1}%
+\contentsline {section}{\numberline {12.2}PDF}{47}{section.12.2}%
+\contentsline {section}{\numberline {12.3}EPS}{47}{section.12.3}%
+\contentsline {section}{\numberline {12.4}TikZ and standalone \LaTeX }{47}{section.12.4}%
+\contentsline {section}{\numberline {12.5}\LaTeX \ + PSfrag}{47}{section.12.5}%
+\contentsline {section}{\numberline {12.6}PNG and JPG}{48}{section.12.6}%
+\contentsline {section}{\numberline {12.7}Background in the exports}{48}{section.12.7}%
+\contentsline {section}{\numberline {12.8}Limits to know}{48}{section.12.8}%
+\contentsline {chapter}{\numberline {A}Button reference}{49}{appendix.A}%
+\contentsline {chapter}{\numberline {B}Keyboard shortcuts and gestures}{52}{appendix.B}%
+\contentsline {chapter}{\numberline {C}For administrators}{54}{appendix.C}%
+\contentsline {section}{\numberline {C.1}Running your own copy}{54}{section.C.1}%
+\contentsline {section}{\numberline {C.2}Choosing the mode}{54}{section.C.2}%
+\contentsline {section}{\numberline {C.3}Files of the program}{55}{section.C.3}%
+\contentsline {section}{\numberline {C.4}License}{55}{section.C.4}%
+\contentsline {section}{\numberline {C.5}Licenses of bundled components}{55}{section.C.5}%
+\contentsline {chapter}{Index}{56}{section*.69}%
 \providecommand \tocbasic@end@toc@file {}\tocbasic@end@toc@file 

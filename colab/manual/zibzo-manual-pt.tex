@@ -1080,11 +1080,13 @@ A ferramenta \btn{Formula}{Formula} não mudou: use-a para uma fórmula sozinha,
 
 \paragraph{Qual usar.}\index{PSfrag!qual ferramenta}
 \begin{itemize}
-  \item Para o \LaTeX\ escrever no seu documento (\LaTeX\ + PSfrag, ou TikZ): use a ferramenta \btn{Formula}{Formula}, ou
-  um texto sem preenchimento, degradê, padrão ou contorno, e não o converta em formas.
+  \item Para o \LaTeX\ escrever no seu documento (\LaTeX\ + PSfrag): use a ferramenta \btn{Formula}{Formula} ou a
+  \btn{Text}{Text} \emph{sem} preenchimento, degradê, padrão ou contorno (só uma cor de traço), e não converta em formas.
+  Isso vale também para uma fórmula feita com \btn{Formula}{Formula}: com um padrão, ela fica desenhada, não é trocada.
   \item Para traço, preenchimento, degradê, padrão e contorno numa frase com fórmulas, sem converter em formas: use a
-  ferramenta \btn{Text}{Text} (\keys{T}) e aplique o estilo. Ela fica desenhada, não é trocada pelo PSfrag.
+  ferramenta \btn{Text}{Text} (\keys{T}) e aplique o estilo. Ela fica desenhada no EPS, não é trocada pelo PSfrag.
 \end{itemize}
+A regra completa está na Seção~\ref{sec:psfrag}.
 
 \subsection{Texto estilizado}\label{sec:textstyle}\index{texto!estilizado}\index{contorno das letras}
 Um texto aceita o painel \ui{Styles} como uma forma. Um texto simples é pintado na cor do traço. Dê a ele um preenchimento, um
@@ -1423,7 +1425,17 @@ posição. O PSfrag precisa da cadeia clássica \verb|latex| $\to$ \verb|dvips| 
 \begin{lstlisting}[language=shell]
 latex figura.tex && dvips figura.dvi && ps2pdf figura.ps    # evite dvips -E
 \end{lstlisting}
-Textos com preenchimento, degradê, padrão ou contorno continuam desenhados no EPS, exatamente como na tela; só os simples viram etiquetas.
+\begin{note}[Quando o \LaTeX\ troca um texto ou fórmula]
+Um texto (\btn{Text}{Text}) ou uma fórmula (\btn{Formula}{Formula}) vira etiqueta, trocada pelo \LaTeX\ via
+\verb|\psfrag|, só quando valem as duas coisas:
+\begin{itemize}
+  \item \emph{não} tem preenchimento, degradê, padrão nem contorno (\ui{Thickness} do contorno em zero). A cor do traço
+  e a opacidade são mantidas: a linha \verb|\psfrag| as escreve;
+  \item \emph{não} foi convertido em formas (formas são sempre desenhadas).
+\end{itemize}
+Caso contrário, fica desenhado no EPS, exatamente como na tela, e o \LaTeX\ não mexe nele --- também uma fórmula feita
+com \btn{Formula}{Formula}. Para o \LaTeX\ compor um rótulo com as fontes do seu documento, deixe-o só com cor de traço.
+\end{note}
 
 \section{PNG e JPG}\index{PNG}\index{JPG}
 O desenho pintado pelo navegador com 1 ou 3 pixels por px, sobre o fundo do desenho. O último item,

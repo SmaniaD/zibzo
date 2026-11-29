@@ -128,7 +128,7 @@
   \item fórmula\dotfill \hyperindexformat{\textbf}{35}
   \item \textsf  {Formula} (botão)\dotfill \hyperpage{4}, 
 		\hyperpage{8}, \hyperpage{18}, \hyperpage{35}, 
-		\hyperpage{50}
+		\hyperpage{49, 50}
   \item fundo transparente\dotfill \hyperpage{49}
   \item fórmula
     \subitem dentro do texto\dotfill \hyperpage{34}
@@ -343,7 +343,7 @@
   \item tema\dotfill \hyperindexformat{\textbf}{10}
   \item \textsf  {Text} (botão)\dotfill \hyperpage{5}, \hyperpage{8}, 
 		\hyperpage{18}, \hyperpage{32}, \hyperpage{35}, 
-		\hyperpage{50}
+		\hyperpage{49, 50}
   \item texto\dotfill \hyperindexformat{\textbf}{32}
     \subitem alinhamento\dotfill \hyperpage{32}
     \subitem estilizado\dotfill \hyperpage{35}

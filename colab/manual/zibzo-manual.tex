@@ -1070,11 +1070,14 @@ The \btn{Formula}{Formula} tool is unchanged: use it for a formula on its own, i
 
 \paragraph{Which one to use.}\index{PSfrag!which tool}
 \begin{itemize}
-  \item For \LaTeX\ to write it in your document (\LaTeX\ + PSfrag, or TikZ): use the \btn{Formula}{Formula} tool, or a
-  text with no fill, gradient, pattern or outline, and do not convert it to shapes.
+  \item For \LaTeX\ to write it in your document (\LaTeX\ + PSfrag): use the \btn{Formula}{Formula} tool or the
+  \btn{Text}{Text} tool with \emph{no} fill, gradient, pattern or outline (only a stroke color), and do not convert it
+  to shapes. This holds for a formula made with \btn{Formula}{Formula} too: give it a pattern and it is drawn, not
+  replaced.
   \item For stroke, fill, gradient, pattern and outline on a sentence with formulas, without converting it to shapes:
-  use the \btn{Text}{Text} tool (\keys{T}) and style it. It is then drawn, not replaced by PSfrag.
+  use the \btn{Text}{Text} tool (\keys{T}) and style it. It is then drawn in the EPS, not replaced by PSfrag.
 \end{itemize}
+The full rule is in Section~\ref{sec:psfrag}.
 
 \subsection{Styled text}\label{sec:textstyle}\index{text!styled}\index{outline of letters}
 A text takes the \ui{Styles} panel like a shape. A plain text is painted in the stroke color. Give it a fill, a
@@ -1413,7 +1416,17 @@ position. PSfrag needs the classic \verb|latex| $\to$ \verb|dvips| $\to$ \verb|p
 \begin{lstlisting}[language=shell]
 latex figure.tex && dvips figure.dvi && ps2pdf figure.ps    # avoid dvips -E
 \end{lstlisting}
-Texts with a fill, gradient, pattern or outline stay drawn in the EPS, exactly as on screen; only plain ones become tags.
+\begin{note}[When \LaTeX\ replaces a text or formula]
+A text (\btn{Text}{Text}) or a formula (\btn{Formula}{Formula}) becomes a tag, replaced by \LaTeX\ through
+\verb|\psfrag|, only when both hold:
+\begin{itemize}
+  \item it has \emph{no} fill, gradient, pattern or outline (\ui{Thickness} of the outline at zero). The stroke color
+  and the opacity are kept: the \verb|\psfrag| line writes them;
+  \item it was \emph{not} converted to shapes (shapes are always drawn).
+\end{itemize}
+Otherwise it stays drawn in the EPS, exactly as on the screen, and \LaTeX\ does not touch it --- also a formula made
+with \btn{Formula}{Formula}. To have \LaTeX\ typeset a label in the fonts of your document, leave it with a stroke color only.
+\end{note}
 
 \section{PNG and JPG}\index{PNG}\index{JPG}
 The drawing painted by the browser at 1 or 3 pixels per px, on the background of the drawing. The last item,
