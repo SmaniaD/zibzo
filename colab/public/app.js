@@ -1297,7 +1297,7 @@ function selectionChanged(adopt = true) {
       // texto: a espessura é a do contorno das letras (sem contorno, a barra fica como estava)
       if (isTexty(o)) { if (o.ow > 0) S.style.sw = Math.max(0.5, Math.round(o.ow * o.size * 2) / 2); }
       else S.style.sw = o.sw;
-      panels.style?.refresh();
+      refreshStyles();
     }
     // o painel de níveis acompanha: mostra em que nível está o que foi selecionado
     const line = selected().find((x) => x.type === 'line');
@@ -1575,7 +1575,7 @@ function gradAction(which, e) {
     },
     up() {
       tx.commit();
-      if (last) { Object.assign(S.style, last); store.set('style', S.style); panels.style?.refresh(); }
+      if (last) { Object.assign(S.style, last); store.set('style', S.style); refreshStyles(); }
     },
     cancel() { tx.revert(); },
   };
@@ -2204,7 +2204,7 @@ function setStyle(key, val, phase = 'set') {
   }
   if (phase === 'set') {
     if (ops.length) exec(ops);
-    panels.style?.refresh();
+    refreshStyles();
     return;
   }
   if (!styleTx) styleTx = beginTx(targets.map((o) => o.id), (o) => [...(isTexty(o) ? ['ow', 'fill', 'hgap', 'gang', 'dl', 'dg'] : fillable(o) ? ['sw', 'hgap', 'gang', 'dl', 'dg'] : o.type === 'image' ? ['sw', 'dl', 'dg', 'fo'] : ['sw', 'dl', 'dg']), 'op', 'so', 'fa', 'pa', 'hw']);
@@ -2215,7 +2215,7 @@ function endStyleDrag() {
   if (!styleTx) return;
   styleTx.commit();
   styleTx = null;
-  panels.style?.refresh();
+  refreshStyles();
 }
 
 function activeLayerOK() {
@@ -4258,7 +4258,7 @@ function toggleClosed() {
   if (!o.closed && o.nodes.length < 18) return toast('A closed shape needs at least three points');
   exec([{ k: 'set', id: o.id, p: { closed: !o.closed, ...nodesPatch(bezierWorld(o), !o.closed) } }]);
   panels.info.refresh();
-  panels.style?.refresh();
+  refreshStyles();
 }
 
 function deleteNode() {
@@ -4697,7 +4697,7 @@ function setTool(tool) {
   if (bez && tool !== bez.tool) finishBezier(false);
   const wasPen = S.tool === 'pen';
   S.tool = tool;
-  if (wasPen !== (tool === 'pen')) panels.style?.refresh(); // a seção Pen do painel Styles
+  if (wasPen !== (tool === 'pen')) refreshStyles(); // a seção Pen do painel Styles
   setEraseHover(new Set());
   for (const k in toolButtons) toolButtons[k].setActive(k === tool);
   if (pickingStyle) setPickStyle(false);
@@ -5635,7 +5635,7 @@ function invertGrad() {
     if (fl.grad) ops.push({ k: 'set', id: o.id, p: { fill: fl.c2, fill2: fl.base } });
   }
   if (ops.length) exec(ops);
-  panels.style?.refresh();
+  refreshStyles();
 }
 
 function gradRow(body, y, pad) {
@@ -5679,7 +5679,7 @@ function colorTargets(body, y, pad, inner, withFill) {
     el('rect', { x: 6, y: 7, width: 12, height: 12, rx: 3, fill: c === 'none' ? 'white' : c, stroke: '#868e96', 'stroke-width': 1 }, g);
     if (c === 'none') el('path', { d: 'M7 18L17 8', stroke: '#e03131', 'stroke-width': 1.5 }, g);
     el('text', { x: 23, y: 17.5, 'font-size': 11, 'font-weight': on ? 'bold' : 'normal', fill: '#1b1b1b', 'pointer-events': 'none' }, g).textContent = text;
-    ui(g, { tap: () => { fillTarget = key; panels.style?.refresh(); } });
+    ui(g, { tap: () => { fillTarget = key; refreshStyles(); } });
   };
   rows.forEach((row, r) => {
     const ty = y + r * (26 + GAP);
@@ -6376,7 +6376,7 @@ function styleSection(body, y, width, key, title, sum) {
     tap() {
       if (open) styleFold[key] = true; else delete styleFold[key];
       store.set('styleFold', styleFold);
-      panels.style?.refresh();
+      refreshStyles();
     },
     ...secDrag(key, title),
   });
@@ -6402,7 +6402,7 @@ function setNib(nib, targets) {
     S.pen.nib = nib;
     savePen();
     if (ops.length) exec(ops);
-    panels.style?.refresh();
+    refreshStyles();
     return;
   }
   const old = S.pen.nib;
@@ -6416,7 +6416,7 @@ function setNib(nib, targets) {
   store.set('style', S.style);
   S.pen.nib = nib;
   savePen();
-  panels.style?.refresh();
+  refreshStyles();
 }
 
 let nangTx = null;
@@ -6504,7 +6504,7 @@ function penSection(body, y, width, targets) {
   el('rect', { x: 0, y: 3, width: 16, height: 16, rx: 4, fill: S.pen.shapes ? 'var(--pick)' : 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, g);
   if (S.pen.shapes) el('path', { d: 'M4 11 L7 14.5 L12.5 7', fill: 'none', stroke: 'white', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }, g);
   label(g, 22, 15, 'Hold at the end: perfect shape');
-  ui(g, { tap() { S.pen.shapes = !S.pen.shapes; savePen(); panels.style?.refresh(); } });
+  ui(g, { tap() { S.pen.shapes = !S.pen.shapes; savePen(); refreshStyles(); } });
   return y + 20;
 }
 
@@ -6551,7 +6551,7 @@ const styleSecs = {
           el('title', null, g).textContent = tip;
           el('rect', { width: r2(w), height: 26, rx: 6, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 3 : 1 }, g);
           el('text', { x: r2(w / 2), y: 17.5, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': on ? 'bold' : 'normal', fill: '#1b1b1b', 'pointer-events': 'none' }, g).textContent = text;
-          ui(g, { tap: () => { swTarget = key; panels.style?.refresh(); } });
+          ui(g, { tap: () => { swTarget = key; refreshStyles(); } });
         });
         y += 26 + 16;
       } else y += 16;
@@ -6704,7 +6704,7 @@ const styleSecs = {
         el('title', null, g).textContent = tip;
         el('rect', { width: r2(w), height: 26, rx: 6, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 3 : 1 }, g);
         el('text', { x: r2(w / 2), y: 17.5, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': on ? 'bold' : 'normal', fill: '#1b1b1b', 'pointer-events': 'none' }, g).textContent = text;
-        ui(g, { tap: () => { opTarget = key; panels.style?.refresh(); } });
+        ui(g, { tap: () => { opTarget = key; refreshStyles(); } });
       });
       y += 26 + 14;
     }
@@ -6725,8 +6725,10 @@ const styleSecs = {
 
 // ---- as paletas Styles: arrastar o título de uma seção muda a ordem dela; solta fora dos painéis,
 // ela vira uma paleta Styles só dela (que pode virar aleta como as outras); solta em outra paleta
-// Styles, entra nela, no lugar marcado. A paleta que fica vazia some (menos a principal).
-// Guardado no navegador: [{ id: 'style' (a principal) | 'style-<uid>', s: [seções, na ordem] }];
+// Styles, entra nela, no lugar marcado. Arrastar uma paleta Styles pela tampa e soltá-la em cima de
+// outra junta as duas. Todas as paletas Styles são iguais: o nome vem das seções que têm
+// ("Styles: Colors and Thickness"), e a que fica vazia some.
+// Guardado no navegador: [{ id: 'style' | 'style-<uid>', s: [seções, na ordem] }];
 // a posição de cada paleta fica com ela (pal.<id>), como a dos outros painéis.
 const STYLE_SECS = [['colors', 'Colors'], ['stroke', 'Thickness'], ['pen', 'Pen'], ['fill', 'Fill'], ['dash', 'Line type'], ['op', 'Opacity']];
 const secName = (k) => nameOf(STYLE_SECS, k);
@@ -6737,26 +6739,31 @@ function loadStyleGroups() {
     if (!g || typeof g.id !== 'string' || !/^style(-[\w-]+)?$/.test(g.id) || !Array.isArray(g.s) || out.some((x) => x.id === g.id)) continue;
     const s = g.s.filter((k) => keys.includes(k) && !seen.has(k));
     for (const k of s) seen.add(k);
-    if (g.id === 'style' || s.length) out.push({ id: g.id, s });
+    if (s.length) out.push({ id: g.id, s });
   }
-  let main = out.find((g) => g.id === 'style');
-  if (!main) out.unshift((main = { id: 'style', s: [] }));
-  else if (out[0] !== main) out.splice(out.indexOf(main), 1), out.unshift(main);
-  // seção que não está em nenhuma (nova, de uma versão mais nova): entra na principal, perto do
-  // lugar dela na ordem de fábrica
+  if (!out.length) return defaultStyleGroups();
+  // seção que não está em nenhuma (nova, de uma versão mais nova): entra na primeira paleta, perto
+  // do lugar dela na ordem de fábrica
+  const first = out[0];
   keys.forEach((k, i) => {
     if (seen.has(k)) return;
-    const at = main.s.findIndex((x) => keys.indexOf(x) > i);
-    main.s.splice(at < 0 ? main.s.length : at, 0, k);
+    const at = first.s.findIndex((x) => keys.indexOf(x) > i);
+    first.s.splice(at < 0 ? first.s.length : at, 0, k);
   });
   return out;
 }
 let styleGroups = loadStyleGroups();
+// o nome: "Styles" com todas as seções; senão "Styles: Colors and Thickness" (encurtado na tampa
+// se não couber; a aleta mostra o nome inteiro)
 const styleGroupTitle = (g) => {
-  if (g.id === 'style') return 'Styles';
-  const t = g.s.map(secName).join(' · ') || 'Styles';
-  return t.length > 28 ? t.slice(0, 27) + '…' : t;
+  if (g.s.length >= STYLE_SECS.length) return 'Styles';
+  const n = g.s.map(secName);
+  return 'Styles: ' + (n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1] : n[0] || '');
 };
+// tudo que muda o estilo refaz todas as paletas Styles
+function refreshStyles() {
+  for (const g of styleGroups) panels[g.id]?.refresh();
+}
 
 let curStyle = null; // a paleta Styles sendo desenhada (os títulos das seções se registram nela)
 function buildStyleGroup(id, body, width) {
@@ -6767,30 +6774,23 @@ function buildStyleGroup(id, body, width) {
   const heads = curStyle;
   curStyle = null;
   if (P) P.heads = heads;
-  // paleta extra só com seções que agora não aparecem (como a Pen, sem a caneta): some junto
-  if (id !== 'style') P?.setShown(heads.length > 0);
-  if (!heads.length) {
-    label(body, 8, 20, 'Drag a section title here').setAttribute('opacity', 0.7);
-    return 32;
-  }
+  // paleta só com seções que agora não aparecem (como a Pen, sem a caneta): some junto
+  if (P?.setShown(heads.length > 0) && heads.length) P.fitTitle();
+  if (!heads.length) return 32;
   return y - 6;
 }
 
 function makeStylePanel(g, x, y, open = true) {
   const P = new Panel(G.menu, { id: g.id, title: styleGroupTitle(g), width: PW, x, y, open, build: (body, w) => buildStyleGroup(g.id, body, w) });
   panels[g.id] = P;
+  P.onMoved = () => joinIfOver(P);
   return P;
 }
 
-// a principal leva junto as outras: tudo que manda refazer o painel Styles refaz todas
+// a primeira fica no lugar de fábrica do painel Styles; as outras, à esquerda dela (até cada uma
+// ter o seu lugar guardado)
 function makeStylePanels(h) {
-  const P = makeStylePanel(styleGroups[0], h.style.x, h.style.y, h.style.open);
-  const own = P.refresh.bind(P);
-  P.refresh = () => {
-    own();
-    for (const g of styleGroups) if (g.id !== 'style') panels[g.id]?.refresh();
-  };
-  styleGroups.slice(1).forEach((g, i) => makeStylePanel(g, Math.max(0, h.style.x - (i + 1) * (PW + 10)), h.style.y));
+  styleGroups.forEach((g, i) => makeStylePanel(g, Math.max(0, h.style.x - i * (PW + 10)), h.style.y, i ? true : h.style.open));
 }
 
 function dropStylePanel(id) {
@@ -6800,18 +6800,41 @@ function dropStylePanel(id) {
 }
 
 function saveStyleGroups() {
-  for (const g of styleGroups.filter((x) => x.id !== 'style' && !x.s.length)) dropStylePanel(g.id);
-  styleGroups = styleGroups.filter((x) => x.id === 'style' || x.s.length);
+  for (const g of styleGroups.filter((x) => !x.s.length)) dropStylePanel(g.id);
+  styleGroups = styleGroups.filter((x) => x.s.length);
   store.set('styleGroups', styleGroups);
   for (const g of styleGroups) panels[g.id]?.setTitle(styleGroupTitle(g));
-  panels.style?.refresh();
+  refreshStyles();
 }
 
-// "restaurar as paletas": todas as seções voltam para a principal, na ordem de fábrica
+// uma paleta Styles solta (pela tampa) em cima de outra: as seções dela vão para o fim da outra
+function joinIfOver(P) {
+  const src = styleGroups.find((g) => panels[g.id] === P);
+  if (!src || P.dock) return;
+  const cx = P.x + P.width / 2, cy = P.y + 12;
+  const dst = [...styleGroups].reverse().find((g) => {
+    const Q = panels[g.id];
+    if (g === src || !Q || !Q.shown || Q.g.style.display === 'none') return false;
+    const r = Q.g.getBoundingClientRect();
+    return cx > r.left + 10 && cx < r.right - 10 && cy > r.top + 4 && cy < r.bottom - 4;
+  });
+  if (!dst) return;
+  dst.s.push(...src.s);
+  src.s = [];
+  saveStyleGroups();
+  toast(`Joined: ${styleGroupTitle(dst)}`);
+}
+
+// "restaurar as paletas": todas as seções voltam para uma paleta Styles só, na ordem de fábrica
 function resetStyleGroups() {
   for (const g of styleGroups) if (g.id !== 'style') dropStylePanel(g.id);
   styleGroups = defaultStyleGroups();
   store.set('styleGroups', null);
+  if (!panels.style) {
+    const h = panelHomes();
+    makeStylePanel(styleGroups[0], h.style.x, h.style.y, h.style.open);
+  }
+  panels.style.setTitle('Styles');
 }
 
 // o arrasto do título de uma seção (o toque, sem arrastar, recolhe ou abre a seção)
@@ -6880,8 +6903,8 @@ function startSecDrag(key, title) {
     const t = document.elementFromPoint(ev.clientX, ev.clientY);
     if (t && (G.menu.contains(t) || G.top.contains(t))) return toast('Drop the section on an empty spot, or on a Styles palette');
     const px = ev.clientX - 30, py = ev.clientY - 12;
-    if (src.id !== 'style' && src.s.length === 1) {
-      // a única seção de uma paleta extra: é a paleta que muda de lugar
+    if (src.s.length === 1) {
+      // a única seção da paleta: é a paleta que muda de lugar
       const P = panels[src.id];
       P.undock(true);
       Object.assign(P, { x: px, y: py, open: true, t: 1 });
@@ -9003,7 +9026,8 @@ const HELP_GESTURES = [
   ['Hold the last end and drag', 'Make a palette longer or shorter: its buttons rearrange in more or fewer columns'],
   ['Push a palette to an edge', 'Drag a palette or panel against a screen edge and wait: it becomes a tab'],
   ['Tap a tab', 'Open or close its palette, like a drawer'],
-  ['Drag a Styles section title', 'Change the order of the sections (Colors, Thickness, Fill...); drop it outside the panels for a Styles palette with only that section, or on another Styles palette to join them. Restore the default palettes puts them all back'],
+  ['Drag a Styles section title', 'Change the order of the sections (Colors, Thickness, Fill...); drop it outside the panels for a Styles palette with only that section, or on another Styles palette to join them'],
+  ['Drop a Styles palette on another', 'Drag it by its title bar onto another Styles palette: their sections join in one. Restore the default palettes puts all sections back in one Styles palette'],
   ['Hold a tab', 'Turn it back into a floating palette and drag it where you want'],
   ['Shift while dragging', 'Keep proportions, move on one axis, rotate in 15° steps'],
   ['Padlock on the frame', 'Lock the proportions of the selection (resizing keeps the shape)'],

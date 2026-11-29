@@ -869,14 +869,15 @@ The panel can get tall, so each person can arrange it (Figure~\ref{fig:stylesarr
   \item \textbf{Drag a section title} up or down to change the order of the sections. A blue line shows where it
         will go.
   \item \textbf{Drop it outside the panels}, on an empty spot: it becomes a new \emph{Styles palette} with only that
-        section, named after its sections. It moves, collapses and becomes a tab (Section~\ref{sec:palettes}) like
-        any other panel. Dropping more sections on it adds them there.
-  \item \textbf{Drop it on another Styles palette} (or on its tab) to join it there. A palette left empty
-        disappears; the main \ui{Styles} panel stays, even empty. A palette that only has \ui{Pen} appears only with
-        the pen.
+        section. It moves, collapses and becomes a tab (Section~\ref{sec:palettes}) like any other panel.
+  \item \textbf{Drop it on another Styles palette} (or on its tab) to join it there.
+  \item \textbf{Drag a Styles palette by its title bar onto another one}: all its sections join the other palette.
 \end{itemize}
-The arrangement is stored in the browser. \ui{Restore the default palettes} (in the \btn{Theme}{Theme} menu or in the
-menu of a palette cap) puts every section back in the \ui{Styles} panel, in the original order.
+All Styles palettes are equal, and any section can leave any of them. Each is named after its sections, such as
+\ui{Styles: Colors and Thickness} (just \ui{Styles} when it has all of them); a palette left empty disappears, and a
+palette that only has \ui{Pen} appears only with the pen. The arrangement is stored in the browser.
+\ui{Restore the default palettes} (in the \btn{Theme}{Theme} menu or in the menu of a palette cap) puts every section
+back in one \ui{Styles} panel, in the original order.
 
 \begin{figure}[!htbp]\centering
 \framed{width=0.5\linewidth}{styles-arrange}
@@ -1407,6 +1408,7 @@ Hold the last cap and drag & Make a palette longer or shorter; its buttons rearr
 Push a palette to an edge & Drag a palette or panel against a screen edge and wait: it becomes a tab \\
 Tap a tab & Open or close its palette, like a drawer \\
 Drag a Styles section title & Change the order of the sections; drop it outside the panels for a Styles palette of its own, or on another Styles palette to join them \\
+Drop a Styles palette on another & Drag it by its title bar: their sections join in one palette \\
 Hold a tab & Turn it back into a floating palette and drag it where you want \\
 \keys{Shift} while dragging & Keep proportions, move on one axis, rotate in 15° steps \\
 Padlock on the frame & Lock the proportions of the selection \\

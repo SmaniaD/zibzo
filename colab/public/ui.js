@@ -762,7 +762,7 @@ export class Panel extends Movable {
     this.titleText = el('text', {
       x: 10, y: 17, 'font-size': 12, 'font-weight': 'bold', 'font-family': 'Helvetica, Arial, sans-serif', fill: DARK, 'pointer-events': 'none',
     }, this.a.g);
-    this.titleText.textContent = title;
+    this.fitTitle();
     ui(this.a.g, this.dragHandler(() => (this.dock ? this.setDrawer(false) : this.toggle())));
     this.height = 0;
     this.shown = true;
@@ -771,16 +771,24 @@ export class Panel extends Movable {
   }
   capSize() { return [this.width, 25]; }
   fullSize() { return [this.width, this.height + 32]; }
-  // título novo (paleta Styles extra: o nome vem das seções que ela tem); a aleta acompanha
+  // título novo (paleta Styles: o nome vem das seções que ela tem); a aleta acompanha
   setTitle(t) {
     if (t === this.title) return;
     this.title = t;
-    this.titleText.textContent = t;
+    this.fitTitle();
     this.a.g.querySelector('title').textContent = `${t}: drag to move, tap to collapse`;
     if (this.tab) this.tab.key = null;
     this.place();
   }
   destroy() { this.g.remove(); this.tab?.g.remove(); movables.delete(this); hideEdgeHint(); }
+  // o título na tampa: encurtado com "…" se não couber ao lado da seta
+  fitTitle() {
+    const t = this.titleText, max = this.width - 34;
+    t.textContent = this.title;
+    t.setAttribute('font-size', 12);
+    if (t.getComputedTextLength?.() > max) t.setAttribute('font-size', 9.5); // primeiro, letra menor
+    for (let n = this.title.length; n > 4 && t.getComputedTextLength?.() > max; n--) t.textContent = this.title.slice(0, n - 1).trimEnd() + '…';
+  }
   label() { return this.title; }
   // muda a largura (painel que se redimensiona, como o Result)
   setWidth(w) {
