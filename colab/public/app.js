@@ -108,7 +108,9 @@ const S = {
   rev: 0, // conta as mudanças do desenho
   align: store.get('align', false), // alinhar com os outros objetos (guias inteligentes)
   snap: store.get('snap', 'off'), // grudar na grade: 'off' | 'minor' (8) | 'major' (80)
-  labels: store.get('labels', false), // mostrar o nome curto embaixo do ícone de cada botão
+  // mostrar o nome curto embaixo do ícone de cada botão: ligado por padrão. Chave nova ('btnNames'): a antiga
+  // ('labels') era gravada como false na abertura para todos, então não dava para saber quem desligou de propósito.
+  labels: store.get('btnNames', true),
   fingerDraws: true, // desligado sozinho quando uma caneta aparece: aí o dedo só move a tela
   online: false,
   stale: false, // o servidor está rodando código mais antigo que o desta página
@@ -8652,7 +8654,7 @@ const SHORT = {
 
 function setLabels(on) {
   S.labels = !!on;
-  store.set('labels', S.labels);
+  store.set('btnNames', S.labels);
   for (const [name, b] of Object.entries(buttons)) b.setLabel?.(S.labels ? SHORT[name] || '' : '');
   const box = document.getElementById('helpLabels');
   if (box) box.checked = S.labels;
