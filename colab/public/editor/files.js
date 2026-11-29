@@ -8,6 +8,7 @@ import { cloudName, ghList, ghReady, handOver } from './cloud.js';
 import { createDrawing } from '../library.js';
 import { store } from '../ui.js';
 import { isImageFile } from '../images.js';
+import { remapHolds } from '../connect.js';
 import { LOCAL, S, actionButtons, filepick, fitView, focus, pageUrl, room, roomName, toWorld, uid } from './state.js';
 import { embeddedFontCSS, fontsReady, inFocus, layerOf, loadFonts, usable } from './render.js';
 import { clone, exec, seenImages } from './ops.js';
@@ -131,6 +132,7 @@ export function importDrawing(text) {
       const c = clone(o);
       c.id = newId.get(o.id); c.layer = target[i];
       if (c.cmp) c.cmp = newId.get(c.cmp) || ''; c.z = nextZ(); // na ordem em que eram pintados, por cima do que já existe no nível
+      remapHolds(c, newId); // conectores: as pontas presas seguem os ids novos (sem isto a seta perdia o ímã)
       if (c.group) { if (!groups.has(c.group)) groups.set(c.group, uid()); c.group = groups.get(c.group); }
       ids.push(c.id);
       ops.push({ k: 'add', o: c });

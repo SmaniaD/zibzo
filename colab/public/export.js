@@ -610,9 +610,14 @@ function objectNode(o, img) {
     // styled: com preenchimento/contorno (o LaTeX não reproduz: o PSfrag a deixa desenhada no EPS);
     // fill: a cor única para o LaTeX (TikZ), como no texto
     const tp = textPaint(o), fl = fillLayers(o), col = (c) => parseColor(c) || [0, 0, 0];
-    const fill = tp.legacy ? col(tp.color)
-      : fl.grad ? col(fl.base).map((v, i) => (v + col(fl.c2)[i]) / 2)
-        : fl.base !== 'none' ? col(fl.base) : fl.pat ? col(fl.pcol) : col(o.stroke);
+    // (com padrão vai a cor do padrão, como no texto: o fundo, muitas vezes claro, fazia a fórmula
+    // sumir; preenchimento claro com contorno escuro: a cor do contorno)
+    let fill = tp.legacy ? col(tp.color)
+      : fl.pat ? col(fl.pcol)
+        : fl.grad ? col(fl.base).map((v, i) => (v + col(fl.c2)[i]) / 2)
+          : fl.base !== 'none' ? col(fl.base) : col(o.stroke);
+    const lum = (k) => 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2], ol = !tp.legacy && o.ow > 0 && parseColor(o.stroke);
+    if (ol && lum(fill) > 0.6 && lum(ol) < lum(fill) - 0.25) fill = ol;
     node.tex = { src: o.tex, x: o.x - o.mj.vb[0] * k, y: o.y - o.mj.vb[1] * k, size: o.size, fill, styled: !tp.legacy };
   }
   return s.opacity !== undefined ? { t: 'alpha', op: s.opacity, kids: [node] } : node;
@@ -894,8 +899,8 @@ function epsOf({ box, nodes, bg, doc }, title, fonts = {}) {
   const usedFaces = new Set();
   // imagens: os dados de cada uma vão uma vez no prólogo, guardados num "arquivo" reutilizável
   // (ReusableStreamDecode, nível 3); cada uso volta ao começo dele e pinta. Transparência: o
-  // EPS não tem; a parte quase transparente do PNG (alfa < 50%) fica de fora (máscara), o resto
-  // é pintado opaco, e a opacidade do objeto mistura as cores com o fundo, como nas formas.
+  // EPS não tem; a parte quase transparente do PNG (alfa < 19%) fica de fora (máscara), o resto
+  // é pintado opaco, já misturado com o fundo na medida do alfa, e a opacidade do objeto mistura as cores com o fundo, como nas formas.
   const imgDefs = [], imgNames = new Map();
   const imageName = (id) => {
     if (imgNames.has(id)) return imgNames.get(id);
@@ -904,14 +909,21 @@ function epsOf({ box, nodes, bg, doc }, title, fonts = {}) {
     if (px) {
       const k = imgNames.size + 1, def = (name, bytes) => imgDefs.push(`/${name} currentfile /ASCII85Decode filter /ReusableStreamDecode filter\n${a85(bytes)}\ndef`);
       r = { name: `zI${k}`, px };
-      def(r.name, px.jpeg || px.z);
       if (px.za) {
+        // a parte meio transparente (bordas suaves, sombras) já sai misturada com o fundo, como
+        // apareceria sobre ele; sem isso a borda ficava dura e na cor crua do pixel
+        const rgb = new Uint8Array(px.rgb.length);
+        for (let i = 0; i < px.alpha.length; i++) {
+          const a = px.alpha[i] / 255;
+          for (let c = 0; c < 3; c++) rgb[3 * i + c] = Math.round(px.rgb[3 * i + c] * a + 255 * paper[c] * (1 - a));
+        }
+        def(r.name, zlibSync(rgb));
         // máscara de 1 bit por pixel (cada linha completa um byte): 1 = pinta
         const row = Math.ceil(px.w / 8), m = new Uint8Array(row * px.h);
-        for (let y = 0; y < px.h; y++) for (let x = 0; x < px.w; x++) if (px.alpha[y * px.w + x] >= 128) m[y * row + (x >> 3)] |= 0x80 >> (x & 7);
+        for (let y = 0; y < px.h; y++) for (let x = 0; x < px.w; x++) if (px.alpha[y * px.w + x] >= 48) m[y * row + (x >> 3)] |= 0x80 >> (x & 7);
         r.mask = `zM${k}`;
         def(r.mask, zlibSync(m));
-      }
+      } else def(r.name, px.jpeg || px.z);
     }
     imgNames.set(id, r);
     return r;
@@ -936,7 +948,8 @@ function epsOf({ box, nodes, bg, doc }, title, fonts = {}) {
   const draw = (list, op) => {
     let s = '';
     for (const n of list) {
-      if (n.t === 'alpha') s += draw(n.kids, op * n.op);
+      // opacidade zero: não pinta nada (misturar com o papel pintaria um traço cor de papel por cima)
+      if (n.t === 'alpha') { if (op * n.op > 0.002) s += draw(n.kids, op * n.op); }
       else if (n.t === 'q') {
         s += 'gsave\n';
         if (n.clip) s += `${n.clip.map(f).join(' ')} rectclip\n`;
@@ -1311,7 +1324,8 @@ export function toPSfrag(doc, { margin = 20, title = 'drawing', name = 'drawing'
   const scaleOf = (m) => Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
   // troca, numa cópia da cena, cada texto e cada fórmula por uma etiqueta
   const walk = (list, ctm, op) => list.map((n) => {
-    if (n.t === 'alpha') return { ...n, kids: walk(n.kids, ctm, op * n.op) };
+    // opacidade zero (por exemplo o traço com opacidade 0): nada aparece, nem etiqueta
+    if (n.t === 'alpha') return op * n.op > 0.002 ? { ...n, kids: walk(n.kids, ctm, op * n.op) } : { ...n, kids: [] };
     // texto com degradê, padrão ou contorno: fica desenhado no próprio EPS (exato), sem etiqueta
     if (n.t === 'text' && !plainText(n)) return n;
     if (n.t === 'text') {

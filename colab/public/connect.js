@@ -21,6 +21,12 @@ const r4 = (v) => Math.round(v * 1e4) / 1e4;
 export const canHold = (o) => !!o && o.type !== 'line';
 export const attachedTo = (l, id) => (Array.isArray(l.c1) && l.c1[0] === id) || (Array.isArray(l.c2) && l.c2[0] === id);
 export const isConnector = (o) => !!o && o.type === 'line' && (Array.isArray(o.c1) || Array.isArray(o.c2));
+// Objetos copiados com ids novos (abrir um arquivo dentro do desenho): as pontas presas passam
+// para os ids novos (newId: Map id antigo -> novo); presas a quem ficou de fora, ficam soltas
+export function remapHolds(o, newId) {
+  for (const e of ['c1', 'c2']) if (Array.isArray(o[e])) o[e] = newId.has(o[e][0]) ? [newId.get(o[e][0]), ...o[e].slice(1)] : '';
+  return o;
+}
 
 // O contorno no referencial do objeto (sem a rotação): pontos [x, y, ...] e se fecha.
 // Retângulo (com os cantos arredondados), elipse, curva e traço da caneta seguem o desenho;
