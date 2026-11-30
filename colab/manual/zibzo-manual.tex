@@ -232,6 +232,28 @@ general drawing program is the attention to the way scientific figures are made 
         (Chapter~\ref{ch:collab}).
 \end{itemize}
 
+\section{A few examples}\label{sec:examples}\index{examples}
+The four figures below were drawn in \zibzo\ and exported as PDF. Each was built only from the tools of this
+manual: simple shapes combined into complex ones, gradients, patterns and transparency, and texts and
+\LaTeX\ formulas that take a stroke, a fill and a pattern like any other shape.
+
+\begin{figure}[!htbp]\centering
+\newlength{\exw}\setlength{\exw}{\dimexpr0.42\linewidth-6mm\relax}
+\newcommand{\example}[1]{\tikz\node[fill=white,inner sep=3mm,draw=black!15,line width=0.4pt,blur shadow={shadow blur steps=6,shadow xshift=0.8pt,shadow yshift=-0.8pt,shadow opacity=20}]{\parbox[c][\exw][c]{\exw}{\centering\includegraphics[width=\exw,height=\exw,keepaspectratio]{img/#1}}};}
+\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-space}
+  \caption{A spaceship of rounded rectangles and circles over a radial gradient; a pattern over a
+  gradient on the planet, and transparency on the ship (Chapter~\ref{ch:styles}).}\end{subfigure}\hfill
+\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-shape}
+  \caption{A complex outline cut from simple rectangles and circles (Chapter~\ref{ch:boolean}), filled with a
+  radial gradient under a dot pattern.}\end{subfigure}\\[10mm]
+\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-symbols}
+  \caption{MathJax symbols with stroke, fill, gradient and pattern (Section~\ref{sec:textstyle}), over a
+  semi-transparent checkered background.}\end{subfigure}\hfill
+\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-flag}
+  \caption{Six rectangles and one bold text: a clean figure made in a minute.}\end{subfigure}
+\caption{Figures drawn in \zibzo.}\label{fig:examples}
+\end{figure}
+
 \section{Two ways to run it}\label{sec:modes}
 The same program runs in two \emph{modes}\index{mode!local}\index{mode!server}:
 

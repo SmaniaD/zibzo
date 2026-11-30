@@ -2,336 +2,337 @@
 \indexentry{Select button@\textsf  {Select} button|hyperpage}{iv}
 \indexentry{Export button@\textsf  {Export} button|hyperpage}{iv}
 \indexentry{vector graphics|hyperpage}{1}
+\indexentry{examples|hyperpage}{1}
 \indexentry{mode!local|hyperpage}{1}
 \indexentry{mode!server|hyperpage}{1}
-\indexentry{canvas|hyperpage}{3}
-\indexentry{palette|hyperpage}{3}
-\indexentry{Help button@\textsf  {Help} button|hyperpage}{3}
-\indexentry{install|hyperindexformat{\textbf}}{4}
-\indexentry{PWA|hyperpage}{4}
-\indexentry{progressive web app|hyperpage}{4}
-\indexentry{Library button@\textsf  {Library} button|hyperpage}{4}
-\indexentry{Ellipse button@\textsf  {Ellipse} button|hyperpage}{4}
-\indexentry{Arrow button@\textsf  {Arrow} button|hyperpage}{4}
-\indexentry{Formula button@\textsf  {Formula} button|hyperpage}{4}
-\indexentry{Text button@\textsf  {Text} button|hyperpage}{4}
-\indexentry{Export button@\textsf  {Export} button|hyperpage}{5}
-\indexentry{help|hyperpage}{5}
-\indexentry{button names|hyperpage}{5}
-\indexentry{Help button@\textsf  {Help} button|hyperpage}{5}
-\indexentry{version of zibzo|hyperpage}{5}
-\indexentry{Theme button@\textsf  {Theme} button|hyperpage}{5}
-\indexentry{zoom|hyperpage}{7}
-\indexentry{pan|hyperpage}{7}
-\indexentry{Pan button@\textsf  {Pan} button|hyperpage}{7}
-\indexentry{Fit button@\textsf  {Fit} button|hyperpage}{7}
-\indexentry{mouse pointer|hyperindexformat{\textbf}}{7}
-\indexentry{cursor|hyperindexformat{\see{mouse pointer}}}{7}
-\indexentry{Pen button@\textsf  {Pen} button|hyperpage}{7}
-\indexentry{Eraser button@\textsf  {Eraser} button|hyperpage}{7}
-\indexentry{Select button@\textsf  {Select} button|hyperpage}{7}
-\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{8}
-\indexentry{Text button@\textsf  {Text} button|hyperpage}{8}
-\indexentry{Formula button@\textsf  {Formula} button|hyperpage}{8}
+\indexentry{canvas|hyperpage}{4}
+\indexentry{palette|hyperpage}{4}
+\indexentry{Help button@\textsf  {Help} button|hyperpage}{4}
+\indexentry{install|hyperindexformat{\textbf}}{5}
+\indexentry{PWA|hyperpage}{5}
+\indexentry{progressive web app|hyperpage}{5}
+\indexentry{Library button@\textsf  {Library} button|hyperpage}{5}
+\indexentry{Ellipse button@\textsf  {Ellipse} button|hyperpage}{5}
+\indexentry{Arrow button@\textsf  {Arrow} button|hyperpage}{5}
+\indexentry{Formula button@\textsf  {Formula} button|hyperpage}{5}
+\indexentry{Text button@\textsf  {Text} button|hyperpage}{5}
+\indexentry{Export button@\textsf  {Export} button|hyperpage}{6}
+\indexentry{help|hyperpage}{6}
+\indexentry{button names|hyperpage}{6}
+\indexentry{Help button@\textsf  {Help} button|hyperpage}{6}
+\indexentry{version of zibzo|hyperpage}{6}
+\indexentry{Theme button@\textsf  {Theme} button|hyperpage}{6}
+\indexentry{zoom|hyperpage}{8}
+\indexentry{pan|hyperpage}{8}
 \indexentry{Pan button@\textsf  {Pan} button|hyperpage}{8}
-\indexentry{Grid button@\textsf  {Grid} button|hyperpage}{8}
-\indexentry{grid|hyperpage}{8}
-\indexentry{Snap button@\textsf  {Snap} button|hyperpage}{8}
-\indexentry{snap to grid|hyperpage}{8}
-\indexentry{snap|hyperindexformat{\see{snap to grid}}}{8}
-\indexentry{Guides button@\textsf  {Guides} button|hyperpage}{8}
-\indexentry{smart guides|hyperpage}{8}
-\indexentry{guides|hyperindexformat{\see{smart guides}}}{8}
-\indexentry{align!to other objects|hyperpage}{8}
-\indexentry{palette|hyperindexformat{\textbf}}{8}
-\indexentry{cap|hyperpage}{8}
-\indexentry{tab|hyperpage}{9}
-\indexentry{palette!tab|hyperpage}{9}
-\indexentry{Theme button@\textsf  {Theme} button|hyperpage}{10}
-\indexentry{Theme button@\textsf  {Theme} button|hyperpage}{10}
-\indexentry{panel|hyperpage}{10}
-\indexentry{theme|hyperindexformat{\textbf}}{10}
-\indexentry{Theme button@\textsf  {Theme} button|hyperpage}{10}
-\indexentry{background color|hyperpage}{11}
-\indexentry{Background button@\textsf  {Background} button|hyperpage}{11}
-\indexentry{tablet|hyperpage}{12}
-\indexentry{pen!and finger|hyperpage}{12}
-\indexentry{finger|hyperpage}{12}
-\indexentry{Finger button@\textsf  {Finger} button|hyperpage}{12}
-\indexentry{Select button@\textsf  {Select} button|hyperpage}{13}
-\indexentry{drag a button onto the drawing|hyperpage}{13}
-\indexentry{Select button@\textsf  {Select} button|hyperpage}{13}
-\indexentry{Pan button@\textsf  {Pan} button|hyperpage}{13}
-\indexentry{Pen button@\textsf  {Pen} button|hyperpage}{13}
-\indexentry{pen!tips|hyperindexformat{\textbf}}{13}
-\indexentry{fountain pen|hyperpage}{13}
-\indexentry{brush|hyperpage}{13}
-\indexentry{marker|hyperpage}{13}
-\indexentry{pencil|hyperpage}{13}
-\indexentry{highlighter|hyperindexformat{\textbf}}{13}
-\indexentry{Pen button@\textsf  {Pen} button|hyperpage}{13}
-\indexentry{smoothing|hyperpage}{14}
-\indexentry{shape recognition|hyperpage}{14}
-\indexentry{perfect shapes|hyperpage}{14}
-\indexentry{Eraser button@\textsf  {Eraser} button|hyperpage}{14}
-\indexentry{arrow|hyperindexformat{\textbf}}{15}
-\indexentry{line|hyperpage}{15}
-\indexentry{Line button@\textsf  {Line} button|hyperpage}{15}
-\indexentry{Arrow button@\textsf  {Arrow} button|hyperpage}{15}
-\indexentry{arrowhead|hyperpage}{15}
-\indexentry{arrow!thick|hyperpage}{15}
-\indexentry{arrow!curved|hyperpage}{15}
-\indexentry{connector|hyperindexformat{\textbf}}{16}
-\indexentry{arrow!linked to shapes|hyperpage}{16}
-\indexentry{magnet|hyperpage}{16}
-\indexentry{rectangle|hyperpage}{16}
-\indexentry{ellipse|hyperpage}{16}
-\indexentry{circle|hyperpage}{16}
-\indexentry{square|hyperpage}{16}
-\indexentry{Rectangle button@\textsf  {Rectangle} button|hyperpage}{16}
-\indexentry{Ellipse button@\textsf  {Ellipse} button|hyperpage}{16}
-\indexentry{rounded corners|hyperpage}{16}
-\indexentry{polygon!regular|hyperpage}{17}
-\indexentry{star|hyperpage}{17}
-\indexentry{Polygon button@\textsf  {Polygon} button|hyperpage}{17}
-\indexentry{Star button@\textsf  {Star} button|hyperpage}{17}
-\indexentry{polyline|hyperpage}{17}
-\indexentry{polygon!free|hyperpage}{17}
-\indexentry{Polyline button@\textsf  {Polyline} button|hyperpage}{17}
-\indexentry{Bézier curve|hyperpage}{17}
-\indexentry{curve|hyperindexformat{\see{Bézier curve}}}{17}
-\indexentry{Curve button@\textsf  {Curve} button|hyperpage}{17}
-\indexentry{edit points|hyperindexformat{\textbf}}{18}
-\indexentry{points!editing|hyperpage}{18}
-\indexentry{Select button@\textsf  {Select} button|hyperpage}{18}
-\indexentry{Text button@\textsf  {Text} button|hyperpage}{18}
-\indexentry{Formula button@\textsf  {Formula} button|hyperpage}{18}
-\indexentry{image|hyperindexformat{\textbf}}{18}
-\indexentry{PNG!as image|hyperpage}{18}
-\indexentry{JPG!as image|hyperpage}{18}
-\indexentry{PDF!as image|hyperpage}{18}
-\indexentry{paste an image|hyperpage}{18}
-\indexentry{image|hyperpage}{18}
-\indexentry{SVG!as image|hyperpage}{18}
-\indexentry{Image button@\textsf  {Image} button|hyperpage}{18}
-\indexentry{image!frame|hyperpage}{19}
-\indexentry{frame of an image|hyperpage}{19}
-\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{19}
-\indexentry{image!size|hyperpage}{19}
-\indexentry{selection|hyperindexformat{\textbf}}{21}
-\indexentry{Select button@\textsf  {Select} button|hyperpage}{21}
-\indexentry{resize|hyperpage}{21}
-\indexentry{rotate|hyperpage}{21}
-\indexentry{move|hyperpage}{21}
-\indexentry{frame|hyperpage}{21}
-\indexentry{proportions lock|hyperpage}{21}
-\indexentry{position and size|hyperindexformat{\textbf}}{22}
-\indexentry{number fields|hyperpage}{22}
-\indexentry{align|hyperindexformat{\textbf}}{22}
-\indexentry{distribute|hyperpage}{22}
-\indexentry{duplicate|hyperpage}{23}
-\indexentry{copy and paste|hyperpage}{23}
-\indexentry{delete|hyperpage}{23}
-\indexentry{clipboard|hyperpage}{23}
-\indexentry{cut|hyperpage}{23}
-\indexentry{Duplicate button@\textsf  {Duplicate} button|hyperpage}{23}
-\indexentry{Delete button@\textsf  {Delete} button|hyperpage}{23}
-\indexentry{PNG!copy to another program|hyperpage}{23}
-\indexentry{SVG!copy to another program|hyperpage}{23}
-\indexentry{PDF!of the selection|hyperpage}{24}
-\indexentry{right-click menu|hyperpage}{24}
-\indexentry{context menu|hyperpage}{24}
-\indexentry{long press|hyperpage}{24}
-\indexentry{PDF handle|hyperpage}{24}
-\indexentry{drag out as PDF|hyperpage}{24}
-\indexentry{PDF!drag to another program|hyperpage}{24}
-\indexentry{Undo button@\textsf  {Undo} button|hyperpage}{24}
-\indexentry{Redo button@\textsf  {Redo} button|hyperpage}{24}
-\indexentry{group|hyperindexformat{\textbf}}{25}
-\indexentry{Group button@\textsf  {Group} button|hyperpage}{25}
-\indexentry{Ungroup button@\textsf  {Ungroup} button|hyperpage}{25}
-\indexentry{group!nested|hyperpage}{25}
-\indexentry{Ungroup button@\textsf  {Ungroup} button|hyperpage}{25}
-\indexentry{Open alone button@\textsf  {Open alone} button|hyperpage}{25}
-\indexentry{stacking order|hyperpage}{25}
-\indexentry{flip|hyperpage}{25}
-\indexentry{To front button@\textsf  {To front} button|hyperpage}{25}
-\indexentry{To back button@\textsf  {To back} button|hyperpage}{25}
-\indexentry{Flip H button@\textsf  {Flip H} button|hyperpage}{25}
-\indexentry{Flip V button@\textsf  {Flip V} button|hyperpage}{25}
-\indexentry{lock!an object|hyperindexformat{\textbf}}{25}
-\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{25}
-\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{25}
-\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{25}
-\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{25}
-\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{25}
-\indexentry{open alone|hyperpage}{26}
-\indexentry{Open alone button@\textsf  {Open alone} button|hyperpage}{26}
-\indexentry{Export button@\textsf  {Export} button|hyperpage}{26}
+\indexentry{Fit button@\textsf  {Fit} button|hyperpage}{8}
+\indexentry{mouse pointer|hyperindexformat{\textbf}}{8}
+\indexentry{cursor|hyperindexformat{\see{mouse pointer}}}{8}
+\indexentry{Pen button@\textsf  {Pen} button|hyperpage}{8}
+\indexentry{Eraser button@\textsf  {Eraser} button|hyperpage}{8}
+\indexentry{Select button@\textsf  {Select} button|hyperpage}{8}
+\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{9}
+\indexentry{Text button@\textsf  {Text} button|hyperpage}{9}
+\indexentry{Formula button@\textsf  {Formula} button|hyperpage}{9}
+\indexentry{Pan button@\textsf  {Pan} button|hyperpage}{9}
+\indexentry{Grid button@\textsf  {Grid} button|hyperpage}{9}
+\indexentry{grid|hyperpage}{9}
+\indexentry{Snap button@\textsf  {Snap} button|hyperpage}{9}
+\indexentry{snap to grid|hyperpage}{9}
+\indexentry{snap|hyperindexformat{\see{snap to grid}}}{9}
+\indexentry{Guides button@\textsf  {Guides} button|hyperpage}{9}
+\indexentry{smart guides|hyperpage}{9}
+\indexentry{guides|hyperindexformat{\see{smart guides}}}{9}
+\indexentry{align!to other objects|hyperpage}{9}
+\indexentry{palette|hyperindexformat{\textbf}}{9}
+\indexentry{cap|hyperpage}{9}
+\indexentry{tab|hyperpage}{10}
+\indexentry{palette!tab|hyperpage}{10}
+\indexentry{Theme button@\textsf  {Theme} button|hyperpage}{11}
+\indexentry{Theme button@\textsf  {Theme} button|hyperpage}{11}
+\indexentry{panel|hyperpage}{11}
+\indexentry{theme|hyperindexformat{\textbf}}{11}
+\indexentry{Theme button@\textsf  {Theme} button|hyperpage}{11}
+\indexentry{background color|hyperpage}{12}
+\indexentry{Background button@\textsf  {Background} button|hyperpage}{12}
+\indexentry{tablet|hyperpage}{13}
+\indexentry{pen!and finger|hyperpage}{13}
+\indexentry{finger|hyperpage}{13}
+\indexentry{Finger button@\textsf  {Finger} button|hyperpage}{13}
+\indexentry{Select button@\textsf  {Select} button|hyperpage}{14}
+\indexentry{drag a button onto the drawing|hyperpage}{14}
+\indexentry{Select button@\textsf  {Select} button|hyperpage}{14}
+\indexentry{Pan button@\textsf  {Pan} button|hyperpage}{14}
+\indexentry{Pen button@\textsf  {Pen} button|hyperpage}{14}
+\indexentry{pen!tips|hyperindexformat{\textbf}}{14}
+\indexentry{fountain pen|hyperpage}{14}
+\indexentry{brush|hyperpage}{14}
+\indexentry{marker|hyperpage}{14}
+\indexentry{pencil|hyperpage}{14}
+\indexentry{highlighter|hyperindexformat{\textbf}}{14}
+\indexentry{Pen button@\textsf  {Pen} button|hyperpage}{14}
+\indexentry{smoothing|hyperpage}{15}
+\indexentry{shape recognition|hyperpage}{15}
+\indexentry{perfect shapes|hyperpage}{15}
+\indexentry{Eraser button@\textsf  {Eraser} button|hyperpage}{15}
+\indexentry{arrow|hyperindexformat{\textbf}}{16}
+\indexentry{line|hyperpage}{16}
+\indexentry{Line button@\textsf  {Line} button|hyperpage}{16}
+\indexentry{Arrow button@\textsf  {Arrow} button|hyperpage}{16}
+\indexentry{arrowhead|hyperpage}{16}
+\indexentry{arrow!thick|hyperpage}{16}
+\indexentry{arrow!curved|hyperpage}{16}
+\indexentry{connector|hyperindexformat{\textbf}}{17}
+\indexentry{arrow!linked to shapes|hyperpage}{17}
+\indexentry{magnet|hyperpage}{17}
+\indexentry{rectangle|hyperpage}{17}
+\indexentry{ellipse|hyperpage}{17}
+\indexentry{circle|hyperpage}{17}
+\indexentry{square|hyperpage}{17}
+\indexentry{Rectangle button@\textsf  {Rectangle} button|hyperpage}{17}
+\indexentry{Ellipse button@\textsf  {Ellipse} button|hyperpage}{17}
+\indexentry{rounded corners|hyperpage}{17}
+\indexentry{polygon!regular|hyperpage}{18}
+\indexentry{star|hyperpage}{18}
+\indexentry{Polygon button@\textsf  {Polygon} button|hyperpage}{18}
+\indexentry{Star button@\textsf  {Star} button|hyperpage}{18}
+\indexentry{polyline|hyperpage}{18}
+\indexentry{polygon!free|hyperpage}{18}
+\indexentry{Polyline button@\textsf  {Polyline} button|hyperpage}{18}
+\indexentry{Bézier curve|hyperpage}{18}
+\indexentry{curve|hyperindexformat{\see{Bézier curve}}}{18}
+\indexentry{Curve button@\textsf  {Curve} button|hyperpage}{18}
+\indexentry{edit points|hyperindexformat{\textbf}}{19}
+\indexentry{points!editing|hyperpage}{19}
+\indexentry{Select button@\textsf  {Select} button|hyperpage}{19}
+\indexentry{Text button@\textsf  {Text} button|hyperpage}{19}
+\indexentry{Formula button@\textsf  {Formula} button|hyperpage}{19}
+\indexentry{image|hyperindexformat{\textbf}}{19}
+\indexentry{PNG!as image|hyperpage}{19}
+\indexentry{JPG!as image|hyperpage}{19}
+\indexentry{PDF!as image|hyperpage}{19}
+\indexentry{paste an image|hyperpage}{19}
+\indexentry{image|hyperpage}{19}
+\indexentry{SVG!as image|hyperpage}{19}
+\indexentry{Image button@\textsf  {Image} button|hyperpage}{19}
+\indexentry{image!frame|hyperpage}{20}
+\indexentry{frame of an image|hyperpage}{20}
+\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{20}
+\indexentry{image!size|hyperpage}{20}
+\indexentry{selection|hyperindexformat{\textbf}}{22}
+\indexentry{Select button@\textsf  {Select} button|hyperpage}{22}
+\indexentry{resize|hyperpage}{22}
+\indexentry{rotate|hyperpage}{22}
+\indexentry{move|hyperpage}{22}
+\indexentry{frame|hyperpage}{22}
+\indexentry{proportions lock|hyperpage}{22}
+\indexentry{position and size|hyperindexformat{\textbf}}{23}
+\indexentry{number fields|hyperpage}{23}
+\indexentry{align|hyperindexformat{\textbf}}{23}
+\indexentry{distribute|hyperpage}{23}
+\indexentry{duplicate|hyperpage}{24}
+\indexentry{copy and paste|hyperpage}{24}
+\indexentry{delete|hyperpage}{24}
+\indexentry{clipboard|hyperpage}{24}
+\indexentry{cut|hyperpage}{24}
+\indexentry{Duplicate button@\textsf  {Duplicate} button|hyperpage}{24}
+\indexentry{Delete button@\textsf  {Delete} button|hyperpage}{24}
+\indexentry{PNG!copy to another program|hyperpage}{24}
+\indexentry{SVG!copy to another program|hyperpage}{24}
+\indexentry{PDF!of the selection|hyperpage}{25}
+\indexentry{right-click menu|hyperpage}{25}
+\indexentry{context menu|hyperpage}{25}
+\indexentry{long press|hyperpage}{25}
+\indexentry{PDF handle|hyperpage}{25}
+\indexentry{drag out as PDF|hyperpage}{25}
+\indexentry{PDF!drag to another program|hyperpage}{25}
+\indexentry{Undo button@\textsf  {Undo} button|hyperpage}{25}
+\indexentry{Redo button@\textsf  {Redo} button|hyperpage}{25}
+\indexentry{group|hyperindexformat{\textbf}}{26}
 \indexentry{Group button@\textsf  {Group} button|hyperpage}{26}
 \indexentry{Ungroup button@\textsf  {Ungroup} button|hyperpage}{26}
+\indexentry{group!nested|hyperpage}{26}
+\indexentry{Ungroup button@\textsf  {Ungroup} button|hyperpage}{26}
 \indexentry{Open alone button@\textsf  {Open alone} button|hyperpage}{26}
-\indexentry{Styles panel!arranging sections|hyperpage}{27}
-\indexentry{palette!Styles|hyperpage}{27}
-\indexentry{Theme button@\textsf  {Theme} button|hyperpage}{27}
-\indexentry{stroke|hyperpage}{27}
-\indexentry{thickness|hyperpage}{27}
-\indexentry{color|hyperpage}{27}
-\indexentry{pattern!line thickness|hyperpage}{27}
-\indexentry{fill|hyperindexformat{\textbf}}{28}
-\indexentry{gradient|hyperindexformat{\textbf}}{28}
-\indexentry{linear gradient|hyperpage}{28}
-\indexentry{radial gradient|hyperpage}{28}
-\indexentry{pattern|hyperindexformat{\textbf}}{29}
-\indexentry{hatching|hyperindexformat{\see{pattern}}}{29}
-\indexentry{line type|hyperpage}{29}
-\indexentry{dashes|hyperpage}{29}
-\indexentry{opacity|hyperpage}{29}
-\indexentry{dashes!spacing|hyperpage}{29}
-\indexentry{opacity!stroke, fill, pattern|hyperpage}{29}
-\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{29}
-\indexentry{copy style|hyperindexformat{\textbf}}{30}
-\indexentry{style buttons|hyperpage}{30}
+\indexentry{stacking order|hyperpage}{26}
+\indexentry{flip|hyperpage}{26}
+\indexentry{To front button@\textsf  {To front} button|hyperpage}{26}
+\indexentry{To back button@\textsf  {To back} button|hyperpage}{26}
+\indexentry{Flip H button@\textsf  {Flip H} button|hyperpage}{26}
+\indexentry{Flip V button@\textsf  {Flip V} button|hyperpage}{26}
+\indexentry{lock!an object|hyperindexformat{\textbf}}{26}
+\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{26}
+\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{26}
+\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{26}
+\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{26}
+\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{26}
+\indexentry{open alone|hyperpage}{27}
+\indexentry{Open alone button@\textsf  {Open alone} button|hyperpage}{27}
+\indexentry{Export button@\textsf  {Export} button|hyperpage}{27}
+\indexentry{Group button@\textsf  {Group} button|hyperpage}{27}
+\indexentry{Ungroup button@\textsf  {Ungroup} button|hyperpage}{27}
+\indexentry{Open alone button@\textsf  {Open alone} button|hyperpage}{27}
+\indexentry{Styles panel!arranging sections|hyperpage}{28}
+\indexentry{palette!Styles|hyperpage}{28}
+\indexentry{Theme button@\textsf  {Theme} button|hyperpage}{28}
+\indexentry{stroke|hyperpage}{28}
+\indexentry{thickness|hyperpage}{28}
+\indexentry{color|hyperpage}{28}
+\indexentry{pattern!line thickness|hyperpage}{28}
+\indexentry{fill|hyperindexformat{\textbf}}{29}
+\indexentry{gradient|hyperindexformat{\textbf}}{29}
+\indexentry{linear gradient|hyperpage}{29}
+\indexentry{radial gradient|hyperpage}{29}
+\indexentry{pattern|hyperindexformat{\textbf}}{30}
+\indexentry{hatching|hyperindexformat{\see{pattern}}}{30}
+\indexentry{line type|hyperpage}{30}
+\indexentry{dashes|hyperpage}{30}
+\indexentry{opacity|hyperpage}{30}
+\indexentry{dashes!spacing|hyperpage}{30}
+\indexentry{opacity!stroke, fill, pattern|hyperpage}{30}
 \indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{30}
-\indexentry{copy object|hyperindexformat{\textbf}}{30}
-\indexentry{object buttons|hyperpage}{30}
-\indexentry{Copy object button@\textsf  {Copy object} button|hyperpage}{30}
-\indexentry{text|hyperindexformat{\textbf}}{32}
-\indexentry{Text button@\textsf  {Text} button|hyperpage}{32}
-\indexentry{Select button@\textsf  {Select} button|hyperpage}{32}
-\indexentry{font|hyperindexformat{\textbf}}{32}
-\indexentry{Helvetica|hyperpage}{32}
-\indexentry{Times|hyperpage}{32}
-\indexentry{Courier|hyperpage}{32}
-\indexentry{Palatino|hyperpage}{32}
-\indexentry{Bookman|hyperpage}{32}
-\indexentry{New Century Schoolbook|hyperpage}{32}
-\indexentry{Avant Garde|hyperpage}{32}
-\indexentry{Zapf Chancery|hyperpage}{32}
-\indexentry{Latin Modern|hyperpage}{32}
-\indexentry{Symbol font|hyperpage}{32}
-\indexentry{Zapf Dingbats|hyperpage}{32}
-\indexentry{text!alignment|hyperpage}{32}
-\indexentry{text!wrapping|hyperpage}{32}
-\indexentry{wrap lines|hyperpage}{32}
-\indexentry{text!formulas inside|hyperpage}{34}
-\indexentry{formula!inside a text|hyperpage}{34}
-\indexentry{Formula button@\textsf  {Formula} button|hyperpage}{34}
-\indexentry{PSfrag!which tool|hyperpage}{34}
-\indexentry{Formula button@\textsf  {Formula} button|hyperpage}{34}
-\indexentry{Text button@\textsf  {Text} button|hyperpage}{34}
-\indexentry{Formula button@\textsf  {Formula} button|hyperpage}{34}
-\indexentry{Text button@\textsf  {Text} button|hyperpage}{35}
-\indexentry{text!styled|hyperpage}{35}
-\indexentry{outline of letters|hyperpage}{35}
-\indexentry{convert to shapes|hyperpage}{35}
-\indexentry{formula|hyperindexformat{\textbf}}{35}
-\indexentry{LaTeX@\LaTeX!formulas|hyperpage}{35}
-\indexentry{MathJax|hyperpage}{35}
+\indexentry{copy style|hyperindexformat{\textbf}}{31}
+\indexentry{style buttons|hyperpage}{31}
+\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{31}
+\indexentry{copy object|hyperindexformat{\textbf}}{31}
+\indexentry{object buttons|hyperpage}{31}
+\indexentry{Copy object button@\textsf  {Copy object} button|hyperpage}{31}
+\indexentry{text|hyperindexformat{\textbf}}{33}
+\indexentry{Text button@\textsf  {Text} button|hyperpage}{33}
+\indexentry{Select button@\textsf  {Select} button|hyperpage}{33}
+\indexentry{font|hyperindexformat{\textbf}}{33}
+\indexentry{Helvetica|hyperpage}{33}
+\indexentry{Times|hyperpage}{33}
+\indexentry{Courier|hyperpage}{33}
+\indexentry{Palatino|hyperpage}{33}
+\indexentry{Bookman|hyperpage}{33}
+\indexentry{New Century Schoolbook|hyperpage}{33}
+\indexentry{Avant Garde|hyperpage}{33}
+\indexentry{Zapf Chancery|hyperpage}{33}
+\indexentry{Latin Modern|hyperpage}{33}
+\indexentry{Symbol font|hyperpage}{33}
+\indexentry{Zapf Dingbats|hyperpage}{33}
+\indexentry{text!alignment|hyperpage}{33}
+\indexentry{text!wrapping|hyperpage}{33}
+\indexentry{wrap lines|hyperpage}{33}
+\indexentry{text!formulas inside|hyperpage}{35}
+\indexentry{formula!inside a text|hyperpage}{35}
 \indexentry{Formula button@\textsf  {Formula} button|hyperpage}{35}
-\indexentry{boolean operations|hyperindexformat{\textbf}}{37}
-\indexentry{Unite button@\textsf  {Unite} button|hyperpage}{37}
-\indexentry{unite|hyperpage}{37}
-\indexentry{Intersect button@\textsf  {Intersect} button|hyperpage}{37}
-\indexentry{intersect|hyperpage}{37}
-\indexentry{Subtract button@\textsf  {Subtract} button|hyperpage}{37}
-\indexentry{subtract|hyperpage}{37}
-\indexentry{combined shape|hyperpage}{37}
-\indexentry{Shapes panel|hyperpage}{38}
-\indexentry{construction tree|hyperpage}{38}
-\indexentry{level|hyperindexformat{\textbf}}{39}
-\indexentry{layer|hyperindexformat{\see{level}}}{39}
-\indexentry{lock!a level|hyperpage}{39}
-\indexentry{level!highlight|hyperpage}{39}
-\indexentry{saving|hyperpage}{41}
-\indexentry{zibzo file@\file{.zibzo} file|hyperindexformat{\textbf}}{41}
-\indexentry{Export button@\textsf  {Export} button|hyperpage}{41}
-\indexentry{Open button@\textsf  {Open} button|hyperpage}{41}
-\indexentry{opening a drawing|hyperpage}{41}
-\indexentry{Library button@\textsf  {Library} button|hyperpage}{41}
-\indexentry{version of zibzo|hyperpage}{42}
-\indexentry{library|hyperindexformat{\textbf}}{42}
-\indexentry{drawings on this device|hyperpage}{42}
+\indexentry{PSfrag!which tool|hyperpage}{35}
+\indexentry{Formula button@\textsf  {Formula} button|hyperpage}{35}
+\indexentry{Text button@\textsf  {Text} button|hyperpage}{35}
+\indexentry{Formula button@\textsf  {Formula} button|hyperpage}{35}
+\indexentry{Text button@\textsf  {Text} button|hyperpage}{36}
+\indexentry{text!styled|hyperpage}{36}
+\indexentry{outline of letters|hyperpage}{36}
+\indexentry{convert to shapes|hyperpage}{36}
+\indexentry{formula|hyperindexformat{\textbf}}{36}
+\indexentry{LaTeX@\LaTeX!formulas|hyperpage}{36}
+\indexentry{MathJax|hyperpage}{36}
+\indexentry{Formula button@\textsf  {Formula} button|hyperpage}{36}
+\indexentry{boolean operations|hyperindexformat{\textbf}}{38}
+\indexentry{Unite button@\textsf  {Unite} button|hyperpage}{38}
+\indexentry{unite|hyperpage}{38}
+\indexentry{Intersect button@\textsf  {Intersect} button|hyperpage}{38}
+\indexentry{intersect|hyperpage}{38}
+\indexentry{Subtract button@\textsf  {Subtract} button|hyperpage}{38}
+\indexentry{subtract|hyperpage}{38}
+\indexentry{combined shape|hyperpage}{38}
+\indexentry{Shapes panel|hyperpage}{39}
+\indexentry{construction tree|hyperpage}{39}
+\indexentry{level|hyperindexformat{\textbf}}{40}
+\indexentry{layer|hyperindexformat{\see{level}}}{40}
+\indexentry{lock!a level|hyperpage}{40}
+\indexentry{level!highlight|hyperpage}{40}
+\indexentry{saving|hyperpage}{42}
+\indexentry{zibzo file@\file{.zibzo} file|hyperindexformat{\textbf}}{42}
+\indexentry{Export button@\textsf  {Export} button|hyperpage}{42}
+\indexentry{Open button@\textsf  {Open} button|hyperpage}{42}
+\indexentry{opening a drawing|hyperpage}{42}
 \indexentry{Library button@\textsf  {Library} button|hyperpage}{42}
-\indexentry{storage|hyperpage}{42}
-\indexentry{backup|hyperpage}{42}
-\indexentry{GitHub|hyperindexformat{\textbf}}{43}
-\indexentry{cloud saving|hyperpage}{43}
-\indexentry{Cloud button@\textsf  {Cloud} button|hyperpage}{43}
-\indexentry{Cloud button@\textsf  {Cloud} button|hyperpage}{43}
-\indexentry{Cloud button@\textsf  {Cloud} button|hyperpage}{43}
-\indexentry{auto-save|hyperpage}{44}
-\indexentry{versions|hyperpage}{44}
-\indexentry{Dropbox|hyperindexformat{\textbf}}{44}
+\indexentry{version of zibzo|hyperpage}{43}
+\indexentry{library|hyperindexformat{\textbf}}{43}
+\indexentry{drawings on this device|hyperpage}{43}
+\indexentry{Library button@\textsf  {Library} button|hyperpage}{43}
+\indexentry{storage|hyperpage}{43}
+\indexentry{backup|hyperpage}{43}
+\indexentry{GitHub|hyperindexformat{\textbf}}{44}
+\indexentry{cloud saving|hyperpage}{44}
 \indexentry{Cloud button@\textsf  {Cloud} button|hyperpage}{44}
-\indexentry{collaboration|hyperindexformat{\textbf}}{45}
-\indexentry{tabs|hyperpage}{45}
-\indexentry{Open button@\textsf  {Open} button|hyperpage}{45}
-\indexentry{server|hyperpage}{45}
-\indexentry{room|hyperpage}{45}
-\indexentry{export|hyperindexformat{\textbf}}{47}
-\indexentry{Export button@\textsf  {Export} button|hyperpage}{47}
-\indexentry{SVG|hyperpage}{47}
-\indexentry{PDF|hyperpage}{48}
-\indexentry{EPS|hyperpage}{48}
-\indexentry{TikZ|hyperindexformat{\textbf}}{48}
-\indexentry{LaTeX@\LaTeX!standalone|hyperpage}{48}
-\indexentry{image!in TikZ|hyperpage}{48}
-\indexentry{PSfrag|hyperindexformat{\textbf}}{48}
-\indexentry{Text button@\textsf  {Text} button|hyperpage}{49}
-\indexentry{Formula button@\textsf  {Formula} button|hyperpage}{49}
-\indexentry{Formula button@\textsf  {Formula} button|hyperpage}{49}
-\indexentry{PNG|hyperpage}{49}
-\indexentry{JPG|hyperpage}{49}
-\indexentry{background color!in exports|hyperpage}{49}
-\indexentry{transparent background|hyperpage}{49}
-\indexentry{Select button@\textsf  {Select} button|hyperpage}{50}
-\indexentry{Pan button@\textsf  {Pan} button|hyperpage}{50}
-\indexentry{Eraser button@\textsf  {Eraser} button|hyperpage}{50}
-\indexentry{Pen button@\textsf  {Pen} button|hyperpage}{50}
-\indexentry{Ellipse button@\textsf  {Ellipse} button|hyperpage}{50}
-\indexentry{Line button@\textsf  {Line} button|hyperpage}{50}
-\indexentry{Arrow button@\textsf  {Arrow} button|hyperpage}{50}
-\indexentry{Rectangle button@\textsf  {Rectangle} button|hyperpage}{50}
-\indexentry{Polygon button@\textsf  {Polygon} button|hyperpage}{50}
-\indexentry{Star button@\textsf  {Star} button|hyperpage}{50}
-\indexentry{Polyline button@\textsf  {Polyline} button|hyperpage}{50}
-\indexentry{Curve button@\textsf  {Curve} button|hyperpage}{50}
+\indexentry{Cloud button@\textsf  {Cloud} button|hyperpage}{44}
+\indexentry{Cloud button@\textsf  {Cloud} button|hyperpage}{44}
+\indexentry{auto-save|hyperpage}{45}
+\indexentry{versions|hyperpage}{45}
+\indexentry{Dropbox|hyperindexformat{\textbf}}{45}
+\indexentry{Cloud button@\textsf  {Cloud} button|hyperpage}{45}
+\indexentry{collaboration|hyperindexformat{\textbf}}{46}
+\indexentry{tabs|hyperpage}{46}
+\indexentry{Open button@\textsf  {Open} button|hyperpage}{46}
+\indexentry{server|hyperpage}{46}
+\indexentry{room|hyperpage}{46}
+\indexentry{export|hyperindexformat{\textbf}}{48}
+\indexentry{Export button@\textsf  {Export} button|hyperpage}{48}
+\indexentry{SVG|hyperpage}{48}
+\indexentry{PDF|hyperpage}{49}
+\indexentry{EPS|hyperpage}{49}
+\indexentry{TikZ|hyperindexformat{\textbf}}{49}
+\indexentry{LaTeX@\LaTeX!standalone|hyperpage}{49}
+\indexentry{image!in TikZ|hyperpage}{49}
+\indexentry{PSfrag|hyperindexformat{\textbf}}{49}
 \indexentry{Text button@\textsf  {Text} button|hyperpage}{50}
 \indexentry{Formula button@\textsf  {Formula} button|hyperpage}{50}
-\indexentry{Image button@\textsf  {Image} button|hyperpage}{51}
-\indexentry{Undo button@\textsf  {Undo} button|hyperpage}{51}
-\indexentry{Redo button@\textsf  {Redo} button|hyperpage}{51}
-\indexentry{Delete button@\textsf  {Delete} button|hyperpage}{51}
-\indexentry{Duplicate button@\textsf  {Duplicate} button|hyperpage}{51}
-\indexentry{Group button@\textsf  {Group} button|hyperpage}{51}
-\indexentry{Ungroup button@\textsf  {Ungroup} button|hyperpage}{51}
-\indexentry{Flip H button@\textsf  {Flip H} button|hyperpage}{51}
-\indexentry{Flip V button@\textsf  {Flip V} button|hyperpage}{51}
-\indexentry{Unite button@\textsf  {Unite} button|hyperpage}{51}
-\indexentry{Subtract button@\textsf  {Subtract} button|hyperpage}{51}
-\indexentry{Intersect button@\textsf  {Intersect} button|hyperpage}{51}
-\indexentry{To front button@\textsf  {To front} button|hyperpage}{51}
-\indexentry{To back button@\textsf  {To back} button|hyperpage}{51}
-\indexentry{Open alone button@\textsf  {Open alone} button|hyperpage}{51}
-\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{51}
-\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{51}
-\indexentry{Copy object button@\textsf  {Copy object} button|hyperpage}{51}
-\indexentry{Fit button@\textsf  {Fit} button|hyperpage}{52}
-\indexentry{Grid button@\textsf  {Grid} button|hyperpage}{52}
-\indexentry{Snap button@\textsf  {Snap} button|hyperpage}{52}
-\indexentry{Guides button@\textsf  {Guides} button|hyperpage}{52}
-\indexentry{Background button@\textsf  {Background} button|hyperpage}{52}
-\indexentry{Finger button@\textsf  {Finger} button|hyperpage}{52}
-\indexentry{Library button@\textsf  {Library} button|hyperpage}{52}
-\indexentry{Cloud button@\textsf  {Cloud} button|hyperpage}{52}
-\indexentry{Open button@\textsf  {Open} button|hyperpage}{52}
-\indexentry{Export button@\textsf  {Export} button|hyperpage}{52}
-\indexentry{Help button@\textsf  {Help} button|hyperpage}{52}
-\indexentry{Theme button@\textsf  {Theme} button|hyperpage}{52}
-\indexentry{keyboard shortcuts|hyperindexformat{\textbf}}{53}
-\indexentry{gestures|hyperindexformat{\textbf}}{53}
-\indexentry{Finger button@\textsf  {Finger} button|hyperpage}{54}
-\indexentry{publishing|hyperpage}{55}
-\indexentry{GitHub Pages|hyperpage}{55}
-\indexentry{mode!forcing|hyperpage}{55}
+\indexentry{Formula button@\textsf  {Formula} button|hyperpage}{50}
+\indexentry{PNG|hyperpage}{50}
+\indexentry{JPG|hyperpage}{50}
+\indexentry{background color!in exports|hyperpage}{50}
+\indexentry{transparent background|hyperpage}{50}
+\indexentry{Select button@\textsf  {Select} button|hyperpage}{51}
+\indexentry{Pan button@\textsf  {Pan} button|hyperpage}{51}
+\indexentry{Eraser button@\textsf  {Eraser} button|hyperpage}{51}
+\indexentry{Pen button@\textsf  {Pen} button|hyperpage}{51}
+\indexentry{Ellipse button@\textsf  {Ellipse} button|hyperpage}{51}
+\indexentry{Line button@\textsf  {Line} button|hyperpage}{51}
+\indexentry{Arrow button@\textsf  {Arrow} button|hyperpage}{51}
+\indexentry{Rectangle button@\textsf  {Rectangle} button|hyperpage}{51}
+\indexentry{Polygon button@\textsf  {Polygon} button|hyperpage}{51}
+\indexentry{Star button@\textsf  {Star} button|hyperpage}{51}
+\indexentry{Polyline button@\textsf  {Polyline} button|hyperpage}{51}
+\indexentry{Curve button@\textsf  {Curve} button|hyperpage}{51}
+\indexentry{Text button@\textsf  {Text} button|hyperpage}{51}
+\indexentry{Formula button@\textsf  {Formula} button|hyperpage}{51}
+\indexentry{Image button@\textsf  {Image} button|hyperpage}{52}
+\indexentry{Undo button@\textsf  {Undo} button|hyperpage}{52}
+\indexentry{Redo button@\textsf  {Redo} button|hyperpage}{52}
+\indexentry{Delete button@\textsf  {Delete} button|hyperpage}{52}
+\indexentry{Duplicate button@\textsf  {Duplicate} button|hyperpage}{52}
+\indexentry{Group button@\textsf  {Group} button|hyperpage}{52}
+\indexentry{Ungroup button@\textsf  {Ungroup} button|hyperpage}{52}
+\indexentry{Flip H button@\textsf  {Flip H} button|hyperpage}{52}
+\indexentry{Flip V button@\textsf  {Flip V} button|hyperpage}{52}
+\indexentry{Unite button@\textsf  {Unite} button|hyperpage}{52}
+\indexentry{Subtract button@\textsf  {Subtract} button|hyperpage}{52}
+\indexentry{Intersect button@\textsf  {Intersect} button|hyperpage}{52}
+\indexentry{To front button@\textsf  {To front} button|hyperpage}{52}
+\indexentry{To back button@\textsf  {To back} button|hyperpage}{52}
+\indexentry{Open alone button@\textsf  {Open alone} button|hyperpage}{52}
+\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{52}
+\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{52}
+\indexentry{Copy object button@\textsf  {Copy object} button|hyperpage}{52}
+\indexentry{Fit button@\textsf  {Fit} button|hyperpage}{53}
+\indexentry{Grid button@\textsf  {Grid} button|hyperpage}{53}
+\indexentry{Snap button@\textsf  {Snap} button|hyperpage}{53}
+\indexentry{Guides button@\textsf  {Guides} button|hyperpage}{53}
+\indexentry{Background button@\textsf  {Background} button|hyperpage}{53}
+\indexentry{Finger button@\textsf  {Finger} button|hyperpage}{53}
+\indexentry{Library button@\textsf  {Library} button|hyperpage}{53}
+\indexentry{Cloud button@\textsf  {Cloud} button|hyperpage}{53}
+\indexentry{Open button@\textsf  {Open} button|hyperpage}{53}
+\indexentry{Export button@\textsf  {Export} button|hyperpage}{53}
+\indexentry{Help button@\textsf  {Help} button|hyperpage}{53}
+\indexentry{Theme button@\textsf  {Theme} button|hyperpage}{53}
+\indexentry{keyboard shortcuts|hyperindexformat{\textbf}}{54}
+\indexentry{gestures|hyperindexformat{\textbf}}{54}
+\indexentry{Finger button@\textsf  {Finger} button|hyperpage}{55}
+\indexentry{publishing|hyperpage}{56}
+\indexentry{GitHub Pages|hyperpage}{56}
+\indexentry{mode!forcing|hyperpage}{56}

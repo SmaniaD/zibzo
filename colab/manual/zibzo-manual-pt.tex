@@ -234,6 +234,28 @@ programa de desenho genérico é a atenção à maneira como as figuras científ
         (Capítulo~\ref{ch:collab}).
 \end{itemize}
 
+\section{Alguns exemplos}\label{sec:examples}\index{exemplos}
+As quatro figuras abaixo foram desenhadas no \zibzo\ e exportadas em PDF. Cada uma usa só as ferramentas
+deste manual: formas simples combinadas em formas complexas, gradientes, padrões e transparência, e textos e
+fórmulas \LaTeX\ que recebem contorno, preenchimento e padrão como qualquer outra forma.
+
+\begin{figure}[!htbp]\centering
+\newlength{\exw}\setlength{\exw}{\dimexpr0.42\linewidth-6mm\relax}
+\newcommand{\example}[1]{\tikz\node[fill=white,inner sep=3mm,draw=black!15,line width=0.4pt,blur shadow={shadow blur steps=6,shadow xshift=0.8pt,shadow yshift=-0.8pt,shadow opacity=20}]{\parbox[c][\exw][c]{\exw}{\centering\includegraphics[width=\exw,height=\exw,keepaspectratio]{img/#1}}};}
+\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-space}
+  \caption{Uma nave de retângulos arredondados e círculos sobre um gradiente radial; um padrão sobre um
+  gradiente no planeta, e transparência na nave (Capítulo~\ref{ch:styles}).}\end{subfigure}\hfill
+\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-shape}
+  \caption{Um contorno complexo recortado de retângulos e círculos simples (Capítulo~\ref{ch:boolean}),
+  preenchido com um gradiente radial sob um padrão de pontos.}\end{subfigure}\\[10mm]
+\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-symbols}
+  \caption{Símbolos MathJax com contorno, preenchimento, gradiente e padrão (Seção~\ref{sec:textstyle}),
+  sobre um fundo xadrez semitransparente.}\end{subfigure}\hfill
+\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-flag}
+  \caption{Seis retângulos e um texto em negrito: uma figura limpa feita em um minuto.}\end{subfigure}
+\caption{Figuras desenhadas no \zibzo.}\label{fig:examples}
+\end{figure}
+
 \section{Duas maneiras de usar}\label{sec:modes}
 O mesmo programa funciona em dois \emph{modos}\index{modo!local}\index{modo!servidor}:
 
