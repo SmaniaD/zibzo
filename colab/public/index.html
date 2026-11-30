@@ -182,10 +182,17 @@
 <div id="splash" hidden>
   <div class="card">
     <img src="icons/zibzo-logo.svg" alt="zibzo" width="240" height="76">
+    <p id="splashVersion" hidden>Version <b></b></p>
     <p>© 2026 Daniel Smania · MIT License</p>
     <p class="tip">Press ? or the help button for help and the user manual</p>
   </div>
 </div>
+<script type="module">
+  // the version comes from version.js, the only place it is written
+  import { APP_VERSION_LABEL } from './version.js';
+  const v = document.getElementById('splashVersion');
+  if (v) { v.querySelector('b').textContent = APP_VERSION_LABEL; v.hidden = false; }
+</script>
 <script>
   (function () {
     const el = document.getElementById('splash');
