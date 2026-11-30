@@ -9,6 +9,7 @@ import { $, LOCAL, S, focus, pageUrl, params, room, roomName } from './state.js'
 import { net } from './net.js';
 import { toast, updateChips } from './chips.js';
 import { FILE_EXT, FILE_FORMAT, isDrawingFile } from './files.js';
+import { APP_VERSION, fileAppVersion, isNewerFile } from '../version.js';
 
 // ---------------------------------------------------- library (without a server)
 //
@@ -90,7 +91,7 @@ function libCard(r, trash) {
     });
     libButton(acts, 'Download', () => {
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: FILE_FORMAT, version: 1, room: r.id, title: r.title, saved: new Date(r.updated).toISOString(), doc: r.doc })], { type: 'application/json' }));
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: FILE_FORMAT, version: 1, app: APP_VERSION, room: r.id, title: r.title, saved: new Date(r.updated).toISOString(), doc: r.doc })], { type: 'application/json' }));
       a.download = `${r.id}.${FILE_EXT}`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -130,6 +131,7 @@ export async function openLibrary() {
 
 async function libImport(files) {
   let made = 0, last = '';
+  const newer = []; // files saved by a newer zibzo: what this version doesn't know was left out
   for (const file of files) {
     try {
       const raw = JSON.parse(await file.text());
@@ -138,9 +140,15 @@ async function libImport(files) {
       const base = file.name.replace(/\.(zibzo|mexendo|json)$/i, '');
       last = await createDrawing(roomName(base), (isDrawingFile(raw) && raw.title) || base, cleanDoc(src));
       made++;
+      if (isNewerFile(raw)) newer.push(`${file.name} (zibzo ${fileAppVersion(raw)})`);
     } catch { libSay(`${file.name} is not a zibzo drawing file`, true); }
   }
-  if (made) { libRender(); libSay(made === 1 ? `Created the drawing ${last}` : `Created ${made} drawings`); }
+  if (made) {
+    libRender();
+    const done = made === 1 ? `Created the drawing ${last}` : `Created ${made} drawings`;
+    if (newer.length) libSay(`${done}. From a newer zibzo than this one (${APP_VERSION}), so what it does not know was left out: ${newer.join(', ')}`, true);
+    else libSay(done);
+  }
 }
 
 // ---- installable and offline app (service worker, only without a server)
@@ -178,7 +186,7 @@ export function initLibrary() {
     if (what === 'backup') {
       const all = libList.filter((r) => !r.deleted);
       if (!all.length) return libSay('There is nothing to back up yet');
-      const files = all.map((r) => ({ name: `${r.id}.${FILE_EXT}`, data: JSON.stringify({ format: FILE_FORMAT, version: 1, room: r.id, title: r.title, saved: new Date(r.updated).toISOString(), doc: r.doc }) }));
+      const files = all.map((r) => ({ name: `${r.id}.${FILE_EXT}`, data: JSON.stringify({ format: FILE_FORMAT, version: 1, app: APP_VERSION, room: r.id, title: r.title, saved: new Date(r.updated).toISOString(), doc: r.doc }) }));
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([zipStore(files)], { type: 'application/zip' }));
       a.download = `zibzo-backup-${new Date().toISOString().slice(0, 10)}.zip`;

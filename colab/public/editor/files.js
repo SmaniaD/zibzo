@@ -17,6 +17,7 @@ import { net } from './net.js';
 import { select } from './selection.js';
 import { nextZ } from './commands.js';
 import { toast } from './chips.js';
+import { APP_VERSION, APP_VERSION_LABEL, fileAppVersion, isNewerFile } from '../version.js';
 import { openPopup } from './palettes.js';
 import { setTool } from './cursor.js';
 import { insertImages } from './clipboard.js';
@@ -93,8 +94,9 @@ async function exportImage(kind, scale, transparent = false) {
 }
 
 // ---- own format (.zibzo): the document as it is, to open again here or in
-// someone else's zibzo. It is JSON: { format, version, room, saved, doc }. The old files
-// (.mexendo, format 'mexendo-drawing') still open.
+// someone else's zibzo. It is JSON: { format, version, app, room, saved, doc }, where `version` is
+// the version of this file format and `app` the version of zibzo that saved it (version.js; files
+// without it are from 0.1). The old files (.mexendo, format 'mexendo-drawing') still open.
 export const FILE_FORMAT = 'zibzo-drawing';
 export const FILE_EXT = 'zibzo';
 export const OLD_EXT = 'mexendo';
@@ -102,7 +104,7 @@ export const isDrawingFile = (raw) => !!raw && (raw.format === FILE_FORMAT || ra
 
 function exportNative() {
   // (cleanDoc: only the images the objects use)
-  saveFile([JSON.stringify({ format: FILE_FORMAT, version: 1, room, saved: new Date().toISOString(), doc: cleanDoc(exportDoc()) })], 'application/json', FILE_EXT);
+  saveFile([JSON.stringify({ format: FILE_FORMAT, version: 1, app: APP_VERSION, room, saved: new Date().toISOString(), doc: cleanDoc(exportDoc()) })], 'application/json', FILE_EXT);
 }
 
 // Opening a file ADDS its drawing to this one (in an empty room, you get the file's drawing).
@@ -158,6 +160,7 @@ export function importDrawing(text) {
   setTool('select');
   select(got.filter((id) => usable(layerOf(S.doc.objects[id].layer)) && inFocus(S.doc.objects[id])));
   if (wasEmpty) fitView();
+  if (isNewerFile(raw)) return toast(`This file comes from zibzo ${fileAppVersion(raw)}, newer than this one (${APP_VERSION_LABEL}): what this version does not know was left out`);
   toast(got.length === total ? `${got.length} object${got.length === 1 ? '' : 's'} added from the file` : `${got.length} of ${total} objects added from the file`);
 }
 

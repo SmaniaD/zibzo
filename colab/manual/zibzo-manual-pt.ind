@@ -46,7 +46,7 @@
     \subitem pontas\dotfill \hyperindexformat{\textbf}{13}
   \item caneta tinteiro\dotfill \hyperpage{13}
   \item cantos arredondados\dotfill \hyperpage{16}
-  \item \textsf  {Cloud} (botão)\dotfill \hyperpage{42--44}, 
+  \item \textsf  {Cloud} (botão)\dotfill \hyperpage{43, 44}, 
 		\hyperpage{52}
   \item colaboração\dotfill \hyperindexformat{\textbf}{45}
   \item colar uma imagem\dotfill \hyperpage{18}
@@ -139,7 +139,7 @@
 
   \item gestos\dotfill \hyperindexformat{\textbf}{53}
   \item girar\dotfill \hyperpage{21}
-  \item GitHub\dotfill \hyperindexformat{\textbf}{42}
+  \item GitHub\dotfill \hyperindexformat{\textbf}{43}
   \item GitHub Pages\dotfill \hyperpage{55}
   \item grade\dotfill \hyperpage{8}
   \item \textsf  {Grid} (botão)\dotfill \hyperpage{8}, \hyperpage{52}
@@ -226,7 +226,7 @@
   \item nível\dotfill \hyperindexformat{\textbf}{39}
     \subitem destacar\dotfill \hyperpage{39}
   \item nomes dos botões\dotfill \hyperpage{5}
-  \item nuvem\dotfill \hyperpage{42}
+  \item nuvem\dotfill \hyperpage{43}
 
   \indexspace
 
@@ -308,7 +308,7 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large S}\par\nopagebreak
 
   \item sala\dotfill \hyperpage{45}
-  \item salvamento automático\dotfill \hyperpage{43}
+  \item salvamento automático\dotfill \hyperpage{44}
   \item salvar\dotfill \hyperpage{41}
   \item segurar o dedo\dotfill \hyperpage{24}
   \item \textsf  {Select} (botão)\dotfill \hyperpage{iv}, 
@@ -382,6 +382,8 @@
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large V}\par\nopagebreak
 
+  \item versão do zibzo\dotfill \hyperpage{iv}, \hyperpage{5}, 
+		\hyperpage{42}
   \item versões\dotfill \hyperpage{44}
 
   \indexspace

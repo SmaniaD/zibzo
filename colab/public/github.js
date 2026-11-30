@@ -7,6 +7,8 @@
 //
 // Only what talks to the API is here; what decides when to save and the menus are in app.js.
 
+import { APP_VERSION } from './version.js';
+
 const b64encode = (text) => {
   const bytes = new TextEncoder().encode(text);
   let bin = '';
@@ -127,7 +129,7 @@ export function canonical(v) {
 // order, so the git "diff" shows only what changed.
 export function repoFile(room, doc, saved) {
   const ids = Object.keys(doc.objects).sort();
-  const head = `{"format":"zibzo-drawing","version":1,"room":${JSON.stringify(room)},"saved":${JSON.stringify(saved)},"doc":{"v":${JSON.stringify(doc.v ?? 1)},${doc.bg ? `"bg":${JSON.stringify(doc.bg)},` : ''}"layers":[\n`;
+  const head = `{"format":"zibzo-drawing","version":1,"app":${JSON.stringify(APP_VERSION)},"room":${JSON.stringify(room)},"saved":${JSON.stringify(saved)},"doc":{"v":${JSON.stringify(doc.v ?? 1)},${doc.bg ? `"bg":${JSON.stringify(doc.bg)},` : ''}"layers":[\n`;
   // the images (those some object uses), one per line, after the objects
   const imgs = [...new Set(ids.map((id) => doc.objects[id]).filter((o) => o.type === 'image').map((o) => o.img))].filter((id) => doc.images && doc.images[id]).sort();
   const tail = imgs.length ? ',"images":{\n' + imgs.map((id) => `${JSON.stringify(id)}:${canonical(doc.images[id])}`).join(',\n') + '\n}' : '';

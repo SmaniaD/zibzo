@@ -1,3 +1,4 @@
+\indexentry{versão do zibzo|hyperpage}{iv}
 \indexentry{Select (botao)@\textsf  {Select} (botão)|hyperpage}{iv}
 \indexentry{Export (botao)@\textsf  {Export} (botão)|hyperpage}{iv}
 \indexentry{desenho vetorial|hyperpage}{1}
@@ -18,6 +19,7 @@
 \indexentry{ajuda|hyperpage}{5}
 \indexentry{nomes dos botões|hyperpage}{5}
 \indexentry{Help (botao)@\textsf  {Help} (botão)|hyperpage}{5}
+\indexentry{versão do zibzo|hyperpage}{5}
 \indexentry{Theme (botao)@\textsf  {Theme} (botão)|hyperpage}{5}
 \indexentry{zoom|hyperpage}{7}
 \indexentry{deslocar a tela|hyperpage}{7}
@@ -249,17 +251,18 @@
 \indexentry{Open (botao)@\textsf  {Open} (botão)|hyperpage}{41}
 \indexentry{abrir um desenho|hyperpage}{41}
 \indexentry{Library (botao)@\textsf  {Library} (botão)|hyperpage}{41}
+\indexentry{versão do zibzo|hyperpage}{42}
 \indexentry{biblioteca|hyperindexformat{\textbf}}{42}
 \indexentry{desenhos neste dispositivo|hyperpage}{42}
 \indexentry{Library (botao)@\textsf  {Library} (botão)|hyperpage}{42}
 \indexentry{armazenamento|hyperpage}{42}
 \indexentry{cópia de segurança|hyperpage}{42}
-\indexentry{GitHub|hyperindexformat{\textbf}}{42}
-\indexentry{nuvem|hyperpage}{42}
-\indexentry{Cloud (botao)@\textsf  {Cloud} (botão)|hyperpage}{42}
+\indexentry{GitHub|hyperindexformat{\textbf}}{43}
+\indexentry{nuvem|hyperpage}{43}
 \indexentry{Cloud (botao)@\textsf  {Cloud} (botão)|hyperpage}{43}
 \indexentry{Cloud (botao)@\textsf  {Cloud} (botão)|hyperpage}{43}
-\indexentry{salvamento automático|hyperpage}{43}
+\indexentry{Cloud (botao)@\textsf  {Cloud} (botão)|hyperpage}{44}
+\indexentry{salvamento automático|hyperpage}{44}
 \indexentry{versões|hyperpage}{44}
 \indexentry{Dropbox|hyperindexformat{\textbf}}{44}
 \indexentry{Cloud (botao)@\textsf  {Cloud} (botão)|hyperpage}{44}

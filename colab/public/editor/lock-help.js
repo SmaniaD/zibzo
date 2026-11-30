@@ -11,6 +11,7 @@ import { ov, select, selected } from './selection.js';
 import { objectUnder } from './actions.js';
 import { toast } from './chips.js';
 import { closePopup } from './palettes.js';
+import { APP_VERSION_LABEL } from '../version.js';
 import { CURSORS, refreshCursor, setCursor, setTool } from './cursor.js';
 import { dragFigure, figureAt, outlineOn, setPickStyle, styleDefs, styleLabel } from './style-buttons.js';
 import { objDefs, objectLabel, setPickObject } from './object-buttons.js';
@@ -287,6 +288,8 @@ export function openHelp() {
 export function initLockHelp() {
   {
     const dlg = document.getElementById('helpDialog');
+    const ver = document.getElementById('helpVersion');
+    if (ver) ver.textContent = APP_VERSION_LABEL; // version.js is the only place the version is written
     dlg?.querySelector('[data-do="close"]')?.addEventListener('click', () => dlg.close());
     dlg?.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // tapping outside closes
     document.getElementById('helpLabels')?.addEventListener('change', (e) => setLabels(e.target.checked));
