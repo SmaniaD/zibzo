@@ -7,14 +7,19 @@
 // domain, and all around the copies the group makes show live (<use> of the layers, so they follow
 // every stroke). Any shape uses it as the pattern on top of its fill: hatch 'tile', htl = <id>.
 
-import { TILE_G, aabb, isTileKey, setTileDoc, tileDefs, tileMotif, tilePattern, unionBox } from '../shared.js';
-import { GROUP, GROUPS, FREE, apply as at, basis, copies, domain, elements, fixDef, polyBox } from '../wallpaper.js';
+import { TILE_G, aabb, bezierNodes, boxCenter, flipPatch, gParts, gPatch, gRots, isTileKey, localBox, lumGeom, lumKind, pathPoints, ptsBox, rotatePoint, setTileDoc, tileDefs, tileMotif, tilePattern, unionBox } from '../shared.js';
+import { GROUP, GROUPS, FREE, apply as at, basis, copies, domain, elements, fixDef, mul as wmul, polyBox } from '../wallpaper.js';
 import { clamp, el, setAttrs, slider, store, ui } from '../ui.js';
-import { G, S, fitView, pageUrl, panels, room, tiling, toScreen, toWorld, uid } from './state.js';
-import { exec, pushUndo, transient } from './ops.js';
+import { G, S, fitView, pageUrl, panels, r2, room, tiling, toScreen, toWorld, uid } from './state.js';
+import { clone, exec, pushUndo, transient } from './ops.js';
 import { net } from './net.js';
 import { buildTree, drawObject, nodes } from './render.js';
-import { selected } from './selection.js';
+import { select, selected } from './selection.js';
+import { nodesPatch } from './bezier.js';
+import { copyPath } from './groups.js';
+import { hexToRgb, rgbToHex } from './color-math.js';
+import { canCombine, clipPieces, loadPaper, regionItem } from '../boolean.js';
+import { textShapeOps } from './shape-options.js';
 import { refreshStyles } from './styles-panel.js';
 import { mapPatch } from './commands.js';
 import { openPopup } from './palettes.js';
@@ -713,4 +718,189 @@ export function tileOverlay() {
   // the panel only when the settings change (it has pictures)
   const pk = JSON.stringify(S.doc['t_' + tiling.id] || null);
   if (pk !== V.panelKey) { V.panelKey = pk; panels.tiling?.refresh(); }
+}
+
+// ---- Tiling -> shapes: every copy of the motif over a shape becomes a group of ordinary shapes, all
+// inside one new group with the shape (which keeps its background and loses the pattern). Then copies can
+// be deleted or changed one by one. The copies are not cut at the shape's edge.
+const EXPLODE_MAX = 6000; // shapes made at once
+export const canExplode = (o) => !!o && o.hatch === 'tile' && !!o.htl && !!tileDef(o.htl) && o.type !== 'tex';
+let exploding = false;
+export async function explodeTiling() {
+  const list = selected().filter(canExplode);
+  if (!list.length) return toast('Select a shape filled with a tiling');
+  if (exploding) return;
+  let P;
+  exploding = true;
+  try { P = await loadPaper(); } catch { return toast('Could not load the shape tools'); } finally { exploding = false; }
+  const ops = [], ids = [];
+  let copiesN = 0;
+  for (const o of list) {
+    // a text: its copies are cut at the letters' outlines
+    let letters = null;
+    if (o.type === 'text') {
+      try { letters = ((await textShapeOps(o)) || []).filter((op) => op.k === 'add').map((op) => op.o); } catch { letters = null; }
+    }
+    const r = explodeOps(o, P, letters);
+    if (typeof r === 'string') return toast(r);
+    ops.push(...r.ops); ids.push(...r.ids); copiesN += r.n;
+  }
+  if (ops.length > EXPLODE_MAX) return toast(`Too many shapes (${ops.length}): make the tiling larger on the shape first (Tiling size)`);
+  if (!exec(ops)) return;
+  select(ids);
+  toast(`${copiesN} copies of the motif, each one a group: double-click to pick one, then delete or change it`);
+}
+// where a shape's tiling copy lands: from the motif's space to the drawing
+export function explodeOps(o, P, letters = null) {
+  const def = tileDef(o.htl);
+  let motif = tileMotif(S.doc, o.htl);
+  if (!motif.length) return 'This tiling has no motif to convert';
+  // what the pattern shows of each motif shape: only what lies in the fundamental domain (unless the
+  // tiling is free), and in each copy only what lies inside the shape
+  if (!def.free) {
+    const dom = regionItem(P, domain(def));
+    motif = motif.flatMap((m) => pieceObjs(m, clipPieces(P, m, dom)).map((q, i) => (q === m ? m : { ...q, id: m.id + '-' + i, z: m.z + i * 1e-6 })));
+    if (!motif.length) return 'Nothing of this tiling\'s motif is inside its domain';
+  }
+  const edge = letters?.length ? letters.map((q) => regionItem(P, q)).reduce((u, it) => u.unite(it, { insert: false })) : canCombine(o) ? regionItem(P, o) : null;
+  const k = o.hts || 1, lb = localBox(o);
+  const ox = (o.x ?? Math.min(o.x1, o.x2)) + (o.hox || 0), oy = (o.y ?? Math.min(o.y1, o.y2)) + (o.hoy || 0);
+  const S0 = [k, 0, 0, k, ox, oy];
+  // the shape's own rotation, around the middle of its box
+  const c = boxCenter(lb), a = ((o.rot || 0) * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
+  const R = [ca, sa, -sa, ca, c.x - ca * c.x + sa * c.y, c.y - sa * c.x - ca * c.y];
+  const mb = motif.reduce((b, m) => unionBox(b, aabb(m)), null);
+  const box = { x: (lb.x - ox) / k, y: (lb.y - oy) / k, w: lb.w / k, h: lb.h / k };
+  const list = copies(def, box, mb, EXPLODE_MAX + 1);
+  if (list.length * motif.length > EXPLODE_MAX) return `Too many copies (${list.length}): make the tiling larger on the shape first (Tiling size)`;
+  // light and shade: each copy takes the tint of where its middle falls (as in the PDF export)
+  let tint = null;
+  if (o.hlum > 0) {
+    const g = lumGeom(o), L = o.hlum, radial = lumKind(o) === 'radial';
+    const dx = (g.x2 ?? 0) - (g.x1 ?? 0), dy = (g.y2 ?? 0) - (g.y1 ?? 0), dd = dx * dx + dy * dy || 1;
+    const along = radial ? (x, y) => Math.hypot((x - g.m[4]) / (g.m[0] || 1), (y - g.m[5]) / (g.m[3] || 1)) : (x, y) => ((x - g.x1) * dx + (y - g.y1) * dy) / dd;
+    tint = (x, y) => { const t = Math.min(1, Math.max(0, along(x, y))); return { to: t < 0.5 ? 255 : 0, f: Math.round(40 * L * Math.abs(1 - 2 * t)) / 40 }; };
+  }
+  const gid = uid(), base = gParts(o.group), baseRots = gRots(o);
+  const ops = [{ k: 'set', id: o.id, p: { hatch: 'solid', htl: '', hlum: 0, ...gPatch([...base, gid], [...baseRots, o.rot || 0]) } }];
+  const ids = [o.id];
+  const sorted = motif.slice().sort((p, q) => p.z - q.z);
+  let n = 0;
+  for (const m of list) {
+    const A = wmul(R, wmul(S0, m)), cid = uid(), map = new Map();
+    const th = Math.round((Math.atan2(A[1], A[0]) * 180) / Math.PI * 100) / 100;
+    let tc = null;
+    if (tint) { const q = at(wmul(S0, m), mb.x + mb.w / 2, mb.y + mb.h / 2); tc = tint(q[0], q[1]); }
+    let any = false;
+    for (const src of sorted) {
+      const placed = placeCopy(src, A);
+      for (const nw of edge ? pieceObjs(placed, clipPieces(P, placed, edge)) : [placed]) {
+        nw.id = uid(); nw.layer = o.layer;
+        // its groups inside the motif keep their shape, under this copy's group
+        const own = copyPath(src.group, map), rots = gRots(src);
+        Object.assign(nw, gPatch([...base, gid, cid, ...own], [...baseRots, o.rot || 0, th, ...rots.map((r) => r + th)]));
+        if (tc && tc.f > 0) for (const key of ['stroke', 'fill', 'fill2', 'hcol']) {
+          const rgb = hexToRgb(nw[key]);
+          if (rgb) nw[key] = rgbToHex({ r: rgb.r + (tc.to - rgb.r) * tc.f, g: rgb.g + (tc.to - rgb.g) * tc.f, b: rgb.b + (tc.to - rgb.b) * tc.f });
+        }
+        ops.push({ k: 'add', o: nw });
+        ids.push(nw.id);
+        any = true;
+      }
+    }
+    if (any) n++;
+  }
+  // the shape's outline goes back on top of the copies (in the pattern, it was drawn over it)
+  const lined = o.stroke !== 'none' && (o.type === 'text' ? o.ow > 0 : o.sw > 0 && o.type !== 'line');
+  if (lined && n) {
+    const top = { ...clone(o), id: uid(), fill: 'none', hatch: 'solid', htl: '', hlum: 0, grad: 'none', ...gPatch([...base, gid], [...baseRots, o.rot || 0]) };
+    for (const key of ['hts', 'hox', 'hoy', 'hlk', 'hlpts', 'hlang', 'fill2', 'gang', 'gpts', 'lock']) delete top[key];
+    ops.push({ k: 'add', o: top });
+    ids.push(top.id);
+  }
+  // in the stack, all of it sits between the shape and what was above it
+  const adds = ops.filter((op) => op.k === 'add');
+  adds.forEach((op, i) => { op.o.z = o.z + ((i + 1) * 0.9) / (adds.length + 1); });
+  return { ops, ids, n };
+}
+// the shapes left of `o` after clipPieces: itself ('in'), none (null), or its inside (no outline) and its
+// outline cut into open lines
+function pieceObjs(o, r) {
+  if (r === 'in') return [o];
+  if (!r) return [];
+  const out = [], drop = ['rr', 'sides', 'star', 'x1', 'y1', 'x2', 'y2', 'h1', 'h2', 'bend', 'thick', 'live', 'gpts'];
+  const strip = (q) => { for (const k of drop) delete q[k]; return q; };
+  const ends = gradEnds(o);
+  if (r.fill) {
+    const f = strip({ ...clone(o), type: 'bezier', closed: true, ...nodesPatch(r.fill.nodes, true, r.fill.parts.length > 1 ? r.fill.parts : undefined), stroke: 'none' });
+    if (o.type === 'line' && o.fill === 'none') f.fill = o.stroke; // thick arrow: its body is the stroke color
+    if (ends) { if (o.gpts?.length === 4) f.gpts = [0, 0, 1, 1]; setGradEnds(f, ends); }
+    if (f.fill !== 'none' || (f.hatch && f.hatch !== 'solid')) out.push(f);
+  }
+  if (o.type !== 'line' && o.stroke !== 'none' && o.sw > 0) {
+    for (const nodes of r.lines) {
+      const l = strip({ ...clone(o), type: 'bezier', closed: false, ...nodesPatch(nodes, false), fill: 'none', hatch: 'solid', grad: 'none' });
+      delete l.parts;
+      out.push(l);
+    }
+  }
+  return out;
+}
+// a motif shape taken by the affine map A (rotation, scale and maybe a mirror): an ordinary shape of the drawing
+function placeCopy(src, A) {
+  const o = clone(src);
+  for (const key of ['tl', 'lock', 'live', 'bop', 'boff', 'cmp', 'c1', 'c2', 'group', 'grot', 'grots']) delete o[key];
+  const det = A[0] * A[3] - A[1] * A[2], s = Math.sqrt(Math.abs(det));
+  const P = (x, y) => [A[0] * x + A[2] * y + A[4], A[1] * x + A[3] * y + A[5]];
+  for (const key of ['sw', 'hgap', 'hw', 'thick']) if (o[key] > 0) o[key] = r2(o[key] * s);
+  if (o.type === 'line') {
+    const [x1, y1] = P(src.x1, src.y1), [x2, y2] = P(src.x2, src.y2);
+    Object.assign(o, { x1: r2(x1), y1: r2(y1), x2: r2(x2), y2: r2(y2) });
+    if (src.bend && det < 0) o.bend = -src.bend;
+    return o;
+  }
+  if (o.type === 'bezier' || o.type === 'path') {
+    // the points themselves go through A (a mirror included); the rotation is baked into them
+    const ctr = boxCenter(localBox(src)), W = o.type === 'bezier' ? bezierNodes(src) : pathPoints(src);
+    const ends = gradEnds(src);
+    for (let i = 0; i < W.length; i += 2) {
+      const q = rotatePoint({ x: W[i], y: W[i + 1] }, ctr, src.rot || 0), [x, y] = P(q.x, q.y);
+      W[i] = x; W[i + 1] = y;
+    }
+    if (o.type === 'bezier') { Object.assign(o, nodesPatch(W, o.closed, o.parts)); delete o.sides; delete o.star; }
+    else { o.pts = W.map(r2); Object.assign(o, ptsBox(o.pts), { rot: 0 }); }
+    if (ends) setGradEnds(o, ends.map(([x, y]) => P(x, y)));
+    return o;
+  }
+  // boxes (rectangle, ellipse, text, image): a mirror first (about the shape's own middle), then
+  // what is left is a turn, a scale and a move
+  let B = A, cur = src;
+  if (det < 0) {
+    const cx = boxCenter(localBox(src)).x;
+    Object.assign(o, flipPatch(src, 'x', boxCenter(localBox(src))));
+    cur = { ...src, ...o };
+    B = wmul(A, [-1, 0, 0, 1, 2 * cx, 0]);
+  }
+  const th = (Math.atan2(B[1], B[0]) * 180) / Math.PI, c0 = boxCenter(localBox(cur));
+  const [tx, ty] = [B[0] * c0.x + B[2] * c0.y + B[4], B[1] * c0.x + B[3] * c0.y + B[5]];
+  for (const key of ['w', 'h', 'rr', 'size']) if (o[key] > 0) o[key] = r2(o[key] * s);
+  o.rot = Math.round(((((cur.rot || 0) + th + 180) % 360 + 360) % 360 - 180) * 100) / 100;
+  const c1 = boxCenter(localBox({ ...cur, ...o }));
+  o.x = r2(o.x + tx - c1.x); o.y = r2(o.y + ty - c1.y);
+  return o;
+}
+// a curve's linear gradient, as two points of the drawing (its angle or its dragged ends), so that it
+// can follow the curve when the points are baked; null = nothing to follow
+function gradEnds(o) {
+  if (o.grad !== 'linear') return null;
+  const b = localBox(o), c = boxCenter(b), r = (p) => { const q = rotatePoint(p, c, o.rot || 0); return [q.x, q.y]; };
+  if (o.gpts?.length === 4) return [r({ x: b.x + o.gpts[0] * b.w, y: b.y + o.gpts[1] * b.h }), r({ x: b.x + o.gpts[2] * b.w, y: b.y + o.gpts[3] * b.h })];
+  const a = (((o.gang || 0) + (o.rot || 0)) * Math.PI) / 180;
+  return [[c.x, c.y], [c.x + Math.cos(a), c.y + Math.sin(a)]];
+}
+function setGradEnds(o, [p, q]) {
+  if (o.gpts?.length === 4) {
+    const b = localBox(o), u = ([x, y]) => [(x - b.x) / Math.max(b.w, 1e-6), (y - b.y) / Math.max(b.h, 1e-6)];
+    o.gpts = [...u(p), ...u(q)].map((v) => Math.round(v * 1e4) / 1e4);
+  } else o.gang = Math.round((Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI * 100) / 100;
 }

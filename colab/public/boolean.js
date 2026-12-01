@@ -26,7 +26,7 @@ export const canCombine = (o) =>
   o.type === 'rect' || o.type === 'ellipse' || (o.type === 'bezier' && (o.closed || bezierRings(o.nodes.length / 6, o.parts).length > 1)) || (o.type === 'line' && o.thick > 0);
 
 // the object as a Paper path, in drawing coordinates (with the rotation applied)
-function toItem(P, o) {
+function toItem(P, o, open = false) {
   let item;
   if (o.type === 'rect') {
     item = new P.Path.Rectangle({ rectangle: new P.Rectangle(o.x, o.y, o.w, o.h), radius: rectRadius(o), insert: false });
@@ -40,7 +40,7 @@ function toItem(P, o) {
         const a = 6 * i, x = n[a], y = n[a + 1];
         segs.push(new P.Segment(new P.Point(x, y), new P.Point(n[a + 2] - x, n[a + 3] - y), new P.Point(n[a + 4] - x, n[a + 5] - y)));
       }
-      return new P.Path({ segments: segs, closed: true, insert: false });
+      return new P.Path({ segments: segs, closed: !open, insert: false });
     });
     item = paths.length === 1 ? paths[0] : new P.CompoundPath({ children: paths, insert: false });
   } else {
@@ -92,4 +92,52 @@ export function membersOf(doc, rid) {
 export function compoundShape(P, doc, rid) {
   const list = membersOf(doc, rid).filter((o) => !o.boff && canCombine(o));
   return combineSeq(P, list, list.map((o) => o.bop || 'unite'));
+}
+
+// Paper paths as curve nodes: { nodes, parts } (closed outlines) or a list of open lines (nodes each)
+function outlines(P, res) {
+  if (typeof res.reorient === 'function') res.reorient(false, true);
+  const paths = res instanceof P.CompoundPath ? res.children : [res];
+  const nodes = [], parts = [];
+  for (const p of paths) {
+    if (!p.segments || p.segments.length < 2 || Math.abs(p.area) < 0.01) continue;
+    for (const sg of p.segments) { const { x, y } = sg.point; nodes.push(x, y, x + sg.handleIn.x, y + sg.handleIn.y, x + sg.handleOut.x, y + sg.handleOut.y); }
+    parts.push(p.segments.length);
+  }
+  return parts.length ? { nodes, parts } : null;
+}
+function openLines(P, res) {
+  const paths = res instanceof P.CompoundPath ? res.children : res.children?.length ? res.children : [res];
+  return paths.filter((p) => p.segments && p.segments.length >= 2 && p.length > 0.01).map((p) => {
+    const nodes = [];
+    for (const sg of p.segments) { const { x, y } = sg.point; nodes.push(x, y, x + sg.handleIn.x, y + sg.handleIn.y, x + sg.handleOut.x, y + sg.handleOut.y); }
+    if (p.closed) nodes.push(...nodes.slice(0, 6)); // a whole ring left as a line: closes on itself
+    return nodes;
+  });
+}
+// A clipping region for clipPieces: a polygon [[x, y], ...] or a shape with an inside
+export function regionItem(P, r) {
+  return Array.isArray(r) ? new P.Path({ segments: r.map(([x, y]) => new P.Point(x, y)), closed: true, insert: false }) : toItem(P, r);
+}
+// How much of shape `o` is inside `region` (a Paper item): 'in' (all of it), null (none), or the pieces
+// inside: { fill: { nodes, parts } | null (its inside), lines: [nodes, ...] (its outline, as open lines) }.
+// What has no outline Paper can cut (text, pen strokes, thin arrows, images) counts by its middle.
+export function clipPieces(P, o, region) {
+  const curve = canCombine(o) || (o.type === 'bezier' && o.nodes?.length >= 12);
+  if (!curve) {
+    const b = localBox(o), c = boxCenter(b);
+    return region.contains(new P.Point(c.x, c.y)) ? 'in' : null;
+  }
+  const closed = canCombine(o), item = toItem(P, o, !closed);
+  if (!item.bounds.intersects(region.bounds)) return null;
+  const first = (it) => (it instanceof P.CompoundPath ? it.children[0] : it);
+  if (!item.getIntersections(region).length) {
+    const q = first(item).getPointAt(0);
+    if (q && region.contains(q)) return 'in';
+    const r0 = first(region).getPointAt(0);
+    if (!(closed && r0 && item.contains(r0))) return null; // apart (or only the region's inside the shape: cut below)
+  }
+  const fill = closed ? outlines(P, item.intersect(region, { insert: false })) : null;
+  const lines = openLines(P, item.intersect(region, { insert: false, trace: false }));
+  return fill || lines.length ? { fill, lines } : null;
 }

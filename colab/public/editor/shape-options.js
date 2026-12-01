@@ -188,7 +188,7 @@ function glyphRings(cmds) {
 
 // the shapes of a text: ops to swap the text for them (null: nothing to draw)
 // perLetter: one shape per letter, all in a group (the text's, if it was already in one)
-async function textShapeOps(o, perLetter = false) {
+export async function textShapeOps(o, perLetter = false) {
   // the letters, in the text's space before rotation; one list of outlines per letter (in a
   // formula, per piece of the MathJax drawing, with its own color, if any)
   const letters = [];

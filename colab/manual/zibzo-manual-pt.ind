@@ -25,6 +25,7 @@
   \item azulejamento\dotfill \hyperindexformat{\textbf}{31}, 
 		\hyperpage{31}
     \subitem como padrão\dotfill \hyperpage{33}
+    \subitem em formas\dotfill \hyperpage{35}
     \subitem luz e sombra\dotfill \hyperpage{34}
     \subitem rede\dotfill \hyperpage{32}
 
@@ -37,7 +38,7 @@
   \item biblioteca\dotfill \hyperindexformat{\textbf}{48}
   \item Bookman\dotfill \hyperpage{38}
   \item borracha\dotfill \hyperpage{14}
-  \item botões de estilo\dotfill \hyperpage{35}
+  \item botões de estilo\dotfill \hyperpage{36}
   \item botões de objeto\dotfill \hyperpage{36}
   \item Bézier\dotfill \hyperindexformat{\see{curva de Bézier}}{18}
 
@@ -60,12 +61,12 @@
   \item contorno das letras\dotfill \hyperpage{41}
   \item converter em formas\dotfill \hyperpage{41}
   \item copiar e colar\dotfill \hyperpage{24}
-  \item copiar estilo\dotfill \hyperindexformat{\textbf}{35}
+  \item copiar estilo\dotfill \hyperindexformat{\textbf}{36}
   \item copiar objeto\dotfill \hyperindexformat{\textbf}{36}
   \item \textsf  {Copy object} (botão)\dotfill \hyperpage{36}, 
 		\hyperpage{57}
   \item \textsf  {Copy style} (botão)\dotfill \hyperpage{20}, 
-		\hyperpage{34, 35}, \hyperpage{57}
+		\hyperpage{34--36}, \hyperpage{57}
   \item cor\dotfill \hyperpage{28}
     \subitem conjuntos\dotfill \hyperpage{29}
     \subitem minhas cores\dotfill \hyperpage{29}
@@ -395,7 +396,7 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large U}\par\nopagebreak
 
   \item \textsf  {Undo} (botão)\dotfill \hyperpage{25}, \hyperpage{33}, 
-		\hyperpage{57}
+		\hyperpage{35}, \hyperpage{57}
   \item \textsf  {Ungroup} (botão)\dotfill \hyperpage{26, 27}, 
 		\hyperpage{57}
   \item unir\dotfill \hyperpage{43}

@@ -824,6 +824,25 @@ test('tilings: chooser, new tiling as a pattern, the tiling tab draws into the m
   assert.equal(await tab.locator('#tileList .card').count(), 8);
   await tab.locator('#tileList .card', { hasText: 'p6' }).locator('.pic').click();
   assert.equal(await tab.evaluate(() => window.zibzo.S.doc['t_' + window.zibzo.S.doc.objects.tR.htl].g), 'p6');
+  // "Tiling to shapes" (Styles > Fill): the tiling becomes ordinary shapes, a group per copy of the motif,
+  // all in one group with the shape; Undo brings the pattern back
+  await tab.evaluate(() => window.zibzo.select(['tR']));
+  await tab.waitForTimeout(300);
+  const toShapes = tab.locator('[data-panel] text', { hasText: /^Tiling to shapes$/ });
+  assert.equal(await toShapes.count(), 1, 'the Tiling to shapes button');
+  const tb = await toShapes.boundingBox();
+  await tab.mouse.click(tb.x + tb.width / 2, tb.y + tb.height / 2);
+  await tab.waitForFunction(() => window.zibzo.S.doc.objects.tR.hatch === 'solid', null, { timeout: 10000 });
+  const ex = await tab.evaluate(() => {
+    const z = window.zibzo, r = z.S.doc.objects.tR, made = Object.values(z.S.doc.objects).filter((o) => o.id !== 'tR' && o.group && r.group && o.group.startsWith(r.group + '/'));
+    return { outer: r.group.split('/').length, copies: new Set(made.map((o) => o.group.split('/')[1])).size, n: made.length, motifLeft: made.filter((o) => o.tl).length, sel: z.S.sel.size };
+  });
+  assert.equal(ex.outer, 1);
+  assert.ok(ex.copies >= 4 && ex.n >= ex.copies, JSON.stringify(ex));
+  assert.equal(ex.motifLeft, 0);
+  assert.equal(ex.sel, ex.n + 2); // (with the shape and its outline, on top of the copies)
+  await tab.evaluate(() => window.zibzo.undo());
+  assert.equal(await tab.evaluate(() => window.zibzo.S.doc.objects.tR.hatch), 'tile');
   // after reloading, the Fill row still shows the drawing's tilings (it was built before the drawing came)
   await tab.reload();
   await tab.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });

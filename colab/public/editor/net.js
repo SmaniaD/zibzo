@@ -85,10 +85,15 @@ export const net = {
     clearTimeout(this.timer);
     this.timer = 0;
     if (!this.cur) return;
-    const b = { n: ++this.seq, ops: this.cur.ops, keys: this.cur.keys };
+    // (the server takes at most 2000 ops per message: a bigger change goes in several, in order)
+    const { ops, keys } = this.cur;
     this.cur = null;
-    this.unacked.push(b);
-    if (this.open) this.ws.send(JSON.stringify({ t: 'op', n: b.n, ops: b.ops }));
+    for (let i = 0; i < ops.length; i += 2000) {
+      const last = i + 2000 >= ops.length;
+      const b = { n: ++this.seq, ops: ops.slice(i, i + 2000), keys: last ? keys : new Set() };
+      this.unacked.push(b);
+      if (this.open) this.ws.send(JSON.stringify({ t: 'op', n: b.n, ops: b.ops }));
+    }
   },
 
   ack(n) {

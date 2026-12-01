@@ -32,7 +32,7 @@ const INFO = {
 };
 
 // button with text, for the panels
-function textButton(parent, x, y, w, text, tap, title) {
+export function textButton(parent, x, y, w, text, tap, title) {
   const g = el('g', { transform: `translate(${x} ${y})` }, parent);
   if (title) el('title', null, g).textContent = title;
   el('rect', { width: w, height: 32, rx: 7, fill: 'url(#gradOff)', 'fill-opacity': 0.88, stroke: 'var(--off-edge)', 'stroke-width': 'var(--off-edge-w)' }, g);

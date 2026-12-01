@@ -11,9 +11,9 @@ import { HL_COLOR, HL_OP, NIB_NAMES, NIB_PRESET, bottomZ, savePen } from './pen.
 import { PW, panelHomes } from './palettes.js';
 import { setCursor } from './cursor.js';
 import { syncColorPicker } from './color-picker.js';
-import { tilingRow } from './tiling.js';
+import { canExplode, explodeTiling, tilingRow } from './tiling.js';
 import { colorTargets, fillTarget, gapFromT, gradRow, hatchRow, label, swFromTk, swatchRow, tFromGap, tFromSwk } from './object-buttons.js';
-import { LINE_BUTTONS, colorName, dashSum, dspaceAt, dspaceT, fmtX, hasDashes, nameOf, styleSection } from './info-panel.js';
+import { LINE_BUTTONS, colorName, dashSum, dspaceAt, dspaceT, fmtX, hasDashes, nameOf, styleSection, textButton } from './info-panel.js';
 
 // ---- Pen section of the Styles panel: the tip, the nib angle, the smoothing and the shapes
 // With pen strokes selected, the tip and angle change on them; with no selection, they apply to the
@@ -275,6 +275,12 @@ const styleSecs = {
         s1.render(Math.log((st.hts || 1) / 0.1) / Math.log(40));
         body.appendChild(s1.g);
         y += 54;
+        // the selected shapes' tiling becomes real shapes: a group per copy of the motif
+        if ([...S.sel].some((id) => canExplode(S.doc.objects[id]))) {
+          textButton(body, pad, y - 6, inner, 'Tiling to shapes', explodeTiling,
+            'Turn the tiling of the selected shapes into ordinary shapes: each copy of the motif becomes a group (inside one group with the shape), so you can delete or change copies one by one');
+          y += 36;
+        }
       } else if (st.hatch !== 'solid' && st.hatch !== 'tile') {
         const gapText = label(body, pad, y, `Pattern spacing ${st.hgap} px`);
         const s0 = slider({

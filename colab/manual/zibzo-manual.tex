@@ -1056,6 +1056,14 @@ is simpler: give the motif's shapes a gradient in the tiling's tab, and every co
 \shot{tiling-fill}{A rectangle with a \ui{p4m} tiling and linear light and shade at 45° (its orange \ui{pattern gradient} segment on the drawing), and a circle with a
 \ui{p3} tiling. On the right, the \ui{Fill} section with the row \ui{Tilings}.}{fig:tilefill}
 
+\paragraph{Tiling to shapes.}\index{tiling!to shapes} With a shape filled with a tiling selected, \ui{Tiling to shapes}
+(\ui{Styles} $\to$ \ui{Fill}, under the tiling's size) turns the pattern into ordinary shapes: each copy of the motif becomes a group,
+and all of them sit in one group with the shape, which keeps its background and its outline. The copies are cut
+as the pattern showed them (at the motif's domain and at the shape's edge; a text's at its letters), and the light
+and shade becomes each copy's own colors. Tap the group, then double-tap a copy to pick just it: delete the copies
+you don't want, or move or recolor one of them. The tiling itself stays in the drawing, and \btn{Undo}{Undo} brings
+the pattern back.
+
 \paragraph{In the files and the exports.} The tiling (its group, its lattice and its motif) lives in the drawing: it
 goes with the \file{.zibzo} file, with the other tabs and people in the same drawing, and with
 \btn{Copy_style}{Copy style}: a style button made from a shape with a tiling carries the tiling, so it works in any
