@@ -7,7 +7,7 @@ import { openEditor } from './textbox.js';
 import { G, LOCAL, S, focus, pageUrl, room, zoomAt } from './state.js';
 import { gParts } from '../shared.js';
 import { baseGroup, selUnit } from './groups.js';
-import { inFocus } from './render.js';
+import { focusTl, inFocus } from './render.js';
 import { net } from './net.js';
 import { selected } from './selection.js';
 
@@ -56,7 +56,7 @@ export function buildChips() {
     chips.focusBg.setAttribute('fill', 'url(#gradOn)');
     chips.focusText = el('text', { x: 16, y: 21.5, 'font-size': 13, fill: 'var(--ink-on)', 'pointer-events': 'none' }, chips.focus);
     el('title', null, chips.focus).textContent = 'Tap to open the whole drawing in this tab';
-    ui(chips.focusBg, { tap() { net.flush(); location.href = pageUrl({ room }); } });
+    ui(chips.focusBg, { tap() { net.flush(); location.href = focusTl() ? pageUrl({ room, tile: focusTl() }) : pageUrl({ room }); } }); // a motif's part: back to its tiling's tab
   }
   chips.toast = el('g', { class: 'nohit', opacity: 0 }, G.top);
   chips.toastBg = el('rect', { height: 34, rx: 17, fill: 'var(--popup)', stroke: 'var(--panel-edge)', 'stroke-width': 1 }, chips.toast);
@@ -111,7 +111,7 @@ let focusChipText = null;
 export function updateFocusChip() {
   if (!chips.focus) return;
   const n = Object.values(S.doc.objects).filter(inFocus).length;
-  const text = (focus.missing ? 'The object in this tab was deleted' : focus.shape ? 'The shapes inside a combined shape' : focus.gid ? `This group only · ${n} objects` : 'This object only') + '  ·  show the whole drawing';
+  const text = (focus.missing ? 'The object in this tab was deleted' : focus.shape ? 'The shapes inside a combined shape' : focus.gid ? `This group only · ${n} objects` : 'This object only') + (focusTl() ? '  ·  show the whole tiling' : '  ·  show the whole drawing');
   if (text !== focusChipText) {
     focusChipText = chips.focusText.textContent = text;
     chips.focusBg.setAttribute('width', chips.focusText.getComputedTextLength() + 32);

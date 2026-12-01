@@ -188,8 +188,8 @@
     \subitem no TikZ\dotfill \hyperpage{54}
     \subitem tamanho\dotfill \hyperpage{20}
   \item instalar\dotfill \hyperindexformat{\textbf}{5}
-  \item \textsf  {Intersect} (botão)\dotfill \hyperpage{43}, 
-		\hyperpage{57}
+  \item \textsf  {Intersect} (botão)\dotfill \hyperpage{32}, 
+		\hyperpage{43}, \hyperpage{57}
   \item intersectar\dotfill \hyperpage{43}
 
   \indexspace
@@ -254,7 +254,7 @@
   \item \textsf  {Open} (botão)\dotfill \hyperpage{47}, \hyperpage{51}, 
 		\hyperpage{58}
   \item \textsf  {Open alone} (botão)\dotfill \hyperpage{26, 27}, 
-		\hyperpage{57}
+		\hyperpage{32}, \hyperpage{57}
   \item operações booleanas\dotfill \hyperindexformat{\textbf}{43}
   \item ordem de empilhamento\dotfill \hyperpage{26}
 
@@ -265,7 +265,7 @@
   \item padrão\dotfill \hyperindexformat{\textbf}{31}
     \subitem espessura das linhas\dotfill \hyperpage{29}
     \subitem luz e sombra\dotfill \hyperpage{34}
-    \subitem mover dentro da forma\dotfill \hyperpage{33}
+    \subitem mover dentro da forma\dotfill \hyperpage{34}
   \item painel\dotfill \hyperpage{11}
   \item painel Styles
     \subitem arrumar as seções\dotfill \hyperpage{28}
@@ -346,8 +346,8 @@
   \item \textsf  {Snap} (botão)\dotfill \hyperpage{9}, \hyperpage{58}
   \item \textsf  {Star} (botão)\dotfill \hyperpage{18}, \hyperpage{56}
   \item suavização\dotfill \hyperpage{15}
-  \item \textsf  {Subtract} (botão)\dotfill \hyperpage{43}, 
-		\hyperpage{57}
+  \item \textsf  {Subtract} (botão)\dotfill \hyperpage{32}, 
+		\hyperpage{43}, \hyperpage{57}
   \item subtrair\dotfill \hyperpage{43}
   \item SVG\dotfill \hyperpage{53}
     \subitem como imagem\dotfill \hyperpage{19}
@@ -399,8 +399,8 @@
   \item \textsf  {Ungroup} (botão)\dotfill \hyperpage{26, 27}, 
 		\hyperpage{57}
   \item unir\dotfill \hyperpage{43}
-  \item \textsf  {Unite} (botão)\dotfill \hyperpage{43}, 
-		\hyperpage{57}
+  \item \textsf  {Unite} (botão)\dotfill \hyperpage{32}, 
+		\hyperpage{43}, \hyperpage{57}
 
   \indexspace
 

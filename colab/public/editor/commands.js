@@ -10,8 +10,8 @@ import { deleteNode, leaveNodeEdit, nodesPatch } from './bezier.js';
 import { linkCopies } from './connectors-ui.js';
 import { canCombine, combineSeq, loadPaper, membersOf } from '../boolean.js';
 import { selFrame } from './actions.js';
-import { S, focus, r2, uid } from './state.js';
-import { addNew, curLevel, focusSlots, isTexty, layerOf, newProps, usable } from './render.js';
+import { S, focus, r2, tiling, uid } from './state.js';
+import { addNew, curLevel, focusSlots, focusTl, isTexty, layerOf, newProps, usable } from './render.js';
 import { beginTx, clone, current, exec, imgOps, isLive, memberSlot, pick, transient } from './ops.js';
 import { queueOverlay, select, selected } from './selection.js';
 
@@ -165,10 +165,14 @@ export function addCopies(objs, dx, dy, pool = S.doc) { // pool: where the shape
   // (the open group's path and frame angles; the copies' own groups go inside it)
   const ref = slot && group && Object.values(S.doc.objects).find((m) => gIn(m.group, group));
   const outer = slot ? { parts: gParts(group), rots: ref ? gRots(ref).slice(0, gDepth(group)) : gParts(group).map(() => 0) } : null;
+  // the copies belong where they land: a tiling's tab puts them in its motif, the drawing takes them out of one
+  const tl = tiling ? tiling.id : focusTl();
+  const setTl = (o) => { if (tl) o.tl = tl; else delete o.tl; };
   const list = objs.slice().sort((a, b) => a.z - b.z).map((src, i) => {
     const o = clone(src);
     o.id = uid();
     delete o.lock; // the copy of a locked object is born unlocked
+    setTl(o);
     if (slot) {
       // from inside the open group, only the levels below it are copied; from elsewhere, all of them
       const inside = gIn(src.group, group), skip = inside ? gDepth(group) : 0;
@@ -191,6 +195,7 @@ export function addCopies(objs, dx, dy, pool = S.doc) { // pool: where the shape
     for (const m of membersOf(pool, srcId)) {
       const c = clone(m);
       c.id = uid(); c.cmp = newId;
+      setTl(c);
       Object.assign(c, movePatch(c.type, c, dx, dy));
       extra.push(c);
       if (isLive(m)) copyMembers(m.id, c.id);

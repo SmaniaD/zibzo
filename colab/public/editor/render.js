@@ -193,8 +193,10 @@ export const inFocus = (o) => {
   if (tiling) return o.tl === tiling.id && !o.cmp;
   if (!focus) return !o.cmp && !o.tl;
   if (focus.shape) return o.id === focus.id || o.cmp === curLevel();
-  return !o.cmp && !o.tl && (o.id === focus.id || (!!focus.gid && gIn(o.group, focus.gid)));
+  return !o.cmp && (o.tl || '') === focusTl() && (o.id === focus.id || (!!focus.gid && gIn(o.group, focus.gid)));
 };
+// The tiling whose motif holds the object (or group) open alone in this tab ('' = the drawing's own)
+export const focusTl = () => (focus && (S.doc.objects[focus.id]?.tl || focus.tl)) || '';
 // In the shapes tab, the open level: the combined shape whose shapes appear for editing. Starts
 // at the outer one (focus.id); choosing in the tree a shape inside another opens that level.
 export function curLevel() {
@@ -239,6 +241,7 @@ export function syncFocus() {
     }
   }
   focus.missing = !root;
+  if (root) focus.tl = root.tl || '';
   // Tab of an ordinary object that became part of a combined shape (for example: the star here
   // had a circle subtracted). The object's nature changed: the tab becomes the shapes tab of the
   // outer combination, with the Result panel and the construction tree.
@@ -290,11 +293,13 @@ export function focusSlots(n, front = true, skip = new Set()) {
 // layer, stack height and group of a new object
 export function newProps() {
   if (tiling) return { layer: S.layer, z: nextZ(), tl: tiling.id };
-  if (focus?.shape) return { ...memberSlot(), cmp: curLevel(), bop: 'unite' };
+  // opened alone from a tiling's tab: what is drawn here belongs to that motif too
+  const T = focusTl() ? { tl: focusTl() } : {};
+  if (focus?.shape) return { ...memberSlot(), cmp: curLevel(), bop: 'unite', ...T };
   const slot = focus && focusSlots(1);
   if (!slot) return { layer: S.layer, z: nextZ() };
   if (!focus.gid && !focus.pending) focus.pending = uid();
-  return { layer: slot.layer, z: slot.zs[0], group: focus.gid || focus.pending };
+  return { layer: slot.layer, z: slot.zs[0], group: focus.gid || focus.pending, ...T };
 }
 
 // Creates objects. In the isolation tab, if the open object was still alone, it and the

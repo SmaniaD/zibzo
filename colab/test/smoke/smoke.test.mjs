@@ -784,6 +784,35 @@ test('tilings: chooser, new tiling as a pattern, the tiling tab draws into the m
     return { before: n, after: vis().length, live: vis().filter((o) => o.live).length };
   }, st.htl);
   assert.deepEqual(comb, { before: comb.before, after: comb.before - 1, live: 1 });
+  // copies land where they are pasted: in the tab into the motif, in the drawing out of it
+  const pasted = await tt.evaluate(async (id) => {
+    const z = window.zibzo, C = await import('./editor/commands.js'), was = new Set(Object.keys(z.S.doc.objects));
+    C.addCopies([z.S.doc.objects.tR], 10, 10);
+    return Object.values(z.S.doc.objects).filter((o) => !was.has(o.id)).map((o) => o.tl === id);
+  }, st.htl);
+  assert.deepEqual(pasted, [true]);
+  const out = await tab.evaluate(async (id) => {
+    const z = window.zibzo, C = await import('./editor/commands.js'), was = new Set(Object.keys(z.S.doc.objects));
+    C.addCopies([Object.values(z.S.doc.objects).find((o) => o.tl === id && !o.cmp)], 10, 10);
+    const r = Object.values(z.S.doc.objects).filter((o) => !was.has(o.id)).map((o) => o.tl || '');
+    z.undo();
+    return r;
+  }, st.htl);
+  assert.deepEqual(out, ['']);
+  // a group of the motif opened alone: its tab shows it, and what is drawn there joins the motif
+  const gid = await tt.evaluate(async (id) => {
+    const z = window.zibzo, two = Object.values(z.S.doc.objects).filter((o) => o.tl === id && !o.cmp).slice(0, 2);
+    z.select(two.map((o) => o.id));
+    (await import('./editor/commands.js')).groupSelection();
+    return { id: two[0].id, g: z.S.doc.objects[two[0].id].group };
+  }, st.htl);
+  const al = await tab.context().newPage();
+  al.on('pageerror', (e) => problems.push(`JavaScript error (motif group alone): ${e.message}`));
+  await go(al, `?room=tiles&focus=${gid.id}&g=${gid.g}&mode=local`);
+  await al.waitForTimeout(300);
+  assert.equal(await al.evaluate(async () => Object.values(window.zibzo.S.doc.objects).filter((await import('./editor/render.js')).inFocus).length), 2);
+  assert.equal(await al.evaluate(async () => (await import('./editor/render.js')).newProps().tl), st.htl);
+  await al.close();
   await tt.close();
   // many tilings: the Fill row keeps one line (the last used, "…" and "+"); "…" lists them all
   await tab.evaluate(async () => { const T = await import('./editor/tiling.js'); for (const g of ['p1', 'p2', 'pm', 'pg', 'cm', 'p4', 'p6']) T.newTiling(g); window.zibzo.select(['tR']); });
@@ -795,6 +824,11 @@ test('tilings: chooser, new tiling as a pattern, the tiling tab draws into the m
   assert.equal(await tab.locator('#tileList .card').count(), 8);
   await tab.locator('#tileList .card', { hasText: 'p6' }).locator('.pic').click();
   assert.equal(await tab.evaluate(() => window.zibzo.S.doc['t_' + window.zibzo.S.doc.objects.tR.htl].g), 'p6');
+  // after reloading, the Fill row still shows the drawing's tilings (it was built before the drawing came)
+  await tab.reload();
+  await tab.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
+  await tab.waitForTimeout(300);
+  assert.ok(await tab.evaluate(() => [...document.querySelectorAll('[data-panel] title')].filter((t) => /^Tiling /.test(t.textContent)).length) >= 1, 'tilings in the Fill row after reload');
   await tab.close();
 });
 

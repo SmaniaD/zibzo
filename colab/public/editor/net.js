@@ -10,6 +10,7 @@ import { el } from '../ui.js';
 import { G, LOCAL, S, fitView, r2, room } from './state.js';
 import { drawObject, renderAll, syncLayers } from './render.js';
 import { apply } from './ops.js';
+import { refreshStyles } from './styles-panel.js';
 
 // ------------------------------------------------------------------- rede
 //
@@ -107,6 +108,7 @@ export const net = {
     if (this.cur) for (const op of this.cur.ops) applyOp(S.doc, op);
     renderAll();
     selectionChanged();
+    refreshStyles(); // the Fill row shows this drawing's tilings (the panel may have been built before the document came)
   },
 
   onMessage(m) {

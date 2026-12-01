@@ -107,7 +107,7 @@
   \item finger\dotfill \hyperpage{13}
   \item \textsf  {Finger} button\dotfill \hyperpage{13}, \hyperpage{57}, 
 		\hyperpage{59}
-  \item \textsf  {Fit} button\dotfill \hyperpage{8}, \hyperpage{32}, 
+  \item \textsf  {Fit} button\dotfill \hyperpage{8}, \hyperpage{33}, 
 		\hyperpage{57}
   \item flip\dotfill \hyperpage{26}
   \item \textsf  {Flip H} button\dotfill \hyperpage{26}, \hyperpage{56}
@@ -161,8 +161,8 @@
   \item \textsf  {Image} button\dotfill \hyperpage{19}, \hyperpage{56}
   \item install\dotfill \hyperindexformat{\textbf}{5}
   \item intersect\dotfill \hyperpage{42}
-  \item \textsf  {Intersect} button\dotfill \hyperpage{42}, 
-		\hyperpage{56}
+  \item \textsf  {Intersect} button\dotfill \hyperpage{32}, 
+		\hyperpage{42}, \hyperpage{56}
 
   \indexspace
 
@@ -191,7 +191,7 @@
   \item library\dotfill \hyperindexformat{\textbf}{47}
   \item \textsf  {Library} button\dotfill \hyperpage{5}, 
 		\hyperpage{46, 47}, \hyperpage{57}
-  \item light and shade\dotfill \hyperpage{33}
+  \item light and shade\dotfill \hyperpage{34}
   \item line\dotfill \hyperpage{16}
   \item \textsf  {Line} button\dotfill \hyperpage{16}, \hyperpage{55}
   \item line type\dotfill \hyperpage{35}
@@ -234,7 +234,7 @@
     \subitem stroke, fill, pattern\dotfill \hyperpage{35}
   \item open alone\dotfill \hyperpage{27}
   \item \textsf  {Open alone} button\dotfill \hyperpage{26, 27}, 
-		\hyperpage{56}
+		\hyperpage{32}, \hyperpage{56}
   \item \textsf  {Open} button\dotfill \hyperpage{46}, \hyperpage{50}, 
 		\hyperpage{57}
   \item opening a drawing\dotfill \hyperpage{46}
@@ -254,7 +254,7 @@
   \item panel\dotfill \hyperpage{11}
   \item paste an image\dotfill \hyperpage{19}
   \item pattern\dotfill \hyperindexformat{\textbf}{30}
-    \subitem light and shade\dotfill \hyperpage{33}
+    \subitem light and shade\dotfill \hyperpage{34}
     \subitem line thickness\dotfill \hyperpage{28}
     \subitem moving inside the shape\dotfill \hyperpage{33}
   \item PDF\dotfill \hyperpage{53}
@@ -332,8 +332,8 @@
   \item Styles panel
     \subitem arranging sections\dotfill \hyperpage{28}
   \item subtract\dotfill \hyperpage{42}
-  \item \textsf  {Subtract} button\dotfill \hyperpage{42}, 
-		\hyperpage{56}
+  \item \textsf  {Subtract} button\dotfill \hyperpage{32}, 
+		\hyperpage{42}, \hyperpage{56}
   \item SVG\dotfill \hyperpage{52}
     \subitem as image\dotfill \hyperpage{19}
     \subitem copy to another program\dotfill \hyperpage{24}
@@ -363,7 +363,7 @@
   \item tiling\dotfill \hyperindexformat{\textbf}{31}, \hyperpage{31}
     \subitem as a pattern\dotfill \hyperpage{33}
     \subitem lattice\dotfill \hyperpage{32}
-    \subitem light and shade\dotfill \hyperpage{33}
+    \subitem light and shade\dotfill \hyperpage{34}
   \item \textsf  {Tiling} button\dotfill \hyperpage{31}, \hyperpage{33}, 
 		\hyperpage{56}
   \item tiling's tab\dotfill \hyperpage{32}
@@ -383,7 +383,8 @@
   \item \textsf  {Ungroup} button\dotfill \hyperpage{26, 27}, 
 		\hyperpage{56}
   \item unite\dotfill \hyperpage{42}
-  \item \textsf  {Unite} button\dotfill \hyperpage{42}, \hyperpage{56}
+  \item \textsf  {Unite} button\dotfill \hyperpage{32}, \hyperpage{42}, 
+		\hyperpage{56}
 
   \indexspace
 
