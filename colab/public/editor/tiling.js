@@ -35,6 +35,17 @@ export function tilesTouched(op) {
   if (op.k === 'dset') for (const k in op.p) if (isTileKey(k)) ids.push(k.slice(2));
   return ids;
 }
+// The Fill thumbnails are redrawn by rebuilding the Styles panel; never in the middle of a drag (a slider
+// being dragged, such as Thickness or Opacity on the motif, would be rebuilt under the finger and stop):
+// a moment after the changes stop and no finger or button is down.
+let thumbTimer = 0, pointersDown = 0;
+addEventListener('pointerdown', () => { pointersDown++; }, true);
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { pointersDown = Math.max(0, pointersDown - 1); }, true);
+addEventListener('blur', () => { pointersDown = 0; });
+function refreshThumbsLater() {
+  clearTimeout(thumbTimer);
+  thumbTimer = setTimeout(() => (pointersDown ? refreshThumbsLater() : refreshStyles()), 350);
+}
 export function redrawTiles(ids) {
   if (!ids.length) return;
   if (!redrawQueued) {
@@ -46,7 +57,7 @@ export function redrawTiles(ids) {
         const o = S.doc.objects[id], g = nodes.get(id);
         if (g && o.hatch === 'tile' && set.has(o.htl)) drawObject(o, g);
       }
-      if (set.size) refreshStyles(); // the thumbnails in Fill
+      if (set.size) refreshThumbsLater(); // the thumbnails in Fill
       if (tiling && set.has(tiling.id)) queueTileView();
     });
   }
