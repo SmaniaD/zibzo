@@ -53,8 +53,8 @@
   \item context menu\dotfill \hyperpage{25}
   \item convert to shapes\dotfill \hyperpage{40}
   \item copy and paste\dotfill \hyperpage{24}
-  \item copy object\dotfill \hyperindexformat{\textbf}{36}
-  \item \textsf  {Copy object} button\dotfill \hyperpage{36}, 
+  \item copy object\dotfill \hyperindexformat{\textbf}{35}
+  \item \textsf  {Copy object} button\dotfill \hyperpage{35}, 
 		\hyperpage{56}
   \item copy style\dotfill \hyperindexformat{\textbf}{35}
   \item \textsf  {Copy style} button\dotfill \hyperpage{20}, 
@@ -69,8 +69,8 @@
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large D}\par\nopagebreak
 
-  \item dashes\dotfill \hyperpage{34}
-    \subitem spacing\dotfill \hyperpage{34}
+  \item dashes\dotfill \hyperpage{35}
+    \subitem spacing\dotfill \hyperpage{35}
   \item delete\dotfill \hyperpage{24}
   \item \textsf  {Delete} button\dotfill \hyperpage{24}, \hyperpage{56}
   \item distribute\dotfill \hyperpage{23}
@@ -194,7 +194,7 @@
   \item light and shade\dotfill \hyperpage{33}
   \item line\dotfill \hyperpage{16}
   \item \textsf  {Line} button\dotfill \hyperpage{16}, \hyperpage{55}
-  \item line type\dotfill \hyperpage{34}
+  \item line type\dotfill \hyperpage{35}
   \item linear gradient\dotfill \hyperpage{30}
   \item lock
     \subitem a level\dotfill \hyperpage{44}
@@ -228,8 +228,8 @@
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large O}\par\nopagebreak
 
-  \item object buttons\dotfill \hyperpage{36}
-  \item opacity\dotfill \hyperpage{34}
+  \item object buttons\dotfill \hyperpage{35}
+  \item opacity\dotfill \hyperpage{35}
     \subitem stroke, fill, pattern\dotfill \hyperpage{35}
   \item open alone\dotfill \hyperpage{27}
   \item \textsf  {Open alone} button\dotfill \hyperpage{26, 27}, 

@@ -178,7 +178,7 @@ const lockedSel = () => S.sel.size > 0 && selected().every((o) => o.lock);
 
 export function exec(ops, { undoable = true, members = true } = {}) {
   if (touchesLocked(ops)) { toast('Locked: tap the padlock to unlock it first'); return false; }
-  ops = relinkMoved(ops);
+  ops = keepPatterns(relinkMoved(ops));
   if (members) ops = withMembers(ops);
   let inv = [];
   const done = [], d = derived(ops);
@@ -195,7 +195,7 @@ export function exec(ops, { undoable = true, members = true } = {}) {
 // continuous change (dragging): apply and send, without going into history
 export function transient(ops) {
   if (touchesLocked(ops)) return;
-  ops = relinkMoved(ops);
+  ops = keepPatterns(relinkMoved(ops));
   const d = derived(ops), done = ops.filter(d.apply);
   net.send([...done, ...d.finish()], false);
 }
@@ -477,6 +477,26 @@ export function breakCompound(rid, how) {
   toast('The shapes are separate again');
 }
 
+// Editing a shape (stretching it, moving its points; also a group being stretched) doesn't move its pattern:
+// the pattern starts at the object's corner, so when the shape changes the offset (hox, hoy) is adjusted
+// to keep the pattern where it was on the page. Moving or turning the whole object still carries it along.
+const SHAPE_KEYS = ['w', 'h', 'nodes', 'parts', 'pts', 'rr', 'sides', 'star'];
+const hasPattern = (o) => o && o.hatch && o.hatch !== 'solid' && (o.type === 'rect' || o.type === 'ellipse' || o.type === 'bezier');
+function keepPatterns(ops) {
+  return ops.map((op) => {
+    if (op.k !== 'set' || !op.p || 'hox' in op.p || 'hoy' in op.p) return op;
+    const o = S.doc.objects[op.id];
+    if (!hasPattern(o) || !SHAPE_KEYS.some((k) => k in op.p)) return op;
+    const n = { ...o, ...op.p };
+    if (!(n.w >= 0) || !(n.h >= 0)) return op;
+    const q = rotatePoint({ x: o.x + (o.hox || 0), y: o.y + (o.hoy || 0) }, boxCenter(localBox(o)), o.rot || 0);
+    const a = rotatePoint(q, boxCenter(localBox(n)), -(n.rot || 0));
+    const hox = r2(a.x - n.x), hoy = r2(a.y - n.y);
+    if (Math.abs(hox - (o.hox || 0)) < 0.005 && Math.abs(hoy - (o.hoy || 0)) < 0.005) return op;
+    return { ...op, p: { ...op.p, hox, hoy } };
+  });
+}
+
 export const pick = (o, keys) => {
   const p = {};
   for (const k of keys) p[k] = current(o, k);
@@ -489,7 +509,7 @@ export function beginTx(ids, keysOf = (o) => GEO[o.type]) {
   const before = new Map();
   for (const id of ids) {
     const o = S.doc.objects[id];
-    if (o) before.set(id, pick(o, keysOf(o)));
+    if (o) before.set(id, pick(o, hasPattern(o) ? [...new Set([...keysOf(o), 'hox', 'hoy'])] : keysOf(o)));
   }
   return {
     before,
