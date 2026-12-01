@@ -722,8 +722,9 @@ export function tileOverlay() {
 
 // ---- Tiling -> shapes: every copy of the motif over a shape becomes a group of ordinary shapes, all
 // inside one new group with the shape (which keeps its background and loses the pattern). Then copies can
-// be deleted or changed one by one. The copies are not cut at the shape's edge.
+// be deleted or changed one by one. The copies are cut at the shape's edge (and at the domain, as the pattern is).
 const EXPLODE_MAX = 6000; // shapes made at once
+const LOOK_MAX = 8000; // copies looked at, before cutting them at the shape and the domain
 export const canExplode = (o) => !!o && o.hatch === 'tile' && !!o.htl && !!tileDef(o.htl) && o.type !== 'tex';
 let exploding = false;
 export async function explodeTiling() {
@@ -745,7 +746,7 @@ export async function explodeTiling() {
     if (typeof r === 'string') return toast(r);
     ops.push(...r.ops); ids.push(...r.ids); copiesN += r.n;
   }
-  if (ops.length > EXPLODE_MAX) return toast(`Too many shapes (${ops.length}): make the tiling larger on the shape first (Tiling size)`);
+  if (ops.length > EXPLODE_MAX) return toast(`Too many shapes (${ops.length}, from ${copiesN} visible copies of the motif): make the tiling larger on the shape first (Tiling size)`);
   if (!exec(ops)) return;
   select(ids);
   toast(`${copiesN} copies of the motif, each one a group: double-click to pick one, then delete or change it`);
@@ -771,8 +772,10 @@ export function explodeOps(o, P, letters = null) {
   const R = [ca, sa, -sa, ca, c.x - ca * c.x + sa * c.y, c.y - sa * c.x - ca * c.y];
   const mb = motif.reduce((b, m) => unionBox(b, aabb(m)), null);
   const box = { x: (lb.x - ox) / k, y: (lb.y - oy) / k, w: lb.w / k, h: lb.h / k };
-  const list = copies(def, box, mb, EXPLODE_MAX + 1);
-  if (list.length * motif.length > EXPLODE_MAX) return `Too many copies (${list.length}): make the tiling larger on the shape first (Tiling size)`;
+  // copies near the shape's box: many of them may end up fully outside the shape or the domain, so the
+  // limit is checked on the shapes really made, below (this one only stops a hopeless amount of work)
+  const list = copies(def, box, mb, LOOK_MAX + 1);
+  if (list.length > LOOK_MAX) return `Too many copies (more than ${LOOK_MAX}): make the tiling larger on the shape first (Tiling size)`;
   // light and shade: each copy takes the tint of where its middle falls (as in the PDF export)
   let tint = null;
   if (o.hlum > 0) {
@@ -810,6 +813,7 @@ export function explodeOps(o, P, letters = null) {
     }
     if (any) n++;
   }
+  if (ops.length - 1 > EXPLODE_MAX) return `Too many shapes: the ${n} visible copies of the motif would make ${ops.length - 1} shapes (at most ${EXPLODE_MAX}). Make the tiling larger on the shape first (Tiling size)`;
   // the shape's outline goes back on top of the copies (in the pattern, it was drawn over it)
   const lined = o.stroke !== 'none' && (o.type === 'text' ? o.ow > 0 : o.sw > 0 && o.type !== 'line');
   if (lined && n) {
