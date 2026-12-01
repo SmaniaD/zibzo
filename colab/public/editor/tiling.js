@@ -723,7 +723,7 @@ export function tileOverlay() {
 // ---- Tiling -> shapes: every copy of the motif over a shape becomes a group of ordinary shapes, all
 // inside one new group with the shape (which keeps its background and loses the pattern). Then copies can
 // be deleted or changed one by one. The copies are cut at the shape's edge (and at the domain, as the pattern is).
-const EXPLODE_MAX = 6000; // shapes made at once
+const EXPLODE_MAX = 10000; // shapes made at once
 const LOOK_MAX = 8000; // copies looked at, before cutting them at the shape and the domain
 export const canExplode = (o) => !!o && o.hatch === 'tile' && !!o.htl && !!tileDef(o.htl) && o.type !== 'tex';
 let exploding = false;
