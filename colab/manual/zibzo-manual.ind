@@ -56,9 +56,9 @@
   \item copy object\dotfill \hyperindexformat{\textbf}{35}
   \item \textsf  {Copy object} button\dotfill \hyperpage{35}, 
 		\hyperpage{56}
-  \item copy style\dotfill \hyperindexformat{\textbf}{34}
+  \item copy style\dotfill \hyperindexformat{\textbf}{35}
   \item \textsf  {Copy style} button\dotfill \hyperpage{20}, 
-		\hyperpage{33, 34}, \hyperpage{56}
+		\hyperpage{33}, \hyperpage{35}, \hyperpage{56}
   \item Courier\dotfill \hyperpage{37}
   \item cursor\dotfill \hyperindexformat{\see{mouse pointer}}{8}
   \item curve\dotfill \hyperindexformat{\see{Bézier curve}}{18}
@@ -69,8 +69,8 @@
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large D}\par\nopagebreak
 
-  \item dashes\dotfill \hyperpage{33}
-    \subitem spacing\dotfill \hyperpage{33}
+  \item dashes\dotfill \hyperpage{34}
+    \subitem spacing\dotfill \hyperpage{34}
   \item delete\dotfill \hyperpage{24}
   \item \textsf  {Delete} button\dotfill \hyperpage{24}, \hyperpage{56}
   \item distribute\dotfill \hyperpage{23}
@@ -107,7 +107,8 @@
   \item finger\dotfill \hyperpage{13}
   \item \textsf  {Finger} button\dotfill \hyperpage{13}, \hyperpage{57}, 
 		\hyperpage{59}
-  \item \textsf  {Fit} button\dotfill \hyperpage{8}, \hyperpage{57}
+  \item \textsf  {Fit} button\dotfill \hyperpage{8}, \hyperpage{32}, 
+		\hyperpage{57}
   \item flip\dotfill \hyperpage{26}
   \item \textsf  {Flip H} button\dotfill \hyperpage{26}, \hyperpage{56}
   \item \textsf  {Flip V} button\dotfill \hyperpage{26}, \hyperpage{56}
@@ -193,7 +194,7 @@
   \item light and shade\dotfill \hyperpage{33}
   \item line\dotfill \hyperpage{16}
   \item \textsf  {Line} button\dotfill \hyperpage{16}, \hyperpage{55}
-  \item line type\dotfill \hyperpage{33}
+  \item line type\dotfill \hyperpage{34}
   \item linear gradient\dotfill \hyperpage{30}
   \item lock
     \subitem a level\dotfill \hyperpage{44}
@@ -228,7 +229,7 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large O}\par\nopagebreak
 
   \item object buttons\dotfill \hyperpage{35}
-  \item opacity\dotfill \hyperpage{33}
+  \item opacity\dotfill \hyperpage{34}
     \subitem stroke, fill, pattern\dotfill \hyperpage{34}
   \item open alone\dotfill \hyperpage{27}
   \item \textsf  {Open alone} button\dotfill \hyperpage{26, 27}, 
@@ -252,6 +253,7 @@
   \item panel\dotfill \hyperpage{11}
   \item paste an image\dotfill \hyperpage{19}
   \item pattern\dotfill \hyperindexformat{\textbf}{30}
+    \subitem light and shade\dotfill \hyperpage{33}
     \subitem line thickness\dotfill \hyperpage{28}
   \item PDF\dotfill \hyperpage{53}
     \subitem as image\dotfill \hyperpage{19}
@@ -324,7 +326,7 @@
   \item \textsf  {Star} button\dotfill \hyperpage{18}, \hyperpage{55}
   \item storage\dotfill \hyperpage{47}
   \item stroke\dotfill \hyperpage{28}
-  \item style buttons\dotfill \hyperpage{34}
+  \item style buttons\dotfill \hyperpage{35}
   \item Styles panel
     \subitem arranging sections\dotfill \hyperpage{28}
   \item subtract\dotfill \hyperpage{42}

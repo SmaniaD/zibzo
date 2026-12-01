@@ -5,7 +5,7 @@
 // offset) and the list of tools. It only defines things: app.js wires it all together.
 
 import { aabb, newDoc, unionBox } from '../shared.js';
-import { basis, fixDef } from '../wallpaper.js';
+import { domain, fixDef } from '../wallpaper.js';
 import { clamp, store } from '../ui.js';
 import { updateChips } from './chips.js';
 import { queueOverlay } from './selection.js';
@@ -174,12 +174,16 @@ export function fitView() {
     const o = S.doc.objects[id];
     if (layerOf(o.layer)?.visible && inFocus(o)) b = unionBox(b, aabb(o));
   }
-  // tiling tab: also about two cells around the motif's, so the repetition shows
+  // tiling tab: the fundamental domain (where the motif is drawn) large in the middle, with a little of
+  // the copies around it; the motif counts only where it is near the domain
   const td = tiling && S.doc['t_' + tiling.id];
+  let kMax = 4;
   if (td) {
-    const [ax, ay, bx, by] = basis(fixDef(td));
-    const xs = [-0.6 * ax - 0.6 * bx, 1.6 * ax - 0.6 * bx, -0.6 * ax + 1.6 * bx, 1.6 * ax + 1.6 * bx], ys = [-0.6 * ay - 0.6 * by, 1.6 * ay - 0.6 * by, -0.6 * ay + 1.6 * by, 1.6 * ay + 1.6 * by];
-    b = unionBox(b, { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) });
+    const D = domain(fixDef(td)), xs = D.map((p) => p[0]), ys = D.map((p) => p[1]);
+    const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, m = Math.max(w, h) * 0.45;
+    const near = { x: x0 - m, y: y0 - m, w: w + 2 * m, h: h + 2 * m };
+    b = b && b.x >= near.x - w && b.y >= near.y - h && b.x + b.w <= near.x + near.w + w && b.y + b.h <= near.y + near.h + h ? unionBox(b, near) : near;
+    kMax = 12;
   }
   // the free area: minus the palettes against the edges and the panels open on the right
   const W = window.innerWidth, H = window.innerHeight;
@@ -190,10 +194,12 @@ export function fitView() {
     if (s.horizontal && s.y > (H * 2) / 3) bottom = Math.min(bottom, s.y);
   }
   for (const p of Object.values(panels)) if (p.open && p.shown && p.x > W / 2) right = Math.min(right, p.x);
+  // in the tiling's tab, also the panels open on the left (the Tiling panel)
+  if (tiling) for (const p of Object.values(panels)) if (p.open && p.shown && p.x < W / 3 && p.width) left = Math.max(left, p.x + p.width);
   if (right - left < 300) { left = 0; right = W; } // screen too small to subtract
   const cx = (left + right) / 2, cy = (top + bottom) / 2, fw = right - left - 80, fh = bottom - top - 80;
   if (!b) return setView({ x: cx, y: cy, k: 1 });
-  const k = clamp(Math.min(fw / Math.max(b.w, 1), fh / Math.max(b.h, 1)), 0.05, 4);
+  const k = clamp(Math.min(fw / Math.max(b.w, 1), fh / Math.max(b.h, 1)), 0.05, kMax);
   setView({ k, x: cx - (b.x + b.w / 2) * k, y: cy - (b.y + b.h / 2) * k });
 }
 

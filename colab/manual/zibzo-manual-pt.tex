@@ -1005,6 +1005,7 @@ simetrias fazem o resto.
         domínio fundamental em laranja, os espelhos em linhas vermelhas, as reflexões deslizantes em verde tracejado e os centros de rotação em pequenas
         marcas roxas (uma lente para meia volta; triângulo, quadrado ou hexágono para um terço, um quarto e um
         sexto de volta). Cada cartão tem o nome cristalográfico (\ui{p4m}), a notação de Conway (\ui{*442}), um apelido e a rede.
+        Os grupos mais usados vêm primeiro.
   \item Escolha um. O azulejamento nasce com um pequeno ``F'' como motivo, as formas selecionadas o recebem como padrão e
         abre a \term{aba do azulejamento} (Figura~\ref{fig:tiletab}).
   \item Nessa aba, desenhe com as ferramentas de sempre dentro do pedaço laranja. Todo traço, forma, texto ou fórmula feito
@@ -1020,6 +1021,10 @@ tamanho dela. Onde o grupo deixa, um segundo ponto muda o outro lado: em \ui{p1}
 comprimento e o ângulo; nos grupos retangulares, só o comprimento. Os grupos quadrados e hexagonais têm um ponto só,
 porque a célula deles só pode crescer ou diminuir. O painel \ui{Tiling} mostra o grupo, troca o grupo
 (\ui{Change symmetry\dots}: o motivo fica, a rede se ajusta ao novo grupo) e liga ou desliga as linhas de simetria.
+\ui{Zoom to the domain} (e \btn{Fit}{Fit} nesta aba) mostra o pedaço laranja grande, para desenhar nele; um azulejamento
+novo de um grupo com muitas cópias por célula já nasce com a célula maior, para o pedaço não ficar minúsculo.
+\ui{Highlight the domain} apaga aos poucos as cópias em volta, só na tela: em 0\% o azulejamento aparece inteiro;
+subindo, as cópias ficam mais claras e perdem a cor; em 100\% sobra só o motivo que você está desenhando.
 Na aba do azulejamento, \btn{Tiling}{Tiling} faz o mesmo que \ui{Change symmetry\dots}. A etiqueta embaixo
 volta para o desenho inteiro.
 
@@ -1029,13 +1034,17 @@ num deles para dá-lo à seleção, e toque de novo para abrir a aba dele. O fun
 \ui{Opacity} $\to$ \ui{Pattern} o deixa mais claro. \ui{Tiling size} muda a escala só naquela forma (10\% a 400\%), então
 o mesmo azulejamento pode ser miúdo numa forma e grande em outra.
 
-\paragraph{Luz e sombra.}\index{azulejamento!luz e sombra}\index{luz e sombra} \ui{Light and shade} mantém as cores
-do motivo e põe sobre elas um degradê que vai do branco num lado, passa por nada no meio e chega ao
-preto no outro lado: só muda a luminosidade, não o matiz. O primeiro controle define a força, e o segundo
-a direção, do lado claro para o lado escuro (Figura~\ref{fig:tilefill}). Um degradê dentro de cada ladrilho
+\paragraph{Luz e sombra.}\index{azulejamento!luz e sombra}\index{luz e sombra}\index{padrão!luz e sombra}
+\ui{Light and shade} vale para qualquer padrão por cima, azulejamento ou hachura. Ele mantém as cores do padrão e põe
+sobre elas um degradê que vai do branco, passa por nada no meio e chega ao preto: só muda a luminosidade, não o
+matiz, e não há cor para escolher. O controle deslizante define a força. Os dois botões embaixo escolhem
+\ui{linear} (do lado claro para o lado escuro) ou \ui{radial} (claro num ponto central, escuro na borda). Com a forma
+selecionada, o desenho mostra um segmento laranja chamado \ui{pattern gradient}, com um ponto branco (a ponta clara, ou
+o centro) e um preto (a ponta escura, ou a borda): arraste-os para mudar a direção e o tamanho, como no degradê do
+fundo, cujo segmento azul se chama \ui{background gradient} (Figura~\ref{fig:tilefill}). Um degradê dentro de cada ladrilho
 é mais simples: dê degradê às formas do motivo na aba do azulejamento, e cada cópia o repete.
 
-\shot{tiling-fill}{Um retângulo com um azulejamento \ui{p4m} a 60\% e luz e sombra a 45°, e um círculo com um azulejamento
+\shot{tiling-fill}{Um retângulo com um azulejamento \ui{p4m} a 60\% e luz e sombra a 45° (com o segmento laranja \ui{pattern gradient} no desenho), e um círculo com um azulejamento
 \ui{p3}. À direita, a seção \ui{Fill} com a linha \ui{Tilings}.}{fig:tilefill}
 
 \paragraph{Nos arquivos e nas exportações.} O azulejamento (grupo, rede e motivo) fica no desenho: vai
@@ -1647,7 +1656,7 @@ Segurar uma aba & Transformá-la de novo numa paleta flutuante e arrastá-la par
 \keys{Shift} ao arrastar & Manter proporções, mover num eixo só, girar em passos de 15° \\
 Cadeado na moldura & Travar as proporções da seleção \\
 Alça redonda de uma linha & Curvá-la \\
-Pontos do degradê & Mover o início, o fim ou o centro de um degradê \\
+Pontos do degradê & Mover o início, o fim ou o centro de um degradê (azul: fundo; laranja: luz e sombra do padrão) \\
 \bottomrule
 \end{tabularx}
 \end{center}

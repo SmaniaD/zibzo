@@ -244,7 +244,7 @@ export function selectAction(e) {
   }
   if (h === 'p1' || h === 'p2') return endpointAction(h);
   if (h === 'm1' || h === 'm2') return magnetAction(h, e);
-  if (h === 'g1' || h === 'g2') return gradAction(h, e);
+  if (h === 'g1' || h === 'g2' || h === 'l1' || h === 'l2') return gradAction(h, e);
   if (h === 'pm') return bendAction();
   if (h === 'move') {
     // Inside the selection frame, but over ANOTHER object (a circle inside the

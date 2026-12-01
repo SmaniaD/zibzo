@@ -274,7 +274,24 @@ const styleSecs = {
         s1.render(Math.log((st.hts || 1) / 0.1) / Math.log(40));
         body.appendChild(s1.g);
         y += 54;
-        // light and shade over the tiling: strength, then direction (only while it is on)
+      } else if (st.hatch !== 'solid' && st.hatch !== 'tile') {
+        const gapText = label(body, pad, y, `Pattern spacing ${st.hgap} px`);
+        const s0 = slider({
+          w: inner,
+          set: (t, phase) => {
+            if (t === null) return endStyleDrag();
+            setStyle('hgap', Math.round(HGAP[0] + (HGAP[1] - HGAP[0]) * t), phase);
+            gapText.textContent = `Pattern spacing ${S.style.hgap} px`;
+          },
+        });
+        s0.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
+        s0.render((st.hgap - HGAP[0]) / (HGAP[1] - HGAP[0]));
+        body.appendChild(s0.g);
+        y += 54;
+      }
+      if (st.hatch !== 'solid' && !(st.hatch === 'tile' && tiling)) {
+        // light and shade over the pattern: strength, then the kind (linear / radial) while it is on;
+        // its direction and size are dragged on the drawing (the "pattern gradient" dots)
         const lumText = () => (S.style.hlum > 0 ? `Light and shade ${Math.round(S.style.hlum * 100)}%` : 'Light and shade: off');
         const lt = label(body, pad, y, lumText());
         const s2 = slider({
@@ -290,35 +307,22 @@ const styleSecs = {
         body.appendChild(s2.g);
         y += 54;
         if (st.hlum > 0) {
-          const angText = () => `Light side → dark side: ${Math.round(S.style.hlang || 0)}°`;
-          const at = label(body, pad, y, angText());
-          const s3 = slider({
-            w: inner,
-            set: (t, phase) => {
-              if (t === null) return endStyleDrag();
-              setStyle('hlang', Math.round(t * 360 / 15) * 15 - 180, phase);
-              at.textContent = angText();
-            },
+          const SZ = 36, kinds = [['linear', 'Light and shade from one side to the other'], ['radial', 'Light and shade from a center point to the edge']];
+          kinds.forEach(([kind, title], i) => {
+            const on = (st.hlk || 'linear') === kind;
+            const g = el('g', { transform: `translate(${pad + i * (SZ + 4)} ${y - 8})` }, body);
+            el('title', null, g).textContent = title;
+            el('rect', { width: SZ, height: SZ, rx: 7, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
+            const id = 'ui-hl-' + kind, gr = el(kind === 'linear' ? 'linearGradient' : 'radialGradient', { id }, g);
+            el('stop', { offset: 0, 'stop-color': '#ffffff' }, gr);
+            el('stop', { offset: 1, 'stop-color': '#000000' }, gr);
+            el('rect', { x: 5, y: 5, width: SZ - 10, height: SZ - 10, rx: 3, fill: `url(#${id})`, stroke: '#1b1b1b', 'stroke-width': 1 }, g);
+            ui(g, { tap: () => setStyle('hlk', kind) });
           });
-          s3.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
-          s3.render(((st.hlang || 0) + 180) / 360);
-          body.appendChild(s3.g);
-          y += 54;
+          const t = label(body, pad + 2 * (SZ + 4) + 6, y + 14, 'Drag its dots');
+          t.setAttribute('opacity', 0.75);
+          y += SZ + 4;
         }
-      } else if (st.hatch !== 'solid' && st.hatch !== 'tile') {
-        const gapText = label(body, pad, y, `Pattern spacing ${st.hgap} px`);
-        const s0 = slider({
-          w: inner,
-          set: (t, phase) => {
-            if (t === null) return endStyleDrag();
-            setStyle('hgap', Math.round(HGAP[0] + (HGAP[1] - HGAP[0]) * t), phase);
-            gapText.textContent = `Pattern spacing ${S.style.hgap} px`;
-          },
-        });
-        s0.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
-        s0.render((st.hgap - HGAP[0]) / (HGAP[1] - HGAP[0]));
-        body.appendChild(s0.g);
-        y += 54;
       }
       y += 2;
     } else y = sec.y + 10;

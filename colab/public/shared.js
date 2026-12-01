@@ -239,12 +239,16 @@ const COMMON = {
   // Motif of a tiling: the object is drawn in the tiling's tab, and only there (`tl` = the
   // tiling's id; '' or absent = an ordinary object). See wallpaper.js.
   tl: (v) => v === '' || isId(v),
-  // Light and shade over a tiling: the motif keeps its colors, and a gradient across the whole shape
-  // takes them toward white on one side and toward black on the other (only the lightness changes).
-  // `hlum` = how strong (0 = off, 1 = all the way to white/black at the ends); `hlang` = direction
-  // (degrees, the light side first).
+  // Light and shade over a pattern (a tiling or a hatching): the pattern keeps its colors, and a gradient
+  // across the whole shape takes them toward white on one side and toward black on the other (only the
+  // lightness changes). `hlum` = how strong (0 = off, 1 = all the way to white/black at the ends);
+  // `hlk` = 'linear' (from the light side to the dark side) or 'radial' (light in the center, dark at the
+  // edge); `hlpts` = its ends, dragged on the drawing, like `gpts` ([] = automatic: linear at angle
+  // `hlang`, radial at the middle).
   hlum: num(0, 1),
   hlang: num(-360, 360),
+  hlk: (v) => v === 'linear' || v === 'radial',
+  hlpts: (v) => Array.isArray(v) && (v.length === 0 || (v.length === 4 && v.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 50))),
   // width of the pattern's lines (px; the dots' radius follows). 0 or absent = automatic,
   // proportional to the spacing (see hatchWidth)
   hw: num(0, 100),
@@ -1191,6 +1195,7 @@ export function flipPatch(o, axis, c, g = 0, base = 0) {
     const k = axis === 'x' ? 0 : 1;
     if (o.gpts?.length === 4) p.gpts = o.gpts.map((v, i) => (i % 2 === k ? Math.round((1 - v) * 1e4) / 1e4 : v));
     if (o.grad === 'linear') { const ga = o.gang || 0; p.gang = rd(((((k ? -ga : 180 - ga) + 180) % 360) + 360) % 360 - 180); }
+    Object.assign(p, lumFlip(o, k));
     return p;
   }
   const oc = boxCenter(localBox(o)), nc = ref(oc);
@@ -1214,6 +1219,13 @@ export function flipPatch(o, axis, c, g = 0, base = 0) {
   // the linear gradient also mirrors (in the object's frame)
   if (o.grad === 'linear') { const ga = o.gang || 0; p.gang = rd(((((axis === 'x' ? 180 - ga : -ga) + 180) % 360) + 360) % 360 - 180); }
   if (o.gpts?.length === 4) p.gpts = o.gpts.map((v, i) => (i % 2 === k ? Math.round((1 - v) * 1e4) / 1e4 : v));
+  return Object.assign(p, lumFlip(o, k));
+}
+// the light and shade of the pattern mirrors like the gradient (k: 0 = across x, 1 = across y)
+function lumFlip(o, k) {
+  const p = {};
+  if (o.hlum > 0 && lumKind(o) === 'linear') p.hlang = Math.round(((((k ? -o.hlang : 180 - o.hlang) + 180) % 360) + 360) % 360 - 180);
+  if (o.hlpts?.length === 4) p.hlpts = o.hlpts.map((v, i) => (i % 2 === k ? Math.round((1 - v) * 1e4) / 1e4 : v));
   return p;
 }
 
@@ -1369,6 +1381,12 @@ export function gradGeom(o, kind) {
   if (Math.hypot(x2 - x1, y2 - y1) < 0.5) return { x1, y1, x2: x1 + 0.5, y2: y1 }; // ends together: hard cut
   return { x1, y1, x2, y2 };
 }
+
+// Light and shade (hlum) of a pattern: its kind, ends (fractions of the box) and geometry, as for the gradient
+export const lumKind = (o) => (o.hlk === 'radial' ? 'radial' : 'linear');
+const lumAsGrad = (o) => ({ ...o, gpts: o.hlpts || [], gang: o.hlang || 0 });
+export const lumPts = (o) => gradPts(lumAsGrad(o), lumKind(o));
+export const lumGeom = (o) => gradGeom(lumAsGrad(o), lumKind(o));
 
 export function dashArray(o) {
   const d = Object.hasOwn(DASHES, o.dash) ? DASHES[o.dash] : null;
@@ -1575,6 +1593,23 @@ export function mathColor(o, fl = fillLayers(o)) {
 // Describes an object as SVG elements:
 //   { opacity, transform, els: [ {tag, a:{attributes}, geo:[geometry attributes], lines?} ] }
 // The browser turns this into DOM; the server, into text (export).
+// Light and shade over a pattern (o.hlum): a gradient white (transparent in the middle) black, linear or
+// radial, laid over the shape and seen only where the pattern is (a mask: the same pattern, all white:
+// `white`, a tree for a <pattern> of side `side`). The pattern is the last of els. Returns true when
+// the mask layer must be added (on the screen and in SVG); for exporters without masks (tileMasks
+// false) the gradient goes as data on the pattern (e.lum) and nothing else is added.
+function lumLayer(o, els, inner, white, side) {
+  const kind = lumKind(o), gg = lumGeom(o), L = o.hlum, pat = els[els.length - 1];
+  if (!tileMasks) { pat.lum = { s: L, kind, ...gg }; return false; }
+  els.push({ tag: 'pattern', defs: true, geo: [], a: { id: `hm-${o.id}`, patternUnits: 'userSpaceOnUse', width: side, height: side, patternTransform: pat.a.patternTransform }, tree: white });
+  const g2 = inner ? innerGeom(gg, inner) : gg;
+  const stops = [['stop', { offset: 0, 'stop-color': '#ffffff', 'stop-opacity': L }, []], ['stop', { offset: 0.5, 'stop-color': '#ffffff', 'stop-opacity': 0 }, []], ['stop', { offset: 0.5, 'stop-color': '#000000', 'stop-opacity': 0 }, []], ['stop', { offset: 1, 'stop-color': '#000000', 'stop-opacity': L }, []]];
+  els.push(kind === 'radial'
+    ? { tag: 'radialGradient', defs: true, geo: [], a: { id: `hl-${o.id}`, gradientUnits: 'userSpaceOnUse', cx: 0, cy: 0, r: 1, gradientTransform: `matrix(${g2.m.map((v) => +v.toFixed(4)).join(' ')})` }, tree: stops }
+    : { tag: 'linearGradient', defs: true, geo: [], a: { id: `hl-${o.id}`, gradientUnits: 'userSpaceOnUse', x1: r2(g2.x1), y1: r2(g2.y1), x2: r2(g2.x2), y2: r2(g2.y2) }, tree: stops });
+  return true;
+}
+
 export function spec(o, img = null) {
   const paintA = {
     stroke: o.stroke,
@@ -1617,24 +1652,7 @@ export function spec(o, img = null) {
       });
       if (fl.base !== 'none') under = paintA.fill;
       paintA.fill = `url(#h-${o.id})`;
-      if (o.hlum > 0) {
-        // light and shade: a gradient white (transparent in the middle) black, laid over the shape and
-        // seen only where the motif is (a mask: the same pattern, all white)
-        const gg = gradGeom({ ...o, gpts: [], gang: o.hlang || 0 }, 'linear'), L = o.hlum;
-        const lum = { s: L, x1: gg.x1, y1: gg.y1, x2: gg.x2, y2: gg.y2 };
-        if (tileMasks) {
-          const pt = els[els.length - 1].a.patternTransform;
-          els.push({ tag: 'pattern', defs: true, geo: [], a: { id: `hm-${o.id}`, patternUnits: 'userSpaceOnUse', width: TILE_G, height: TILE_G, patternTransform: pt }, tree: tileWhite(tp) });
-          const gi = (m) => (inner ? innerGeom(m, inner) : m);
-          const g2 = gi({ x1: gg.x1, y1: gg.y1, x2: gg.x2, y2: gg.y2 });
-          els.push({
-            tag: 'linearGradient', defs: true, geo: [],
-            a: { id: `hl-${o.id}`, gradientUnits: 'userSpaceOnUse', x1: r2(g2.x1), y1: r2(g2.y1), x2: r2(g2.x2), y2: r2(g2.y2) },
-            tree: [['stop', { offset: 0, 'stop-color': '#ffffff', 'stop-opacity': L }, []], ['stop', { offset: 0.5, 'stop-color': '#ffffff', 'stop-opacity': 0 }, []], ['stop', { offset: 0.5, 'stop-color': '#000000', 'stop-opacity': 0 }, []], ['stop', { offset: 1, 'stop-color': '#000000', 'stop-opacity': L }, []]],
-          });
-          lumMask = true;
-        } else els[els.length - 1].lum = lum;
-      }
+      if (o.hlum > 0) lumMask = lumLayer(o, els, inner, tileWhite(tp), TILE_G);
     } else if (fl.pat && fl.pat !== 'tile') {
       // Pattern: a <pattern> of the object itself, anchored at its corner (moves and rotates along).
       const g = o.hgap || 10;
@@ -1648,6 +1666,7 @@ export function spec(o, img = null) {
       });
       if (fl.base !== 'none') under = paintA.fill;
       paintA.fill = `url(#h-${o.id})`;
+      if (o.hlum > 0) lumMask = lumLayer(o, els, inner, hatchTile(fl.pat, g, '#ffffff', o.hw), g);
     }
   }
   switch (o.type) {

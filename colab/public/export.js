@@ -674,9 +674,10 @@ function scene(doc, margin) {
   return { box, nodes, bg, doc };
 }
 
-// Tiling with light and shade (hlum): PDF, EPS and TikZ have no masks here, so the shape is clipped and
-// the cells that cover it are drawn one by one, each with the motif's colors taken toward white or
-// black by where the cell's middle falls on the gradient (in steps, one per cell). A { t: 'clip', segs,
+// Pattern (tiling or hatching) with light and shade (hlum): PDF, EPS and TikZ have no masks here, so the
+// shape is clipped and the cells that cover it are drawn one by one, each with the pattern's colors taken
+// toward white or black by where the cell's middle falls on the gradient (linear or radial; in steps,
+// one per cell). A { t: 'clip', segs,
 // kids } node: paints kids only inside the path.
 function lumTiles(n) {
   if (n.t === 'q' || n.t === 'alpha') return [{ ...n, kids: n.kids.flatMap(lumTiles) }];
@@ -691,13 +692,17 @@ function lumTiles(n) {
     u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
   }
   const G = p.g, i0 = Math.floor(u0 / G), i1 = Math.floor(u1 / G), j0 = Math.floor(v0 / G), j1 = Math.floor(v1 / G);
-  if (!Number.isFinite(u0) || (i1 - i0 + 1) * (j1 - j0 + 1) > 2500) return [{ ...n, fill: { pat: { ...p, lum: null } } }];
-  const { s: L, x1, y1, x2, y2 } = p.lum, dx = x2 - x1, dy = y2 - y1, dd = dx * dx + dy * dy || 1;
+  if (!Number.isFinite(u0) || (i1 - i0 + 1) * (j1 - j0 + 1) > 8000) return [{ ...n, fill: { pat: { ...p, lum: null } } }];
+  const { s: L, kind, x1, y1, x2, y2, m: R } = p.lum, dx = x2 - x1, dy = y2 - y1, dd = dx * dx + dy * dy || 1;
+  // where a point falls on the gradient: 0 = light end (start, or the center), 1 = dark end
+  const along = kind === 'radial'
+    ? (x, y) => Math.hypot((x - R[4]) / (R[0] || 1), (y - R[5]) / (R[3] || 1))
+    : (x, y) => ((x - x1) * dx + (y - y1) * dy) / dd;
   const cells = [];
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
     const m = mul(M, [1, 0, 0, 1, i * G, j * G]);
     const cx = m[0] * G / 2 + m[2] * G / 2 + m[4], cy = m[1] * G / 2 + m[3] * G / 2 + m[5];
-    const t = Math.min(1, Math.max(0, ((cx - x1) * dx + (cy - y1) * dy) / dd));
+    const t = Math.min(1, Math.max(0, along(cx, cy)));
     const to = t < 0.5 ? [1, 1, 1] : [0, 0, 0], k = L * Math.abs(1 - 2 * t);
     cells.push({ t: 'q', m, kids: [{ t: 'q', m: IDENT, clip: [0, 0, G, G], kids: tintNodes(p.kids, (c) => c.map((v, q) => v + (to[q] - v) * k)) }] });
   }

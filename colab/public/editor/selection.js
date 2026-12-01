@@ -6,7 +6,7 @@ import { queueShapesPanel } from './shapes-panel.js';
 import { showInfo } from './shape-options.js';
 import { fillable, opacities } from './commands.js';
 import { refreshStyles } from './styles-panel.js';
-import { GEO, boxCenter, corners, fillLayers, gradBox, gradPts, lineCurve, lineFrame, lineHeads, localBox, nibOf, rotatePoint, textFont } from '../shared.js';
+import { GEO, boxCenter, corners, fillLayers, gradBox, gradPts, lumKind, lumPts, lineCurve, lineFrame, lineHeads, localBox, nibOf, rotatePoint, textFont } from '../shared.js';
 import { selectionDoc, selectionObjects } from './clipboard.js';
 import { fontFiles, toPDF } from '../export.js';
 import { toast, updateFocusChip } from './chips.js';
@@ -77,7 +77,7 @@ export function selectionChanged(adopt = true) {
       else Object.assign(S.style, { op: 1, ...opacities(o) });
       if (fillable(o)) {
         const fl = fillLayers(o);
-        Object.assign(S.style, { fill: fl.base, grad: o.grad || 'none', gang: o.gang || 0, gpts: o.gpts || [], hatch: o.hatch || 'solid', hgap: o.hgap || 10, hw: o.hw || 0, htl: o.htl || '', hts: o.hts || 1, hlum: o.hlum || 0, hlang: o.hlang || 0 });
+        Object.assign(S.style, { fill: fl.base, grad: o.grad || 'none', gang: o.gang || 0, gpts: o.gpts || [], hatch: o.hatch || 'solid', hgap: o.hgap || 10, hw: o.hw || 0, htl: o.htl || '', hts: o.hts || 1, hlum: o.hlum || 0, hlang: o.hlang || 0, hlk: o.hlk || 'linear', hlpts: o.hlpts || [] });
         if (o.fill2) S.style.fill2 = o.fill2;
         if (fl.pat) S.style.hcol = fl.pcol;
       }
@@ -299,51 +299,90 @@ function gradFrame(o) {
 
 // avoid: screen points where there are already frame handles (corners, edge midpoints). A dot that
 // lands on one of them appears a little inward, along the gradient line.
+// Two gradients can be shown: the background's (blue line, dots in its two colors, named g1/g2) and the
+// light and shade of the pattern (orange line, white and black dots, named l1/l2). Each line has its
+// name written along it, so they are told apart where they cross.
+const LUM_LINE = '#e8590c';
 function gradHandles(o, avoid) {
   if (!fillable(o)) return;
-  const fl = fillLayers(o);
-  if (!fl.grad) return;
-  const F = gradFrame(o), [u1, v1, u2, v2] = gradPts(o, fl.grad), k = S.view.k;
-  const p1 = toScreen(F.world(u1, v1)), p2 = toScreen(F.world(u2, v2));
-  const spots = [...avoid];
+  const fl = fillLayers(o), spots = [...avoid];
   for (let i = 0; i < avoid.length; i++) spots.push({ x: (avoid[i].x + avoid[(i + 1) % avoid.length].x) / 2, y: (avoid[i].y + avoid[(i + 1) % avoid.length].y) / 2 });
+  const lum = fl.pat && o.hlum > 0;
+  if (fl.grad) {
+    gradDraw(o, gradPts(o, fl.grad), fl.grad, spots, {
+      names: ['g1', 'g2'], colors: [fl.base, fl.c2], line: BLUE, text: 'background gradient', below: false,
+      titles: fl.grad === 'radial' ? ['Background gradient center: drag to move', 'Background gradient edge: drag to change the size'] : ['Background gradient start: drag to move', 'Background gradient end: drag to move'],
+    });
+  }
+  if (lum) {
+    const kind = lumKind(o);
+    gradDraw(o, lumPts(o), kind, spots, {
+      names: ['l1', 'l2'], colors: ['#ffffff', '#000000'], line: LUM_LINE, text: 'pattern gradient', below: !!fl.grad,
+      titles: kind === 'radial' ? ['Pattern light and shade, light center: drag to move', 'Pattern light and shade, dark edge: drag to change the size'] : ['Pattern light and shade, light side: drag to move', 'Pattern light and shade, dark side: drag to move'],
+    });
+  }
+}
+// one gradient on the drawing: the line (and, radial, the dashed ellipse), its name along it, the two
+// dots. The dots' screen spots go into `spots`, so the next gradient's dots don't land on them.
+function gradDraw(o, [u1, v1, u2, v2], kind, spots, d) {
+  const F = gradFrame(o), k = S.view.k;
+  const p1 = toScreen(F.world(u1, v1)), p2 = toScreen(F.world(u2, v2));
   const g = el('g', null, ov.sel);
-  if (fl.grad === 'radial') {
+  if (kind === 'radial') {
     const r = Math.hypot(u2 - u1, v2 - v1);
     const a = { cx: r2(p1.x), cy: r2(p1.y), rx: r2(r * F.b.w * k), ry: r2(r * F.b.h * k), fill: 'none', transform: `rotate(${r2(F.rot)} ${r2(p1.x)} ${r2(p1.y)})`, class: 'nohit' };
     el('ellipse', { ...a, stroke: 'white', 'stroke-width': 2.6, 'stroke-opacity': 0.8 }, g);
-    el('ellipse', { ...a, stroke: BLUE, 'stroke-width': 1.2, 'stroke-dasharray': '3 3' }, g);
+    el('ellipse', { ...a, stroke: d.line, 'stroke-width': 1.2, 'stroke-dasharray': '3 3' }, g);
   }
   const ln = { x1: r2(p1.x), y1: r2(p1.y), x2: r2(p2.x), y2: r2(p2.y), class: 'nohit' };
   el('line', { ...ln, stroke: 'white', 'stroke-width': 3.2, 'stroke-opacity': 0.85 }, g);
-  el('line', { ...ln, stroke: BLUE, 'stroke-width': 1.4 }, g);
+  el('line', { ...ln, stroke: d.line, 'stroke-width': 1.4 }, g);
+  // the name, along the line (kept upright), above it (the pattern's: below, when both are shown)
+  const len = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+  if (len > 70) {
+    let ang = (Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180) / Math.PI;
+    if (ang > 90) ang -= 180; else if (ang < -90) ang += 180;
+    const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+    const t = el('text', { x: 0, y: d.below ? 15 : -7, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 'bold', fill: d.line, stroke: 'white', 'stroke-width': 3.5, 'stroke-linejoin': 'round', 'paint-order': 'stroke', class: 'nohit', transform: `translate(${r2(mx)} ${r2(my)}) rotate(${r2(ang)})` }, g);
+    t.textContent = d.text;
+  }
+  // a dot on a taken spot moves inward along the line (or, ends too close, to the side), in 26 px steps
+  const free = (p) => !spots.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < 20);
   const place = (p, q) => {
-    if (!spots.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < 20)) return p;
-    const d = Math.hypot(q.x - p.x, q.y - p.y);
-    if (d > 60) return { x: p.x + ((q.x - p.x) / d) * 26, y: p.y + ((q.y - p.y) / d) * 26 };
-    return { x: p.x + 18, y: p.y - 18 }; // ends too close: to the side
+    const dd = Math.hypot(q.x - p.x, q.y - p.y);
+    for (let i = 0; i < 4; i++) {
+      const c = i === 0 ? p : dd > 60 + 52 * (i - 1) ? { x: p.x + ((q.x - p.x) / dd) * 26 * i, y: p.y + ((q.y - p.y) / dd) * 26 * i } : { x: p.x + 18 * i, y: p.y - 18 * i };
+      if (free(c)) return c;
+    }
+    return { x: p.x + 18, y: p.y - 18 };
   };
   const dot = (p, name, color, title) => {
     const h = el('g', { transform: `translate(${r2(p.x)} ${r2(p.y)})`, 'data-h': name }, g);
     el('title', null, h).textContent = title;
     el('circle', { r: 15, fill: 'transparent' }, h);
-    el('circle', { r: 9, fill: 'white', stroke: BLUE, 'stroke-width': 1.5 }, h);
+    el('circle', { r: 9, fill: 'white', stroke: d.line, 'stroke-width': 1.5 }, h);
     el('circle', { r: 6, fill: color === 'none' ? 'white' : color, stroke: '#1b1b1b', 'stroke-width': 0.8 }, h);
   };
-  const radial = fl.grad === 'radial';
-  dot(place(p2, p1), 'g2', fl.c2, radial ? 'Gradient edge: drag to change the size' : 'Gradient end: drag to move');
-  dot(place(p1, p2), 'g1', fl.base, radial ? 'Gradient center: drag to move' : 'Gradient start: drag to move');
+  const q2 = place(p2, p1);
+  spots.push(q2);
+  const q1 = place(p1, p2);
+  dot(q2, d.names[1], d.colors[1], d.titles[1]);
+  dot(q1, d.names[0], d.colors[0], d.titles[0]);
+  spots.push(q1);
 }
 
-// drag a gradient dot. In linear, the angle snaps to 0°, 45°, 90°… when passing near
-// (with Shift, every 15°). In radial, the center brings the edge along.
+// drag a gradient dot (g1/g2: the background's; l1/l2: the pattern's light and shade). In linear, the
+// angle snaps to 0°, 45°, 90°… when passing near (with Shift, every 15°). In radial, the center brings
+// the edge along.
 export function gradAction(which, e) {
   const o0 = selected()[0];
   if (!o0 || !fillable(o0)) return null;
-  const kind = fillLayers(o0).grad;
+  const lum = which[0] === 'l', fl = fillLayers(o0);
+  const kind = lum ? (fl.pat && o0.hlum > 0 ? lumKind(o0) : '') : fl.grad;
   if (!kind) return null;
-  const tx = beginTx([o0.id], () => ['gpts', 'gang']);
-  const P0 = gradPts(o0, kind).slice(), s0 = toWorld(e.clientX, e.clientY);
+  const PK = lum ? 'hlpts' : 'gpts', AK = lum ? 'hlang' : 'gang', first = which[1] === '1';
+  const tx = beginTx([o0.id], () => [PK, AK]);
+  const P0 = (lum ? lumPts(o0) : gradPts(o0, kind)).slice(), s0 = toWorld(e.clientX, e.clientY);
   let last = null;
   return {
     move(ev) {
@@ -351,7 +390,7 @@ export function gradAction(which, e) {
       if (!o) return;
       const F = gradFrame(o), a = F.local(toWorld(ev.clientX, ev.clientY)), a0 = F.local(s0);
       const du = (a.x - a0.x) / F.b.w, dv = (a.y - a0.y) / F.b.h, P = P0.slice();
-      if (which === 'g1') { P[0] += du; P[1] += dv; if (kind === 'radial') { P[2] += du; P[3] += dv; } } else { P[2] += du; P[3] += dv; }
+      if (first) { P[0] += du; P[1] += dv; if (kind === 'radial') { P[2] += du; P[3] += dv; } } else { P[2] += du; P[3] += dv; }
       const p = {};
       if (kind === 'linear') {
         // the real angle (in px, in the object's space) and the snap to round angles
@@ -361,11 +400,11 @@ export function gradAction(which, e) {
         if (len > 1 && (ev.shiftKey || Math.abs(snap - ang) < 3)) {
           ang = snap;
           const r = (ang * Math.PI) / 180, cx = Math.cos(r) * len, cy = Math.sin(r) * len;
-          if (which === 'g1') { P[0] = P[2] - cx / W; P[1] = P[3] - cy / H; } else { P[2] = P[0] + cx / W; P[3] = P[1] + cy / H; }
+          if (first) { P[0] = P[2] - cx / W; P[1] = P[3] - cy / H; } else { P[2] = P[0] + cx / W; P[3] = P[1] + cy / H; }
         }
-        p.gang = Math.round(normDeg(ang));
+        p[AK] = Math.round(normDeg(ang));
       }
-      p.gpts = P.map((v) => Math.round(clamp(v, -50, 50) * 1e4) / 1e4);
+      p[PK] = P.map((v) => Math.round(clamp(v, -50, 50) * 1e4) / 1e4);
       last = p;
       transient([{ k: 'set', id: o.id, p }]);
     },

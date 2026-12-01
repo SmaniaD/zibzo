@@ -29,7 +29,7 @@ export function styleFor(type) {
     if (stroke === 'none' && fill === 'none' && !pat) stroke = '#1e1e1e';
     const out = { stroke, fill, sw, dash, op, ...dashGaps(st), ...opGaps(st, true) };
     if (fill !== 'none' && st.grad !== 'none') Object.assign(out, { grad: st.grad, fill2: st.fill2, gang: st.gang, ...(st.gpts?.length === 4 ? { gpts: st.gpts } : {}) });
-    if (pat) Object.assign(out, { hatch: st.hatch, hgap: st.hgap, hcol: st.hcol, ...(st.hw > 0 ? { hw: st.hw } : {}), ...(st.hatch === 'tile' ? { htl: st.htl || '', ...(st.hts > 0 && st.hts !== 1 ? { hts: st.hts } : {}), ...(st.hlum > 0 ? { hlum: st.hlum, hlang: st.hlang || 0 } : {}) } : {}) });
+    if (pat) Object.assign(out, { hatch: st.hatch, hgap: st.hgap, hcol: st.hcol, ...(st.hw > 0 ? { hw: st.hw } : {}), ...(st.hatch === 'tile' ? { htl: st.htl || '', ...(st.hts > 0 && st.hts !== 1 ? { hts: st.hts } : {}) } : {}), ...lumStyle(st) });
     return out;
   } else {
     if (stroke === 'none') stroke = '#1e1e1e';
@@ -37,6 +37,8 @@ export function styleFor(type) {
   }
   return { stroke, fill, sw, dash, op, ...dashGaps(S.style), ...opGaps(S.style, false) };
 }
+// light and shade over the pattern (any pattern): only when on
+export const lumStyle = (s) => (s.hlum > 0 ? { hlum: s.hlum, hlang: s.hlang || 0, ...(s.hlk === 'radial' ? { hlk: 'radial' } : {}), ...(s.hlpts?.length === 4 ? { hlpts: s.hlpts } : {}) } : {});
 // separate opacities of the style: only those that differ from 100% (background and pattern, only with a fill)
 export const opGaps = (s, filled) => {
   const out = {};
@@ -79,6 +81,7 @@ function stylePatch(o, key, val) {
     if (key === 'grad' && val !== 'none' && !o.fill2) p.fill2 = S.style.fill2;
     // changing the gradient type resets the ends to automatic (in linear they are start and end; in radial, center and edge)
     if (key === 'grad' && o.gpts?.length && val !== (o.grad || 'none')) p.gpts = [];
+    if (key === 'hlk' && o.hlpts?.length && val !== (o.hlk || 'linear')) p.hlpts = []; // the same for the light and shade
     // don't let the object become invisible (no stroke, no background and no pattern)
     const fl = fillLayers({ ...o, ...p });
     // text with only a pattern (no background): the letters get an outline, otherwise they would only be hatched
@@ -100,7 +103,7 @@ export function textOutline(o, px) {
   return p;
 }
 
-const FILL_KEYS = new Set(['fill', 'grad', 'fill2', 'gang', 'hatch', 'hcol', 'hgap', 'hw', 'htl', 'hts', 'hlum', 'hlang']);
+const FILL_KEYS = new Set(['fill', 'grad', 'fill2', 'gang', 'hatch', 'hcol', 'hgap', 'hw', 'htl', 'hts', 'hlum', 'hlang', 'hlk', 'hlpts']);
 
 let styleTx = null;
 // what the style buttons change: the selection; with no selection, in a single-object tab, the
@@ -304,7 +307,7 @@ export async function combineSelection(kind) {
   const parts = r.parts.length > 1 ? r.parts : undefined;
   const o = {
     id: uid(), type: 'bezier', layer: top.layer, z: top.z, closed: true,
-    ...pick(back, ['stroke', 'fill', 'sw', 'dash', 'dl', 'dg', 'op', 'so', 'fa', 'pa', 'hatch', 'hgap', 'hcol', 'hw', 'htl', 'hts', 'hlum', 'hlang', 'grad', 'fill2', 'gang', 'gpts']),
+    ...pick(back, ['stroke', 'fill', 'sw', 'dash', 'dl', 'dg', 'op', 'so', 'fa', 'pa', 'hatch', 'hgap', 'hcol', 'hw', 'htl', 'hts', 'hlum', 'hlang', 'hlk', 'hlpts', 'grad', 'fill2', 'gang', 'gpts']),
     ...nodesPatch(r.nodes, true, parts),
   };
   if (back.type === 'line' && o.fill === 'none') o.fill = back.stroke; // thick arrow without an inside color

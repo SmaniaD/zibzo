@@ -997,6 +997,7 @@ symmetries make the rest.
         fundamental domain in orange, mirrors as red lines, glides as dashed green lines and the turn centres as small
         purple marks (a lens for a half turn, a triangle, a square or a hexagon for turns of a third, a quarter and a
         sixth). Each card has the crystallographic name (\ui{p4m}), Conway's notation (\ui{*442}), a nickname and the lattice.
+        The most used groups come first.
   \item Pick one. The tiling is born with a small ``F'' as its motif, the selected shapes get it as their pattern, and
         the \term{tiling's tab} opens (Figure~\ref{fig:tiletab}).
   \item In that tab, draw with the usual tools inside the orange piece. Every stroke, shape, text or formula you add
@@ -1012,7 +1013,10 @@ size. Where the group allows, a second dot changes the other side: in \ui{p1} an
 length and its angle; in the rectangular groups only its length. The square and hexagonal groups have one dot,
 because their cell can only grow or shrink. The \ui{Tiling} panel shows the group, changes it
 (\ui{Change symmetry\dots}: the motif stays, the lattice is fitted to the new group) and turns the symmetry lines on
-and off. In the tiling's tab, \btn{Tiling}{Tiling} does the same as \ui{Change symmetry\dots}. The chip at the bottom
+and off. \ui{Zoom to the domain} (and \btn{Fit}{Fit} in this tab) shows the orange piece large, to draw in it; a new
+tiling of a group with many copies per cell starts with a larger cell, so its piece is not tiny.
+\ui{Highlight the domain} fades the copies around it, only on the screen: at 0\% the whole tiling shows as it is;
+going up, the copies get paler and lose their color; at 100\% only the motif you are drawing is left. In the tiling's tab, \btn{Tiling}{Tiling} does the same as \ui{Change symmetry\dots}. The chip at the bottom
 goes back to the whole drawing.
 
 \paragraph{Using it.}\index{tiling!as a pattern} Any shape that has a fill uses a tiling as its \emph{pattern on
@@ -1021,13 +1025,17 @@ the selection, and tap it again to open its tab. The background stays below it (
 \ui{Opacity} $\to$ \ui{Pattern} makes it lighter. \ui{Tiling size} scales it on that shape only (10\% to 400\%), so
 one tiling can be fine on one shape and large on another.
 
-\paragraph{Light and shade.}\index{tiling!light and shade}\index{light and shade} \ui{Light and shade} keeps the
-motif's colors and lays over them a gradient that goes from white on one side, through nothing in the middle, to
-black on the other side: only the lightness changes, not the hue. The slider sets how strong it is, and the second
-one the direction, from the light side to the dark side (Figure~\ref{fig:tilefill}). A gradient inside a single tile
+\paragraph{Light and shade.}\index{tiling!light and shade}\index{light and shade}\index{pattern!light and shade}
+\ui{Light and shade} works on any pattern on top, a tiling or a hatching. It keeps the pattern's colors and lays over
+them a gradient that goes from white, through nothing in the middle, to black: only the lightness changes, not the
+hue, and there is no color to choose. The slider sets how strong it is. The two buttons under it choose
+\ui{linear} (from the light side to the dark side) or \ui{radial} (light in a center point, dark at the edge). With the
+shape selected, the drawing shows an orange segment named \ui{pattern gradient} with a white dot (the light end, or
+the center) and a black dot (the dark end, or the edge): drag them to set its direction and size, like the background
+gradient, whose blue segment is named \ui{background gradient} (Figure~\ref{fig:tilefill}). A gradient inside a single tile
 is simpler: give the motif's shapes a gradient in the tiling's tab, and every copy repeats it.
 
-\shot{tiling-fill}{A rectangle with a \ui{p4m} tiling at 60\% and light and shade at 45°, and a circle with a
+\shot{tiling-fill}{A rectangle with a \ui{p4m} tiling at 60\% and light and shade at 45° (its orange \ui{pattern gradient} segment on the drawing), and a circle with a
 \ui{p3} tiling. On the right, the \ui{Fill} section with the row \ui{Tilings}.}{fig:tilefill}
 
 \paragraph{In the files and the exports.} The tiling (its group, its lattice and its motif) lives in the drawing: it
@@ -1638,7 +1646,7 @@ Hold a tab & Turn it back into a floating palette and drag it where you want \\
 \keys{Shift} while dragging & Keep proportions, move on one axis, rotate in 15° steps \\
 Padlock on the frame & Lock the proportions of the selection \\
 Round handle of a line & Bend it into a curve \\
-Gradient dots & Move the start, end or centre of a gradient \\
+Gradient dots & Move the start, end or centre of a gradient (blue: background; orange: the pattern's light and shade) \\
 \bottomrule
 \end{tabularx}
 \end{center}

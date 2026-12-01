@@ -9,8 +9,8 @@
 
 import { TILE_G, aabb, isTileKey, setTileDoc, tileDefs, tileMotif, tilePattern, unionBox } from '../shared.js';
 import { GROUP, GROUPS, FREE, apply as at, basis, copies, domain, elements, fixDef, polyBox } from '../wallpaper.js';
-import { clamp, el, setAttrs, store, ui } from '../ui.js';
-import { G, S, pageUrl, panels, room, tiling, toScreen, toWorld, uid } from './state.js';
+import { clamp, el, setAttrs, slider, store, ui } from '../ui.js';
+import { G, S, fitView, pageUrl, panels, room, tiling, toScreen, toWorld, uid } from './state.js';
 import { exec, pushUndo, transient } from './ops.js';
 import { net } from './net.js';
 import { buildTree, drawObject, nodes } from './render.js';
@@ -56,7 +56,11 @@ export function redrawTiles(ids) {
 // A new tiling of group `g`, with a small motif to start from (so the pattern shows at once;
 // it can be erased). Returns its id.
 export function newTiling(g, color = '#1971c2') {
-  const id = uid(), def = fixDef({ g, a: 120, r: 1, ang: GROUP[g].lattice === 'hex' ? 120 : 90 });
+  // the cell's size: groups with many copies per cell have a small domain, so their cell starts larger
+  // (the domain about as big as in p2), from 120 to 240 px
+  const d0 = fixDef({ g, a: 120, r: 1, ang: GROUP[g].lattice === 'hex' ? 120 : 90 }), B0 = basis(d0);
+  const n = Math.abs(B0[0] * B0[3] - B0[1] * B0[2]) / Math.max(polyArea(domain(d0)), 1);
+  const id = uid(), def = fixDef({ ...d0, a: Math.round(clamp(120 * Math.sqrt(n / 2), 120, 240)) });
   const D = domain(def), c = centroid(D), s = innerSize(D, c);
   const nodesF = starterMotif(c, s);
   const layer = S.doc.layers[S.doc.layers.length - 1].id;
@@ -206,7 +210,11 @@ export function groupIcon(parent, gid, size, { lines = false } = {}) {
   const n = starterMotif(c, s), pts = [];
   for (let i = 0; i < n.length; i += 6) pts.push([n[i], n[i + 1]]);
   const d = 'M' + pts.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L') + 'Z';
-  const B = basis(def), view = { x: -60, y: -60, w: 260, h: 260 };
+  // about three domains across around the domain: the motif big enough to see, with its neighbours
+  // (and at least a cell, so the repetition shows)
+  const B = basis(def), db = polyBox(D);
+  const V0 = Math.max(3 * Math.max(db.w, db.h), 1.3 * Math.max(Math.hypot(B[0], B[1]), Math.hypot(B[2], B[3])));
+  const view = { x: c[0] - V0 / 2, y: c[1] - V0 / 2, w: V0, h: V0 };
   const k = size / view.w;
   const clipId = 'ui-gi-' + gid + '-' + Math.round(size) + (lines ? 'l' : '');
   const g = el('g', null, parent);
@@ -245,12 +253,15 @@ function drawElements(parent, def, box, px) {
 
 let dialog = null;
 // The 17 groups in a grid (pictures, name, nickname); `pick(groupId)` on tap
+// the order of the chooser: the most used first (square and hexagonal kaleidoscopes, the plain repeats,
+// the turns), the rarer glide groups last
+const CHOOSER_ORDER = ['p4m', 'p6m', 'p1', 'p2', 'p4', 'p6', 'pmm', 'cmm', 'p3', 'p31m', 'p3m1', 'p4g', 'pm', 'cm', 'pg', 'pmg', 'pgg'];
 export function openChooser(pick, current = '') {
   if (!dialog) {
     const st = document.createElement('style');
     st.textContent = `
-      #tileDialog { width: min(900px, calc(100vw - 24px)); max-height: calc(100vh - 32px); }
-      #tileDialog .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+      #tileDialog { width: min(1180px, calc(100vw - 24px)); max-height: calc(100vh - 32px); }
+      #tileDialog .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 42vw), 1fr)); gap: 10px; margin-top: 10px; }
       #tileDialog .card { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 8px; border-radius: 10px;
         border: 2px solid #d9dee3; background: #f8f9fa; cursor: pointer; font: 12px Helvetica, Arial, sans-serif; color: #1f2933; text-align: left; min-height: 44px; }
       #tileDialog .card.on { border-color: #0667C2; background: #e7f0fb; }
@@ -274,7 +285,7 @@ export function openChooser(pick, current = '') {
   }
   const grid = dialog.querySelector('.grid');
   grid.textContent = '';
-  for (const g of GROUPS) {
+  for (const g of CHOOSER_ORDER.map((id) => GROUP[id])) {
     const b = document.createElement('button');
     b.className = 'card' + (g.id === current ? ' on' : '');
     b.title = `${g.id} (${g.orb}): ${g.nick}. ${LATTICE_NAME[g.lattice]} lattice.`;
@@ -298,6 +309,16 @@ export function openChooser(pick, current = '') {
 
 const V = { g: null, cell: null, dom: null, uses: null, lines: null, handles: null, key: '', chip: null, panel: null };
 export const showLines = { on: store.get('tileLines', true) };
+// Highlight of the fundamental domain (editor only, never exported): 0 = the whole tiling as it is;
+// going up, the copies around fade and lose their color; 1 = only the motif being drawn is seen
+export const tileFocusAmt = { v: clamp(+store.get('tileFocus', 0) || 0, 0, 1) };
+function applyTileFocus() {
+  if (!V.uses) return;
+  const h = tileFocusAmt.v;
+  V.uses.style.opacity = h > 0 ? String(+(1 - h).toFixed(3)) : '';
+  V.uses.style.filter = h > 0 && h < 1 ? `saturate(${+(1 - h).toFixed(3)})` : '';
+  V.uses.style.display = h >= 1 ? 'none' : '';
+}
 let viewQueued = false;
 export function queueTileView() {
   if (!tiling || viewQueued) return;
@@ -439,12 +460,31 @@ export function tilingPanel(body, width) {
     queueTileView();
     panels.tiling?.refresh();
   }, showLines.on);
+  btn('Zoom to the domain', 'Show the fundamental domain large, to draw in it', () => fitView());
   const free = FREE[g.lattice];
   const info = el('text', { x: pad, y: y + 10, 'font-size': 11, fill: 'var(--panel-text)', opacity: 0.8 }, body);
   info.textContent = `Cell ${Math.round(def.a)} px` + (free.r ? ` × ${Math.round(def.a * def.r)} px` : '') + (free.ang ? ` · ${Math.round(def.ang)}°` : '');
   const tip = el('text', { x: pad, y: y + 28, 'font-size': 10.5, fill: 'var(--panel-text)', opacity: 0.7 }, body);
   tip.textContent = free.r || free.ang ? 'Drag the blue dots to reshape the cell' : 'Drag the blue dot to resize the cell';
-  return y + 40;
+  y += 40;
+  // highlight of the fundamental domain: fades the copies (only here, on the screen)
+  const hText = () => (tileFocusAmt.v > 0 ? `Highlight the domain ${Math.round(tileFocusAmt.v * 100)}%` : 'Highlight the domain: off');
+  const ht = el('text', { x: pad, y: y + 6, 'font-size': 12, fill: 'var(--panel-text)' }, body);
+  ht.textContent = hText();
+  const sl = slider({
+    w: width - 2 * pad,
+    set: (t, phase) => {
+      if (t === null) return;
+      tileFocusAmt.v = Math.round(t * 100) / 100;
+      ht.textContent = hText();
+      applyTileFocus();
+      if (phase === 'end') store.set('tileFocus', tileFocusAmt.v);
+    },
+  });
+  sl.g.setAttribute('transform', `translate(${pad} ${y + 10})`);
+  sl.render(tileFocusAmt.v);
+  body.appendChild(sl.g);
+  return y + 54;
 }
 
 // what runs when the page opens (app.js calls this, in the usual order)
@@ -456,6 +496,7 @@ export function initTiling() {
   V.cell = el('path', { fill: 'none', stroke: 'var(--accent)', 'stroke-width': 1.5, 'stroke-dasharray': '6 5', 'vector-effect': 'non-scaling-stroke', opacity: 0.6 }, V.g);
   V.dom = el('path', { fill: 'rgba(255,146,43,0.16)', stroke: '#e8590c', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' }, V.g);
   V.uses = el('g', null, V.g);
+  applyTileFocus();
   V.lines = el('g', { class: 'nohit' });
   G.canvas.appendChild(V.lines);
   V.handles = el('g', null, G.overlay);
