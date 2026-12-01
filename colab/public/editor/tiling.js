@@ -17,6 +17,8 @@ import { buildTree, drawObject, nodes } from './render.js';
 import { selected } from './selection.js';
 import { refreshStyles } from './styles-panel.js';
 import { mapPatch } from './commands.js';
+import { openPopup } from './palettes.js';
+import { toast } from './chips.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 export const tileDef = (id, doc = S.doc) => (doc && doc['t_' + id] ? fixDef(doc['t_' + id]) : null);
@@ -163,6 +165,28 @@ export function tileThumb(parent, id, w, h, doc = S.doc) {
 }
 
 // The Fill section's row of tilings: those of this drawing (tap = use it) and "New tiling"
+// hold a tiling's thumbnail: its menu (like the style buttons')
+function tilingMenu(id, e) {
+  openPopup(e.clientX + 14, e.clientY + 14, [
+    ['Use it as the pattern', () => applyTiling(id)],
+    ['Edit its motif', () => openTileTab(id)],
+    ['Delete this tiling', () => deleteTiling(id)],
+  ]);
+}
+// Delete a tiling: its settings, its motif, and the pattern of the shapes that used it (they keep their
+// background). One step: Undo brings it all back.
+export function deleteTiling(id) {
+  const users = Object.values(S.doc.objects).filter((o) => o.hatch === 'tile' && o.htl === id);
+  const ops = [
+    ...users.map((o) => ({ k: 'set', id: o.id, p: { hatch: 'solid', htl: '' } })),
+    ...tileMotif(S.doc, id).map((o) => ({ k: 'del', id: o.id })),
+    { k: 'dset', p: { ['t_' + id]: '' } },
+  ];
+  if (!exec(ops)) return;
+  if (S.style.htl === id) { Object.assign(S.style, { hatch: 'solid', htl: '' }); store.set('style', S.style); }
+  refreshStyles();
+  toast(users.length ? `Tiling deleted (${users.length} shape${users.length > 1 ? 's' : ''} lost the pattern). Undo brings it back` : 'Tiling deleted. Undo brings it back');
+}
 export function tilingRow(body, y, pad, width) {
   const SZ = 44, GAP = 6, defs = tileDefs(S.doc), per = Math.max(1, Math.floor((width - 2 * pad + GAP) / (SZ + GAP)));
   const items = [...defs.map((d) => d.id), '+'];
@@ -179,9 +203,9 @@ export function tilingRow(body, y, pad, width) {
       ui(g, { tap: () => openChooser((gid) => { const nid = newTiling(gid, S.style.fill !== 'none' ? S.style.fill : S.style.stroke !== 'none' ? S.style.stroke : '#1971c2'); if (nid) { applyTiling(nid); openTileTab(nid); } }) });
     } else {
       const d = tileDef(id);
-      el('title', null, g).textContent = `Tiling ${groupLabel(GROUP[d.g])}: tap to use it as the pattern; tap again to edit its motif`;
+      el('title', null, g).textContent = `Tiling ${groupLabel(GROUP[d.g])}: tap to use it as the pattern; tap again to edit its motif; hold for options (delete)`;
       tileThumb(el('g', { transform: 'translate(3 3)' }, g), id, SZ - 6, SZ - 6);
-      ui(g, { tap: () => (on ? openTileTab(id) : applyTiling(id)) });
+      ui(g, { tap: () => (on ? openTileTab(id) : applyTiling(id)), hold: (e) => tilingMenu(id, e) });
     }
   });
   return y + Math.ceil(items.length / per) * (SZ + GAP) - GAP;

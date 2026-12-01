@@ -38,7 +38,7 @@
   \item Bookman\dotfill \hyperpage{37}
   \item borracha\dotfill \hyperpage{14}
   \item botões de estilo\dotfill \hyperpage{35}
-  \item botões de objeto\dotfill \hyperpage{35}
+  \item botões de objeto\dotfill \hyperpage{36}
   \item Bézier\dotfill \hyperindexformat{\see{curva de Bézier}}{18}
 
   \indexspace
@@ -61,8 +61,8 @@
   \item converter em formas\dotfill \hyperpage{40}
   \item copiar e colar\dotfill \hyperpage{24}
   \item copiar estilo\dotfill \hyperindexformat{\textbf}{35}
-  \item copiar objeto\dotfill \hyperindexformat{\textbf}{35}
-  \item \textsf  {Copy object} (botão)\dotfill \hyperpage{35}, 
+  \item copiar objeto\dotfill \hyperindexformat{\textbf}{36}
+  \item \textsf  {Copy object} (botão)\dotfill \hyperpage{36}, 
 		\hyperpage{56}
   \item \textsf  {Copy style} (botão)\dotfill \hyperpage{20}, 
 		\hyperpage{34, 35}, \hyperpage{56}
@@ -249,7 +249,7 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large O}\par\nopagebreak
 
   \item opacidade\dotfill \hyperpage{34}
-    \subitem traço, preenchimento, padrão\dotfill \hyperpage{34}
+    \subitem traço, preenchimento, padrão\dotfill \hyperpage{35}
   \item \textsf  {Open} (botão)\dotfill \hyperpage{46}, \hyperpage{50}, 
 		\hyperpage{57}
   \item \textsf  {Open alone} (botão)\dotfill \hyperpage{26, 27}, 
@@ -392,7 +392,8 @@
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large U}\par\nopagebreak
 
-  \item \textsf  {Undo} (botão)\dotfill \hyperpage{25}, \hyperpage{56}
+  \item \textsf  {Undo} (botão)\dotfill \hyperpage{25}, \hyperpage{33}, 
+		\hyperpage{56}
   \item \textsf  {Ungroup} (botão)\dotfill \hyperpage{26, 27}, 
 		\hyperpage{56}
   \item unir\dotfill \hyperpage{42}

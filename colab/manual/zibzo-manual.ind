@@ -376,7 +376,8 @@
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large U}\par\nopagebreak
 
-  \item \textsf  {Undo} button\dotfill \hyperpage{25}, \hyperpage{56}
+  \item \textsf  {Undo} button\dotfill \hyperpage{25}, \hyperpage{33}, 
+		\hyperpage{56}
   \item \textsf  {Ungroup} button\dotfill \hyperpage{26, 27}, 
 		\hyperpage{56}
   \item unite\dotfill \hyperpage{42}
