@@ -776,6 +776,16 @@ test('tilings: chooser, new tiling as a pattern, the tiling tab draws into the m
   const pdf = await tab.evaluate(async () => { const E = await import('./export.js'); const out = E.toPDF(window.zibzo.S.doc); return typeof out === 'string' ? out.length : out.length || Object.keys(out).length; });
   assert.ok(pdf > 1000);
   await tt.close();
+  // many tilings: the Fill row keeps one line (the last used, "…" and "+"); "…" lists them all
+  await tab.evaluate(async () => { const T = await import('./editor/tiling.js'); for (const g of ['p1', 'p2', 'pm', 'pg', 'cm', 'p4', 'p6']) T.newTiling(g); window.zibzo.select(['tR']); });
+  await tab.waitForTimeout(300);
+  const row = await tab.evaluate(() => [...document.querySelectorAll('[data-panel] title')].filter((t) => /^(Tiling |All the tilings|New tiling)/.test(t.textContent)).map((t) => t.parentNode.getBoundingClientRect().top));
+  assert.ok(row.length <= 7 && new Set(row.map(Math.round)).size === 1, 'one line');
+  await tab.evaluate(() => { for (const t of document.querySelectorAll('[data-panel] title')) if (/^All the tilings/.test(t.textContent)) { const r = t.parentNode.getBoundingClientRect(); t.parentNode.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r.x + 5, clientY: r.y + 5 })); t.parentNode.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: r.x + 5, clientY: r.y + 5 })); } });
+  await tab.waitForSelector('#tileList[open] .card');
+  assert.equal(await tab.locator('#tileList .card').count(), 8);
+  await tab.locator('#tileList .card', { hasText: 'p6' }).locator('.pic').click();
+  assert.equal(await tab.evaluate(() => window.zibzo.S.doc['t_' + window.zibzo.S.doc.objects.tR.htl].g), 'p6');
   await tab.close();
 });
 

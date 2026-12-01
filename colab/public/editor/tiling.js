@@ -81,6 +81,7 @@ export function newTiling(g) {
   const layer = S.doc.layers[S.doc.layers.length - 1].id;
   const adds = starterMotif(c, s).map((o) => ({ k: 'add', o: { id: uid(), layer, tl: id, ...o } }));
   if (!exec([{ k: 'dset', p: { ['t_' + id]: def } }, ...adds])) return null;
+  touchTiling(id);
   return id;
 }
 // The starter motif: a little bird facing right (no symmetry of its own, so every copy shows how it
@@ -143,6 +144,7 @@ function innerSize(P, c) {
 }
 
 export function openTileTab(id) {
+  touchTiling(id);
   const url = pageUrl({ room, tile: id });
   net.flush();
   // a link with noopener: a tab opened by window.open shares this tab's event loop, and while it loads
@@ -154,7 +156,19 @@ export function openTileTab(id) {
 }
 
 // Puts tiling `id` as the pattern on top of the selected shapes (and of the next ones drawn)
+// The tilings used last (this browser), newest first: the Fill row shows the first few
+const RECENT_MAX = 40;
+export function touchTiling(id) {
+  const r = store.get('tileRecent', []);
+  store.set('tileRecent', [id, ...(Array.isArray(r) ? r : []).filter((x) => x !== id)].slice(0, RECENT_MAX));
+}
+// this drawing's tilings, the ones used last first (then the newest)
+export function tilingsByUse(doc = S.doc) {
+  const ids = tileDefs(doc).map((d) => d.id), r = store.get('tileRecent', []), rank = new Map((Array.isArray(r) ? r : []).map((x, i) => [x, i]));
+  return ids.map((id, i) => [id, rank.has(id) ? rank.get(id) : RECENT_MAX + ids.length - i]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+}
 export function applyTiling(id) {
+  touchTiling(id);
   const def = tileDef(id), hts0 = def && def.a > SHAPE_CELL ? clamp(Math.round((SHAPE_CELL / def.a) * 100) / 100, 0.05, 20) : 1;
   Object.assign(S.style, { hatch: 'tile', htl: id, ...(S.style.htl !== id ? { hts: hts0 } : {}) });
   store.set('style', S.style);
@@ -199,7 +213,6 @@ export function tileThumb(parent, id, w, h, doc = S.doc) {
   return g;
 }
 
-// The Fill section's row of tilings: those of this drawing (tap = use it) and "New tiling"
 // hold a tiling's thumbnail: its menu (like the style buttons')
 function tilingMenu(id, e) {
   openPopup(e.clientX + 14, e.clientY + 14, [
@@ -222,12 +235,23 @@ export function deleteTiling(id) {
   refreshStyles();
   toast(users.length ? `Tiling deleted (${users.length} shape${users.length > 1 ? 's' : ''} lost the pattern). Undo brings it back` : 'Tiling deleted. Undo brings it back');
 }
+// The Fill section's row of tilings: one row whatever their number. The ones used last (tap = use it,
+// tap again = edit its motif, hold = menu), "…" (all of them, in a window) when they don't fit, and "+" (new).
+const ROW_MAX = 5;
 export function tilingRow(body, y, pad, width) {
-  const SZ = 44, GAP = 6, defs = tileDefs(S.doc), per = Math.max(1, Math.floor((width - 2 * pad + GAP) / (SZ + GAP)));
-  const items = [...defs.map((d) => d.id), '+'];
+  const SZ = 44, GAP = 6, per = Math.max(2, Math.floor((width - 2 * pad + GAP) / (SZ + GAP)));
+  const all = tilingsByUse();
+  // the current one always shows (first, if it isn't among the last used)
+  let shown = all.slice(0, Math.min(ROW_MAX, per - 1));
+  if (all.length > shown.length) {
+    shown = all.slice(0, Math.min(ROW_MAX, per - 2));
+    const cur = S.style.hatch === 'tile' && all.includes(S.style.htl) ? S.style.htl : '';
+    if (cur && !shown.includes(cur)) shown = [cur, ...shown.slice(0, -1)];
+  }
+  const items = [...shown, ...(all.length > shown.length ? ['…'] : []), '+'];
   items.forEach((id, i) => {
-    const g = el('g', { transform: `translate(${pad + (i % per) * (SZ + GAP)} ${y + Math.floor(i / per) * (SZ + GAP)})` }, body);
-    const on = id !== '+' && S.style.hatch === 'tile' && S.style.htl === id;
+    const g = el('g', { transform: `translate(${pad + i * (SZ + GAP)} ${y})` }, body);
+    const on = id !== '+' && id !== '…' && S.style.hatch === 'tile' && S.style.htl === id;
     el('rect', { width: SZ, height: SZ, rx: 7, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
     if (id === '+') {
       el('title', null, g).textContent = 'New tiling: choose one of the 17 symmetry groups and draw its motif';
@@ -236,6 +260,11 @@ export function tilingRow(body, y, pad, width) {
       el('circle', { cx: SZ - 9, cy: SZ - 9, r: 8, fill: 'var(--pick)' }, g);
       el('path', { d: `M${SZ - 13} ${SZ - 9}H${SZ - 5}M${SZ - 9} ${SZ - 13}V${SZ - 5}`, stroke: '#fff', 'stroke-width': 2.2, 'stroke-linecap': 'round' }, g);
       ui(g, { tap: () => openChooser((gid) => { const nid = newTiling(gid); if (nid) { applyTiling(nid); openTileTab(nid); } }) });
+    } else if (id === '…') {
+      el('title', null, g).textContent = `All the tilings of this drawing (${all.length})`;
+      for (const k of [-1, 0, 1]) el('circle', { cx: SZ / 2 + k * 10, cy: SZ / 2 - 5, r: 3.6, fill: '#343a40' }, g);
+      el('text', { x: SZ / 2, y: SZ - 8, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 600, fill: '#343a40', 'pointer-events': 'none' }, g).textContent = String(all.length);
+      ui(g, { tap: () => openTilingList() });
     } else {
       const d = tileDef(id);
       el('title', null, g).textContent = `Tiling ${groupLabel(GROUP[d.g])}: tap to use it as the pattern; tap again to edit its motif; hold for options (delete)`;
@@ -243,7 +272,61 @@ export function tilingRow(body, y, pad, width) {
       ui(g, { tap: () => (on ? openTileTab(id) : applyTiling(id)), hold: (e) => tilingMenu(id, e) });
     }
   });
-  return y + Math.ceil(items.length / per) * (SZ + GAP) - GAP;
+  return y + SZ;
+}
+
+// All the tilings of the drawing in a window, with big pictures for the finger: tap the picture to use it;
+// under each one, "Edit motif" and "Delete"
+let listDialog = null;
+export function openTilingList() {
+  if (!listDialog) {
+    const st = document.createElement('style');
+    st.textContent = `
+      #tileList { width: min(980px, calc(100vw - 24px)); max-height: calc(100vh - 32px); }
+      #tileList .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(180px, 40vw), 1fr)); gap: 10px; margin-top: 10px; }
+      #tileList .card { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 10px; border: 2px solid #d9dee3;
+        background: #f8f9fa; font: 13px Helvetica, Arial, sans-serif; color: #1f2933; }
+      #tileList .card.on { border-color: #0667C2; background: #e7f0fb; }
+      #tileList .pic { padding: 0; border: 0; background: none; cursor: pointer; }
+      #tileList .pic svg { width: 100%; height: auto; aspect-ratio: 1; border-radius: 6px; display: block; }
+      #tileList .acts { display: flex; gap: 6px; }
+      #tileList .acts button { flex: 1; min-height: 40px; font-size: 13px; }`;
+    document.head.appendChild(st);
+    listDialog = document.createElement('dialog');
+    listDialog.id = 'tileList';
+    listDialog.innerHTML = `<h2>Tilings of this drawing</h2>
+      <p>Tap a picture to use it as the pattern of the selected shapes (and of the next ones).</p>
+      <div class="grid"></div>
+      <div class="row"><span class="gap"></span><button data-do="close">Close</button></div>`;
+    document.body.appendChild(listDialog);
+    listDialog.querySelector('[data-do="close"]').addEventListener('click', () => listDialog.close());
+    listDialog.addEventListener('click', (e) => { if (e.target === listDialog) listDialog.close(); });
+  }
+  const grid = listDialog.querySelector('.grid');
+  grid.textContent = '';
+  for (const id of tilingsByUse()) {
+    const d = tileDef(id), card = document.createElement('div');
+    card.className = 'card' + (S.style.hatch === 'tile' && S.style.htl === id ? ' on' : '');
+    const pic = document.createElement('button');
+    pic.className = 'pic';
+    pic.title = `Use tiling ${groupLabel(GROUP[d.g])} as the pattern`;
+    const sv = document.createElementNS(NS, 'svg');
+    sv.setAttribute('viewBox', '0 0 160 160');
+    el('rect', { width: 160, height: 160, fill: '#ffffff' }, sv);
+    tileThumb(sv, id, 160, 160);
+    pic.appendChild(sv);
+    pic.addEventListener('click', () => { listDialog.close(); applyTiling(id); });
+    const name = document.createElement('b');
+    name.textContent = groupLabel(GROUP[d.g]) + (d.name ? ` · ${d.name}` : '');
+    const acts = document.createElement('div');
+    acts.className = 'acts';
+    const btn = (t, run) => { const b = document.createElement('button'); b.textContent = t; b.addEventListener('click', run); acts.appendChild(b); };
+    btn('Edit motif', () => { listDialog.close(); openTileTab(id); });
+    btn('Delete', () => { deleteTiling(id); if (tileDefs(S.doc).length) openTilingList(); else listDialog.close(); });
+    card.append(pic, name, acts);
+    grid.appendChild(card);
+  }
+  if (!listDialog.open) listDialog.showModal();
 }
 
 // A tiling as a style button carries it (in this browser): its settings and a copy of its motif
