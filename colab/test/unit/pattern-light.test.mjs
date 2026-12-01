@@ -58,3 +58,11 @@ test('a tiling is clipped to its fundamental domain by default; free: true turns
   assert.ok(!flat(off.tree).includes('clip-path'), 'not clipped when free');
   assert.equal(cleanDoc(doc(true)).t_t1.free, true, 'the switch is kept');
 });
+
+test('the pattern offset (hox, hoy) moves where the pattern starts, not the shape', () => {
+  const a = spec(rect({ hatch: 'horiz' })).els.find((e) => e.a?.id === 'h-r1');
+  const b = spec(rect({ hatch: 'horiz', hox: 12, hoy: -7 })).els.find((e) => e.a?.id === 'h-r1');
+  assert.equal(a.a.patternTransform, 'translate(0 0)');
+  assert.equal(b.a.patternTransform, 'translate(12 -7)');
+  assert.equal(cleanObject(rect({ hox: 12, hoy: -7 })).hox, 12);
+});

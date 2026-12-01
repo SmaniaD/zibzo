@@ -38,7 +38,7 @@ export function styleFor(type) {
   return { stroke, fill, sw, dash, op, ...dashGaps(S.style), ...opGaps(S.style, false) };
 }
 // light and shade over the pattern (any pattern): only when on
-export const lumStyle = (s) => (s.hlum > 0 ? { hlum: s.hlum, hlang: s.hlang || 0, ...(s.hlk === 'radial' ? { hlk: 'radial' } : {}), ...(s.hlpts?.length === 4 ? { hlpts: s.hlpts } : {}) } : {});
+export const lumStyle = (s) => ({ ...(s.hlum > 0 ? { hlum: s.hlum, hlang: s.hlang || 0, ...(s.hlk === 'radial' ? { hlk: 'radial' } : {}), ...(s.hlpts?.length === 4 ? { hlpts: s.hlpts } : {}) } : {}), ...(s.hox ? { hox: s.hox } : {}), ...(s.hoy ? { hoy: s.hoy } : {}) });
 // separate opacities of the style: only those that differ from 100% (background and pattern, only with a fill)
 export const opGaps = (s, filled) => {
   const out = {};
@@ -103,7 +103,7 @@ export function textOutline(o, px) {
   return p;
 }
 
-const FILL_KEYS = new Set(['fill', 'grad', 'fill2', 'gang', 'hatch', 'hcol', 'hgap', 'hw', 'htl', 'hts', 'hlum', 'hlang', 'hlk', 'hlpts']);
+const FILL_KEYS = new Set(['fill', 'grad', 'fill2', 'gang', 'hatch', 'hcol', 'hgap', 'hw', 'htl', 'hts', 'hlum', 'hlang', 'hlk', 'hlpts', 'hox', 'hoy']);
 
 let styleTx = null;
 // what the style buttons change: the selection; with no selection, in a single-object tab, the
@@ -307,7 +307,7 @@ export async function combineSelection(kind) {
   const parts = r.parts.length > 1 ? r.parts : undefined;
   const o = {
     id: uid(), type: 'bezier', layer: top.layer, z: top.z, closed: true,
-    ...pick(back, ['stroke', 'fill', 'sw', 'dash', 'dl', 'dg', 'op', 'so', 'fa', 'pa', 'hatch', 'hgap', 'hcol', 'hw', 'htl', 'hts', 'hlum', 'hlang', 'hlk', 'hlpts', 'grad', 'fill2', 'gang', 'gpts']),
+    ...pick(back, ['stroke', 'fill', 'sw', 'dash', 'dl', 'dg', 'op', 'so', 'fa', 'pa', 'hatch', 'hgap', 'hcol', 'hw', 'htl', 'hts', 'hlum', 'hlang', 'hlk', 'hlpts', 'hox', 'hoy', 'grad', 'fill2', 'gang', 'gpts']),
     ...nodesPatch(r.nodes, true, parts),
   };
   if (back.type === 'line' && o.fill === 'none') o.fill = back.stroke; // thick arrow without an inside color

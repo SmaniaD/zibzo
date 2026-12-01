@@ -246,6 +246,10 @@ const COMMON = {
   // edge); `hlpts` = its ends, dragged on the drawing, like `gpts` ([] = automatic: linear at angle
   // `hlang`, radial at the middle).
   hlum: num(0, 1),
+  // where the pattern (hatching or tiling) starts, moved inside the shape: an offset in px, in the object's own
+  // frame (it moves and turns with the object); absent = 0, the pattern starts at the object's corner
+  hox: num(-1e5, 1e5),
+  hoy: num(-1e5, 1e5),
   hlang: num(-360, 360),
   hlk: (v) => v === 'linear' || v === 'radial',
   hlpts: (v) => Array.isArray(v) && (v.length === 0 || (v.length === 4 && v.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 50))),
@@ -1611,6 +1615,9 @@ export function mathColor(o, fl = fillLayers(o)) {
 // Describes an object as SVG elements:
 //   { opacity, transform, els: [ {tag, a:{attributes}, geo:[geometry attributes], lines?} ] }
 // The browser turns this into DOM; the server, into text (export).
+// where a pattern starts: the object's corner, moved by the offset (hox, hoy)
+const patOrigin = (o, a) => (a === 'x' ? (o.x ?? Math.min(o.x1, o.x2)) + (o.hox || 0) : (o.y ?? Math.min(o.y1, o.y2)) + (o.hoy || 0));
+
 // Light and shade over a pattern (o.hlum): a gradient white (transparent in the middle) black, linear or
 // radial, laid over the shape and seen only where the pattern is (a mask: the same pattern, all white:
 // `white`, a tree for a <pattern> of side `side`). The pattern is the last of els. Returns true when
@@ -1662,7 +1669,7 @@ export function spec(o, img = null) {
     if (fl.pat === 'tile' && tp) {
       // Tiling: the cell of the lattice, a square of side TILE_G in the pattern's space, taken to the
       // drawing by the lattice vectors (scaled by hts); anchored at the object's corner like the hatchings.
-      const k = o.hts || 1, P = [tp.P[0] * k, tp.P[1] * k, tp.P[2] * k, tp.P[3] * k, o.x ?? Math.min(o.x1, o.x2), o.y ?? Math.min(o.y1, o.y2)];
+      const k = o.hts || 1, P = [tp.P[0] * k, tp.P[1] * k, tp.P[2] * k, tp.P[3] * k, patOrigin(o, 'x'), patOrigin(o, 'y')];
       els.push({
         tag: 'pattern', defs: true, geo: [],
         a: { id: `h-${o.id}`, patternUnits: 'userSpaceOnUse', width: TILE_G, height: TILE_G, patternTransform: `matrix(${(inner ? matMul(inner, P) : P).map((v) => +v.toFixed(6)).join(' ')})` },
@@ -1678,7 +1685,7 @@ export function spec(o, img = null) {
         tag: 'pattern', defs: true, geo: [],
         a: {
           id: `h-${o.id}`, patternUnits: 'userSpaceOnUse', width: g, height: g,
-          patternTransform: inner ? `matrix(${matMul(inner, [1, 0, 0, 1, o.x, o.y]).map((v) => +v.toFixed(5)).join(' ')})` : `translate(${r2(o.x ?? Math.min(o.x1, o.x2))} ${r2(o.y ?? Math.min(o.y1, o.y2))})`,
+          patternTransform: inner ? `matrix(${matMul(inner, [1, 0, 0, 1, patOrigin(o, 'x'), patOrigin(o, 'y')]).map((v) => +v.toFixed(5)).join(' ')})` : `translate(${r2(patOrigin(o, 'x'))} ${r2(patOrigin(o, 'y'))})`,
         },
         tree: hatchTile(fl.pat, g, fl.pcol, o.hw),
       });

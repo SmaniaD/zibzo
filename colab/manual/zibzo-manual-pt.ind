@@ -4,9 +4,9 @@
 
   \item aba\dotfill \hyperpage{10}
   \item aba do azulejamento\dotfill \hyperpage{32}
-  \item abas do navegador\dotfill \hyperpage{50}
+  \item abas do navegador\dotfill \hyperpage{51}
   \item abrir sozinho\dotfill \hyperpage{27}
-  \item abrir um desenho\dotfill \hyperpage{46}
+  \item abrir um desenho\dotfill \hyperpage{47}
   \item ajuda\dotfill \hyperpage{6}
   \item alinhar\dotfill \hyperindexformat{\textbf}{23}
     \subitem com outros objetos\dotfill \hyperpage{9}
@@ -14,18 +14,18 @@
   \item apagar\dotfill \hyperpage{24}
   \item aplicativo web progressivo\dotfill \hyperpage{5}
   \item área de transferência\dotfill \hyperpage{24}
-  \item armazenamento\dotfill \hyperpage{47}
+  \item armazenamento\dotfill \hyperpage{48}
   \item arrastar como PDF\dotfill \hyperpage{25}
   \item arrastar um botão para o desenho\dotfill \hyperpage{14}
   \item \textsf  {Arrow} (botão)\dotfill \hyperpage{5}, \hyperpage{16}, 
-		\hyperpage{55}
-  \item árvore de construção\dotfill \hyperpage{43}
-  \item atalhos de teclado\dotfill \hyperindexformat{\textbf}{58}
-  \item Avant Garde\dotfill \hyperpage{37}
+		\hyperpage{56}
+  \item árvore de construção\dotfill \hyperpage{44}
+  \item atalhos de teclado\dotfill \hyperindexformat{\textbf}{59}
+  \item Avant Garde\dotfill \hyperpage{38}
   \item azulejamento\dotfill \hyperindexformat{\textbf}{31}, 
 		\hyperpage{31}
     \subitem como padrão\dotfill \hyperpage{33}
-    \subitem luz e sombra\dotfill \hyperpage{33}
+    \subitem luz e sombra\dotfill \hyperpage{34}
     \subitem rede\dotfill \hyperpage{32}
 
   \indexspace
@@ -33,53 +33,53 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large B}\par\nopagebreak
 
   \item \textsf  {Background} (botão)\dotfill \hyperpage{12}, 
-		\hyperpage{57}
-  \item biblioteca\dotfill \hyperindexformat{\textbf}{47}
-  \item Bookman\dotfill \hyperpage{37}
+		\hyperpage{58}
+  \item biblioteca\dotfill \hyperindexformat{\textbf}{48}
+  \item Bookman\dotfill \hyperpage{38}
   \item borracha\dotfill \hyperpage{14}
   \item botões de estilo\dotfill \hyperpage{35}
-  \item botões de objeto\dotfill \hyperpage{35}
+  \item botões de objeto\dotfill \hyperpage{36}
   \item Bézier\dotfill \hyperindexformat{\see{curva de Bézier}}{18}
 
   \indexspace
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large C}\par\nopagebreak
 
-  \item camada\dotfill \hyperindexformat{\see{nível}}{44}
+  \item camada\dotfill \hyperindexformat{\see{nível}}{45}
   \item campos numéricos\dotfill \hyperpage{23}
   \item caneta
     \subitem e dedo\dotfill \hyperpage{13}
     \subitem pontas\dotfill \hyperindexformat{\textbf}{14}
   \item caneta tinteiro\dotfill \hyperpage{14}
   \item cantos arredondados\dotfill \hyperpage{17}
-  \item \textsf  {Cloud} (botão)\dotfill \hyperpage{48, 49}, 
-		\hyperpage{57}
-  \item colaboração\dotfill \hyperindexformat{\textbf}{50}
+  \item \textsf  {Cloud} (botão)\dotfill \hyperpage{49, 50}, 
+		\hyperpage{58}
+  \item colaboração\dotfill \hyperindexformat{\textbf}{51}
   \item colar uma imagem\dotfill \hyperpage{19}
   \item conector\dotfill \hyperindexformat{\textbf}{17}
-  \item contorno das letras\dotfill \hyperpage{40}
-  \item converter em formas\dotfill \hyperpage{40}
+  \item contorno das letras\dotfill \hyperpage{41}
+  \item converter em formas\dotfill \hyperpage{41}
   \item copiar e colar\dotfill \hyperpage{24}
   \item copiar estilo\dotfill \hyperindexformat{\textbf}{35}
-  \item copiar objeto\dotfill \hyperindexformat{\textbf}{35}
-  \item \textsf  {Copy object} (botão)\dotfill \hyperpage{35}, 
-		\hyperpage{56}
+  \item copiar objeto\dotfill \hyperindexformat{\textbf}{36}
+  \item \textsf  {Copy object} (botão)\dotfill \hyperpage{36}, 
+		\hyperpage{57}
   \item \textsf  {Copy style} (botão)\dotfill \hyperpage{20}, 
-		\hyperpage{34, 35}, \hyperpage{56}
+		\hyperpage{33--35}, \hyperpage{57}
   \item cor\dotfill \hyperpage{28}
     \subitem conjuntos\dotfill \hyperpage{29}
     \subitem minhas cores\dotfill \hyperpage{29}
     \subitem seletor\dotfill \hyperindexformat{\textbf}{30}
     \subitem usadas no desenho\dotfill \hyperpage{29}
   \item cor de fundo\dotfill \hyperpage{12}
-    \subitem nas exportações\dotfill \hyperpage{54}
-  \item Courier\dotfill \hyperpage{37}
+    \subitem nas exportações\dotfill \hyperpage{55}
+  \item Courier\dotfill \hyperpage{38}
   \item cursor do mouse\dotfill \hyperindexformat{\textbf}{8}
   \item curva de Bézier\dotfill \hyperpage{18}
   \item \textsf  {Curve} (botão)\dotfill \hyperpage{18}, 
-		\hyperpage{55}
+		\hyperpage{56}
   \item círculo\dotfill \hyperpage{17}
-  \item cópia de segurança\dotfill \hyperpage{47}
+  \item cópia de segurança\dotfill \hyperpage{48}
 
   \indexspace
 
@@ -90,17 +90,17 @@
   \item degradê linear\dotfill \hyperpage{30}
   \item degradê radial\dotfill \hyperpage{30}
   \item \textsf  {Delete} (botão)\dotfill \hyperpage{24}, 
-		\hyperpage{56}
+		\hyperpage{57}
   \item desenho vetorial\dotfill \hyperpage{1}
-  \item desenhos neste dispositivo\dotfill \hyperpage{47}
+  \item desenhos neste dispositivo\dotfill \hyperpage{48}
   \item desfazer\dotfill \hyperpage{25}
   \item deslocar a tela\dotfill \hyperpage{8}
   \item distribuir\dotfill \hyperpage{23}
   \item domínio fundamental\dotfill \hyperpage{31}
-  \item Dropbox\dotfill \hyperindexformat{\textbf}{49}
+  \item Dropbox\dotfill \hyperindexformat{\textbf}{50}
   \item duplicar\dotfill \hyperpage{24}
   \item \textsf  {Duplicate} (botão)\dotfill \hyperpage{24}, 
-		\hyperpage{56}
+		\hyperpage{57}
 
   \indexspace
 
@@ -109,55 +109,55 @@
   \item editar pontos\dotfill \hyperindexformat{\textbf}{19}
   \item elipse\dotfill \hyperpage{17}
   \item \textsf  {Ellipse} (botão)\dotfill \hyperpage{5}, 
-		\hyperpage{17}, \hyperpage{55}
+		\hyperpage{17}, \hyperpage{56}
   \item encaixe na grade\dotfill \hyperpage{9}
-  \item EPS\dotfill \hyperpage{53}
+  \item EPS\dotfill \hyperpage{54}
   \item \textsf  {Eraser} (botão)\dotfill \hyperpage{8}, 
-		\hyperpage{15}, \hyperpage{55}
+		\hyperpage{15}, \hyperpage{56}
   \item espelhar\dotfill \hyperpage{26}
   \item espessura\dotfill \hyperpage{28}
   \item estrela\dotfill \hyperpage{18}
   \item exemplos\dotfill \hyperpage{1}
   \item \textsf  {Export} (botão)\dotfill \hyperpage{iv}, 
-		\hyperpage{6}, \hyperpage{27}, \hyperpage{46}, 
-		\hyperpage{52}, \hyperpage{57}
-  \item exportar\dotfill \hyperindexformat{\textbf}{52}
+		\hyperpage{6}, \hyperpage{27}, \hyperpage{47}, 
+		\hyperpage{53}, \hyperpage{58}
+  \item exportar\dotfill \hyperindexformat{\textbf}{53}
 
   \indexspace
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large F}\par\nopagebreak
 
   \item \textsf  {Finger} (botão)\dotfill \hyperpage{13}, 
-		\hyperpage{57}, \hyperpage{59}
+		\hyperpage{58}, \hyperpage{60}
   \item \textsf  {Fit} (botão)\dotfill \hyperpage{8}, \hyperpage{33}, 
-		\hyperpage{57}
+		\hyperpage{58}
   \item \textsf  {Flip H} (botão)\dotfill \hyperpage{26}, 
-		\hyperpage{56}
+		\hyperpage{57}
   \item \textsf  {Flip V} (botão)\dotfill \hyperpage{26}, 
-		\hyperpage{56}
-  \item fonte\dotfill \hyperindexformat{\textbf}{37}
-  \item forma combinada\dotfill \hyperpage{42}
+		\hyperpage{57}
+  \item fonte\dotfill \hyperindexformat{\textbf}{38}
+  \item forma combinada\dotfill \hyperpage{43}
   \item formas perfeitas\dotfill \hyperpage{15}
-  \item fórmula\dotfill \hyperindexformat{\textbf}{40}
+  \item fórmula\dotfill \hyperindexformat{\textbf}{41}
   \item \textsf  {Formula} (botão)\dotfill \hyperpage{5}, 
-		\hyperpage{9}, \hyperpage{19}, \hyperpage{40}, 
-		\hyperpage{54, 55}
-  \item fundo transparente\dotfill \hyperpage{54}
+		\hyperpage{9}, \hyperpage{19}, \hyperpage{41}, 
+		\hyperpage{55, 56}
+  \item fundo transparente\dotfill \hyperpage{55}
   \item fórmula
-    \subitem dentro do texto\dotfill \hyperpage{39}
+    \subitem dentro do texto\dotfill \hyperpage{40}
 
   \indexspace
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large G}\par\nopagebreak
 
-  \item gestos\dotfill \hyperindexformat{\textbf}{58}
+  \item gestos\dotfill \hyperindexformat{\textbf}{59}
   \item girar\dotfill \hyperpage{22}
-  \item GitHub\dotfill \hyperindexformat{\textbf}{48}
-  \item GitHub Pages\dotfill \hyperpage{60}
+  \item GitHub\dotfill \hyperindexformat{\textbf}{49}
+  \item GitHub Pages\dotfill \hyperpage{61}
   \item grade\dotfill \hyperpage{9}
-  \item \textsf  {Grid} (botão)\dotfill \hyperpage{9}, \hyperpage{57}
+  \item \textsf  {Grid} (botão)\dotfill \hyperpage{9}, \hyperpage{58}
   \item \textsf  {Group} (botão)\dotfill \hyperpage{26, 27}, 
-		\hyperpage{56}
+		\hyperpage{57}
   \item grupo\dotfill \hyperindexformat{\textbf}{26}
     \subitem dentro de grupo\dotfill \hyperpage{26}
   \item grupo de papel de parede\dotfill 
@@ -165,7 +165,7 @@
   \item guias\dotfill \hyperindexformat{\see{guias inteligentes}}{9}
   \item guias inteligentes\dotfill \hyperpage{9}
   \item \textsf  {Guides} (botão)\dotfill \hyperpage{9}, 
-		\hyperpage{57}
+		\hyperpage{58}
 
   \indexspace
 
@@ -173,8 +173,8 @@
 
   \item hachura\dotfill \hyperindexformat{\see{padrão}}{31}
   \item \textsf  {Help} (botão)\dotfill \hyperpage{4}, \hyperpage{6}, 
-		\hyperpage{57}
-  \item Helvetica\dotfill \hyperpage{37}
+		\hyperpage{58}
+  \item Helvetica\dotfill \hyperpage{38}
 
   \indexspace
 
@@ -182,21 +182,21 @@
 
   \item ímã\dotfill \hyperpage{17}
   \item \textsf  {Image} (botão)\dotfill \hyperpage{20}, 
-		\hyperpage{56}
+		\hyperpage{57}
   \item imagem\dotfill \hyperindexformat{\textbf}{19}, \hyperpage{19}
     \subitem moldura\dotfill \hyperpage{20}
-    \subitem no TikZ\dotfill \hyperpage{53}
+    \subitem no TikZ\dotfill \hyperpage{54}
     \subitem tamanho\dotfill \hyperpage{20}
   \item instalar\dotfill \hyperindexformat{\textbf}{5}
-  \item \textsf  {Intersect} (botão)\dotfill \hyperpage{42}, 
-		\hyperpage{56}
-  \item intersectar\dotfill \hyperpage{42}
+  \item \textsf  {Intersect} (botão)\dotfill \hyperpage{43}, 
+		\hyperpage{57}
+  \item intersectar\dotfill \hyperpage{43}
 
   \indexspace
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large J}\par\nopagebreak
 
-  \item JPG\dotfill \hyperpage{54}
+  \item JPG\dotfill \hyperpage{55}
     \subitem como imagem\dotfill \hyperpage{19}
 
   \indexspace
@@ -204,17 +204,17 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large L}\par\nopagebreak
 
   \item \LaTeX
-    \subitem fórmulas\dotfill \hyperpage{40}
-    \subitem independente\dotfill \hyperpage{53}
-  \item Latin Modern\dotfill \hyperpage{37}
+    \subitem fórmulas\dotfill \hyperpage{41}
+    \subitem independente\dotfill \hyperpage{54}
+  \item Latin Modern\dotfill \hyperpage{38}
   \item \textsf  {Library} (botão)\dotfill \hyperpage{5}, 
-		\hyperpage{46, 47}, \hyperpage{57}
-  \item licença\dotfill \hyperpage{61}
-  \item \textsf  {Line} (botão)\dotfill \hyperpage{16}, \hyperpage{55}
+		\hyperpage{47, 48}, \hyperpage{58}
+  \item licença\dotfill \hyperpage{62}
+  \item \textsf  {Line} (botão)\dotfill \hyperpage{16}, \hyperpage{56}
   \item linha\dotfill \hyperpage{16}
   \item \textsf  {Lock} (botão)\dotfill \hyperpage{9}, \hyperpage{26}, 
-		\hyperpage{56}
-  \item luz e sombra\dotfill \hyperpage{33}
+		\hyperpage{57}
+  \item luz e sombra\dotfill \hyperpage{34}
   \item lápis\dotfill \hyperpage{14}
 
   \indexspace
@@ -223,11 +223,11 @@
 
   \item marca-texto\dotfill \hyperindexformat{\textbf}{14}
   \item marcador\dotfill \hyperpage{14}
-  \item MathJax\dotfill \hyperpage{40}
+  \item MathJax\dotfill \hyperpage{41}
   \item menu de contexto\dotfill \hyperpage{25}
   \item menu do botão direito\dotfill \hyperpage{25}
   \item modo
-    \subitem forçar\dotfill \hyperpage{60}
+    \subitem forçar\dotfill \hyperpage{61}
     \subitem local\dotfill \hyperpage{1}
     \subitem servidor\dotfill \hyperpage{1}
   \item moldura\dotfill \hyperpage{22}
@@ -238,11 +238,11 @@
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large N}\par\nopagebreak
 
-  \item New Century Schoolbook\dotfill \hyperpage{37}
-  \item nível\dotfill \hyperindexformat{\textbf}{44}
-    \subitem destacar\dotfill \hyperpage{44}
+  \item New Century Schoolbook\dotfill \hyperpage{38}
+  \item nível\dotfill \hyperindexformat{\textbf}{45}
+    \subitem destacar\dotfill \hyperpage{45}
   \item nomes dos botões\dotfill \hyperpage{6}
-  \item nuvem\dotfill \hyperpage{48}
+  \item nuvem\dotfill \hyperpage{49}
 
   \indexspace
 
@@ -250,11 +250,11 @@
 
   \item opacidade\dotfill \hyperpage{35}
     \subitem traço, preenchimento, padrão\dotfill \hyperpage{35}
-  \item \textsf  {Open} (botão)\dotfill \hyperpage{46}, \hyperpage{50}, 
-		\hyperpage{57}
+  \item \textsf  {Open} (botão)\dotfill \hyperpage{47}, \hyperpage{51}, 
+		\hyperpage{58}
   \item \textsf  {Open alone} (botão)\dotfill \hyperpage{26, 27}, 
-		\hyperpage{56}
-  \item operações booleanas\dotfill \hyperindexformat{\textbf}{42}
+		\hyperpage{57}
+  \item operações booleanas\dotfill \hyperindexformat{\textbf}{43}
   \item ordem de empilhamento\dotfill \hyperpage{26}
 
   \indexspace
@@ -263,31 +263,32 @@
 
   \item padrão\dotfill \hyperindexformat{\textbf}{31}
     \subitem espessura das linhas\dotfill \hyperpage{29}
-    \subitem luz e sombra\dotfill \hyperpage{33}
+    \subitem luz e sombra\dotfill \hyperpage{34}
+    \subitem mover dentro da forma\dotfill \hyperpage{33}
   \item painel\dotfill \hyperpage{11}
   \item painel Styles
     \subitem arrumar as seções\dotfill \hyperpage{28}
-  \item Palatino\dotfill \hyperpage{37}
+  \item Palatino\dotfill \hyperpage{38}
   \item paleta\dotfill \hyperpage{4}, \hyperindexformat{\textbf}{9}
     \subitem aba\dotfill \hyperpage{10}
     \subitem Styles\dotfill \hyperpage{28}
   \item \textsf  {Pan} (botão)\dotfill \hyperpage{8, 9}, 
-		\hyperpage{14}, \hyperpage{55}
-  \item PDF\dotfill \hyperpage{53}
+		\hyperpage{14}, \hyperpage{56}
+  \item PDF\dotfill \hyperpage{54}
     \subitem arrastar para outro programa\dotfill \hyperpage{25}
     \subitem como imagem\dotfill \hyperpage{19}
     \subitem da seleção\dotfill \hyperpage{25}
   \item \textsf  {Pen} (botão)\dotfill \hyperpage{8}, \hyperpage{14}, 
-		\hyperpage{55}
+		\hyperpage{56}
   \item pincel\dotfill \hyperpage{14}
-  \item PNG\dotfill \hyperpage{54}
+  \item PNG\dotfill \hyperpage{55}
     \subitem como imagem\dotfill \hyperpage{19}
     \subitem copiar para outro programa\dotfill \hyperpage{24}
   \item polilinha\dotfill \hyperpage{18}
   \item \textsf  {Polygon} (botão)\dotfill \hyperpage{18}, 
-		\hyperpage{55}
+		\hyperpage{56}
   \item \textsf  {Polyline} (botão)\dotfill \hyperpage{18}, 
-		\hyperpage{55}
+		\hyperpage{56}
   \item polígono
     \subitem livre\dotfill \hyperpage{18}
     \subitem regular\dotfill \hyperpage{18}
@@ -296,9 +297,9 @@
     \subitem edição\dotfill \hyperpage{19}
   \item posição e tamanho\dotfill \hyperindexformat{\textbf}{23}
   \item preenchimento\dotfill \hyperindexformat{\textbf}{30}
-  \item PSfrag\dotfill \hyperindexformat{\textbf}{53}
-    \subitem qual ferramenta\dotfill \hyperpage{40}
-  \item publicar\dotfill \hyperpage{60}
+  \item PSfrag\dotfill \hyperindexformat{\textbf}{54}
+    \subitem qual ferramenta\dotfill \hyperpage{41}
+  \item publicar\dotfill \hyperpage{61}
   \item PWA\dotfill \hyperpage{5}
 
   \indexspace
@@ -306,7 +307,7 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large Q}\par\nopagebreak
 
   \item quadrado\dotfill \hyperpage{17}
-  \item quebra de linha\dotfill \hyperpage{37}
+  \item quebra de linha\dotfill \hyperpage{38}
 
   \indexspace
 
@@ -315,42 +316,42 @@
   \item reconhecimento de formas\dotfill \hyperpage{15}
   \item recortar\dotfill \hyperpage{24}
   \item \textsf  {Rectangle} (botão)\dotfill \hyperpage{17}, 
-		\hyperpage{55}
+		\hyperpage{56}
   \item redimensionar\dotfill \hyperpage{22}
-  \item \textsf  {Redo} (botão)\dotfill \hyperpage{25}, \hyperpage{56}
+  \item \textsf  {Redo} (botão)\dotfill \hyperpage{25}, \hyperpage{57}
   \item retângulo\dotfill \hyperpage{17}
 
   \indexspace
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large S}\par\nopagebreak
 
-  \item sala\dotfill \hyperpage{50}
-  \item salvamento automático\dotfill \hyperpage{49}
-  \item salvar\dotfill \hyperpage{46}
+  \item sala\dotfill \hyperpage{51}
+  \item salvamento automático\dotfill \hyperpage{50}
+  \item salvar\dotfill \hyperpage{47}
   \item segurar o dedo\dotfill \hyperpage{25}
   \item \textsf  {Select} (botão)\dotfill \hyperpage{iv}, 
 		\hyperpage{8}, \hyperpage{14}, \hyperpage{19}, 
-		\hyperpage{22}, \hyperpage{37}, \hyperpage{55}
+		\hyperpage{22}, \hyperpage{38}, \hyperpage{56}
   \item seletor de cor\dotfill \hyperindexformat{\see{cor}}{30}
   \item seleção\dotfill \hyperindexformat{\textbf}{22}
-  \item servidor\dotfill \hyperpage{50}
+  \item servidor\dotfill \hyperpage{51}
   \item seta\dotfill \hyperindexformat{\textbf}{16}
     \subitem curva\dotfill \hyperpage{16}
     \subitem grossa\dotfill \hyperpage{16}
     \subitem ligada a formas\dotfill \hyperpage{17}
-  \item Shapes (painel)\dotfill \hyperpage{43}
+  \item Shapes (painel)\dotfill \hyperpage{44}
   \item simetria\dotfill \hyperindexformat{\see{azulejamento}}{31}
   \item snap\dotfill \hyperindexformat{\see{encaixe na grade}}{9}
-  \item \textsf  {Snap} (botão)\dotfill \hyperpage{9}, \hyperpage{57}
-  \item \textsf  {Star} (botão)\dotfill \hyperpage{18}, \hyperpage{55}
+  \item \textsf  {Snap} (botão)\dotfill \hyperpage{9}, \hyperpage{58}
+  \item \textsf  {Star} (botão)\dotfill \hyperpage{18}, \hyperpage{56}
   \item suavização\dotfill \hyperpage{15}
-  \item \textsf  {Subtract} (botão)\dotfill \hyperpage{42}, 
-		\hyperpage{56}
-  \item subtrair\dotfill \hyperpage{42}
-  \item SVG\dotfill \hyperpage{52}
+  \item \textsf  {Subtract} (botão)\dotfill \hyperpage{43}, 
+		\hyperpage{57}
+  \item subtrair\dotfill \hyperpage{43}
+  \item SVG\dotfill \hyperpage{53}
     \subitem como imagem\dotfill \hyperpage{19}
     \subitem copiar para outro programa\dotfill \hyperpage{24}
-  \item Symbol (fonte)\dotfill \hyperpage{37}
+  \item Symbol (fonte)\dotfill \hyperpage{38}
 
   \indexspace
 
@@ -361,29 +362,29 @@
   \item tela de desenho\dotfill \hyperpage{4}
   \item tema\dotfill \hyperindexformat{\textbf}{11}
   \item \textsf  {Text} (botão)\dotfill \hyperpage{6}, \hyperpage{9}, 
-		\hyperpage{19}, \hyperpage{37}, \hyperpage{40}, 
-		\hyperpage{54, 55}
-  \item texto\dotfill \hyperindexformat{\textbf}{37}
-    \subitem alinhamento\dotfill \hyperpage{37}
-    \subitem estilizado\dotfill \hyperpage{40}
-    \subitem fórmulas dentro\dotfill \hyperpage{39}
-    \subitem quebra de linha\dotfill \hyperpage{37}
+		\hyperpage{19}, \hyperpage{38}, \hyperpage{41}, 
+		\hyperpage{55, 56}
+  \item texto\dotfill \hyperindexformat{\textbf}{38}
+    \subitem alinhamento\dotfill \hyperpage{38}
+    \subitem estilizado\dotfill \hyperpage{41}
+    \subitem fórmulas dentro\dotfill \hyperpage{40}
+    \subitem quebra de linha\dotfill \hyperpage{38}
   \item \textsf  {Theme} (botão)\dotfill \hyperpage{6}, \hyperpage{11}, 
-		\hyperpage{28}, \hyperpage{57}
-  \item TikZ\dotfill \hyperindexformat{\textbf}{53}
+		\hyperpage{28}, \hyperpage{58}
+  \item TikZ\dotfill \hyperindexformat{\textbf}{54}
   \item \textsf  {Tiling} (botão)\dotfill \hyperpage{32, 33}, 
-		\hyperpage{56}
-  \item Times\dotfill \hyperpage{37}
+		\hyperpage{57}
+  \item Times\dotfill \hyperpage{38}
   \item tipo de linha\dotfill \hyperpage{35}
   \item \textsf  {To back} (botão)\dotfill \hyperpage{26}, 
-		\hyperpage{56}
+		\hyperpage{57}
   \item \textsf  {To front} (botão)\dotfill \hyperpage{26}, 
-		\hyperpage{56}
+		\hyperpage{57}
   \item tracejado\dotfill \hyperpage{35}
     \subitem espaçamento\dotfill \hyperpage{35}
   \item trava de proporções\dotfill \hyperpage{22}
   \item travar
-    \subitem um nível\dotfill \hyperpage{44}
+    \subitem um nível\dotfill \hyperpage{45}
     \subitem um objeto\dotfill \hyperindexformat{\textbf}{26}
   \item traço\dotfill \hyperpage{28}
   \item traço livre\dotfill \hyperpage{14}
@@ -393,28 +394,28 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large U}\par\nopagebreak
 
   \item \textsf  {Undo} (botão)\dotfill \hyperpage{25}, \hyperpage{33}, 
-		\hyperpage{56}
+		\hyperpage{57}
   \item \textsf  {Ungroup} (botão)\dotfill \hyperpage{26, 27}, 
-		\hyperpage{56}
-  \item unir\dotfill \hyperpage{42}
-  \item \textsf  {Unite} (botão)\dotfill \hyperpage{42}, 
-		\hyperpage{56}
+		\hyperpage{57}
+  \item unir\dotfill \hyperpage{43}
+  \item \textsf  {Unite} (botão)\dotfill \hyperpage{43}, 
+		\hyperpage{57}
 
   \indexspace
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large V}\par\nopagebreak
 
   \item versão do zibzo\dotfill \hyperpage{iv}, \hyperpage{6}, 
-		\hyperpage{47}
-  \item versões\dotfill \hyperpage{49}
+		\hyperpage{48}
+  \item versões\dotfill \hyperpage{50}
 
   \indexspace
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large Z}\par\nopagebreak
 
-  \item Zapf Chancery\dotfill \hyperpage{37}
-  \item Zapf Dingbats\dotfill \hyperpage{37}
-  \item arquivo \file{.zibzo}\dotfill \hyperindexformat{\textbf}{46}
+  \item Zapf Chancery\dotfill \hyperpage{38}
+  \item Zapf Dingbats\dotfill \hyperpage{38}
+  \item arquivo \file{.zibzo}\dotfill \hyperindexformat{\textbf}{47}
   \item zoom\dotfill \hyperpage{8}
 
 \end{theindex}

@@ -14,7 +14,7 @@ import { BLUE, G, S, editor, focus, isPointTool, r2, toScreen, toWorld, uid } fr
 import { addNew, dimmed, drawObject, inFocus, layerOf, newProps, pickable, usable } from './render.js';
 import { exec } from './ops.js';
 import { net } from './net.js';
-import { gradAction, ov, queueOverlay, select, selectAt, selected, toggleScaleLock } from './selection.js';
+import { gradAction, patternMoveAction, ov, queueOverlay, select, selectAt, selected, toggleScaleLock } from './selection.js';
 import { activeLayerOK } from './commands.js';
 import { bendAction, endpointAction, moveAction, objectAt, objectUnder, resizeAction, rotateAction, tapSelect } from './actions.js';
 import { toast } from './chips.js';
@@ -245,6 +245,7 @@ export function selectAction(e) {
   if (h === 'p1' || h === 'p2') return endpointAction(h);
   if (h === 'm1' || h === 'm2') return magnetAction(h, e);
   if (h === 'g1' || h === 'g2' || h === 'l1' || h === 'l2') return gradAction(h, e);
+  if (h === 'po') return patternMoveAction(e);
   if (h === 'pm') return bendAction();
   if (h === 'move') {
     // Inside the selection frame, but over ANOTHER object (a circle inside the

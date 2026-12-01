@@ -77,7 +77,7 @@ export function selectionChanged(adopt = true) {
       else Object.assign(S.style, { op: 1, ...opacities(o) });
       if (fillable(o)) {
         const fl = fillLayers(o);
-        Object.assign(S.style, { fill: fl.base, grad: o.grad || 'none', gang: o.gang || 0, gpts: o.gpts || [], hatch: o.hatch || 'solid', hgap: o.hgap || 10, hw: o.hw || 0, htl: o.htl || '', hts: o.hts || 1, hlum: o.hlum || 0, hlang: o.hlang || 0, hlk: o.hlk || 'linear', hlpts: o.hlpts || [] });
+        Object.assign(S.style, { fill: fl.base, grad: o.grad || 'none', gang: o.gang || 0, gpts: o.gpts || [], hatch: o.hatch || 'solid', hgap: o.hgap || 10, hw: o.hw || 0, htl: o.htl || '', hts: o.hts || 1, hlum: o.hlum || 0, hlang: o.hlang || 0, hlk: o.hlk || 'linear', hlpts: o.hlpts || [], hox: o.hox || 0, hoy: o.hoy || 0 });
         if (o.fill2) S.style.fill2 = o.fill2;
         if (fl.pat) S.style.hcol = fl.pcol;
       }
@@ -321,6 +321,46 @@ function gradHandles(o, avoid) {
       titles: kind === 'radial' ? ['Pattern light and shade, light center: drag to move', 'Pattern light and shade, dark edge: drag to change the size'] : ['Pattern light and shade, light side: drag to move', 'Pattern light and shade, dark side: drag to move'],
     });
   }
+  if (fl.pat) patternMover(o, spots);
+}
+
+// The pattern's mover: a cross (at the middle of the shape, moved along with the pattern's offset hox/hoy).
+// Dragging it slides the pattern (hatching or tiling) inside the shape; a double tap puts it back.
+function patternMover(o, spots) {
+  const F = gradFrame(o), b = F.b;
+  let p = toScreen(F.world(0.5 + (o.hox || 0) / b.w, 0.5 + (o.hoy || 0) / b.h));
+  for (let i = 0; i < 4 && spots.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < 24); i++) p = { x: p.x, y: p.y + 30 };
+  const h = el('g', { transform: `translate(${r2(p.x)} ${r2(p.y)})`, 'data-h': 'po' }, ov.sel);
+  el('title', null, h).textContent = 'Pattern position: drag to slide the pattern inside the shape; double tap puts it back';
+  el('circle', { r: 16, fill: 'transparent' }, h);
+  el('circle', { r: 11, fill: 'white', stroke: LUM_LINE, 'stroke-width': 1.5 }, h);
+  el('path', { d: 'M-7 0H7M0 -7V7M-7 0l2.5 -2.5M-7 0l2.5 2.5M7 0l-2.5 -2.5M7 0l-2.5 2.5M0 -7l-2.5 2.5M0 -7l2.5 2.5M0 7l-2.5 -2.5M0 7l2.5 -2.5', stroke: '#1b1b1b', 'stroke-width': 1.4, fill: 'none', 'stroke-linecap': 'round' }, h);
+  spots.push(p);
+}
+let patTapAt = 0;
+export function patternMoveAction(e) {
+  const o0 = selected()[0];
+  if (!o0 || !fillable(o0) || !fillLayers(o0).pat) return null;
+  const tx = beginTx([o0.id], () => ['hox', 'hoy']);
+  const s0 = toWorld(e.clientX, e.clientY), h0 = { x: o0.hox || 0, y: o0.hoy || 0 };
+  let moved = false;
+  return {
+    move(ev) {
+      const o = S.doc.objects[o0.id];
+      if (!o) return;
+      if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 4) return;
+      moved = true;
+      const F = gradFrame(o), a = F.local(toWorld(ev.clientX, ev.clientY)), a0 = F.local(s0);
+      transient([{ k: 'set', id: o.id, p: { hox: r2(h0.x + a.x - a0.x), hoy: r2(h0.y + a.y - a0.y) } }]);
+    },
+    up() {
+      if (moved) { tx.commit(); patTapAt = 0; return; }
+      tx.revert();
+      const now = Date.now();
+      if (now - patTapAt < 450) { patTapAt = 0; if (o0.hox || o0.hoy) exec([{ k: 'set', id: o0.id, p: { hox: 0, hoy: 0 } }]); } else patTapAt = now;
+    },
+    cancel() { tx.revert(); },
+  };
 }
 // one gradient on the drawing: the line (and, radial, the dashed ellipse), its name along it, the two
 // dots. The dots' screen spots go into `spots`, so the next gradient's dots don't land on them.
