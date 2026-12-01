@@ -1244,6 +1244,9 @@ function hatchShapes(kind, g, x0, y0, x1, y1) {
 // pattern, its own; with no fill, or with a light fill and dark outline, the outline's. null = don't write (in a background + pattern pair,
 // only the pattern half goes, in the pattern's color, so the text doesn't come out twice; the background, often
 // white or light, made the text disappear).
+// TikZ code size (characters) above which pdflatex may run out of memory (it stopped at 4.5 MB; 1.5 MB took
+// half its memory): the file then says to compile with lualatex
+export const BIG_TIKZ = 1.8e6;
 function plainTextColor(n) {
   const fl = n.fill;
   if ((n.pair && !(fl && fl.pat)) || n.split === 'stroke') return null;
@@ -1432,10 +1435,16 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
     draw(nodes, [1, 0, 0, 1, -box.x, -box.y], '  ') + '\\end{tikzpicture}',
   ].join('\n');
   // the images are files next to it (\includegraphics looks for them in the document's folder)
+  // a big picture (a tiling drawn cell by cell, light and shade): pdflatex and xelatex keep the whole
+  // picture in their fixed memory and stop at about 3 MB of TikZ ("TeX capacity exceeded");
+  // lualatex grows its memory as needed
+  const big = picture.length > BIG_TIKZ;
+  const bigNote = big ? ['% BIG DRAWING: compile it with lualatex. pdflatex and xelatex run out of memory on a picture this size', '% ("TeX capacity exceeded"). In Overleaf: Menu > Compiler > LuaLaTeX.'] : [];
   const imgNote = imgFiles.size ? [`% Images: ${[...imgFiles.values()].filter(Boolean).join(', ')} must be in the same folder (the editor downloads a .zip with them).`] : [];
   if (!standalone) {
     return [
       `% ${safe} - drawn with zibzo. A TikZ picture: \\input{this file} in a document with \\usepackage{tikz}`,
+      ...bigNote,
       ...imgNote,
       '% (and amsmath/amssymb if it has formulas). Text and formulas are typeset by your document, in its fonts;',
       '% the fonts must be scalable to any size: load lmodern (or fix-cm) if LaTeX warns about font sizes. With lmodern,',
@@ -1448,9 +1457,11 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
     ].join('\n');
   }
   return [
-    `% ${safe} - drawn with zibzo. Compile with pdflatex (or xelatex): the PDF has exactly the size of the drawing.`,
+    `% ${safe} - drawn with zibzo. Compile with ${big ? 'lualatex' : 'pdflatex (or xelatex)'}: the PDF has exactly the size of the drawing.`,
+    ...bigNote,
     ...imgNote,
     '\\documentclass[tikz, border=0pt]{standalone}',
+    ...(big ? ['\\ifdefined\\directlua\\else\\typeout{^^J*** zibzo: this drawing is big; if TeX runs out of memory, compile it with lualatex ***^^J}\\fi'] : []),
     '\\usepackage[T1]{fontenc}',
     '\\usepackage[utf8]{inputenc}',
     '\\usepackage{lmodern}  % scalable fonts: text and formulas at the exact size of the drawing',

@@ -202,6 +202,7 @@
   \item \textsf  {Lock} button\dotfill \hyperpage{9}, \hyperpage{26}, 
 		\hyperpage{56}
   \item long press\dotfill \hyperpage{25}
+  \item LuaLaTeX\dotfill \hyperpage{53}
 
   \indexspace
 
@@ -284,7 +285,7 @@
   \item position and size\dotfill \hyperindexformat{\textbf}{23}
   \item progressive web app\dotfill \hyperpage{5}
   \item proportions lock\dotfill \hyperpage{22}
-  \item PSfrag\dotfill \hyperindexformat{\textbf}{53}
+  \item PSfrag\dotfill \hyperindexformat{\textbf}{54}
     \subitem which tool\dotfill \hyperpage{39}
   \item publishing\dotfill \hyperpage{60}
   \item PWA\dotfill \hyperpage{5}

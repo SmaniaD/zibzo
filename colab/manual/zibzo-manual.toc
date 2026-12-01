@@ -101,7 +101,7 @@
 \contentsline {section}{\numberline {12.2}PDF}{53}{section.12.2}%
 \contentsline {section}{\numberline {12.3}EPS}{53}{section.12.3}%
 \contentsline {section}{\numberline {12.4}TikZ and standalone \LaTeX }{53}{section.12.4}%
-\contentsline {section}{\numberline {12.5}\LaTeX \ + PSfrag}{53}{section.12.5}%
+\contentsline {section}{\numberline {12.5}\LaTeX \ + PSfrag}{54}{section.12.5}%
 \contentsline {section}{\numberline {12.6}PNG and JPG}{54}{section.12.6}%
 \contentsline {section}{\numberline {12.7}Background in the exports}{54}{section.12.7}%
 \contentsline {section}{\numberline {12.8}Limits to know}{54}{section.12.8}%

@@ -38,3 +38,16 @@ test('EPS: a translucent pattern mixes with the shape\'s own background, not wit
   // #c92a2a half over #ffe3e3: (0.788 + 1) / 2 = 0.894 (over the black paper it was 0.394)
   assert.ok(eps.includes('0.894 0.527 0.527 rg'), 'line color mixed with the pink background');
 });
+
+test('a TikZ picture too big for pdflatex says to compile with lualatex', async () => {
+  const { toTikZ, BIG_TIKZ } = await import('../../public/export.js');
+  const small = tiled({ fill: '#1971c2' });
+  assert.ok(!toTikZ(small, { standalone: true }).includes('BIG DRAWING'));
+  assert.match(toTikZ(small, { standalone: true }), /Compile with pdflatex/);
+  const big = { ...small, objects: { ...small.objects, r1: { ...small.objects.r1, w: 900, h: 700, hts: 0.1, hlum: 1 } } };
+  const tex = toTikZ(big, { standalone: true });
+  assert.ok(tex.length > BIG_TIKZ, `big enough to test (${tex.length})`);
+  assert.match(tex, /Compile with lualatex/);
+  assert.match(tex, /BIG DRAWING/);
+  assert.match(toTikZ(big), /BIG DRAWING/);
+});

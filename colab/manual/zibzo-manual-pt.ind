@@ -214,6 +214,7 @@
   \item linha\dotfill \hyperpage{16}
   \item \textsf  {Lock} (botão)\dotfill \hyperpage{9}, \hyperpage{26}, 
 		\hyperpage{57}
+  \item LuaLaTeX\dotfill \hyperpage{54}
   \item luz e sombra\dotfill \hyperpage{34}
   \item lápis\dotfill \hyperpage{14}
 
@@ -297,7 +298,7 @@
     \subitem edição\dotfill \hyperpage{19}
   \item posição e tamanho\dotfill \hyperindexformat{\textbf}{23}
   \item preenchimento\dotfill \hyperindexformat{\textbf}{30}
-  \item PSfrag\dotfill \hyperindexformat{\textbf}{54}
+  \item PSfrag\dotfill \hyperindexformat{\textbf}{55}
     \subitem qual ferramenta\dotfill \hyperpage{41}
   \item publicar\dotfill \hyperpage{61}
   \item PWA\dotfill \hyperpage{5}

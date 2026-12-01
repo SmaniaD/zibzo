@@ -51,8 +51,10 @@ async function exportTikZ(standalone) {
   await fontsReady();
   const ext = standalone ? 'tex' : 'tikz', name = (room + (focus ? '-object' : '')).replace(/[^A-Za-z0-9_-]/g, '_') || 'drawing', files = [];
   const text = toTikZ(exportDoc(), { title: room, standalone, files, imgBase: name });
-  if (!files.length) return saveFile([text], 'text/plain', ext);
-  saveFile([zipStore([{ name: `${name}.${ext}`, data: text }, ...files])], 'application/zip', 'zip', ` (${name}.${ext} + ${files.length} image${files.length === 1 ? '' : 's'})`);
+  // a big picture: pdflatex runs out of memory, the file says to use lualatex (and so does the message)
+  const big = text.includes('% BIG DRAWING') ? ' (big drawing: compile with lualatex)' : '';
+  if (!files.length) return saveFile([text], 'text/plain', ext, big);
+  saveFile([zipStore([{ name: `${name}.${ext}`, data: text }, ...files])], 'application/zip', 'zip', ` (${name}.${ext} + ${files.length} image${files.length === 1 ? '' : 's'})${big}`);
 }
 // LaTeX + PSfrag: a .zip with the EPS (texts and formulas replaced by tags) and the .tex that
 // replaces them with \psfrag; both with the same simple name, so \includegraphics finds it
