@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.22 (TeX Live 2022/dev/Debian) (preloaded format=pdflatex 2026.11.16)  1 DEC 2026 18:50
+This is pdfTeX, Version 3.141592653-2.6-1.40.22 (TeX Live 2022/dev/Debian) (preloaded format=pdflatex 2026.11.23)  1 DEC 2026 20:27
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -2650,11 +2650,11 @@ Package rerunfilecheck Info: File `zibzo-manual.out' has not changed.
 (rerunfilecheck)             Checksum: D41D8CD98F00B204E9800998ECF8427E;0.
  ) 
 Here is how much of TeX's memory you used:
- 42206 strings out of 480247
- 856855 string characters out of 5896150
- 1560822 words of memory out of 5000000
+ 42204 strings out of 480247
+ 856835 string characters out of 5896150
+ 1560821 words of memory out of 5000000
  58658 multiletter control sequences out of 15000+600000
- 577551 words of font info for 311 fonts, out of 8000000 for 9000
+ 577458 words of font info for 310 fonts, out of 8000000 for 9000
  14 hyphenation exceptions out of 8191
  108i,21n,124p,10603b,2473s stack positions out of 5000i,500n,10000p,200000b,80000s
 {/usr/share/texmf/fonts/enc/dvips/lm/lm-ec.enc}{/usr/share/texmf/fonts/enc/dv
@@ -2670,7 +2670,7 @@ public/tex-gyre/qhvb.pfb></usr/share/texmf/fonts/type1/public/tex-gyre/qhvr.pfb
 ></usr/share/texmf/fonts/type1/public/tex-gyre/qplb.pfb></usr/share/texmf/fonts
 /type1/public/tex-gyre/qplr.pfb></usr/share/texmf/fonts/type1/public/tex-gyre/q
 plri.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/zapfding/uzdr.pfb>
-Output written on zibzo-manual.pdf (70 pages, 10066425 bytes).
+Output written on zibzo-manual.pdf (70 pages, 10042183 bytes).
 PDF statistics:
  1941 PDF objects out of 2073 (max. 8388607)
  1542 compressed objects within 16 object streams

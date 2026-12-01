@@ -72,24 +72,59 @@ export function redrawTiles(ids) {
 const DOMAIN_PX = 500;
 // how big a tiling's cell starts on a shape (px): its size factor hts there = SHAPE_CELL / the cell's side
 const SHAPE_CELL = 150;
-export function newTiling(g, color = '#1971c2') {
+export function newTiling(g) {
   // the cell's size: the fundamental domain (where the motif is drawn) starts about DOMAIN_PX across,
   // comfortable to draw in; on the shapes, the tiling starts smaller (hts, see applyTiling)
   const d0 = fixDef({ g, a: 120, r: 1, ang: GROUP[g].lattice === 'hex' ? 120 : 90 }), b0 = polyBox(domain(d0));
   const id = uid(), def = fixDef({ ...d0, a: Math.round(clamp((120 * DOMAIN_PX) / Math.max(b0.w, b0.h, 1), 120, 2000)) });
   const D = domain(def), c = centroid(D), s = innerSize(D, c);
-  const nodesF = starterMotif(c, s);
   const layer = S.doc.layers[S.doc.layers.length - 1].id;
-  const o = { id: uid(), type: 'bezier', layer, z: 1, tl: id, closed: true, nodes: nodesF, stroke: 'none', fill: color, sw: 2, dash: 'solid', op: 1, ...bezBoxOf(nodesF) };
-  if (!exec([{ k: 'dset', p: { ['t_' + id]: def } }, { k: 'add', o }])) return null;
+  const adds = starterMotif(c, s).map((o) => ({ k: 'add', o: { id: uid(), layer, tl: id, ...o } }));
+  if (!exec([{ k: 'dset', p: { ['t_' + id]: def } }, ...adds])) return null;
   return id;
 }
-// the starter motif: an "F" (no symmetry of its own, so every copy shows how it was moved)
+// The starter motif: a little bird facing right (no symmetry of its own, so every copy shows how it
+// was moved): a dark body, an orange wing and a white eye. In units of the domain's inner size, around
+// its middle; each node is [anchor, incoming handle, outgoing handle] (x, y pairs; y down).
+const BIRD_BODY = [
+  [0.75, -0.3, 0.75, -0.3, 0.75, -0.3], // beak tip
+  [0.5, -0.2, 0.62, -0.24, 0.42, -0.17], // under the beak
+  [0.08, 0.3, 0.38, 0.12, -0.12, 0.44], // belly
+  [-0.72, 0.44, -0.42, 0.42, -0.72, 0.44], // lower tail tip
+  [-0.47, 0.2, -0.5, 0.26, -0.47, 0.2], // notch of the tail
+  [-0.76, 0.02, -0.76, 0.02, -0.5, 0.0], // upper tail tip
+  [-0.05, -0.12, -0.25, -0.03, 0.08, -0.18], // back
+  [0.33, -0.5, 0.14, -0.48, 0.47, -0.52], // top of the head
+  [0.58, -0.37, 0.57, -0.46, 0.58, -0.37], // where the beak starts
+];
+const BIRD_WING = [
+  [0.24, -0.05, 0.24, -0.05, 0.22, 0.1], // front of the wing
+  [-0.08, 0.22, 0.12, 0.24, -0.25, 0.2], // its lower edge
+  [-0.6, -0.42, -0.42, -0.08, -0.6, -0.42], // tip, up and back
+  [-0.12, -0.12, -0.32, -0.3, 0.02, -0.04], // upper edge
+];
+const BIRD_EYE = { x: 0.38, y: -0.36, r: 0.055 };
+export const BIRD_COLORS = { body: '#1b4b5a', wing: '#e8590c', eye: '#ffffff' };
+const BIRD_K = 0.92; // a bit smaller: its tips stay inside most domains
+const birdNodes = (shape, c, s) => shape.flat().map((v, i) => Math.round((c[i % 2] + v * s * BIRD_K) * 100) / 100);
+// the motif's objects for a new tiling: body, wing, eye (shapes like any other, to edit or erase)
 function starterMotif(c, s) {
-  const F = [[-0.45, -0.7], [0.55, -0.7], [0.55, -0.38], [-0.1, -0.38], [-0.1, -0.08], [0.35, -0.08], [0.35, 0.22], [-0.1, 0.22], [-0.1, 0.7], [-0.45, 0.7]];
-  const out = [];
-  for (const [x, y] of F) { const px = c[0] + x * s, py = c[1] + y * s; out.push(px, py, px, py, px, py); }
-  return out.map((v) => Math.round(v * 100) / 100);
+  const curve = (nodes, fill, z) => ({ type: 'bezier', z, closed: true, nodes, stroke: 'none', fill, sw: 2, dash: 'solid', op: 1, ...bezBoxOf(nodes) });
+  const r = BIRD_EYE.r * s * BIRD_K, ex = c[0] + BIRD_EYE.x * s * BIRD_K, ey = c[1] + BIRD_EYE.y * s * BIRD_K;
+  return [
+    curve(birdNodes(BIRD_BODY, c, s), BIRD_COLORS.body, 1),
+    curve(birdNodes(BIRD_WING, c, s), BIRD_COLORS.wing, 2),
+    { type: 'ellipse', z: 3, x: Math.round((ex - r) * 100) / 100, y: Math.round((ey - r) * 100) / 100, w: Math.round(2 * r * 100) / 100, h: Math.round(2 * r * 100) / 100, stroke: 'none', fill: BIRD_COLORS.eye, sw: 1, dash: 'solid', op: 1 },
+  ];
+}
+// SVG path of a curve's nodes (for the chooser's pictures)
+function nodesD(n) {
+  let d = `M${n[0].toFixed(1)} ${n[1].toFixed(1)}`;
+  for (let i = 0; i < n.length; i += 6) {
+    const j = (i + 6) % n.length;
+    d += `C${[n[i + 4], n[i + 5], n[j + 2], n[j + 3], n[j], n[j + 1]].map((v) => v.toFixed(1)).join(' ')}`;
+  }
+  return d + 'Z';
 }
 function bezBoxOf(n) {
   const xs = n.filter((_, i) => i % 2 === 0), ys = n.filter((_, i) => i % 2 === 1);
@@ -97,7 +132,7 @@ function bezBoxOf(n) {
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 }
 const centroid = (P) => [P.reduce((s, p) => s + p[0], 0) / P.length, P.reduce((s, p) => s + p[1], 0) / P.length];
-// how big the starter "F" can be to stay inside the domain: the distance from c to the nearest side
+// how big the starter bird can be to stay inside the domain: the distance from c to the nearest side
 function innerSize(P, c) {
   let d = Infinity;
   P.forEach(([x1, y1], i) => {
@@ -143,7 +178,7 @@ export function tilingButton() {
   if (tiling) return openChooser(changeGroup, tileDef(tiling.id)?.g || '');
   openChooser((gid) => {
     const shapes = selected().filter(canFillObj);
-    const nid = newTiling(gid, S.style.fill !== 'none' ? S.style.fill : S.style.stroke !== 'none' ? S.style.stroke : '#1971c2');
+    const nid = newTiling(gid);
     if (!nid) return;
     if (shapes.length) applyTiling(nid);
     openTileTab(nid);
@@ -200,7 +235,7 @@ export function tilingRow(body, y, pad, width) {
       groupIcon(t, 'p4m', SZ - 8);
       el('circle', { cx: SZ - 9, cy: SZ - 9, r: 8, fill: 'var(--pick)' }, g);
       el('path', { d: `M${SZ - 13} ${SZ - 9}H${SZ - 5}M${SZ - 9} ${SZ - 13}V${SZ - 5}`, stroke: '#fff', 'stroke-width': 2.2, 'stroke-linecap': 'round' }, g);
-      ui(g, { tap: () => openChooser((gid) => { const nid = newTiling(gid, S.style.fill !== 'none' ? S.style.fill : S.style.stroke !== 'none' ? S.style.stroke : '#1971c2'); if (nid) { applyTiling(nid); openTileTab(nid); } }) });
+      ui(g, { tap: () => openChooser((gid) => { const nid = newTiling(gid); if (nid) { applyTiling(nid); openTileTab(nid); } }) });
     } else {
       const d = tileDef(id);
       el('title', null, g).textContent = `Tiling ${groupLabel(GROUP[d.g])}: tap to use it as the pattern; tap again to edit its motif; hold for options (delete)`;
@@ -242,14 +277,13 @@ export function tileSampleDoc(id) {
 
 // ------------------------------------------------------------------ the chooser
 
-// A group's picture: a tiling of an "F" with its fundamental domain highlighted and the
+// A group's picture: a tiling of the little bird with its fundamental domain highlighted and the
 // symmetry lines. Fills a size × size square.
 export function groupIcon(parent, gid, size, { lines = false } = {}) {
   const def = fixDef({ g: gid, a: 100, r: 0.8, ang: 75 });
   const D = domain(def), c = centroid(D), s = innerSize(D, c);
-  const n = starterMotif(c, s), pts = [];
-  for (let i = 0; i < n.length; i += 6) pts.push([n[i], n[i + 1]]);
-  const d = 'M' + pts.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L') + 'Z';
+  const parts = starterMotif(c, s), pts = [];
+  for (const o of parts) pts.push([o.x, o.y], [o.x + o.w, o.y + o.h]);
   // about three domains across around the domain: the motif big enough to see, with its neighbours
   // (and at least a cell, so the repetition shows)
   const B = basis(def), db = polyBox(D);
@@ -265,11 +299,13 @@ export function groupIcon(parent, gid, size, { lines = false } = {}) {
   // the domain (and the cell, faint)
   el('path', { d: `M0 0L${B[0]} ${B[1]}L${B[0] + B[2]} ${B[1] + B[3]}L${B[2]} ${B[3]}Z`, fill: '#e7f0fb', stroke: 'none' }, w);
   el('path', { d: 'M' + D.map((p) => p.join(' ')).join('L') + 'Z', fill: '#ffd8a8', stroke: '#e8590c', 'stroke-width': 1.6 / k > 4 ? 4 : 1.6 / k }, w);
-  const motif = el('path', { d, fill: '#1971c2' }, el('defs', null, w));
-  motif.id = clipId + '-m';
-  for (const m of copies(def, view, polyBox(pts), 600)) {
-    el('use', { href: '#' + motif.id, transform: `matrix(${m.join(' ')})`, fill: '#1971c2' }, w);
+  const motif = el('g', null, el('defs', null, w));
+  for (const o of parts) {
+    if (o.nodes) el('path', { d: nodesD(o.nodes), fill: o.fill }, motif);
+    else el('ellipse', { cx: o.x + o.w / 2, cy: o.y + o.h / 2, rx: o.w / 2, ry: o.h / 2, fill: o.fill }, motif);
   }
+  motif.id = clipId + '-m';
+  for (const m of copies(def, view, polyBox(pts), 600)) el('use', { href: '#' + motif.id, transform: `matrix(${m.join(' ')})` }, w);
   if (lines) drawElements(w, def, view, 1 / k);
   return g;
 }
