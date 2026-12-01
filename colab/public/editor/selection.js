@@ -18,6 +18,7 @@ import { gIn } from '../shared.js';
 import { magnets } from './connectors-ui.js';
 import { BLUE, G, S, focus, panels, r2, room, toScreen, toWorld } from './state.js';
 import { fontsReady, isTexty, layerOf, loadFonts, usable } from './render.js';
+import { tileOverlay } from './tiling.js';
 import { beginTx, exec, isPoly, transient } from './ops.js';
 
 // --------------------------------------------------------------- selection
@@ -76,7 +77,7 @@ export function selectionChanged(adopt = true) {
       else Object.assign(S.style, { op: 1, ...opacities(o) });
       if (fillable(o)) {
         const fl = fillLayers(o);
-        Object.assign(S.style, { fill: fl.base, grad: o.grad || 'none', gang: o.gang || 0, gpts: o.gpts || [], hatch: o.hatch || 'solid', hgap: o.hgap || 10, hw: o.hw || 0 });
+        Object.assign(S.style, { fill: fl.base, grad: o.grad || 'none', gang: o.gang || 0, gpts: o.gpts || [], hatch: o.hatch || 'solid', hgap: o.hgap || 10, hw: o.hw || 0, htl: o.htl || '', hts: o.hts || 1, hlum: o.hlum || 0, hlang: o.hlang || 0 });
         if (o.fill2) S.style.fill2 = o.fill2;
         if (fl.pat) S.style.hcol = fl.pcol;
       }
@@ -392,6 +393,7 @@ export const normDeg = (r) => ((((r + 180) % 360) + 360) % 360) - 180;
 function renderOverlay() {
   overlayQueued = false;
   updateFocusChip();
+  tileOverlay();
   updateGeoFields();
   ov.sel.textContent = '';
   pdfSpot = null;

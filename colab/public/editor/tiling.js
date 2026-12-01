@@ -1,0 +1,473 @@
+// editor/tiling.js — tilings (the 17 wallpaper groups): the chooser, the tiling's tab and the
+// tiling patterns in the Fill section.
+//
+// A tiling lives in the drawing: its settings in doc.t_<id> (group and lattice, see wallpaper.js)
+// and its motif = ordinary objects with `tl` = <id>, which only show in the tiling's tab
+// (?tile=<id>). There they are drawn and edited with the usual tools, inside the fundamental
+// domain, and all around the copies the group makes show live (<use> of the layers, so they follow
+// every stroke). Any shape uses it as the pattern on top of its fill: hatch 'tile', htl = <id>.
+
+import { TILE_G, aabb, isTileKey, setTileDoc, tileDefs, tileMotif, tilePattern, unionBox } from '../shared.js';
+import { GROUP, GROUPS, FREE, apply as at, basis, copies, domain, elements, fixDef, polyBox } from '../wallpaper.js';
+import { clamp, el, setAttrs, store, ui } from '../ui.js';
+import { G, S, pageUrl, panels, room, tiling, toScreen, toWorld, uid } from './state.js';
+import { exec, pushUndo, transient } from './ops.js';
+import { net } from './net.js';
+import { buildTree, drawObject, nodes } from './render.js';
+import { selected } from './selection.js';
+import { refreshStyles } from './styles-panel.js';
+
+const NS = 'http://www.w3.org/2000/svg';
+export const tileDef = (id, doc = S.doc) => (doc && doc['t_' + id] ? fixDef(doc['t_' + id]) : null);
+const LATTICE_NAME = { oblique: 'Oblique', rect: 'Rectangular', crect: 'Centered rectangular', square: 'Square', hex: 'Hexagonal' };
+export const groupLabel = (g) => `${g.id} · ${g.nick}`;
+
+// ------------------------------------------------------------------ in the drawing
+
+// The shapes that use tiling `id` are drawn again when its motif or its settings change.
+// Called by ops.apply with the tilings an op touched (before and after it).
+let redrawQueued = null;
+export function tilesTouched(op) {
+  const ids = [];
+  if (op.k === 'add' && op.o?.tl) ids.push(op.o.tl);
+  if ((op.k === 'set' || op.k === 'del') && S.doc.objects[op.id]?.tl) ids.push(S.doc.objects[op.id].tl);
+  if (op.k === 'set' && op.p?.tl) ids.push(op.p.tl);
+  if (op.k === 'dset') for (const k in op.p) if (isTileKey(k)) ids.push(k.slice(2));
+  return ids;
+}
+export function redrawTiles(ids) {
+  if (!ids.length) return;
+  if (!redrawQueued) {
+    redrawQueued = new Set();
+    requestAnimationFrame(() => {
+      const set = redrawQueued;
+      redrawQueued = null;
+      for (const id in S.doc.objects) {
+        const o = S.doc.objects[id], g = nodes.get(id);
+        if (g && o.hatch === 'tile' && set.has(o.htl)) drawObject(o, g);
+      }
+      if (set.size) refreshStyles(); // the thumbnails in Fill
+      if (tiling && set.has(tiling.id)) queueTileView();
+    });
+  }
+  for (const id of ids) redrawQueued.add(id);
+}
+
+// A new tiling of group `g`, with a small motif to start from (so the pattern shows at once;
+// it can be erased). Returns its id.
+export function newTiling(g, color = '#1971c2') {
+  const id = uid(), def = fixDef({ g, a: 120, r: 1, ang: GROUP[g].lattice === 'hex' ? 120 : 90 });
+  const D = domain(def), c = centroid(D), s = innerSize(D, c);
+  const nodesF = starterMotif(c, s);
+  const layer = S.doc.layers[S.doc.layers.length - 1].id;
+  const o = { id: uid(), type: 'bezier', layer, z: 1, tl: id, closed: true, nodes: nodesF, stroke: 'none', fill: color, sw: 2, dash: 'solid', op: 1, ...bezBoxOf(nodesF) };
+  if (!exec([{ k: 'dset', p: { ['t_' + id]: def } }, { k: 'add', o }])) return null;
+  return id;
+}
+// the starter motif: an "F" (no symmetry of its own, so every copy shows how it was moved)
+function starterMotif(c, s) {
+  const F = [[-0.45, -0.7], [0.55, -0.7], [0.55, -0.38], [-0.1, -0.38], [-0.1, -0.08], [0.35, -0.08], [0.35, 0.22], [-0.1, 0.22], [-0.1, 0.7], [-0.45, 0.7]];
+  const out = [];
+  for (const [x, y] of F) { const px = c[0] + x * s, py = c[1] + y * s; out.push(px, py, px, py, px, py); }
+  return out.map((v) => Math.round(v * 100) / 100);
+}
+function bezBoxOf(n) {
+  const xs = n.filter((_, i) => i % 2 === 0), ys = n.filter((_, i) => i % 2 === 1);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+const centroid = (P) => [P.reduce((s, p) => s + p[0], 0) / P.length, P.reduce((s, p) => s + p[1], 0) / P.length];
+// how big the starter "F" can be to stay inside the domain: the distance from c to the nearest side
+function innerSize(P, c) {
+  let d = Infinity;
+  P.forEach(([x1, y1], i) => {
+    const [x2, y2] = P[(i + 1) % P.length], L = Math.hypot(x2 - x1, y2 - y1);
+    if (L > 0) d = Math.min(d, Math.abs((x2 - x1) * (y1 - c[1]) - (x1 - c[0]) * (y2 - y1)) / L);
+  });
+  return d;
+}
+const polyArea = (p) => Math.abs(p.reduce((s, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return s + x * v - u * y; }, 0)) / 2;
+
+export function openTileTab(id) {
+  const url = pageUrl({ room, tile: id });
+  net.flush();
+  // a link with noopener: a tab opened by window.open shares this tab's event loop, and while it loads
+  // this tab's changes (and the tab keeping the drawing, often this one) could stall
+  const a = Object.assign(document.createElement('a'), { href: url, target: '_blank', rel: 'noopener' });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+// Puts tiling `id` as the pattern on top of the selected shapes (and of the next ones drawn)
+export function applyTiling(id) {
+  Object.assign(S.style, { hatch: 'tile', htl: id });
+  store.set('style', S.style);
+  const ops = [];
+  for (const o of selected()) {
+    if (!canFillObj(o)) continue;
+    const p = { hatch: 'tile', htl: id };
+    if (o.hatch && o.hatch !== 'solid' && !o.hcol) { p.hcol = o.fill; p.fill = 'none'; } // old format first
+    ops.push({ k: 'set', id: o.id, p });
+  }
+  if (ops.length) exec(ops);
+  refreshStyles();
+}
+const canFillObj = (o) => o.type === 'text' || o.type === 'tex' || o.type === 'rect' || o.type === 'ellipse' || (o.type === 'bezier' && o.closed) || (o.type === 'line' && o.thick > 0);
+
+// The Tiling button (Objects palette): in the drawing, a new tiling, given to the selected shapes, and
+// its tab opens; in a tiling's tab, another symmetry for it
+export function tilingButton() {
+  if (tiling) return openChooser(changeGroup, tileDef(tiling.id)?.g || '');
+  openChooser((gid) => {
+    const shapes = selected().filter(canFillObj);
+    const nid = newTiling(gid, S.style.fill !== 'none' ? S.style.fill : S.style.stroke !== 'none' ? S.style.stroke : '#1971c2');
+    if (!nid) return;
+    if (shapes.length) applyTiling(nid);
+    openTileTab(nid);
+  });
+}
+
+// A small picture of a tiling (its real motif) filling a w × h box: two or three cells across
+export function tileThumb(parent, id, w, h, doc = S.doc) {
+  const tp = tilePattern(id, doc);
+  const g = el('g', null, parent);
+  if (!tp) return g;
+  const B = basis(tp.def), span = Math.max(Math.hypot(B[0], B[1]), Math.hypot(B[2], B[3]));
+  const k = Math.min(w, h) / (2.2 * span), pid = 'ui-tl-' + id + '-' + Math.round(w);
+  const P = tp.P.map((v, i) => (i < 4 ? v * k : v));
+  const pat = el('pattern', { id: pid, patternUnits: 'userSpaceOnUse', width: TILE_G, height: TILE_G, patternTransform: `matrix(${P.join(' ')})` }, g);
+  buildTree(tp.tree, pat);
+  el('rect', { width: w, height: h, rx: 4, fill: `url(#${pid})` }, g);
+  return g;
+}
+
+// The Fill section's row of tilings: those of this drawing (tap = use it) and "New tiling"
+export function tilingRow(body, y, pad, width) {
+  const SZ = 44, GAP = 6, defs = tileDefs(S.doc), per = Math.max(1, Math.floor((width - 2 * pad + GAP) / (SZ + GAP)));
+  const items = [...defs.map((d) => d.id), '+'];
+  items.forEach((id, i) => {
+    const g = el('g', { transform: `translate(${pad + (i % per) * (SZ + GAP)} ${y + Math.floor(i / per) * (SZ + GAP)})` }, body);
+    const on = id !== '+' && S.style.hatch === 'tile' && S.style.htl === id;
+    el('rect', { width: SZ, height: SZ, rx: 7, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
+    if (id === '+') {
+      el('title', null, g).textContent = 'New tiling: choose one of the 17 symmetry groups and draw its motif';
+      const t = el('g', { transform: 'translate(4 4)' }, g);
+      groupIcon(t, 'p4m', SZ - 8);
+      el('circle', { cx: SZ - 9, cy: SZ - 9, r: 8, fill: 'var(--pick)' }, g);
+      el('path', { d: `M${SZ - 13} ${SZ - 9}H${SZ - 5}M${SZ - 9} ${SZ - 13}V${SZ - 5}`, stroke: '#fff', 'stroke-width': 2.2, 'stroke-linecap': 'round' }, g);
+      ui(g, { tap: () => openChooser((gid) => { const nid = newTiling(gid, S.style.fill !== 'none' ? S.style.fill : S.style.stroke !== 'none' ? S.style.stroke : '#1971c2'); if (nid) { applyTiling(nid); openTileTab(nid); } }) });
+    } else {
+      const d = tileDef(id);
+      el('title', null, g).textContent = `Tiling ${groupLabel(GROUP[d.g])}: tap to use it as the pattern; tap again to edit its motif`;
+      tileThumb(el('g', { transform: 'translate(3 3)' }, g), id, SZ - 6, SZ - 6);
+      ui(g, { tap: () => (on ? openTileTab(id) : applyTiling(id)) });
+    }
+  });
+  return y + Math.ceil(items.length / per) * (SZ + GAP) - GAP;
+}
+
+// A tiling as a style button carries it (in this browser): its settings and a copy of its motif
+export const tileCarry = (id) => (S.doc['t_' + id] ? { id, def: { ...S.doc['t_' + id] }, motif: tileMotif(S.doc, id).map((o) => JSON.parse(JSON.stringify(o))) } : null);
+// a small drawing holding only that tiling (for the button's picture)
+const carryDocs = new WeakMap();
+export function tileCarryDoc(t) {
+  if (!carryDocs.has(t)) carryDocs.set(t, { layers: [], objects: Object.fromEntries(t.motif.map((o) => [o.id, o])), ['t_' + t.id]: t.def });
+  return carryDocs.get(t);
+}
+// The ops that bring a carried tiling into this drawing, if it isn't here yet (same tiling id;
+// the motif's objects get new ids and go to the back level)
+export function tileBringOps(t) {
+  if (!t || S.doc['t_' + t.id]) return [];
+  const layer = S.doc.layers[0].id;
+  return [{ k: 'dset', p: { ['t_' + t.id]: t.def } }, ...t.motif.map((o) => ({ k: 'add', o: { ...o, id: uid(), layer, tl: t.id } }))];
+}
+
+// What a tiling's tab exports (SVG, PDF, PNG...): a rectangle three cells wide filled with the
+// tiling, plus the motif (which the exports only use through the pattern)
+export function tileSampleDoc(id) {
+  const def = tileDef(id);
+  if (!def) return { ...S.doc, objects: {} };
+  const B = basis(def), n = 3;
+  const xs = [0, n * B[0], n * B[2], n * (B[0] + B[2])], ys = [0, n * B[1], n * B[3], n * (B[1] + B[3])];
+  const x = Math.min(...xs), y = Math.min(...ys);
+  const objects = Object.fromEntries(tileMotif(S.doc, id).map((o) => [o.id, o]));
+  objects['tile-sample'] = { id: 'tile-sample', type: 'rect', layer: S.doc.layers[0].id, z: 0, x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y, stroke: 'none', fill: 'none', sw: 1, dash: 'solid', op: 1, hatch: 'tile', htl: id };
+  return { ...S.doc, bg: S.doc.bg, objects };
+}
+
+// ------------------------------------------------------------------ the chooser
+
+// A group's picture: a tiling of an "F" with its fundamental domain highlighted and the
+// symmetry lines. Fills a size × size square.
+export function groupIcon(parent, gid, size, { lines = false } = {}) {
+  const def = fixDef({ g: gid, a: 100, r: 0.8, ang: 75 });
+  const D = domain(def), c = centroid(D), s = innerSize(D, c);
+  const n = starterMotif(c, s), pts = [];
+  for (let i = 0; i < n.length; i += 6) pts.push([n[i], n[i + 1]]);
+  const d = 'M' + pts.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L') + 'Z';
+  const B = basis(def), view = { x: -60, y: -60, w: 260, h: 260 };
+  const k = size / view.w;
+  const clipId = 'ui-gi-' + gid + '-' + Math.round(size) + (lines ? 'l' : '');
+  const g = el('g', null, parent);
+  el('rect', { x: 0, y: 0, width: size, height: size, fill: '#ffffff' }, el('clipPath', { id: clipId }, g));
+  const inner = el('g', { 'clip-path': `url(#${clipId})` }, g);
+  el('rect', { width: size, height: size, fill: '#ffffff' }, inner);
+  const w = el('g', { transform: `scale(${k}) translate(${-view.x} ${-view.y})` }, inner);
+  // the domain (and the cell, faint)
+  el('path', { d: `M0 0L${B[0]} ${B[1]}L${B[0] + B[2]} ${B[1] + B[3]}L${B[2]} ${B[3]}Z`, fill: '#e7f0fb', stroke: 'none' }, w);
+  el('path', { d: 'M' + D.map((p) => p.join(' ')).join('L') + 'Z', fill: '#ffd8a8', stroke: '#e8590c', 'stroke-width': 1.6 / k > 4 ? 4 : 1.6 / k }, w);
+  const motif = el('path', { d, fill: '#1971c2' }, el('defs', null, w));
+  motif.id = clipId + '-m';
+  for (const m of copies(def, view, polyBox(pts), 600)) {
+    el('use', { href: '#' + motif.id, transform: `matrix(${m.join(' ')})`, fill: '#1971c2' }, w);
+  }
+  if (lines) drawElements(w, def, view, 1 / k);
+  return g;
+}
+
+// thin lines for mirrors, dashed for glides, small polygons on the turn centers
+function drawElements(parent, def, box, px) {
+  const e = elements(def, box);
+  const g = el('g', { 'pointer-events': 'none' }, parent);
+  for (const l of e.mirrors) el('line', { ...l, stroke: '#e03131', 'stroke-width': 1.2 * px, opacity: 0.75 }, g);
+  for (const l of e.glides) el('line', { ...l, stroke: '#2f9e44', 'stroke-width': 1.2 * px, 'stroke-dasharray': `${5 * px} ${4 * px}`, opacity: 0.85 }, g);
+  for (const t of e.turns) {
+    const r = 4.5 * px;
+    if (t.n === 2) el('ellipse', { cx: t.x, cy: t.y, rx: r * 0.7, ry: r * 1.15, fill: '#5f3dc4' }, g);
+    else {
+      const pts = Array.from({ length: t.n }, (_, i) => { const a = (i / t.n) * 2 * Math.PI - Math.PI / 2; return `${t.x + r * Math.cos(a)} ${t.y + r * Math.sin(a)}`; });
+      el('path', { d: 'M' + pts.join('L') + 'Z', fill: '#5f3dc4' }, g);
+    }
+  }
+  return g;
+}
+
+let dialog = null;
+// The 17 groups in a grid (pictures, name, nickname); `pick(groupId)` on tap
+export function openChooser(pick, current = '') {
+  if (!dialog) {
+    const st = document.createElement('style');
+    st.textContent = `
+      #tileDialog { width: min(900px, calc(100vw - 24px)); max-height: calc(100vh - 32px); }
+      #tileDialog .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+      #tileDialog .card { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 8px; border-radius: 10px;
+        border: 2px solid #d9dee3; background: #f8f9fa; cursor: pointer; font: 12px Helvetica, Arial, sans-serif; color: #1f2933; text-align: left; min-height: 44px; }
+      #tileDialog .card.on { border-color: #0667C2; background: #e7f0fb; }
+      #tileDialog .card svg { width: 100%; height: auto; aspect-ratio: 1; border-radius: 6px; display: block; }
+      #tileDialog .card b { font-size: 14px; }
+      #tileDialog .card .orb { color: #7b8794; float: right; font-weight: normal; }
+      #tileDialog .card .lat { color: #52606d; font-size: 11px; }
+      #tileDialog .key { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: #52606d; margin: 6px 0 0; align-items: center; }
+      #tileDialog .key i { display: inline-block; width: 18px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 4px; }`;
+    document.head.appendChild(st);
+    dialog = document.createElement('dialog');
+    dialog.id = 'tileDialog';
+    dialog.innerHTML = `<h2>Choose a symmetry</h2>
+      <p>Each picture is one of the 17 ways a pattern can repeat on the plane. You draw only in the <b style="color:#e8590c">orange piece</b> (the fundamental domain); the symmetries fill the rest.</p>
+      <div class="key"><span><i style="border-color:#c92a2a"></i>mirror</span><span><i style="border-color:#2b8a3e;border-top-style:dashed"></i>glide (mirror + shift)</span><span>◆ ▲ ■ ⬢ turn centers (2, 3, 4, 6 fold)</span></div>
+      <div class="grid"></div>
+      <div class="row"><span class="gap"></span><button data-do="close">Cancel</button></div>`;
+    document.body.appendChild(dialog);
+    dialog.querySelector('[data-do="close"]').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+  }
+  const grid = dialog.querySelector('.grid');
+  grid.textContent = '';
+  for (const g of GROUPS) {
+    const b = document.createElement('button');
+    b.className = 'card' + (g.id === current ? ' on' : '');
+    b.title = `${g.id} (${g.orb}): ${g.nick}. ${LATTICE_NAME[g.lattice]} lattice.`;
+    const sv = document.createElementNS(NS, 'svg');
+    sv.setAttribute('viewBox', '0 0 140 140');
+    groupIcon(sv, g.id, 140, { lines: true });
+    const name = document.createElement('div');
+    name.innerHTML = `<b></b><span class="orb"></span><div class="nick"></div><div class="lat"></div>`;
+    name.querySelector('b').textContent = g.id;
+    name.querySelector('.orb').textContent = g.orb;
+    name.querySelector('.nick').textContent = g.nick;
+    name.querySelector('.lat').textContent = LATTICE_NAME[g.lattice] + ' lattice';
+    b.append(sv, name);
+    b.addEventListener('click', () => { dialog.close(); pick(g.id); });
+    grid.appendChild(b);
+  }
+  dialog.showModal();
+}
+
+// ------------------------------------------------------------------ the tiling's tab
+
+const V = { g: null, cell: null, dom: null, uses: null, lines: null, handles: null, key: '', chip: null, panel: null };
+export const showLines = { on: store.get('tileLines', true) };
+let viewQueued = false;
+export function queueTileView() {
+  if (!tiling || viewQueued) return;
+  viewQueued = true;
+  requestAnimationFrame(() => { viewQueued = false; drawTileView(); });
+}
+
+// what the screen shows of the drawing (world coordinates), with a margin
+function visibleBox() {
+  const a = toWorld(-100, -100), b = toWorld(window.innerWidth + 100, window.innerHeight + 100);
+  return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y };
+}
+
+function drawTileView() {
+  const def = tileDef(tiling.id);
+  if (!V.g) return;
+  if (!def) { V.g.style.display = 'none'; V.handles.textContent = ''; return; }
+  V.g.style.display = '';
+  const box = visibleBox();
+  let mb = null;
+  for (const o of tileMotif(S.doc, tiling.id)) mb = unionBox(mb, aabb(o));
+  const key = JSON.stringify([def, mb, box, showLines.on]);
+  if (key !== V.key) {
+    V.key = key;
+    const B = basis(def), D = domain(def);
+    setAttrs(V.cell, { d: `M0 0L${B[0]} ${B[1]}L${B[0] + B[2]} ${B[1] + B[3]}L${B[2]} ${B[3]}Z` });
+    setAttrs(V.dom, { d: 'M' + D.map((p) => p.join(' ')).join('L') + 'Z' });
+    V.uses.textContent = '';
+    if (mb) {
+      for (const m of copies(def, box, mb, 1500).slice(1)) el('use', { href: '#Layers', transform: `matrix(${m.map((v) => +v.toFixed(5)).join(' ')})` }, V.uses);
+    }
+    V.lines.textContent = '';
+    if (showLines.on) drawElements(V.lines, def, box, 1 / S.view.k);
+  }
+  drawHandles(def);
+}
+
+// The lattice handles (screen space): the end of a (size) and, where the group lets it vary, the end of b
+function drawHandles(def) {
+  const H = V.handles;
+  H.textContent = '';
+  const B = basis(def), free = FREE[GROUP[def.g].lattice];
+  const o = toScreen({ x: 0, y: 0 }), pa = toScreen({ x: B[0], y: B[1] }), pb = toScreen({ x: B[2], y: B[3] });
+  el('line', { x1: o.x, y1: o.y, x2: pa.x, y2: pa.y, stroke: 'var(--accent)', 'stroke-width': 2 }, H);
+  el('line', { x1: o.x, y1: o.y, x2: pb.x, y2: pb.y, stroke: 'var(--accent)', 'stroke-width': 2, 'stroke-dasharray': free.r || free.ang ? null : '4 4' }, H);
+  const knob = (p, which, title) => {
+    const g = el('g', { transform: `translate(${p.x} ${p.y})` }, H);
+    el('title', null, g).textContent = title;
+    el('circle', { r: 22, fill: 'transparent' }, g); // finger-sized
+    el('circle', { r: 9, fill: 'var(--accent)', stroke: '#fff', 'stroke-width': 2.5 }, g);
+    ui(g, latticeDrag(which));
+  };
+  knob(pa, 'a', 'Drag to change the size of the tiling');
+  if (free.r || free.ang) knob(pb, 'b', free.ang ? 'Drag to change the second side: its length and angle' : 'Drag to change the height of the cell');
+}
+
+let latTx = null;
+function latticeDrag(which) {
+  return {
+    down() { latTx = { from: S.doc['t_' + tiling.id] }; },
+    move(e) {
+      const def = tileDef(tiling.id);
+      if (!def || !latTx) return;
+      const p = toWorld(e.clientX, e.clientY), free = FREE[GROUP[def.g].lattice], next = { ...def };
+      if (which === 'a') {
+        const a = clamp(Math.hypot(p.x, p.y), 8, 2000);
+        next.a = Math.round(a);
+      } else if (free.ang) {
+        next.r = clamp(Math.hypot(p.x, p.y) / def.a, 0.2, 5);
+        next.ang = clamp((Math.atan2(p.y, p.x) * 180) / Math.PI, 30, 150);
+        next.r = Math.round(next.r * 1000) / 1000;
+        next.ang = Math.round(next.ang * 10) / 10;
+      } else {
+        next.r = Math.round(clamp(p.y / def.a, 0.2, 5) * 1000) / 1000;
+      }
+      transient([{ k: 'dset', p: { ['t_' + tiling.id]: keepName(next) } }]);
+      latTx.to = keepName(next);
+    },
+    up() {
+      if (latTx?.to) pushUndo({ undo: [{ k: 'dset', p: { ['t_' + tiling.id]: latTx.from || '' } }], redo: [{ k: 'dset', p: { ['t_' + tiling.id]: latTx.to } }] });
+      latTx = null;
+    },
+    cancel() { latTx = null; },
+  };
+}
+const keepName = (d) => { const old = S.doc['t_' + tiling.id]; return old?.name ? { ...d, name: old.name } : d; };
+
+// changes the group of the open tiling (the lattice is fitted to what the new group allows)
+function changeGroup(gid) {
+  const def = tileDef(tiling.id);
+  if (!def || def.g === gid) return;
+  exec([{ k: 'dset', p: { ['t_' + tiling.id]: keepName(fixDef({ ...def, g: gid, ang: GROUP[gid].lattice === 'hex' ? 120 : def.ang })) } }]);
+}
+
+// The bottom chip (which tiling, the way back) and the Tiling panel's contents
+function buildChip() {
+  const g = el('g', null, G.top);
+  const bg = el('rect', { height: 40, rx: 20, fill: 'url(#gradOn)', stroke: 'var(--panel-edge)', 'stroke-width': 1 }, g);
+  const t = el('text', { x: 18, y: 25, 'font-size': 13.5, fill: 'var(--ink-on)', 'pointer-events': 'none' }, g);
+  el('title', null, g).textContent = 'Tap to open the whole drawing in this tab';
+  ui(bg, { tap() { net.flush(); location.href = pageUrl({ room }); } });
+  V.chip = { g, bg, t };
+}
+function updateChip() {
+  const def = tileDef(tiling.id), c = V.chip;
+  if (!c) return;
+  c.t.textContent = (def ? `Tiling ${groupLabel(GROUP[def.g])}` : 'This tiling was deleted') + '  ·  show the whole drawing';
+  const w = c.t.getComputedTextLength() + 36;
+  c.bg.setAttribute('width', w);
+  c.g.setAttribute('transform', `translate(${Math.round((window.innerWidth - w) / 2)} ${window.innerHeight - 50})`);
+}
+
+// The Tiling panel (in the tiling's tab): the group, change it, the lattice, the lines
+export function tilingPanel(body, width) {
+  const pad = 8, def = tileDef(tiling.id);
+  if (!def) {
+    el('text', { x: pad, y: 22, 'font-size': 12, fill: 'var(--panel-text)' }, body).textContent = 'This tiling was deleted';
+    return 34;
+  }
+  const g = GROUP[def.g];
+  const pic = el('g', { transform: `translate(${pad} 8)` }, body);
+  groupIcon(pic, g.id, 64, { lines: true });
+  el('text', { x: pad + 74, y: 24, 'font-size': 15, 'font-weight': 'bold', fill: 'var(--panel-text)' }, body).textContent = `${g.id}  (${g.orb})`;
+  el('text', { x: pad + 74, y: 42, 'font-size': 12, fill: 'var(--panel-text)' }, body).textContent = g.nick;
+  el('text', { x: pad + 74, y: 58, 'font-size': 10.5, fill: 'var(--panel-text)', opacity: 0.75 }, body).textContent = LATTICE_NAME[g.lattice] + ' lattice';
+  let y = 84;
+  const btn = (label, title, tap, on = false) => {
+    const b = el('g', { transform: `translate(${pad} ${y})` }, body);
+    el('title', null, b).textContent = title;
+    el('rect', { width: width - 2 * pad, height: 36, rx: 8, fill: on ? 'var(--pick)' : 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, b);
+    el('text', { x: (width - 2 * pad) / 2, y: 23, 'font-size': 13, 'text-anchor': 'middle', fill: on ? '#fff' : '#1b1b1b', 'pointer-events': 'none' }, b).textContent = label;
+    ui(b, { tap });
+    y += 42;
+  };
+  btn('Change symmetry…', 'Choose another of the 17 groups (the motif stays)', () => openChooser(changeGroup, def.g));
+  btn(showLines.on ? 'Symmetry lines: on' : 'Symmetry lines: off', 'Show or hide the mirrors, glides and turn centers', () => {
+    showLines.on = !showLines.on;
+    store.set('tileLines', showLines.on);
+    queueTileView();
+    panels.tiling?.refresh();
+  }, showLines.on);
+  const free = FREE[g.lattice];
+  const info = el('text', { x: pad, y: y + 10, 'font-size': 11, fill: 'var(--panel-text)', opacity: 0.8 }, body);
+  info.textContent = `Cell ${Math.round(def.a)} px` + (free.r ? ` × ${Math.round(def.a * def.r)} px` : '') + (free.ang ? ` · ${Math.round(def.ang)}°` : '');
+  const tip = el('text', { x: pad, y: y + 28, 'font-size': 10.5, fill: 'var(--panel-text)', opacity: 0.7 }, body);
+  tip.textContent = free.r || free.ang ? 'Drag the blue dots to reshape the cell' : 'Drag the blue dot to resize the cell';
+  return y + 40;
+}
+
+// what runs when the page opens (app.js calls this, in the usual order)
+export function initTiling() {
+  setTileDoc(() => S.doc); // the tiling patterns read the settings and the motifs from this drawing
+  if (!tiling) return;
+  V.g = el('g', { id: 'TileView', class: 'nohit' });
+  G.canvas.insertBefore(V.g, G.layers);
+  V.cell = el('path', { fill: 'none', stroke: 'var(--accent)', 'stroke-width': 1.5, 'stroke-dasharray': '6 5', 'vector-effect': 'non-scaling-stroke', opacity: 0.6 }, V.g);
+  V.dom = el('path', { fill: 'rgba(255,146,43,0.16)', stroke: '#e8590c', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' }, V.g);
+  V.uses = el('g', null, V.g);
+  V.lines = el('g', { class: 'nohit' });
+  G.canvas.appendChild(V.lines);
+  V.handles = el('g', null, G.overlay);
+  buildChip();
+  window.addEventListener('resize', () => { updateChip(); queueTileView(); });
+}
+// on every overlay redraw (view changed, something moved): the copies, the lines, the chip
+export function tileOverlay() {
+  if (!tiling) return;
+  drawTileView();
+  updateChip();
+  // the panel only when the settings change (it has pictures)
+  const pk = JSON.stringify(S.doc['t_' + tiling.id] || null);
+  if (pk !== V.panelKey) { V.panelKey = pk; panels.tiling?.refresh(); }
+}

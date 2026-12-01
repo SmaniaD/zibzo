@@ -724,6 +724,61 @@ test('nested groups: group a group, rotate, ungroup one level, copy, open the in
   await tab.close();
 });
 
+test('tilings: chooser, new tiling as a pattern, the tiling tab draws into the motif, exports', async () => {
+  const tab = await page.context().newPage();
+  tab.on('pageerror', (e) => problems.push(`JavaScript error (tilings): ${e.message}`));
+  tab.on('console', (m) => { if (m.type() === 'error') problems.push(`console (tilings): ${m.text()}`); });
+  const go = async (t, q) => {
+    await t.goto(url + q);
+    await t.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
+    await t.waitForFunction(() => { const s = document.getElementById('splash'); return !s || s.hidden; }, null, { timeout: 5000 });
+  };
+  await go(tab, '?room=tiles&mode=local');
+  await tab.evaluate(() => {
+    const L = window.zibzo.S.layer;
+    window.zibzo.exec([{ k: 'add', o: { id: 'tR', type: 'rect', layer: L, x: 300, y: 300, w: 300, h: 200, z: 1, stroke: '#1e1e1e', fill: '#ffffff', sw: 2, dash: 'solid', op: 1 } }]);
+    window.zibzo.select(['tR']);
+  });
+  // Fill > Tilings > "+": the chooser shows the 17 groups; pick p4g
+  const plus = tab.locator('[data-panel] title').filter({ hasText: /^New tiling/ });
+  await tab.evaluate(() => { for (const t of document.querySelectorAll('[data-panel] title')) if (/^New tiling/.test(t.textContent)) t.parentNode.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); });
+  assert.ok(await plus.count() >= 1, 'the Fill section has the New tiling tile');
+  const box = await plus.first().locator('..').boundingBox();
+  const popup = tab.context().waitForEvent('page');
+  await tab.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await tab.waitForSelector('#tileDialog[open] .card');
+  assert.equal(await tab.locator('#tileDialog .card').count(), 17);
+  await tab.locator('#tileDialog .card', { hasText: 'p4g' }).click();
+  const tt = await popup; // the tiling's tab opens
+  tt.on('pageerror', (e) => problems.push(`JavaScript error (tiling tab): ${e.message}`));
+  const st = await tab.evaluate(() => { const o = window.zibzo.S.doc.objects.tR; return { hatch: o.hatch, htl: o.htl, def: window.zibzo.S.doc['t_' + o.htl] }; });
+  assert.equal(st.hatch, 'tile');
+  assert.equal(st.def.g, 'p4g');
+  assert.match(tt.url(), new RegExp(`tile=${st.htl}`));
+  await tt.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
+  // the starter motif shows, with its copies all around
+  await tt.waitForFunction(() => document.querySelectorAll('#TileView use').length > 20, null, { timeout: 5000 });
+  // a rectangle drawn in the tiling's tab goes into the motif, and the shape in the drawing changes
+  const before = await tab.evaluate(() => document.querySelector('[data-id="tR"] pattern')?.innerHTML.length || 0);
+  await tt.evaluate(() => { const T = window.zibzo.S; });
+  await tt.keyboard.press('r');
+  const c = await tt.evaluate(() => { const [ax, ay] = [0, 0]; const v = window.zibzo.S.view; return { x: v.x + 20 * v.k, y: v.y + 10 * v.k, k: v.k }; });
+  await tt.mouse.move(c.x, c.y); await tt.mouse.down(); await tt.mouse.move(c.x + 20 * c.k, c.y + 12 * c.k, { steps: 4 }); await tt.mouse.up();
+  await tab.waitForFunction((id) => Object.values(window.zibzo.S.doc.objects).filter((o) => o.tl === id).length === 2, st.htl, { timeout: 10000 });
+  await tab.waitForFunction((n) => (document.querySelector('[data-id="tR"] pattern')?.innerHTML.length || 0) > n, before, { timeout: 5000 });
+  // the motif is not part of the drawing itself
+  const svg = await tab.evaluate(() => window.zibzo.toSVG());
+  assert.match(svg, /<pattern id="h-tR"/);
+  assert.equal((svg.match(/<rect /g) || []).length >= 1, true);
+  // light and shade: a gradient masked by the motif (SVG); PDF/EPS draw the cells one by one
+  await tab.evaluate(() => window.zibzo.exec([{ k: 'set', id: 'tR', p: { hlum: 0.7 } }]));
+  assert.match(await tab.evaluate(() => window.zibzo.toSVG()), /mask="url\(#m-tR\)"/);
+  const pdf = await tab.evaluate(async () => { const E = await import('./export.js'); const out = E.toPDF(window.zibzo.S.doc); return typeof out === 'string' ? out.length : out.length || Object.keys(out).length; });
+  assert.ok(pdf > 1000);
+  await tt.close();
+  await tab.close();
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

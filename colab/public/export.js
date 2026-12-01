@@ -20,7 +20,7 @@
 //
 // Used by the server (/api/room/<name>.pdf, .eps, .tikz and .tex) and by the browser (download button).
 
-import { FONTS, UNI2SYM, charWidth, docBg, drawingBox, faceId, fillLayers, hatchDot, hatchWidth, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textLayout, textLines, textPaint, textWidth, hasMath } from './shared.js';
+import { FONTS, UNI2SYM, charWidth, docBg, drawingBox, faceId, fillLayers, hatchDot, hatchWidth, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textLayout, textLines, textPaint, textWidth, hasMath, withTileDoc } from './shared.js';
 import { unzlibSync, zlibSync } from './vendor/fflate/fflate.js';
 
 const PT = 0.75;
@@ -582,7 +582,7 @@ function objectNode(o, img) {
     if (e.tag === 'pattern') {
       const g = +e.a.width, fl = fillLayers(o);
       // (kind and color serve TikZ, which redraws the hatching line by line)
-      paints[e.a.id] = { pat: { g, m: parseTransform(e.a.patternTransform), kids: e.tree.flatMap((k) => treeNode(k, SVG_DEFAULT)), kind: fl.pat, hw: o.hw, color: parseColor(fl.pcol) || [0, 0, 0] } };
+      paints[e.a.id] = { pat: { g, m: parseTransform(e.a.patternTransform), kids: e.tree.flatMap((k) => treeNode(k, SVG_DEFAULT)), kind: fl.pat, hw: o.hw, color: parseColor(fl.pcol) || [0, 0, 0], ...(e.lum ? { lum: e.lum } : {}) } };
       continue;
     }
     if (e.grad) {
@@ -669,9 +669,50 @@ function scene(doc, margin) {
   }
   for (const l of doc.layers) {
     if (!l.visible) continue;
-    for (const o of by.get(l.id)) { const n = objectNode(o, img); if (Array.isArray(n)) nodes.push(...n); else if (n) nodes.push(n); }
+    for (const o of by.get(l.id)) { const n = objectNode(o, img); if (Array.isArray(n)) nodes.push(...n.flatMap(lumTiles)); else if (n) nodes.push(...lumTiles(n)); }
   }
   return { box, nodes, bg, doc };
+}
+
+// Tiling with light and shade (hlum): PDF, EPS and TikZ have no masks here, so the shape is clipped and
+// the cells that cover it are drawn one by one, each with the motif's colors taken toward white or
+// black by where the cell's middle falls on the gradient (in steps, one per cell). A { t: 'clip', segs,
+// kids } node: paints kids only inside the path.
+function lumTiles(n) {
+  if (n.t === 'q' || n.t === 'alpha') return [{ ...n, kids: n.kids.flatMap(lumTiles) }];
+  const p = n.t === 'path' && n.fill && n.fill.pat;
+  if (!p || !p.lum) return [n];
+  const M = p.m, det = M[0] * M[3] - M[1] * M[2];
+  if (!det) return [n];
+  const Pi = [M[3] / det, -M[1] / det, -M[2] / det, M[0] / det, (M[2] * M[5] - M[3] * M[4]) / det, (M[1] * M[4] - M[0] * M[5]) / det];
+  let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
+  for (const g of n.segs) for (let i = 1; i + 1 < g.length; i += 2) {
+    const u = Pi[0] * g[i] + Pi[2] * g[i + 1] + Pi[4], v = Pi[1] * g[i] + Pi[3] * g[i + 1] + Pi[5];
+    u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+  }
+  const G = p.g, i0 = Math.floor(u0 / G), i1 = Math.floor(u1 / G), j0 = Math.floor(v0 / G), j1 = Math.floor(v1 / G);
+  if (!Number.isFinite(u0) || (i1 - i0 + 1) * (j1 - j0 + 1) > 2500) return [{ ...n, fill: { pat: { ...p, lum: null } } }];
+  const { s: L, x1, y1, x2, y2 } = p.lum, dx = x2 - x1, dy = y2 - y1, dd = dx * dx + dy * dy || 1;
+  const cells = [];
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+    const m = mul(M, [1, 0, 0, 1, i * G, j * G]);
+    const cx = m[0] * G / 2 + m[2] * G / 2 + m[4], cy = m[1] * G / 2 + m[3] * G / 2 + m[5];
+    const t = Math.min(1, Math.max(0, ((cx - x1) * dx + (cy - y1) * dy) / dd));
+    const to = t < 0.5 ? [1, 1, 1] : [0, 0, 0], k = L * Math.abs(1 - 2 * t);
+    cells.push({ t: 'q', m, kids: [{ t: 'q', m: IDENT, clip: [0, 0, G, G], kids: tintNodes(p.kids, (c) => c.map((v, q) => v + (to[q] - v) * k)) }] });
+  }
+  return [{ t: 'clip', segs: n.segs, kids: cells }, ...(n.stroke ? [{ ...n, fill: null }] : [])];
+}
+// the same nodes with every color passed through f (gradient ends too)
+function tintNodes(list, f) {
+  const paint = (c) => (Array.isArray(c) ? f(c) : c && c.grad ? { grad: { ...c.grad, c1: f(c.grad.c1), c2: f(c.grad.c2) } } : c);
+  return list.map((n) => {
+    const out = { ...n };
+    if (n.kids) out.kids = tintNodes(n.kids, f);
+    if ('fill' in n) out.fill = paint(n.fill);
+    if ('stroke' in n) out.stroke = paint(n.stroke);
+    return out;
+  });
 }
 
 // Gradient in PDF/EPS: the shading dictionary (axial or radial, colors at the ends, no
@@ -783,7 +824,8 @@ function a85(b) {
   return s;
 }
 
-export function toPDF(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) {
+export function toPDF(doc, opts = {}) { return withTileDoc(doc, () => toPDF0(doc, opts), false); }
+function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) {
   const { box, nodes } = scene(doc, margin);
   const W = box.w * PT, H = box.h * PT;
   // from the SVG space (px, y down) to the page's (pt, y up)
@@ -855,6 +897,8 @@ export function toPDF(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) 
         const id = add(stream(`/Type /XObject /Subtype /Form /BBox [0 0 ${f(W)} ${f(H)}] /Matrix [${I.map((v) => +v.toFixed(6)).join(' ')}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources ${RES} 0 R`, `q\n${mat(M)} cm\n${draw(n.kids, ctm)}Q`));
         forms.push(id);
         s += `q /G${gs.get(key)} gs /X${id} Do Q\n`;
+      } else if (n.t === 'clip') {
+        s += `q\n${pdfPath(n.segs)}W n\n${draw(n.kids, ctm)}Q\n`;
       } else if (n.t === 'path') {
         s += paint(n, ctm);
         s += pdfPath(n.segs) + (n.fill && n.stroke ? 'B\n' : n.fill ? 'f\n' : 'S\n');
@@ -912,7 +956,8 @@ export function toPDF(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) 
 
 // ------------------------------------------------------------------------ EPS
 
-export function toEPS(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) {
+export function toEPS(doc, opts = {}) { return withTileDoc(doc, () => toEPS0(doc, opts), false); }
+function toEPS0(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) {
   return epsOf(scene(doc, margin), title, fonts);
 }
 
@@ -976,6 +1021,8 @@ function epsOf({ box, nodes, bg, doc }, title, fonts = {}) {
         if (n.clip) s += `${n.clip.map(f).join(' ')} rectclip\n`;
         if (!isIdent(n.m)) s += `[${mat(n.m)}] concat\n`;
         s += draw(n.kids, op) + 'grestore\n';
+      } else if (n.t === 'clip') {
+        s += `gsave\n${path(n.segs)}clip newpath\n${draw(n.kids, op)}grestore\n`;
       } else if (n.t === 'path') {
         s += path(n.segs) + paint(n, op);
       } else if (n.t === 'img') {
@@ -1152,7 +1199,8 @@ const plainText = (n) => Array.isArray(n.fill) && !n.stroke && !n.pair && !n.spl
 
 // Images: \includegraphics of a file next to it (`files`: the list where { name, data } go,
 // to go together in a .zip; `imgBase` = start of each file's name).
-export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false, files = null, imgBase = 'image' } = {}) {
+export function toTikZ(doc, opts = {}) { return withTileDoc(doc, () => toTikZ0(doc, opts), false); }
+function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, files = null, imgBase = 'image' } = {}) {
   const { box, nodes } = scene(doc, margin);
   const imgFiles = new Map();
   const imageFileName = (id) => {
@@ -1197,7 +1245,9 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
   const draw = (list, ctm, pad) => {
     let s = '';
     for (const n of list) {
-      if (n.t === 'alpha') {
+      if (n.t === 'clip') {
+        s += `${pad}\\begin{scope}\n${pad}  \\clip ${pathOf(n.segs, ctm)};\n${draw(n.kids, ctm, pad + '  ')}${pad}\\end{scope}\n`;
+      } else if (n.t === 'alpha') {
         const inner = draw(n.kids, ctm, pad + '  ');
         if (inner) s += `${pad}\\begin{scope}[transparency group, opacity=${n2(n.op)}]\n${inner}${pad}\\end{scope}\n`;
       } else if (n.t === 'q') {
@@ -1219,6 +1269,27 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
           let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
           for (const g of n.segs) for (let i = 1; i + 1 < g.length; i += 2) { x0 = Math.min(x0, g[i] - ox); x1 = Math.max(x1, g[i] - ox); y0 = Math.min(y0, g[i + 1] - oy); y1 = Math.max(y1, g[i + 1] - oy); }
           const cells = ((x1 - x0) / p.g + 2) * ((y1 - y0) / p.g + 2), heavy = p.kind === 'dots' || p.kind === 'checker' || p.kind === 'zig';
+          if (p.kind === 'tile') {
+            // tiling: TikZ has no patterns made of drawings, so it clips to the shape and draws the
+            // cell again in every place it repeats (the pattern's space: squares of side p.g)
+            const det = p.m[0] * p.m[3] - p.m[1] * p.m[2];
+            const Pi = [p.m[3] / det, -p.m[1] / det, -p.m[2] / det, p.m[0] / det, (p.m[2] * p.m[5] - p.m[3] * p.m[4]) / det, (p.m[1] * p.m[4] - p.m[0] * p.m[5]) / det];
+            let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
+            for (const g of n.segs) for (let i = 1; i + 1 < g.length; i += 2) {
+              const u = Pi[0] * g[i] + Pi[2] * g[i + 1] + Pi[4], v = Pi[1] * g[i] + Pi[3] * g[i + 1] + Pi[5];
+              u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+            }
+            const i0 = Math.floor(u0 / p.g), i1 = Math.floor(u1 / p.g), j0 = Math.floor(v0 / p.g), j1 = Math.floor(v1 / p.g), in2 = pad + '  ';
+            if (!det || !Number.isFinite(u0) || (i1 - i0 + 1) * (j1 - j0 + 1) > 2500) {
+              s += `${pad}% tiling too dense to draw cell by cell: left out\n`;
+            } else {
+              s += `${pad}\\begin{scope}\n${in2}\\clip ${d};\n`;
+              for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) s += draw(p.kids, mul(pm, [1, 0, 0, 1, i * p.g, j * p.g]), in2);
+              s += `${pad}\\end{scope}\n`;
+            }
+            if (n.stroke) s += `${pad}\\path[${strokeOpts(n, k).join(', ')}] ${d};\n`;
+            continue;
+          }
           if (!(cells > 0) || (heavy ? cells : Math.sqrt(cells)) > 20000) {
             s += `${pad}% hatch too dense to draw piece by piece: shown as a tint\n${pad}\\fill[fill=${texColor(p.color)}, fill opacity=0.3] ${d};\n`;
           } else {
@@ -1341,7 +1412,8 @@ export function toTikZ(doc, { margin = 20, title = 'drawing', standalone = false
 // where the on-screen text starts. The rotation doesn't need to go in \psfrag: it inherits the slant
 // the tag was written with in PostScript.
 
-export function toPSfrag(doc, { margin = 20, title = 'drawing', name = 'drawing', fonts = {} } = {}) {
+export function toPSfrag(doc, opts = {}) { return withTileDoc(doc, () => toPSfrag0(doc, opts), false); }
+function toPSfrag0(doc, { margin = 20, title = 'drawing', name = 'drawing', fonts = {} } = {}) {
   const sc = scene(doc, margin);
   const paper = sc.bg || [1, 1, 1];
   const labels = [];

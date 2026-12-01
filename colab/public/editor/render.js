@@ -11,7 +11,7 @@ import { net } from './net.js';
 import { nextZ } from './commands.js';
 import { toast } from './chips.js';
 import { applyBg } from './theme.js';
-import { G, S, focus, pageUrl, panels, params, r2, room, uid } from './state.js';
+import { G, S, focus, pageUrl, panels, params, r2, room, tiling, uid } from './state.js';
 
 // --------------------------------------------------- objetos -> elementos
 
@@ -188,10 +188,12 @@ export function drawObject(o, g) {
 
 // The shapes kept inside a combined shape (`cmp`) don't appear in the drawing: only in
 // its shapes tab.
+// The motifs of tilings (`tl`) only appear in their tiling's tab.
 export const inFocus = (o) => {
-  if (!focus) return !o.cmp;
+  if (tiling) return o.tl === tiling.id;
+  if (!focus) return !o.cmp && !o.tl;
   if (focus.shape) return o.id === focus.id || o.cmp === curLevel();
-  return !o.cmp && (o.id === focus.id || (!!focus.gid && gIn(o.group, focus.gid)));
+  return !o.cmp && !o.tl && (o.id === focus.id || (!!focus.gid && gIn(o.group, focus.gid)));
 };
 // In the shapes tab, the open level: the combined shape whose shapes appear for editing. Starts
 // at the outer one (focus.id); choosing in the tree a shape inside another opens that level.
@@ -287,6 +289,7 @@ export function focusSlots(n, front = true, skip = new Set()) {
 
 // layer, stack height and group of a new object
 export function newProps() {
+  if (tiling) return { layer: S.layer, z: nextZ(), tl: tiling.id };
   if (focus?.shape) return { ...memberSlot(), cmp: curLevel(), bop: 'unite' };
   const slot = focus && focusSlots(1);
   if (!slot) return { layer: S.layer, z: nextZ() };
@@ -302,6 +305,7 @@ export function addNew(list, pre = []) {
     if (!list.every(canCombine)) { toast('Only rectangles, ellipses, closed curves and thick arrows can join this shape'); return false; }
     return exec(list.map((o) => ({ k: 'add', o: { ...o, cmp: curLevel(), group: '' } })));
   }
+  if (tiling) list = list.map((o) => ({ ...o, tl: tiling.id })); // in the tiling tab, all goes into the motif
   const ops = [...pre, ...list.map((o) => ({ k: 'add', o }))];
   if (focus && !focus.gid && focus.pending && S.doc.objects[focus.id]) ops.unshift({ k: 'set', id: focus.id, p: { group: focus.pending } });
   return exec(ops);

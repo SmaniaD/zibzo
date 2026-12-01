@@ -5,6 +5,7 @@
 // offset) and the list of tools. It only defines things: app.js wires it all together.
 
 import { aabb, newDoc, unionBox } from '../shared.js';
+import { basis, fixDef } from '../wallpaper.js';
 import { clamp, store } from '../ui.js';
 import { updateChips } from './chips.js';
 import { queueOverlay } from './selection.js';
@@ -76,8 +77,12 @@ export const focus = focusParam && /^[A-Za-z0-9_-]{1,40}$/.test(focusParam)
 // path down to it becomes focus.gid); without it, the outer one.
 // focus.shape: the tab opens the shapes kept inside a combined shape (?shape=1), to
 // edit each one; the result shows faintly below and is rebuilt on every change
-const viewKey = 'view.' + room + (focus ? '.' + focus.key : '');
-document.title = focus ? `zibzo — ${room} › ${focus.shape ? 'shapes' : 'object'}` : `zibzo — ${room}`;
+// Tiling tab (?tile=<tiling id>): shows and edits only the motif of that tiling (the objects with
+// `tl` = its id), with the copies its symmetries make all around (editor/tiling.js).
+const tileParam = params.get('tile');
+export const tiling = !focus && tileParam && /^[A-Za-z0-9_-]{1,40}$/.test(tileParam) ? { id: tileParam } : null;
+const viewKey = 'view.' + room + (focus ? '.' + focus.key : tiling ? '.tile.' + tiling.id : '');
+document.title = focus ? `zibzo — ${room} › ${focus.shape ? 'shapes' : 'object'}` : tiling ? `zibzo — ${room} › tiling` : `zibzo — ${room}`;
 
 // ----------------------------------------------------------------- estado
 
@@ -168,6 +173,13 @@ export function fitView() {
   for (const id in S.doc.objects) {
     const o = S.doc.objects[id];
     if (layerOf(o.layer)?.visible && inFocus(o)) b = unionBox(b, aabb(o));
+  }
+  // tiling tab: also about two cells around the motif's, so the repetition shows
+  const td = tiling && S.doc['t_' + tiling.id];
+  if (td) {
+    const [ax, ay, bx, by] = basis(fixDef(td));
+    const xs = [-0.6 * ax - 0.6 * bx, 1.6 * ax - 0.6 * bx, -0.6 * ax + 1.6 * bx, 1.6 * ax + 1.6 * bx], ys = [-0.6 * ay - 0.6 * by, 1.6 * ay - 0.6 * by, -0.6 * ay + 1.6 * by, 1.6 * ay + 1.6 * by];
+    b = unionBox(b, { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) });
   }
   // the free area: minus the palettes against the edges and the panels open on the right
   const W = window.innerWidth, H = window.innerHeight;

@@ -29,7 +29,7 @@ export function styleFor(type) {
     if (stroke === 'none' && fill === 'none' && !pat) stroke = '#1e1e1e';
     const out = { stroke, fill, sw, dash, op, ...dashGaps(st), ...opGaps(st, true) };
     if (fill !== 'none' && st.grad !== 'none') Object.assign(out, { grad: st.grad, fill2: st.fill2, gang: st.gang, ...(st.gpts?.length === 4 ? { gpts: st.gpts } : {}) });
-    if (pat) Object.assign(out, { hatch: st.hatch, hgap: st.hgap, hcol: st.hcol, ...(st.hw > 0 ? { hw: st.hw } : {}) });
+    if (pat) Object.assign(out, { hatch: st.hatch, hgap: st.hgap, hcol: st.hcol, ...(st.hw > 0 ? { hw: st.hw } : {}), ...(st.hatch === 'tile' ? { htl: st.htl || '', ...(st.hts > 0 && st.hts !== 1 ? { hts: st.hts } : {}), ...(st.hlum > 0 ? { hlum: st.hlum, hlang: st.hlang || 0 } : {}) } : {}) });
     return out;
   } else {
     if (stroke === 'none') stroke = '#1e1e1e';
@@ -100,7 +100,7 @@ export function textOutline(o, px) {
   return p;
 }
 
-const FILL_KEYS = new Set(['fill', 'grad', 'fill2', 'gang', 'hatch', 'hcol', 'hgap', 'hw']);
+const FILL_KEYS = new Set(['fill', 'grad', 'fill2', 'gang', 'hatch', 'hcol', 'hgap', 'hw', 'htl', 'hts', 'hlum', 'hlang']);
 
 let styleTx = null;
 // what the style buttons change: the selection; with no selection, in a single-object tab, the
@@ -124,7 +124,7 @@ export function setStyle(key, val, phase = 'set') {
     refreshStyles();
     return;
   }
-  if (!styleTx) styleTx = beginTx(targets.map((o) => o.id), (o) => [...(isTexty(o) ? ['ow', 'fill', 'hgap', 'gang', 'dl', 'dg'] : fillable(o) ? ['sw', 'hgap', 'gang', 'dl', 'dg'] : o.type === 'image' ? ['sw', 'dl', 'dg', 'fo'] : ['sw', 'dl', 'dg']), 'op', 'so', 'fa', 'pa', 'hw',
+  if (!styleTx) styleTx = beginTx(targets.map((o) => o.id), (o) => [...(isTexty(o) ? ['ow', 'fill', 'hgap', 'gang', 'dl', 'dg'] : fillable(o) ? ['sw', 'hgap', 'hts', 'hlum', 'hlang', 'gang', 'dl', 'dg'] : o.type === 'image' ? ['sw', 'dl', 'dg', 'fo'] : ['sw', 'dl', 'dg']), 'op', 'so', 'fa', 'pa', 'hw',
     // colors dragged in the color picker (color-picker.js)
     ...(o.type === 'image' ? ['stroke'] : ['stroke', 'fill', 'fill2', 'hcol'])]);
   transient(ops);
@@ -304,7 +304,7 @@ export async function combineSelection(kind) {
   const parts = r.parts.length > 1 ? r.parts : undefined;
   const o = {
     id: uid(), type: 'bezier', layer: top.layer, z: top.z, closed: true,
-    ...pick(back, ['stroke', 'fill', 'sw', 'dash', 'dl', 'dg', 'op', 'so', 'fa', 'pa', 'hatch', 'hgap', 'hcol', 'hw', 'grad', 'fill2', 'gang', 'gpts']),
+    ...pick(back, ['stroke', 'fill', 'sw', 'dash', 'dl', 'dg', 'op', 'so', 'fa', 'pa', 'hatch', 'hgap', 'hcol', 'hw', 'htl', 'hts', 'hlum', 'hlang', 'grad', 'fill2', 'gang', 'gpts']),
     ...nodesPatch(r.nodes, true, parts),
   };
   if (back.type === 'line' && o.fill === 'none') o.fill = back.stroke; // thick arrow without an inside color

@@ -259,7 +259,7 @@ async function textShapeOps(o, perLetter = false) {
     // the fill, so the opacity goes to the background, `fa`)
     ? { stroke: 'none', fill: tp.color, sw: DEFAULTS_SW, so: 1, fa: o.so ?? 1, pa: 1 }
     : {
-      fill: o.fill, ...pick(o, ['grad', 'fill2', 'gang', 'hatch', 'hgap', 'hcol', 'hw']),
+      fill: o.fill, ...pick(o, ['grad', 'fill2', 'gang', 'hatch', 'hgap', 'hcol', 'hw', 'htl', 'hts', 'hlum', 'hlang']),
       stroke: tp.outline ? o.stroke : 'none', sw: tp.outline ? Math.max(0.1, r2(tp.ow * o.size)) : DEFAULTS_SW,
     };
   // gradient: the ends, in px in the text's space (so they land in the same place in each chunk)

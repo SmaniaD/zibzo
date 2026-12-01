@@ -3,7 +3,7 @@
 
 import { Panel, el, setAttrs, slider, store, ui } from '../ui.js';
 import { dashArray, fillLayers, hatchWidth, nibOf, nibOutline, ptsBox, smoothPath } from '../shared.js';
-import { G, S, panels, r2, uid } from './state.js';
+import { G, S, panels, r2, tiling, uid } from './state.js';
 import { beginTx, exec, transient } from './ops.js';
 import { endStyleDrag, fillable, setStyle, styleTargets } from './commands.js';
 import { toast } from './chips.js';
@@ -11,6 +11,7 @@ import { HL_COLOR, HL_OP, NIB_NAMES, NIB_PRESET, bottomZ, savePen } from './pen.
 import { PW, panelHomes } from './palettes.js';
 import { setCursor } from './cursor.js';
 import { syncColorPicker } from './color-picker.js';
+import { tilingRow } from './tiling.js';
 import { HGAP, colorTargets, fillTarget, gradRow, hatchRow, label, swFromT, swatchRow, tFromSw } from './object-buttons.js';
 import { LINE_BUTTONS, colorName, dashSum, dspaceAt, dspaceT, fmtX, hasDashes, nameOf, styleSection } from './info-panel.js';
 
@@ -235,7 +236,7 @@ const styleSecs = {
     let sec;
     // fill: the background (solid color or gradient) and the pattern on top, with a single color grid;
     // the tabs choose which color it changes (background or gradient start, gradient end, pattern)
-    const PAT_SHORT = { diag1: 'Hatch /', diag2: 'Hatch \\', horiz: 'Horizontal', vert: 'Vertical', cross: 'Cross', grid: 'Grid', checker: 'Checker', dots: 'Dots', zig: 'Zigzag' };
+    const PAT_SHORT = { tile: 'Tiling', diag1: 'Hatch /', diag2: 'Hatch \\', horiz: 'Horizontal', vert: 'Vertical', cross: 'Cross', grid: 'Grid', checker: 'Checker', dots: 'Dots', zig: 'Zigzag' };
     const fillSum = () => {
       const s = S.style, pat = s.hatch !== 'solid' ? PAT_SHORT[s.hatch] || s.hatch : '';
       const base = s.grad === 'linear' ? (pat ? 'Linear' : `Linear ${s.gang}°`) : s.grad === 'radial' ? 'Radial' : pat ? '' : colorName(s.fill);
@@ -247,13 +248,64 @@ const styleSecs = {
       y = gradRow(body, sec.y, pad) + 14;
       label(body, pad, y, 'Pattern on top');
       y = hatchRow(body, y + 7, pad) + 14;
+      if (!tiling) { // (a motif can't hold a tiling)
+        label(body, pad, y, 'Tilings (symmetry patterns)');
+        y = tilingRow(body, y + 7, pad, width) + 14;
+      }
       if (st.grad !== 'none') {
         // the gradient's direction and size are adjusted on the drawing itself, by the dots
         const t = label(body, pad, y, 'Drag the gradient dots on the drawing');
         t.setAttribute('opacity', 0.75);
         y += st.hatch !== 'solid' ? 16 : 26;
       }
-      if (st.hatch !== 'solid') {
+      if (st.hatch === 'tile' && !tiling) {
+        // tiling: its size on this shape (1 = as drawn in its tab), from 10% to 400%, on a log scale
+        const pct = () => `Tiling size ${Math.round((S.style.hts || 1) * 100)}%`;
+        const sizeText = label(body, pad, y, pct());
+        const s1 = slider({
+          w: inner,
+          set: (t, phase) => {
+            if (t === null) return endStyleDrag();
+            setStyle('hts', Math.round(0.1 * 40 ** t * 100) / 100, phase);
+            sizeText.textContent = pct();
+          },
+        });
+        s1.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
+        s1.render(Math.log((st.hts || 1) / 0.1) / Math.log(40));
+        body.appendChild(s1.g);
+        y += 54;
+        // light and shade over the tiling: strength, then direction (only while it is on)
+        const lumText = () => (S.style.hlum > 0 ? `Light and shade ${Math.round(S.style.hlum * 100)}%` : 'Light and shade: off');
+        const lt = label(body, pad, y, lumText());
+        const s2 = slider({
+          w: inner,
+          set: (t, phase) => {
+            if (t === null) { endStyleDrag(); return refreshStyles(); }
+            setStyle('hlum', Math.round(t * 100) / 100, phase);
+            lt.textContent = lumText();
+          },
+        });
+        s2.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
+        s2.render(st.hlum || 0);
+        body.appendChild(s2.g);
+        y += 54;
+        if (st.hlum > 0) {
+          const angText = () => `Light side → dark side: ${Math.round(S.style.hlang || 0)}°`;
+          const at = label(body, pad, y, angText());
+          const s3 = slider({
+            w: inner,
+            set: (t, phase) => {
+              if (t === null) return endStyleDrag();
+              setStyle('hlang', Math.round(t * 360 / 15) * 15 - 180, phase);
+              at.textContent = angText();
+            },
+          });
+          s3.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
+          s3.render(((st.hlang || 0) + 180) / 360);
+          body.appendChild(s3.g);
+          y += 54;
+        }
+      } else if (st.hatch !== 'solid' && st.hatch !== 'tile') {
         const gapText = label(body, pad, y, `Pattern spacing ${st.hgap} px`);
         const s0 = slider({
           w: inner,

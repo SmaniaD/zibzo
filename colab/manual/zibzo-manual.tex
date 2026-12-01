@@ -984,6 +984,65 @@ light where you want it (Figure~\ref{fig:select}).
 cross hatch, grid, checkerboard, dots or zigzag. The pattern has its own color (the \ui{Pattern} tab of \ui{Colors}) and a \ui{Pattern spacing} slider from 3 to 60\,px. It moves and rotates with the object, and it is exported as
 a real pattern in SVG and PDF.
 
+\section{Tilings: patterns with symmetry}\label{sec:tilings}\index{tiling|textbf}\index{wallpaper group|see{tiling}}\index{symmetry|see{tiling}}
+A \term{tiling} is a pattern you draw yourself, repeated over the plane by one of the 17 \emph{wallpaper groups}:
+the 17 ways a pattern can repeat on a flat surface, with translations, turns, mirrors and glides
+(a glide is a mirror followed by a shift along it). You draw only one piece, the \term{fundamental domain}, and the
+symmetries make the rest.
+
+\begin{enumerate}
+  \item Tap \btn{Tiling}{Tiling} (in \ui{Objects}, after \ui{Image}), or the \ui{+} at the end of the row
+        \ui{Tilings} in \ui{Styles} $\to$ \ui{Fill}. A window shows the 17 groups (Figure~\ref{fig:tilechooser}): each
+        picture tiles an ``F'' (a letter with no symmetry of its own, so every copy shows how it was moved), the
+        fundamental domain in orange, mirrors as red lines, glides as dashed green lines and the turn centres as small
+        purple marks (a lens for a half turn, a triangle, a square or a hexagon for turns of a third, a quarter and a
+        sixth). Each card has the crystallographic name (\ui{p4m}), Conway's notation (\ui{*442}), a nickname and the lattice.
+  \item Pick one. The tiling is born with a small ``F'' as its motif, the selected shapes get it as their pattern, and
+        the \term{tiling's tab} opens (Figure~\ref{fig:tiletab}).
+  \item In that tab, draw with the usual tools inside the orange piece. Every stroke, shape, text or formula you add
+        there belongs to the motif, and the copies all around follow it live. Erase the ``F'' when you no longer need it.
+\end{enumerate}
+
+\shot[0.9\linewidth]{tiling-chooser}{Choosing one of the 17 symmetry groups.}{fig:tilechooser}
+\shot{tiling-tab}{A tiling's tab: the motif (here the ``F'' and a red dot) drawn in the orange piece, the copies
+around it, the symmetry lines, the \ui{Tiling} panel and the blue dot that sets the size of the cell.}{fig:tiletab}
+
+\paragraph{The lattice.}\index{tiling!lattice} The blue dot at the end of the first side of the cell sets its
+size. Where the group allows, a second dot changes the other side: in \ui{p1} and \ui{p2} (oblique lattice) its
+length and its angle; in the rectangular groups only its length. The square and hexagonal groups have one dot,
+because their cell can only grow or shrink. The \ui{Tiling} panel shows the group, changes it
+(\ui{Change symmetry\dots}: the motif stays, the lattice is fitted to the new group) and turns the symmetry lines on
+and off. In the tiling's tab, \btn{Tiling}{Tiling} does the same as \ui{Change symmetry\dots}. The chip at the bottom
+goes back to the whole drawing.
+
+\paragraph{Using it.}\index{tiling!as a pattern} Any shape that has a fill uses a tiling as its \emph{pattern on
+top}: in \ui{Styles} $\to$ \ui{Fill}, the row \ui{Tilings} shows the tilings of this drawing; tap one to give it to
+the selection, and tap it again to open its tab. The background stays below it (a color or a gradient), and
+\ui{Opacity} $\to$ \ui{Pattern} makes it lighter. \ui{Tiling size} scales it on that shape only (10\% to 400\%), so
+one tiling can be fine on one shape and large on another.
+
+\paragraph{Light and shade.}\index{tiling!light and shade}\index{light and shade} \ui{Light and shade} keeps the
+motif's colors and lays over them a gradient that goes from white on one side, through nothing in the middle, to
+black on the other side: only the lightness changes, not the hue. The slider sets how strong it is, and the second
+one the direction, from the light side to the dark side (Figure~\ref{fig:tilefill}). A gradient inside a single tile
+is simpler: give the motif's shapes a gradient in the tiling's tab, and every copy repeats it.
+
+\shot{tiling-fill}{A rectangle with a \ui{p4m} tiling at 60\% and light and shade at 45°, and a circle with a
+\ui{p3} tiling. On the right, the \ui{Fill} section with the row \ui{Tilings}.}{fig:tilefill}
+
+\paragraph{In the files and the exports.} The tiling (its group, its lattice and its motif) lives in the drawing: it
+goes with the \file{.zibzo} file, with the other tabs and people in the same drawing, and with
+\btn{Copy_style}{Copy style}: a style button made from a shape with a tiling carries the tiling, so it works in any
+drawing. SVG, PNG and JPG show it exactly. PDF and EPS repeat it as a real pattern; TikZ draws the cell again in each place
+it repeats, clipped to the shape. With light and shade, SVG and PNG are continuous; PDF, EPS and TikZ give each cell
+the shade of where it falls, so the change goes in small steps. In a tiling's tab, \ui{Export} exports a sample, a
+rectangle three cells wide.
+
+\begin{note}
+For now, what crosses the edge of the orange piece is copied as it is (it is not cut at the edge), so a motif that
+spills over overlaps its neighbours. Images are not used in motifs yet.
+\end{note}
+
 \section{Line types and opacity}\index{line type}\index{dashes}\index{opacity}
 \ui{Line type} offers solid; dashed normal, long, short and spaced; dotted normal and spaced; dash-dot;
 dash-dot-dot; and long-short dashes. When the line is not solid, two sliders set its spacing\index{dashes!spacing}:

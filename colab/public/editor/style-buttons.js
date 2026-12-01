@@ -13,6 +13,7 @@ import { frameCorners, ov, selectionChanged, withGroups } from './selection.js';
 import { fillable, textOutline } from './commands.js';
 import { objectUnder, selFrame } from './actions.js';
 import { toast } from './chips.js';
+import { tileBringOps, tileCarry, tileCarryDoc, tileThumb } from './tiling.js';
 import { addStrip, closePopup, freeSpot, liftAction, openPopup, removeStrip, saveLayout, stripLen } from './palettes.js';
 import { handOff, refreshCursor, setCursor } from './cursor.js';
 import { setPickLock } from './lock-help.js';
@@ -57,6 +58,11 @@ function captureStyle(o) {
     const fl = fillLayers(o);
     Object.assign(s, { fill: fl.base, grad: fl.grad || 'none', fill2: o.fill2 && o.fill2 !== 'none' ? o.fill2 : '#ffffff', gang: o.gang || 0, gpts: o.gpts || [], hatch: fl.pat || 'solid', hgap: o.hgap || 10, hw: o.hw || 0, hcol: fl.pat ? fl.pcol : '#1e1e1e' });
     a.push('fill', 'grad', 'hatch');
+    // tiling: the button carries the tiling itself (settings and motif), so it works in other drawings
+    if (fl.pat === 'tile') {
+      Object.assign(s, { htl: o.htl, hts: o.hts || 1, hlum: o.hlum || 0, hlang: o.hlang || 0 });
+      s.tile = tileCarry(o.htl);
+    }
   }
   if (o.type === 'line') {
     const [h1, h2] = lineHeads(o);
@@ -126,7 +132,11 @@ function styleOnto(o, s, a) {
       const gp = s.grad !== 'none' && s.gpts?.length === 4 ? s.gpts : [];
       if (gp.length || o.gpts?.length) p.gpts = gp;
     }
-    if (on('hatch')) { p.hatch = s.hatch; if (s.hatch !== 'solid') Object.assign(p, { hgap: s.hgap, hcol: s.hcol, ...('hw' in s ? { hw: s.hw } : {}) }); }
+    if (on('hatch')) {
+      p.hatch = s.hatch;
+      if (s.hatch !== 'solid') Object.assign(p, { hgap: s.hgap, hcol: s.hcol, ...('hw' in s ? { hw: s.hw } : {}) });
+      if (s.hatch === 'tile') Object.assign(p, { htl: s.htl, hts: s.hts || 1, hlum: s.hlum || 0, hlang: s.hlang || 0 });
+    }
   }
   if (o.type === 'line' && on('heads')) Object.assign(p, { h1: s.h1, h2: s.h2, hs: s.hs });
   if (o.type === 'text' && on('font')) Object.assign(p, { font: s.font, bold: !!s.bold, italic: !!s.italic, ...(s.al ? { al: s.al } : {}) });
@@ -141,6 +151,8 @@ function applyStyle(name, ids, adopt) {
   const d = styleDefs.get(name);
   if (!d) return false;
   const ops = [];
+  // a tiling this drawing doesn't have yet comes along (its settings and its motif)
+  const pre = d.s.hatch === 'tile' && d.a.includes('hatch') ? tileBringOps(d.s.tile) : [];
   for (const id of ids) {
     const o = S.doc.objects[id];
     if (!o || !usable(layerOf(o.layer))) continue;
@@ -148,7 +160,7 @@ function applyStyle(name, ids, adopt) {
     if (p) ops.push({ k: 'set', id, p });
   }
   if (!ops.length) { toast('Nothing to change: it already has this style'); return false; }
-  exec(ops);
+  exec([...pre, ...ops]);
   if (adopt) selectionChanged(); // the stroke panel shows the new style
   return true;
 }
@@ -178,7 +190,11 @@ function stylePreview(parent, d, key) {
     }
     const al = (k) => (on('op') && s[k] < 1 ? s[k] : null);
     el('rect', { ...box, fill: base, 'fill-opacity': al('fa') }, art);
-    if (on('hatch') && s.hatch !== 'solid' && s.hcol !== 'none') {
+    if (on('hatch') && s.hatch === 'tile' && s.tile) {
+      // tiling: a picture of it, from the copy the button carries
+      const t = tileThumb(el('g', { transform: `translate(${box.x} ${box.y})`, 'fill-opacity': al('pa') }, art), s.tile.id, box.width, box.height, tileCarryDoc(s.tile));
+      t.querySelector('rect')?.setAttribute('rx', 0);
+    } else if (on('hatch') && s.hatch !== 'solid' && s.hatch !== 'tile' && s.hcol !== 'none') {
       const id = `sty-${key}-p`;
       buildTree(hatchTile(s.hatch, 6, s.hcol), el('pattern', { id, patternUnits: 'userSpaceOnUse', width: 6, height: 6 }, g));
       el('rect', { ...box, fill: `url(#${id})`, 'fill-opacity': al('pa') }, art);
@@ -383,7 +399,7 @@ function styleValue(s, k) {
     }
     case 'fill': return { text: colorName(s.fill), colors: [s.fill] };
     case 'grad': return s.grad === 'none' ? { text: 'None' } : { text: (s.grad === 'linear' ? (s.gpts?.length === 4 ? 'Linear' : `Linear ${s.gang}°`) : 'Radial') + (s.gpts?.length === 4 ? ' · own dots' : ''), colors: [s.fill, s.fill2] };
-    case 'hatch': return s.hatch === 'solid' ? { text: 'None' } : { text: `${nameOf(HATCH_BUTTONS, s.hatch)} · ${s.hgap} px${s.hw > 0 ? ` · lines ${s.hw} px` : ''}`, colors: [s.hcol] };
+    case 'hatch': return s.hatch === 'solid' ? { text: 'None' } : s.hatch === 'tile' ? { text: `Tiling ${s.tile?.def?.g || ''}${s.hlum > 0 ? ' · light and shade' : ''}` } : { text: `${nameOf(HATCH_BUTTONS, s.hatch)} · ${s.hgap} px${s.hw > 0 ? ` · lines ${s.hw} px` : ''}`, colors: [s.hcol] };
     case 'heads': return { text: `Start ${HEAD_NAME[s.h1] || s.h1} · End ${HEAD_NAME[s.h2] || s.h2}${s.hs !== 1 ? ` · ×${s.hs}` : ''}` };
     case 'thick': return { text: s.thick > 0 ? `${r2(s.thick)} px` : 'Thin arrow' };
     case 'rr': return { text: s.rr > 0 ? `Radius ${r2(s.rr)} px` : 'Square corners' };

@@ -1,7 +1,8 @@
 // files.js — files: download (SVG, PDF, EPS, TikZ, PNG, JPG), the .zibzo format and the Open button
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
-import { MAX_OBJECTS, cleanDoc, docBg, drawingBox, imageOf, sortedObjects, toSVG } from '../shared.js';
+import { MAX_OBJECTS, cleanDoc, docBg, drawingBox, imageOf, sortedObjects, tileDefs, toSVG } from '../shared.js';
+import { tileSampleDoc } from './tiling.js';
 import { fontFiles, toEPS, toPDF, toPSfrag, toTikZ, zipStore } from '../export.js';
 import { openLibrary } from './library-ui.js';
 import { cloudName, ghList, ghReady, handOver } from './cloud.js';
@@ -9,7 +10,7 @@ import { createDrawing } from '../library.js';
 import { store } from '../ui.js';
 import { isImageFile } from '../images.js';
 import { remapHolds } from '../connect.js';
-import { LOCAL, S, actionButtons, filepick, fitView, focus, pageUrl, room, roomName, toWorld, uid } from './state.js';
+import { LOCAL, S, actionButtons, filepick, fitView, focus, pageUrl, room, roomName, tiling, toWorld, uid } from './state.js';
 import { copyPath } from './groups.js';
 import { embeddedFontCSS, fontsReady, inFocus, layerOf, loadFonts, usable } from './render.js';
 import { clone, exec, seenImages } from './ops.js';
@@ -27,12 +28,13 @@ import { insertImages } from './clipboard.js';
 
 // in the isolation tab only what is open comes out
 
-export const exportDoc = () => (focus ? { ...S.doc, objects: Object.fromEntries(Object.entries(S.doc.objects).filter(([, o]) => inFocus(o))) } : S.doc);
+// (in a tiling's tab: a sample of the tiling, see tileSampleDoc)
+export const exportDoc = () => (tiling ? tileSampleDoc(tiling.id) : focus ? { ...S.doc, objects: Object.fromEntries(Object.entries(S.doc.objects).filter(([, o]) => inFocus(o))) } : S.doc);
 
 export function saveFile(parts, type, ext, note = '') {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(parts, { type }));
-  a.download = room + (focus ? '-object' : '') + '.' + ext;
+  a.download = room + (focus ? '-object' : tiling ? '-tiling' : '') + '.' + ext;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -104,7 +106,7 @@ export const isDrawingFile = (raw) => !!raw && (raw.format === FILE_FORMAT || ra
 
 function exportNative() {
   // (cleanDoc: only the images the objects use)
-  saveFile([JSON.stringify({ format: FILE_FORMAT, version: 1, app: APP_VERSION, room, saved: new Date().toISOString(), doc: cleanDoc(exportDoc()) })], 'application/json', FILE_EXT);
+  saveFile([JSON.stringify({ format: FILE_FORMAT, version: 1, app: APP_VERSION, room, saved: new Date().toISOString(), doc: cleanDoc(tiling ? S.doc : exportDoc()) })], 'application/json', FILE_EXT);
 }
 
 // Opening a file ADDS its drawing to this one (in an empty room, you get the file's drawing).
@@ -130,10 +132,15 @@ export function importDrawing(text) {
   }
   const groups = new Map(), ids = [], newId = new Map();
   for (const id in doc.objects) newId.set(id, uid());
+  // tilings: new ids too (the motifs and the shapes that use them follow)
+  const newTile = new Map(tileDefs(doc).map((t) => [t.id, uid()]));
+  for (const [id, nid] of newTile) ops.push({ k: 'dset', p: { ['t_' + nid]: doc['t_' + id] } });
   doc.layers.forEach((l, i) => {
     for (const o of by.get(l.id)) {
       const c = clone(o);
       c.id = newId.get(o.id); c.layer = target[i];
+      if (c.tl) c.tl = newTile.get(c.tl) || '';
+      if (c.htl) c.htl = newTile.get(c.htl) || c.htl;
       if (c.cmp) c.cmp = newId.get(c.cmp) || ''; c.z = nextZ(); // in the order they were painted, on top of what already exists in the level
       remapHolds(c, newId); // connectors: attached ends follow the new ids (without this the arrow would lose its magnet)
       if (c.group) c.group = copyPath(c.group, groups).join('/'); // (nested groups: each level gets a new id)

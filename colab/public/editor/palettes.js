@@ -10,7 +10,8 @@ import { buildLayersPanel } from './levels-panel.js';
 import { buildInfoPanel } from './info-panel.js';
 import { buildResultPanel, buildShapesPanel, resultGrip, resultSize, shapesGrip, shapesSize } from './shapes-panel.js';
 import { loadPaper } from '../boolean.js';
-import { G, S, actionButtons, buttons, focus, panels, uid } from './state.js';
+import { G, S, actionButtons, buttons, focus, panels, tiling, uid } from './state.js';
+import { tilingPanel } from './tiling.js';
 import { toast } from './chips.js';
 import { awayHooks } from './keep-away.js';
 
@@ -36,7 +37,7 @@ export function saveLayout() {
 //  - Modify: undo and what acts on the selection, ending with the style eyedropper (copied styles go in a palette next to it);
 //  - Config: what configures the drawing and the screen (grid, background, save, open, download, help, theme).
 // A new button that isn't in these lists goes to Modify (before the eyedropper).
-const DEFAULT_OBJECTS = ['select', 'pan', 'eraser', 'pen', 'ellipse', 'line', 'arrow', 'rect', 'polygon', 'star', 'polyline', 'bezier', 'text', 'tex', 'image'];
+const DEFAULT_OBJECTS = ['select', 'pan', 'eraser', 'pen', 'ellipse', 'line', 'arrow', 'rect', 'polygon', 'star', 'polyline', 'bezier', 'text', 'tex', 'image', 'tiling'];
 const DEFAULT_TOP = ['undo', 'redo', 'trash', 'duplicate', 'group', 'ungroup', 'flipH', 'flipV', 'unite', 'subtract', 'intersect', 'front', 'back', 'isolate', 'lockobj', 'copystyle', 'copyobject'];
 const DEFAULT_BOTTOM = ['fit', 'grid', 'snap', 'align', 'background', 'finger', 'library', 'github', 'import', 'export', 'help', 'theme'];
 
@@ -183,6 +184,8 @@ export function buildPalettes() {
     awayHooks(panels.result);
     loadPaper().catch(() => toast('Could not load the shape tools'));
   }
+  // tiling tab: the group, the lattice and the symmetry lines (editor/tiling.js)
+  if (tiling) panels.tiling = new Panel(G.menu, { id: 'tiling', title: 'Tiling', width: PW, ...h.tiling, build: tilingPanel });
 
   layoutPalettes();
   setTool(S.tool);
@@ -219,6 +222,7 @@ export function panelHomes() {
     // the Info panel goes to the side, below the thumbnail, so it doesn't cover the tree
     h.info = { x: B.left + shapesSize.w + 10, y: sy + 215, open: true };
   }
+  if (tiling) h.tiling = { x: B.left, y: Math.max(140, B.top + 15), open: true };
   return h;
 }
 

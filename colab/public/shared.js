@@ -17,6 +17,8 @@
 //   {k:'ldel', id}           deletes the level and its objects
 //   {k:'lmove',id, to}       moves the level to another position
 
+import { cellMatrix, copies, fixDef, inv, isGroupId, polyBox } from './wallpaper.js';
+
 export const MAX_OBJECTS = 20000;
 export const MAX_LAYERS = 40;
 export const FONT = 'Helvetica, Arial, sans-serif';
@@ -193,7 +195,8 @@ export const DASHES = {
 
 export const HEADS = ['none', 'open', 'tri', 'dot', 'diamond', 'bar'];
 
-export const HATCHES = ['solid', 'diag1', 'diag2', 'horiz', 'vert', 'cross', 'grid', 'dots', 'checker', 'zig'];
+// ('tile': a tiling of the drawing itself, see `htl` and wallpaper.js)
+export const HATCHES = ['solid', 'diag1', 'diag2', 'horiz', 'vert', 'cross', 'grid', 'dots', 'checker', 'zig', 'tile'];
 
 // Gradient fill: 'none' = solid color, 'linear' (in direction `gang`), 'radial' (from the center to the edge)
 export const GRADS = ['none', 'linear', 'radial'];
@@ -229,6 +232,19 @@ const COMMON = {
   // in color `hcol`. `hcol` = '' is the old format: the pattern uses the `fill` color and there is no background.
   hatch: (v) => HATCHES.includes(v),
   hgap: num(2, 200),
+  // Tiling pattern (hatch 'tile'): `htl` = the tiling's id (doc.t_<id>), `hts` = its size on this
+  // object (1 = as drawn in the tiling's tab; absent = 1).
+  htl: (v) => v === '' || isId(v),
+  hts: num(0.05, 20),
+  // Motif of a tiling: the object is drawn in the tiling's tab, and only there (`tl` = the
+  // tiling's id; '' or absent = an ordinary object). See wallpaper.js.
+  tl: (v) => v === '' || isId(v),
+  // Light and shade over a tiling: the motif keeps its colors, and a gradient across the whole shape
+  // takes them toward white on one side and toward black on the other (only the lightness changes).
+  // `hlum` = how strong (0 = off, 1 = all the way to white/black at the ends); `hlang` = direction
+  // (degrees, the light side first).
+  hlum: num(0, 1),
+  hlang: num(-360, 360),
   // width of the pattern's lines (px; the dots' radius follows). 0 or absent = automatic,
   // proportional to the spacing (see hatchWidth)
   hw: num(0, 100),
@@ -416,6 +432,14 @@ export function newDoc() {
 // '' in an op removes the property (back to the previous default: used for undo).
 const isBg = (v) => v === 'none' || (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v));
 const DOC_PROPS = { bg: (v) => v === '' || isBg(v) };
+// Tilings: doc['t_' + id] = { g: wallpaper group, a: cell size (px), r: ratio b/a, ang: angle between a and b,
+// name?: what the person called it } (see wallpaper.js; '' removes it)
+export const isTileKey = (k) => /^t_[A-Za-z0-9_-]{1,40}$/.test(k);
+const isTileDef = (v) => v === '' || (v && typeof v === 'object' && !Array.isArray(v) && isGroupId(v.g)
+  && Object.keys(v).every((k) => ['g', 'a', 'r', 'ang', 'name'].includes(k))
+  && num(1, 5000)(v.a) && (v.r === undefined || num(0.05, 20)(v.r)) && (v.ang === undefined || num(1, 179)(v.ang))
+  && (v.name === undefined || (typeof v.name === 'string' && v.name.length <= 60)));
+export const tileDefs = (doc) => Object.keys(doc || {}).filter((k) => isTileKey(k) && doc[k]).map((k) => ({ id: k.slice(2), ...doc[k] }));
 export const docBg = (doc) => (doc && isBg(doc.bg) ? doc.bg : '');
 
 function cleanDocPatch(p) {
@@ -423,7 +447,7 @@ function cleanDocPatch(p) {
   const out = {};
   let n = 0;
   for (const k in p) {
-    if (!Object.hasOwn(DOC_PROPS, k) || !DOC_PROPS[k](p[k])) return null;
+    if (isTileKey(k) ? !isTileDef(p[k]) : !Object.hasOwn(DOC_PROPS, k) || !DOC_PROPS[k](p[k])) return null;
     out[k] = p[k];
     n++;
   }
@@ -442,6 +466,9 @@ export function cleanDoc(raw) {
   }
   if (layers.length) doc.layers = layers; else seen.add('base');
   if (isBg(raw.bg)) doc.bg = raw.bg;
+  // the tilings (settings; their motifs are among the objects)
+  let nt = 0;
+  for (const k in raw) if (isTileKey(k) && raw[k] && isTileDef(raw[k]) && nt++ < 500) doc[k] = { ...raw[k] };
   if (raw.objects && typeof raw.objects === 'object') {
     let n = 0;
     for (const id in raw.objects) {
@@ -1220,12 +1247,88 @@ export function hatchTile(kind, g, color, hw = 0) {
   }
 }
 
+// ---- tilings (wallpaper.js)
+// The tiling patterns need the drawing (the settings in doc.t_<id> and the motif's objects), which spec
+// doesn't receive: whoever draws says where it is (the editor: its drawing; the exports: the one exported).
+let tileDoc = () => null, tileDocNow = null, tileMasks = true;
+export const setTileDoc = (f) => { tileDoc = f; };
+// while fn runs (an export), the tilings come first from `doc`, if it has them (the editor's drawing
+// stays as the fallback: an export of the selection doesn't carry the motifs)
+// masks = false: the light and shade go as data on the pattern (e.lum), for exporters without masks
+export function withTileDoc(doc, fn, masks = true) {
+  const prev = tileDocNow, pm = tileMasks;
+  tileDocNow = doc;
+  tileMasks = masks;
+  try { return fn(); } finally { tileDocNow = prev; tileMasks = pm; }
+}
+function tileSource(id) {
+  const docs = [tileDocNow, tileDoc()].filter((d) => d && d['t_' + id]);
+  return docs.find((d) => Object.values(d.objects || {}).some((o) => o.tl === id)) || docs[0] || null;
+}
+export const TILE_G = 100; // side of a tiling pattern's square, in its own units
+const tileCache = new Map(); // tiling id -> { key, value }
+let tileDepth = 0;
+// the motif of a tiling: its objects, in painting order
+export const tileMotif = (doc, id) => Object.values(doc?.objects || {}).filter((o) => o.tl === id).sort((a, b) => a.z - b.z || (a.id < b.id ? -1 : 1));
+// one object as a tree ([tag, attributes, children]); defs: where its gradients/patterns go
+function objectTree(o, defs) {
+  const s = spec(o), kids = [];
+  for (const e of s.els) {
+    if (e.box) continue; // images: not in tilings (yet)
+    if (e.defs) { defs.push([e.tag, e.a, e.tree || []]); continue; }
+    if (e.lines) { for (const l of e.lines) if (l.t) kids.push([e.tag, { ...e.a, x: l.x, y: l.y }, l.t]); continue; }
+    kids.push([e.tag, e.a, e.tree || []]);
+  }
+  return ['g', { transform: s.transform || null, opacity: s.opacity ?? null }, kids];
+}
+// the same tree with every paint white (the mask of the light and shade: where the motif is)
+const whiteTree = (t) => t.map(([tag, a, kids]) => [tag, Object.fromEntries(Object.entries(a).map(([k, v]) => [k, (k === 'fill' || k === 'stroke' || k === 'stop-color') && v && v !== 'none' ? '#ffffff' : v])), Array.isArray(kids) ? whiteTree(kids) : kids]);
+export function tileWhite(tp) {
+  if (!tp.white) tp.white = whiteTree(tp.tree);
+  return tp.white;
+}
+// The pattern of tiling `id`: { tree, P } — the tree to put in the <pattern> (one cell, with every copy of
+// the motif that reaches into it) and P, the matrix from the pattern's space (square of side TILE_G) to
+// the drawing. null = no such tiling.
+export function tilePattern(id, doc = tileSource(id)) {
+  const def = doc && doc['t_' + id];
+  if (!def || tileDepth > 0) return null; // (a motif can't use a tiling inside: no endless nesting)
+  const motif = tileMotif(doc, id);
+  const key = JSON.stringify([def, motif]);
+  const hit = tileCache.get(id);
+  if (hit && hit.key === key) return hit.value;
+  const d = fixDef(def), B = cellMatrix(d);
+  const defs = [];
+  let mb = null, nodes;
+  tileDepth++;
+  try {
+    nodes = motif.map((o) => { mb = unionBox(mb, aabb(o)); return objectTree(o, defs); });
+  } finally { tileDepth--; }
+  const kids = [...defs];
+  if (nodes.length) {
+    const cell = polyBox([[0, 0], [B[0], B[1]], [B[2], B[3]], [B[0] + B[2], B[1] + B[3]]]);
+    for (const m of copies(d, cell, mb ? { x: mb.x - 1, y: mb.y - 1, w: mb.w + 2, h: mb.h + 2 } : null, 3000)) {
+      kids.push(['g', { transform: `matrix(${m.map((v) => +v.toFixed(5)).join(' ')})` }, nodes]);
+    }
+  }
+  const P = [B[0] / TILE_G, B[1] / TILE_G, B[2] / TILE_G, B[3] / TILE_G, 0, 0];
+  const Pi = inv(P);
+  const value = { tree: [['g', { transform: `matrix(${Pi.map((v) => +v.toFixed(6)).join(' ')})` }, kids]], P, def: d, motif };
+  tileCache.set(id, { key, value });
+  return value;
+}
+
 const canFill = (o) => o.type === 'text' || o.type === 'tex' || o.type === 'rect' || o.type === 'ellipse' || (o.type === 'bezier' && o.closed) || (o.type === 'line' && o.thick > 0);
 
 // The two fill layers of an object:
 //   base: background color ('none' = no background); grad: '' | 'linear' | 'radial'; c2: the gradient's other color
 //   pat: type of the pattern on top ('' = none); pcol: pattern color
 export function fillLayers(o) {
+  if (o.hatch === 'tile') {
+    // tiling: the motif keeps its own colors (pcol only says "there is a pattern")
+    const grad = o.fill !== 'none' && (o.grad === 'linear' || o.grad === 'radial') && o.fill2 && o.fill2 !== 'none' ? o.grad : '';
+    return { base: o.fill, grad, c2: grad ? o.fill2 : o.fill, pat: o.htl ? 'tile' : '', pcol: o.htl ? '#000000' : 'none' };
+  }
   const hasPat = !!o.hatch && o.hatch !== 'solid';
   const old = hasPat && !o.hcol; // old format: hatching in the fill color, no background
   const base = old ? 'none' : o.fill;
@@ -1483,6 +1586,7 @@ export function spec(o, img = null) {
   };
   const els = [];
   let under = null; // background that goes under the pattern
+  let lumMask = false; // tiling with light and shade (o.hlum): the gradient layer goes on top of the pattern
   let textLegacy = false; // text/formula in the usual format: everything in the stroke color
   const fl = canFill(o) ? fillLayers(o) : null;
   // Formula: the MathJax drawing has its own units (1000 per "em"); gradient, pattern and
@@ -1501,7 +1605,37 @@ export function spec(o, img = null) {
       els.push({ tag: fl.grad === 'radial' ? 'radialGradient' : 'linearGradient', defs: true, geo: [], a, tree: stops, grad: { kind: fl.grad, c1: fl.base, c2: fl.c2, ...gg } });
       paintA.fill = `url(#g-${o.id})`;
     }
-    if (fl.pat) {
+    const tp = fl.pat === 'tile' ? tilePattern(o.htl) : null;
+    if (fl.pat === 'tile' && tp) {
+      // Tiling: the cell of the lattice, a square of side TILE_G in the pattern's space, taken to the
+      // drawing by the lattice vectors (scaled by hts); anchored at the object's corner like the hatchings.
+      const k = o.hts || 1, P = [tp.P[0] * k, tp.P[1] * k, tp.P[2] * k, tp.P[3] * k, o.x ?? Math.min(o.x1, o.x2), o.y ?? Math.min(o.y1, o.y2)];
+      els.push({
+        tag: 'pattern', defs: true, geo: [],
+        a: { id: `h-${o.id}`, patternUnits: 'userSpaceOnUse', width: TILE_G, height: TILE_G, patternTransform: `matrix(${(inner ? matMul(inner, P) : P).map((v) => +v.toFixed(6)).join(' ')})` },
+        tree: tp.tree,
+      });
+      if (fl.base !== 'none') under = paintA.fill;
+      paintA.fill = `url(#h-${o.id})`;
+      if (o.hlum > 0) {
+        // light and shade: a gradient white (transparent in the middle) black, laid over the shape and
+        // seen only where the motif is (a mask: the same pattern, all white)
+        const gg = gradGeom({ ...o, gpts: [], gang: o.hlang || 0 }, 'linear'), L = o.hlum;
+        const lum = { s: L, x1: gg.x1, y1: gg.y1, x2: gg.x2, y2: gg.y2 };
+        if (tileMasks) {
+          const pt = els[els.length - 1].a.patternTransform;
+          els.push({ tag: 'pattern', defs: true, geo: [], a: { id: `hm-${o.id}`, patternUnits: 'userSpaceOnUse', width: TILE_G, height: TILE_G, patternTransform: pt }, tree: tileWhite(tp) });
+          const gi = (m) => (inner ? innerGeom(m, inner) : m);
+          const g2 = gi({ x1: gg.x1, y1: gg.y1, x2: gg.x2, y2: gg.y2 });
+          els.push({
+            tag: 'linearGradient', defs: true, geo: [],
+            a: { id: `hl-${o.id}`, gradientUnits: 'userSpaceOnUse', x1: r2(g2.x1), y1: r2(g2.y1), x2: r2(g2.x2), y2: r2(g2.y2) },
+            tree: [['stop', { offset: 0, 'stop-color': '#ffffff', 'stop-opacity': L }, []], ['stop', { offset: 0.5, 'stop-color': '#ffffff', 'stop-opacity': 0 }, []], ['stop', { offset: 0.5, 'stop-color': '#000000', 'stop-opacity': 0 }, []], ['stop', { offset: 1, 'stop-color': '#000000', 'stop-opacity': L }, []]],
+          });
+          lumMask = true;
+        } else els[els.length - 1].lum = lum;
+      }
+    } else if (fl.pat && fl.pat !== 'tile') {
       // Pattern: a <pattern> of the object itself, anchored at its corner (moves and rotates along).
       const g = o.hgap || 10;
       els.push({
@@ -1647,6 +1781,16 @@ export function spec(o, img = null) {
       break;
     }
   }
+  if (lumMask) {
+    // light and shade over a tiling: the shape again, above the pattern, filled with the white-black
+    // gradient and masked by the motif (the mask holds the shape filled with the white pattern)
+    const i = els.findIndex((e) => !e.defs);
+    if (i >= 0 && !els[i].lines) {
+      const e = els[i], geoA = { ...e.a, fill: `url(#hm-${o.id})`, stroke: 'none', 'stroke-width': null, 'stroke-dasharray': null };
+      els.splice(i, 0, { tag: 'mask', defs: true, geo: [], a: { id: `m-${o.id}`, maskUnits: 'userSpaceOnUse', x: -1e6, y: -1e6, width: 2e6, height: 2e6 }, tree: [[e.tag, geoA, e.tree || []]] });
+      els.splice(i + 2, 0, { tag: e.tag, a: { ...e.a, fill: `url(#hl-${o.id})`, stroke: 'none', 'stroke-width': null, 'stroke-dasharray': null, mask: `url(#m-${o.id})` }, geo: e.geo, ...(e.tree ? { tree: e.tree } : {}), lum: true });
+    }
+  }
   if (under) {
     // background and pattern together: the same shape twice, first the background (no stroke), then the pattern with the stroke
     // (a text with formulas: the letters and every formula path, all backgrounds first)
@@ -1681,7 +1825,7 @@ export function sortedObjects(doc, members = false) {
   const by = new Map(doc.layers.map((l) => [l.id, []]));
   for (const id in doc.objects) {
     const o = doc.objects[id];
-    if (o.cmp && !members) continue;
+    if ((o.cmp || o.tl) && !members) continue;
     const arr = by.get(o.layer);
     if (arr) arr.push(o);
   }
@@ -1719,7 +1863,8 @@ export function drawingBox(doc, margin = 20) {
 
 // fontCSS: @font-face rules (with the files inside, as data:) for the fonts that come with the editor,
 // so the SVG shows the same letter anywhere (and in the PNG, which is painted from it)
-export function toSVG(doc, { margin = 20, fontCSS = '' } = {}) {
+export function toSVG(doc, opts = {}) { return withTileDoc(doc, () => toSVG0(doc, opts)); }
+function toSVG0(doc, { margin = 20, fontCSS = '' } = {}) {
   const by = sortedObjects(doc), img = imageLookup(doc);
   const { x, y, w, h } = drawingBox(doc, margin);
   const out = [

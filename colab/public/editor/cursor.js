@@ -25,6 +25,7 @@ import { setEraseHover } from './pen.js';
 import { dropAction } from './connectors-ui.js';
 import { finishBezier } from './bezier.js';
 import { liftAction } from './palettes.js';
+import { tilingButton } from './tiling.js';
 
 // ---- mouse cursor: shows what the click will do. Only mouse, trackpad and hovering
 // pen (touch has no cursor). Drawings in the style of the button icons: dark
@@ -144,6 +145,8 @@ export function makeButtons() {
     });
   }
   const act = (name, title, tap) => (actionButtons[name] = add(name, { title, tap }));
+  // (right after the tools: in an arrangement saved before it existed, it lands next to them)
+  act('tiling', 'Tiling: choose one of the 17 symmetry groups, draw the motif in its own tab, and fill shapes with it (the selected shapes get it as their pattern)', tilingButton);
   act('undo', 'Undo (Ctrl+Z)', undo);
   act('redo', 'Redo (Ctrl+Shift+Z)', redo);
   act('duplicate', 'Duplicate selection (Ctrl+D)', duplicate);

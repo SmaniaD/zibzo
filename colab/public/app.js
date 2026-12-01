@@ -58,6 +58,7 @@ import { initSelection, select } from './editor/selection.js';
 import { net } from './editor/net.js';
 import { exec, openShapeTab, redo, undo } from './editor/ops.js';
 import { initRender, renderAll } from './editor/render.js';
+import { initTiling } from './editor/tiling.js';
 
 initRender();
 initSelection();
@@ -72,6 +73,7 @@ initCloud();
 initLibrary();
 initLockHelp();
 initKeyboard();
+initTiling();
 
 buildChips();
 buildPalettes();
