@@ -61,6 +61,8 @@
   \item \textsf  {Copy style} (botão)\dotfill \hyperpage{20}, 
 		\hyperpage{32}, \hyperpage{53}
   \item cor\dotfill \hyperpage{28}
+    \subitem conjuntos\dotfill \hyperpage{29}
+    \subitem minhas cores\dotfill \hyperpage{29}
     \subitem seletor\dotfill \hyperindexformat{\textbf}{30}
     \subitem usadas no desenho\dotfill \hyperpage{29}
   \item cor de fundo\dotfill \hyperpage{12}
@@ -159,7 +161,7 @@
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large H}\par\nopagebreak
 
-  \item hachura\dotfill \hyperindexformat{\see{padrão}}{30}
+  \item hachura\dotfill \hyperindexformat{\see{padrão}}{31}
   \item \textsf  {Help} (botão)\dotfill \hyperpage{4}, \hyperpage{6}, 
 		\hyperpage{54}
   \item Helvetica\dotfill \hyperpage{34}
@@ -236,7 +238,7 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large O}\par\nopagebreak
 
   \item opacidade\dotfill \hyperpage{31}
-    \subitem traço, preenchimento, padrão\dotfill \hyperpage{31}
+    \subitem traço, preenchimento, padrão\dotfill \hyperpage{32}
   \item \textsf  {Open} (botão)\dotfill \hyperpage{43}, \hyperpage{47}, 
 		\hyperpage{54}
   \item \textsf  {Open alone} (botão)\dotfill \hyperpage{26, 27}, 
@@ -248,7 +250,7 @@
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large P}\par\nopagebreak
 
-  \item padrão\dotfill \hyperindexformat{\textbf}{30}
+  \item padrão\dotfill \hyperindexformat{\textbf}{31}
     \subitem espessura das linhas\dotfill \hyperpage{29}
   \item painel\dotfill \hyperpage{11}
   \item painel Styles

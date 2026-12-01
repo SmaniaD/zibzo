@@ -952,9 +952,11 @@ largura escolhida, e \ui{Automatic}, logo abaixo do controle, volta ao padrão. 
 com o padrão. Para textos e fórmulas, a espessura é a largura do \emph{contorno} das letras
 (Seção~\ref{sec:textstyle}).
 
-Abaixo da grade, quadradinhos menores mostram as cores mais usadas no desenho que não estão na grade
-(até dez, a mais usada primeiro)\index{cor!usadas no desenho}: um toque dá essa cor ao que a aba está mudando, e assim
-fica fácil repetir as cores de uma figura.
+Acima da grade, três botões grandes escolhem quais cores ela mostra\index{cor!conjuntos}\index{cor!usadas no desenho}\index{cor!minhas cores}:
+\ui{Default}, as cores padrão; \ui{Drawing}, as oito cores mais usadas no desenho (a mais usada primeiro), para repetir
+facilmente as cores de uma figura; e \ui{Mine}, as suas cores salvas (até oito, guardadas neste navegador). A grade mantém o
+tamanho: \emph{nenhuma} primeiro, o \textbf{+} por último, e quadrados vazios (tracejados) quando o conjunto tem menos cores. Em
+\ui{Mine}, tocar num quadrado vazio salva ali a cor atual; \ui{Save to My colors} e \ui{Remove from My colors}, na paleta Color, fazem o mesmo.
 
 \subsection*{O seletor de cor}\label{sec:colorpicker}\index{cor!seletor|textbf}\index{seletor de cor|see{cor}}
 O quadrinho de arco-íris com o \textbf{+} abre a paleta \emph{Color} (Figura~\ref{fig:colorpicker}). Ela é uma paleta
@@ -965,13 +967,14 @@ padrão); escolha outra aba ou outro objeto e a paleta acompanha. Arraste no qua
 arrasta, e cada arrasto é um passo só para o \ui{Undo}. Os dois quadrados à esquerda do código mostram a cor de antes
 (toque neles para voltar a ela) e a de agora. Toque no código, nos campos \ui{RGB} (0--255) ou \ui{HSL} (matiz 0--360,
 saturação e luminosidade 0--100) para digitar um valor, como \texttt{\#1971c2} ou a forma curta \texttt{\#17c}.
-\ui{In this drawing} lista as cores que o desenho já usa, e \ui{Recent} as últimas escolhidas. No Chrome e no Edge do
+\ui{In this drawing} lista as cores que o desenho já usa, e \ui{Recent} as últimas escolhidas. \ui{Save to My colors}
+guarda a cor atual no conjunto \ui{Mine} (o botão vira \ui{Remove from My colors} quando ela já está lá). No Chrome e no Edge do
 computador, \ui{Eyedropper} pega uma cor de qualquer lugar da tela. \ui{Close} esconde a paleta. O menu do fundo
 (Seção~\ref{sec:background}) abre a mesma paleta, aí para o fundo do desenho.
 
 \begin{figure}[htbp]\centering
-\includegraphics[width=0.55\linewidth]{img/color-picker.jpg}
-\caption{A paleta Color ao lado de Styles; abaixo da grade de cores, os quadradinhos com as cores mais usadas no desenho.}\label{fig:colorpicker}
+\includegraphics[width=0.45\linewidth]{img/color-picker.jpg}
+\caption{A paleta Color ao lado de Styles; acima da grade de cores, os botões Default / Drawing / Mine (aqui, Drawing).}\label{fig:colorpicker}
 \end{figure}
 
 \section{Preenchimento: cor e degradês}\label{sec:fill}\index{preenchimento|textbf}\index{degradê|textbf}

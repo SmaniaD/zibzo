@@ -944,9 +944,11 @@ pattern spacing; once you move the slider they keep the width you chose, and \ui
 back the default. Copy style carries it with the pattern. For text and formulas, the thickness is the width of the \emph{outline} of the letters
 (Section~\ref{sec:textstyle}).
 
-Under the grid, small squares show the colors most used in the drawing that are not in the grid
-(up to ten, the most used first)\index{color!used in the drawing}: one tap gives that color to whatever the tab is changing, so
-the colors of a figure are easy to reuse.
+Above the grid, three large buttons choose which colors it shows\index{color!sets}\index{color!used in the drawing}\index{color!my colors}:
+\ui{Default}, the standard colors; \ui{Drawing}, the eight colors most used in the drawing (the most used first), so the
+colors of a figure are easy to reuse; and \ui{Mine}, your own saved colors (up to eight, kept in this browser). The grid keeps
+its size: \emph{none} first, the \textbf{+} last, and empty squares (dashed) where a set has fewer colors. In \ui{Mine}, tapping an
+empty square saves the current color there; \ui{Save to My colors} and \ui{Remove from My colors} in the Color palette do the same.
 
 \subsection*{The color picker}\label{sec:colorpicker}\index{color!picker|textbf}\index{color picker|see{color}}
 The rainbow tile with the \textbf{+} opens the \emph{Color} palette (Figure~\ref{fig:colorpicker}). It is a palette like
@@ -958,12 +960,13 @@ choose the hue: the object changes while you drag, and each drag is a single ste
 of the code show the color before (tap them to go back to it) and now. Tap the code, the \ui{RGB} fields (0--255) or the
 \ui{HSL} fields (hue 0--360, saturation and lightness 0--100) to type a value, like \texttt{\#1971c2} or the short form
 \texttt{\#17c}. \ui{In this drawing} lists the colors the drawing already uses, and \ui{Recent} the last ones chosen.
+\ui{Save to My colors} keeps the current color in the \ui{Mine} set (the button becomes \ui{Remove from My colors} when it is already there).
 In Chrome and Edge on a computer, \ui{Eyedropper} takes a color from anywhere on the screen. \ui{Close} hides the
 palette. The background menu (Section~\ref{sec:background}) opens the same palette, then for the drawing background.
 
 \begin{figure}[htbp]\centering
-\includegraphics[width=0.55\linewidth]{img/color-picker.jpg}
-\caption{The Color palette next to Styles; under the color grid, the small squares with the colors most used in the drawing.}\label{fig:colorpicker}
+\includegraphics[width=0.45\linewidth]{img/color-picker.jpg}
+\caption{The Color palette next to Styles; above the color grid, the Default / Drawing / Mine buttons (here, Drawing).}\label{fig:colorpicker}
 \end{figure}
 
 \section{Fill: color and gradients}\label{sec:fill}\index{fill|textbf}\index{gradient|textbf}

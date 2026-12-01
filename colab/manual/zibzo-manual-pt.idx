@@ -181,20 +181,22 @@
 \indexentry{espessura|hyperpage}{28}
 \indexentry{cor|hyperpage}{28}
 \indexentry{padrão!espessura das linhas|hyperpage}{29}
+\indexentry{cor!conjuntos|hyperpage}{29}
 \indexentry{cor!usadas no desenho|hyperpage}{29}
+\indexentry{cor!minhas cores|hyperpage}{29}
 \indexentry{cor!seletor|hyperindexformat{\textbf}}{30}
 \indexentry{seletor de cor|hyperindexformat{\see{cor}}}{30}
 \indexentry{preenchimento|hyperindexformat{\textbf}}{30}
 \indexentry{degradê|hyperindexformat{\textbf}}{30}
 \indexentry{degradê linear|hyperpage}{30}
 \indexentry{degradê radial|hyperpage}{30}
-\indexentry{padrão|hyperindexformat{\textbf}}{30}
-\indexentry{hachura|hyperindexformat{\see{padrão}}}{30}
+\indexentry{padrão|hyperindexformat{\textbf}}{31}
+\indexentry{hachura|hyperindexformat{\see{padrão}}}{31}
 \indexentry{tipo de linha|hyperpage}{31}
 \indexentry{tracejado|hyperpage}{31}
 \indexentry{opacidade|hyperpage}{31}
 \indexentry{tracejado!espaçamento|hyperpage}{31}
-\indexentry{opacidade!traço, preenchimento, padrão|hyperpage}{31}
+\indexentry{opacidade!traço, preenchimento, padrão|hyperpage}{32}
 \indexentry{Copy style (botao)@\textsf  {Copy style} (botão)|hyperpage}{32}
 \indexentry{copiar estilo|hyperindexformat{\textbf}}{32}
 \indexentry{botões de estilo|hyperpage}{32}

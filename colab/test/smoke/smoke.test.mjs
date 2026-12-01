@@ -357,9 +357,19 @@ test('Color palette: "+" opens it, typed and dragged colors apply, a drag is one
   await page.keyboard.press('Control+z');
   await settle();
   assert.ok(colorsOf(await rect()).includes('#123456'), 'one undo undoes the whole drag');
-  // the drawing's own colors show as small squares under the grid of the Styles panel
-  assert.ok(await page.locator('#everything rect[fill="#123456"][width="18"]').count() > 0, 'small square with the drawing color');
   assert.ok((await page.evaluate(() => JSON.parse(localStorage.getItem('zibzo.recentColors') || '[]'))).length > 0, 'recent colors remembered');
+  // "Save to My colors", then the "Mine" set of the Styles grid shows it; "Drawing" shows the drawing's colors
+  await tap('Save to My colors');
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('zibzo.myColors'))), ['#123456']);
+  const gridHas = (c) => page.locator(`#everything rect[fill="${c}"][width="36"]`).count();
+  await tap('Mine');
+  assert.ok(await gridHas('#123456'), 'Mine shows the saved color');
+  await tap('Drawing');
+  assert.ok(await gridHas('#123456'), 'Drawing shows the colors of the drawing');
+  await tap('Default');
+  assert.equal(await gridHas('#123456'), 0, 'Default shows only the standard colors');
+  await tap('Remove from My colors');
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('zibzo.myColors'))), []);
   await tap('Close');
   assert.ok(!(await shown()), 'Close hides the palette');
   await page.keyboard.press('Control+z');

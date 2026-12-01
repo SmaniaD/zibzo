@@ -7,7 +7,7 @@ import { drawingBox, fillLayers, hatchTile, imageOf, toSVG } from '../shared.js'
 import { button, clamp, el, icon, store, STORE_PREFIX, ui } from '../ui.js';
 import { refreshStyles } from './styles-panel.js';
 import { $, BLUE, COLORS, G, S, actionButtons, buttons, panels, r2, toWorld, uid } from './state.js';
-import { openColorPicker } from './color-picker.js';
+import { addMyColor, myColors, openColorPicker } from './color-picker.js';
 import { normHex, usedColors } from './color-math.js';
 import { detach } from './groups.js';
 import { buildTree, embeddedFontCSS, fontsReady } from './render.js';
@@ -345,18 +345,50 @@ export const label = (parent, x, y, text, attrs) => {
 export const swFromT = (t) => Math.round((1 + 59 * t * t) * 2) / 2;
 export const tFromSw = (sw) => Math.sqrt(clamp((sw - 1) / 59, 0, 1));
 
+// The color sets the grid can show, one at a time (the switcher above the grid): the fixed colors, the
+// colors most used in the drawing, and the person's own saved colors (kept in this browser)
+const COLOR_SETS = [['default', 'Default', 'The standard colors'], ['drawing', 'Drawing', 'The colors most used in this drawing'], ['mine', 'Mine', 'Your saved colors (save them in the Color palette, or tap an empty square)']];
+let colorSet = store.get('colorSet', 'default');
+
 export function swatchRow(body, y, key, pad, noNone = false) {
-  const SZ = 36, GAP = 4;
-  const current = S.style[key];
-  const items = [noNone ? '#868e96' : 'none', ...COLORS, 'custom']; // a color that can't be missing: gray instead of "no color"
-  const isCustom = !items.includes(current);
+  const SZ = 36, GAP = 4, inner = 5 * SZ + 4 * GAP;
+  const current = S.style[key], cur = normHex(current) || current;
+  // switcher: three large segments (easy to hit with a finger)
+  if (!COLOR_SETS.some(([k]) => k === colorSet)) colorSet = 'default';
+  const SW = (inner - 2 * 4) / 3;
+  COLOR_SETS.forEach(([k, name, tip], i) => {
+    const g = el('g', { transform: `translate(${pad + i * (SW + 4)} ${y})` }, body);
+    el('title', null, g).textContent = tip;
+    const on = k === colorSet;
+    el('rect', { width: SW, height: 28, rx: 7, fill: on ? 'url(#gradOn)' : 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 2 : 1 }, g);
+    el('text', { x: SW / 2, y: 18.5, 'font-size': 12, 'font-weight': 'bold', fill: on ? 'var(--ink-on)' : '#1b1b1b', 'text-anchor': 'middle', 'pointer-events': 'none' }, g).textContent = name;
+    ui(g, { tap() { colorSet = k; store.set('colorSet', k); refreshStyles(); } });
+  });
+  y += 28 + 8;
+  // the eight squares in the middle of the grid come from the chosen set ('' = empty square)
+  const first = noNone ? '#868e96' : 'none'; // a color that can't be missing: gray instead of "no color"
+  const pool = colorSet === 'drawing' ? usedColors(Object.values(S.doc.objects)) : colorSet === 'mine' ? myColors() : COLORS;
+  const middle = pool.filter((c) => c !== first).slice(0, 8);
+  while (middle.length < 8) middle.push('');
+  const items = [first, ...middle, 'custom'];
+  const isCustom = !items.includes(cur);
   items.forEach((c, i) => {
     const g = el('g', { transform: `translate(${pad + (i % 5) * (SZ + GAP)} ${y + Math.floor(i / 5) * (SZ + GAP)})` }, body);
-    const on = c === 'custom' ? isCustom : c === current;
+    if (!c) {
+      // empty square: in "Mine", a tap saves the current color there
+      const mine = colorSet === 'mine' && /^#/.test(cur);
+      el('title', null, g).textContent = mine ? 'Empty: tap to save the current color here' : colorSet === 'mine' ? 'Empty' : 'Empty (the drawing has no more colors)';
+      el('rect', { width: SZ, height: SZ, rx: 7, fill: 'transparent', stroke: 'var(--tile-edge)', 'stroke-width': 1, 'stroke-dasharray': '4 3' }, g);
+      if (mine) {
+        el('path', { d: 'M18 12 V24 M12 18 H24', stroke: 'var(--panel-text)', 'stroke-width': 2, 'stroke-linecap': 'round', opacity: 0.6 }, g);
+        ui(g, { tap() { addMyColor(cur); refreshStyles(); } });
+      }
+      return;
+    }
+    const on = c === 'custom' ? isCustom : c === cur;
     el('title', null, g).textContent = c === 'none' ? 'No color' : c === 'custom' ? 'Pick another color' : c;
-    // the color in one piece and the border in another
-    // (the "+" tile always shows the rainbow and the "+": it opens the Color palette; a custom color in use
-    // shows highlighted among the small squares below)
+    // the color in one piece and the border in another; the "+" tile always shows the rainbow and the
+    // "+": it opens the Color palette
     el('rect', { width: SZ, height: SZ, rx: 7, fill: c === 'none' ? 'white' : c === 'custom' ? 'url(#rainbow)' : c }, g);
     el('rect', { width: SZ, height: SZ, rx: 7, fill: 'none', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
     if (on) el('rect', { x: 3, y: 3, width: SZ - 6, height: SZ - 6, rx: 5, fill: 'none', stroke: 'white', 'stroke-width': 1.5 }, g);
@@ -369,24 +401,7 @@ export function swatchRow(body, y, key, pad, noNone = false) {
       },
     });
   });
-  y += 2 * (SZ + GAP);
-  // the colors most used in the drawing that aren't in the grid above, in small squares
-  const used = usedColors(Object.values(S.doc.objects)).filter((c) => !items.includes(c)).slice(0, 10);
-  if (used.length) {
-    const MINI = 18, MGAP = (5 * SZ + 4 * GAP - 10 * MINI) / 9;
-    const row = el('g', { transform: `translate(${pad} ${y + 2})` }, body);
-    el('title', null, row).textContent = 'Colors most used in this drawing';
-    used.forEach((c, i) => {
-      const g = el('g', { transform: `translate(${i * (MINI + MGAP)} 0)` }, row);
-      el('title', null, g).textContent = `${c} (used in this drawing)`;
-      el('rect', { width: MINI, height: MINI, rx: 4, fill: c }, g);
-      const on = c === normHex(current);
-      el('rect', { width: MINI, height: MINI, rx: 4, fill: 'none', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 3 : 1 }, g);
-      ui(g, { tap: () => setStyle(key, c) });
-    });
-    y += MINI + 6;
-  }
-  return y;
+  return y + 2 * (SZ + GAP);
 }
 
 

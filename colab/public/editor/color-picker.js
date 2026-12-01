@@ -14,16 +14,32 @@ import { setStyle } from './commands.js';
 import { openEditor } from './textbox.js';
 import { toast } from './chips.js';
 import { fillTarget, label } from './object-buttons.js';
+import { refreshStyles } from './styles-panel.js';
 import { applyBgColor } from './theme.js';
 import { hexToRgb, hslToRgb, hsvToRgb, normHex, pushRecent, rgbToHex, rgbToHsl, rgbToHsv, usedColors } from './color-math.js';
 
 const TITLES = { stroke: 'Stroke color', fill: 'Background color', fill2: 'Gradient end color', hcol: 'Pattern color', bg: 'Drawing background' };
-const PAD = 8, INNER = PW - 2 * PAD, SQ_H = 120, HUE_H = 14, MINI = 18;
+const PAD = 8, INNER = PW - 2 * PAD, SQ_H = 120, HUE_H = 14, MINI = 28; // (small squares big enough for a finger)
 
 // what the palette is editing and the color it shows
 const P = { key: 'stroke', hex: '#1971c2', hsv: { h: 210, s: 0.8, v: 0.8 }, before: '#1971c2', dragging: false, parts: null };
 
 const recent = () => store.get('recentColors', []);
+
+// "My colors": the person's saved colors (this browser), shown by the "Mine" set of the Styles grid
+export const MY_MAX = 8; // as many as the grid has squares for them
+export const myColors = () => store.get('myColors', []).map(normHex).filter(Boolean);
+export function addMyColor(hex) {
+  const h = normHex(hex), list = myColors();
+  if (!h || list.includes(h)) return;
+  if (list.length >= MY_MAX) return toast(`My colors is full (${MY_MAX}): remove one in the Color palette first`);
+  store.set('myColors', [...list, h]);
+  toast('Saved to My colors');
+}
+function removeMyColor(hex) {
+  store.set('myColors', myColors().filter((c) => c !== hex));
+  toast('Removed from My colors');
+}
 const currentOf = (key) => normHex(key === 'bg' ? docBg(S.doc) : S.style[key]);
 
 function apply(hex, phase) {
@@ -80,8 +96,8 @@ function updateParts() {
 function field(body, x, y, w, text, tip, done) {
   const g = el('g', { transform: `translate(${x} ${y})` }, body);
   el('title', null, g).textContent = tip;
-  const r = el('rect', { width: w, height: 24, rx: 5, fill: 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, g);
-  const t = el('text', { x: w / 2, y: 16.5, 'font-size': 12, fill: '#1b1b1b', 'text-anchor': 'middle', 'pointer-events': 'none' }, g);
+  const r = el('rect', { width: w, height: 28, rx: 5, fill: 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, g);
+  const t = el('text', { x: w / 2, y: 18.5, 'font-size': 12.5, fill: '#1b1b1b', 'text-anchor': 'middle', 'pointer-events': 'none' }, g);
   t.textContent = text;
   ui(g, {
     tap() {
@@ -95,8 +111,8 @@ function field(body, x, y, w, text, tip, done) {
 function textTile(body, x, y, w, text, tip, tap) {
   const g = el('g', { transform: `translate(${x} ${y})` }, body);
   el('title', null, g).textContent = tip;
-  el('rect', { width: w, height: 26, rx: 6, fill: 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, g);
-  el('text', { x: w / 2, y: 17.5, 'font-size': 12, 'font-weight': 'bold', fill: '#1b1b1b', 'text-anchor': 'middle', 'pointer-events': 'none' }, g).textContent = text;
+  el('rect', { width: w, height: 30, rx: 6, fill: 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, g);
+  el('text', { x: w / 2, y: 19.5, 'font-size': 12, 'font-weight': 'bold', fill: '#1b1b1b', 'text-anchor': 'middle', 'pointer-events': 'none' }, g).textContent = text;
   ui(g, { tap });
 }
 
@@ -105,7 +121,7 @@ function miniRow(body, y, title, list) {
   if (!list.length) return y;
   label(body, PAD, y + 10, title);
   y += 16;
-  const per = 10, gap = (INNER - per * MINI) / (per - 1);
+  const per = 6, gap = (INNER - per * MINI) / (per - 1);
   list.slice(0, 2 * per).forEach((c, i) => {
     const g = el('g', { transform: `translate(${PAD + (i % per) * (MINI + gap)} ${y + Math.floor(i / per) * (MINI + gap)})` }, body);
     el('title', null, g).textContent = c;
@@ -152,17 +168,17 @@ function buildColorPanel(body) {
   // before / now, and the hex code
   const cmp = el('g', { transform: `translate(${PAD} ${y})` }, body);
   el('title', null, cmp).textContent = 'Before (tap to go back to it) and now';
-  el('rect', { width: 28, height: 24, rx: 5, fill: P.before }, cmp);
-  const now = el('rect', { x: 28, width: 28, height: 24, rx: 5, fill: P.hex }, cmp);
-  el('rect', { width: 56, height: 24, rx: 5, fill: 'none', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, cmp);
+  el('rect', { width: 28, height: 28, rx: 5, fill: P.before }, cmp);
+  const now = el('rect', { x: 28, width: 28, height: 28, rx: 5, fill: P.hex }, cmp);
+  el('rect', { width: 56, height: 28, rx: 5, fill: 'none', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, cmp);
   ui(cmp, { tap: () => setHex(P.before) });
   const hexText = field(body, PAD + 62, y, INNER - 62, P.hex, 'Hexadecimal code, like #1971c2 or #17c: tap to type', (v) => (normHex(v) ? setHex(v) : toast('Type a code like #1971c2')));
-  y += 32;
+  y += 34;
   // RGB and HSL
   const rgb = hexToRgb(P.hex), hsl = rgbToHsl(rgb);
   const col = (INNER - 30 - 8) / 3;
   const nums = (yy, name, vals, tips, make) => {
-    label(body, PAD, yy + 16, name, { 'font-weight': 'bold' });
+    label(body, PAD, yy + 18, name, { 'font-weight': 'bold' });
     vals.forEach((v, i) => field(body, PAD + 30 + i * (col + 4), yy, col, String(v), tips[i] + ': tap to type', (s) => {
       const n = Number(s.replace(',', '.'));
       if (!s || !Number.isFinite(n)) return toast('Type a number');
@@ -173,17 +189,23 @@ function buildColorPanel(body) {
   };
   nums(y, 'RGB', [rgb.r, rgb.g, rgb.b], ['Red (0–255)', 'Green (0–255)', 'Blue (0–255)'],
     ([r, g, b]) => ({ r: clamp(r, 0, 255), g: clamp(g, 0, 255), b: clamp(b, 0, 255) }));
-  y += 30;
+  y += 34;
   nums(y, 'HSL', [Math.round(hsl.h), Math.round(hsl.s * 100), Math.round(hsl.l * 100)], ['Hue (0–360)', 'Saturation (0–100)', 'Lightness (0–100)'],
     ([h, s, l]) => hslToRgb({ h: ((h % 360) + 360) % 360, s: clamp(s, 0, 100) / 100, l: clamp(l, 0, 100) / 100 }));
-  y += 32;
+  y += 36;
   P.parts = { hueRect, svDot, hueDot, now, hexText };
   updateParts();
   // the colors of the drawing and the recent ones
   y = miniRow(body, y, 'In this drawing', usedColors(Object.values(S.doc.objects)));
   y = miniRow(body, y + 4, 'Recent', recent());
-  // eyedropper (Chrome and Edge on a computer) and close
+  // My colors: save the current color, or take it out
   y += 8;
+  const saved = myColors().includes(P.hex);
+  textTile(body, PAD, y, INNER, saved ? 'Remove from My colors' : 'Save to My colors',
+    saved ? 'Take this color out of your saved colors (the "Mine" set in Styles)' : 'Keep this color in your saved colors (the "Mine" set in Styles)',
+    () => { if (saved) removeMyColor(P.hex); else addMyColor(P.hex); panels.color?.refresh(); refreshStyles(); });
+  y += 30 + 6;
+  // eyedropper (Chrome and Edge on a computer) and close
   const eye = 'EyeDropper' in window, half = (INNER - 6) / 2;
   if (eye) {
     textTile(body, PAD, y, half, 'Eyedropper', 'Pick a color from anywhere on the screen', async () => {
@@ -191,11 +213,11 @@ function buildColorPanel(body) {
     });
   }
   textTile(body, eye ? PAD + half + 6 : PAD, y, eye ? half : INNER, 'Close', 'Close the Color palette', closeColorPicker);
-  return y + 26 + 10;
+  return y + 30 + 10;
 }
 
 // first place of the palette: just left of Styles, below whatever is already there (like Levels)
-function homeSpot(st, h = 470) {
+function homeSpot(st, h = 560) {
   const x = Math.max(10, st.left - PW - 10);
   const taken = [...S.ui.strips.map((s) => s.back), ...Object.values(panels).filter((p) => p.shown !== false).map((p) => p.g)].map((n) => n.getBoundingClientRect());
   for (let y = st.top; y + h < window.innerHeight - 10; y += 10) {
