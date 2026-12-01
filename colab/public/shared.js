@@ -17,7 +17,7 @@
 //   {k:'ldel', id}           deletes the level and its objects
 //   {k:'lmove',id, to}       moves the level to another position
 
-import { cellMatrix, copies, domain, fixDef, inv, isGroupId, polyBox } from './wallpaper.js';
+import { apply as wapply, cellMatrix, copies, domain, fixDef, inv, isGroupId, polyBox } from './wallpaper.js';
 
 export const MAX_OBJECTS = 20000;
 export const MAX_LAYERS = 40;
@@ -1313,10 +1313,49 @@ const intersectBox = (a, b) => {
   const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y), x2 = Math.min(a.x + a.w, b.x + b.w), y2 = Math.min(a.y + a.h, b.y + b.h);
   return x2 > x && y2 > y ? { x, y, w: x2 - x, h: y2 - y } : null;
 };
+// polygons ([[x, y], ...]): the part of one inside a box (Sutherland–Hodgman), and whether two meet
+function polyInBox(poly, b) {
+  let out = poly;
+  const edges = [[(p) => p[0] >= b.x, (p, q) => (b.x - p[0]) / (q[0] - p[0])], [(p) => p[0] <= b.x + b.w, (p, q) => (b.x + b.w - p[0]) / (q[0] - p[0])],
+    [(p) => p[1] >= b.y, (p, q) => (b.y - p[1]) / (q[1] - p[1])], [(p) => p[1] <= b.y + b.h, (p, q) => (b.y + b.h - p[1]) / (q[1] - p[1])]];
+  for (const [inside, at] of edges) {
+    const src = out;
+    out = [];
+    for (let i = 0; i < src.length; i++) {
+      const p = src[i], q = src[(i + 1) % src.length], pi = inside(p), qi = inside(q);
+      if (pi) out.push(p);
+      if (pi !== qi) { const t = at(p, q); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+    }
+    if (!out.length) return [];
+  }
+  return out;
+}
+function inPoly(pt, poly) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+function polysMeet(A, B) {
+  if (A.some((p) => inPoly(p, B)) || B.some((p) => inPoly(p, A))) return true;
+  const cr = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  for (let i = 0; i < A.length; i++) {
+    const a = A[i], b = A[(i + 1) % A.length];
+    for (let j = 0; j < B.length; j++) {
+      const c = B[j], d = B[(j + 1) % B.length];
+      if (cr(a, b, c) * cr(a, b, d) <= 0 && cr(c, d, a) * cr(c, d, b) <= 0) return true;
+    }
+  }
+  return false;
+}
+const growBox = (b, m) => ({ x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m });
+const boxPoly = (b) => [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]];
 export function tilePattern(id, doc = tileSource(id)) {
   const def = doc && doc['t_' + id];
   if (!def || tileDepth > 0) return null; // (a motif can't use a tiling inside: no endless nesting)
-  const motif = tileMotif(doc, id);
+  let motif = tileMotif(doc, id);
   const key = JSON.stringify([def, motif]);
   const hit = tileCache.get(id);
   if (hit && hit.key === key) return hit.value;
@@ -1324,8 +1363,14 @@ export function tilePattern(id, doc = tileSource(id)) {
   const defs = [];
   let mb = null, nodes;
   tileDepth++;
+  // what the stroke, arrowheads and outlines add around the shapes' boxes
+  const pad = (o) => 2 + 3 * (o.sw || 0) + (o.thick || 0) + (o.ow > 0 ? o.ow * (o.size || 0) : 0);
+  const D0 = domain(d);
+  // clipped to the domain: a shape all outside it never shows, so it isn't written
+  if (!def.free) motif = motif.filter((o) => polysMeet(boxPoly(growBox(aabb(o), pad(o))), D0));
+  let margin = 0;
   try {
-    nodes = motif.map((o) => { mb = unionBox(mb, aabb(o)); return objectTree(o, defs); });
+    nodes = motif.map((o) => { mb = unionBox(mb, aabb(o)); margin = Math.max(margin, pad(o)); return objectTree(o, defs); });
   } finally { tileDepth--; }
   const kids = [...defs];
   if (nodes.length) {
@@ -1338,12 +1383,22 @@ export function tilePattern(id, doc = tileSource(id)) {
     if (clipped) {
       const cid = `tcl-${id}`;
       kids.push(['clipPath', { id: cid, clipPathUnits: 'userSpaceOnUse' }, [['path', { d: 'M' + D.map((q) => q.map((v) => +v.toFixed(3)).join(' ')).join('L') + 'Z' }, []]]]);
-      body = [['g', { 'clip-path': `url(#${cid})`, 'data-clip': D.map((q) => q.map((v) => +v.toFixed(3)).join(',')).join(' ') }, nodes]];
       const db = polyBox(D);
       box = mb ? intersectBox(mb, db) : null;
     }
-    if (box) for (const m of copies(d, cell, { x: box.x - 1, y: box.y - 1, w: box.w + 2, h: box.h + 2 }, 3000)) {
-      kids.push(['g', { transform: `matrix(${m.map((v) => +v.toFixed(5)).join(' ')})` }, body]);
+    // only the copies that really show in the cell (the pattern's tile): what each one paints (the domain's
+    // part of the motif, or the whole motif when free) must meet the cell itself, not just its box
+    const cellPoly = [[0, 0], [B[0], B[1]], [B[0] + B[2], B[1] + B[3]], [B[2], B[3]]];
+    const paints = mb && (clipped ? polyInBox(D, growBox(mb, margin)) : boxPoly(growBox(mb, margin)));
+    // and in each copy, only the shapes whose own part shows there
+    const own = motif.map((o) => { const b = growBox(aabb(o), pad(o)); return clipped ? polyInBox(D, b) : boxPoly(b); });
+    const clipA = clipped && { 'clip-path': `url(#tcl-${id})`, 'data-clip': D.map((q) => q.map((v) => +v.toFixed(3)).join(',')).join(' ') };
+    if (box && paints.length) for (const m of copies(d, cell, growBox(mb, margin), 3000)) {
+      const at = (poly) => poly.length > 0 && polysMeet(poly.map(([x, y]) => wapply(m, x, y)), cellPoly);
+      if (!at(paints)) continue;
+      const mine = nodes.filter((_, i) => at(own[i]));
+      if (!mine.length) continue;
+      kids.push(['g', { transform: `matrix(${m.map((v) => +v.toFixed(5)).join(' ')})` }, clipA ? [['g', clipA, mine]] : mine]);
     }
   }
   const P = [B[0] / TILE_G, B[1] / TILE_G, B[2] / TILE_G, B[3] / TILE_G, 0, 0];
