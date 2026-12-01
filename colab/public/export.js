@@ -582,16 +582,44 @@ function partAlpha(n, a) {
   return [wrap({ ...n, stroke: null, ...half('fill') }, fo), wrap({ ...n, fill: null, ...half('stroke') }, so)];
 }
 
+// The paints a tiling's cell defines for its motif (each motif shape's gradient or pattern, in the
+// cell's <defs>), so that fill="url(#...)" inside the cell finds them; without them the shape went black
+function treePaints(tree, paints = {}) {
+  for (const [tag, a, kids] of tree) {
+    if (tag === 'g' && Array.isArray(kids)) { treePaints(kids, paints); continue; }
+    if (!a || !a.id) continue;
+    if ((tag === 'linearGradient' || tag === 'radialGradient') && Array.isArray(kids) && kids.length) {
+      const c1 = parseColor(kids[0][1]['stop-color']) || [0, 0, 0], c2 = parseColor(kids[kids.length - 1][1]['stop-color']) || c1;
+      paints[a.id] = { grad: tag === 'radialGradient' ? { kind: 'radial', c1, c2, m: parseTransform(a.gradientTransform) } : { kind: 'linear', c1, c2, x1: +a.x1, y1: +a.y1, x2: +a.x2, y2: +a.y2 } };
+    } else if (tag === 'pattern' && Array.isArray(kids)) {
+      paints[a.id] = { pat: { g: +a.width, m: parseTransform(a.patternTransform), kids: kids.flatMap((k) => treeNode(k, SVG_DEFAULT)), color: [0, 0, 0] } };
+    }
+  }
+  return paints;
+}
+
+// A tiling's main color (its first motif shape's fill, else its outline): the one color TikZ writes
+// a text filled with that tiling in (black told nothing about the tiling)
+function motifColor(list) {
+  for (const n of list) {
+    const c = n.kids ? motifColor(n.kids) : n.t === 'path' ? (Array.isArray(n.fill) ? n.fill : n.fill && n.fill.grad ? n.fill.grad.c1 : n.stroke) : null;
+    if (c) return c;
+  }
+  return null;
+}
+
 function objectNode(o, img) {
   if (o.type === 'image') return imageNodes(o, img);
   const s = spec(o);
   const kids = [];
   const paints = {};
+  let under = null; // the solid background just painted under the pattern
   for (const e of s.els) {
     if (e.tag === 'pattern') {
       const g = +e.a.width, fl = fillLayers(o);
       // (kind and color serve TikZ, which redraws the hatching line by line)
-      paints[e.a.id] = { pat: { g, m: parseTransform(e.a.patternTransform), kids: e.tree.flatMap((k) => treeNode(k, SVG_DEFAULT)), kind: fl.pat, hw: o.hw, color: parseColor(fl.pcol) || [0, 0, 0], ...(e.lum ? { lum: e.lum } : {}) } };
+      const pk = e.tree.flatMap((k) => treeNode(k, SVG_DEFAULT, treePaints(e.tree)));
+      paints[e.a.id] = { pat: { g, m: parseTransform(e.a.patternTransform), kids: pk, kind: fl.pat, hw: o.hw, color: (fl.pat === 'tile' && motifColor(pk)) || parseColor(fl.pcol) || [0, 0, 0], ...(e.lum ? { lum: e.lum } : {}) } };
       continue;
     }
     if (e.grad) {
@@ -612,7 +640,13 @@ function objectNode(o, img) {
     if (e.tree) { kids.push(...treeNode([e.tag, e.a, e.tree], SVG_DEFAULT, paints)); continue; }
     const p = pathNode(e.tag, e.a, styleOf(e.a, SVG_DEFAULT, paints));
     // (the styled formula is a path with its own transform)
-    if (p) kids.push(...(e.a.transform ? [{ t: 'q', m: parseTransform(e.a.transform), kids: partAlpha(p, e.a) }] : partAlpha(p, e.a)));
+    if (!p) continue;
+    const parts = partAlpha(p, e.a);
+    // a translucent pattern over the object's own opaque background: EPS (no transparency) mixes it
+    // with that color instead of the paper's (see toEPS)
+    if (e.under) under = Array.isArray(p.fill) && !(e.a['fill-opacity'] != null && +e.a['fill-opacity'] < 1) ? p.fill : null;
+    else if (under && p.fill && p.fill.pat) { for (const q of parts) if (q.t === 'alpha' && q.kids[0].fill) q.under = under; under = null; }
+    kids.push(...(e.a.transform ? [{ t: 'q', m: parseTransform(e.a.transform), kids: parts }] : parts));
   }
   if (!kids.length) return null;
   const node = { t: 'q', m: parseTransform(s.transform), kids };
@@ -843,7 +877,10 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) {
   const { box, nodes } = scene(doc, margin);
   const W = box.w * PT, H = box.h * PT;
   // from the SVG space (px, y down) to the page's (pt, y up)
-  const base = [PT, 0, 0, -PT, -box.x * PT, (box.y + box.h) * PT];
+  const page0 = [PT, 0, 0, -PT, -box.x * PT, (box.y + box.h) * PT];
+  // the space a pattern's or gradient's matrix counts from: the page, or (inside a tiling's cell,
+  // for a motif with its own gradient or pattern) the cell's own space
+  let base = page0;
 
   const objs = []; // body of each object in the file; the number is the position + 1
   const add = (body) => objs.push(body);
@@ -876,11 +913,12 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) {
   // `ctm`: matrix accumulated from the SVG space; the hatching needs all of it, because the
   // matrix of a pattern in PDF is counted from the page, not from where it is used
   // the painter's colors (shape or text): the fill (color, pattern or gradient) and the stroke
+  const inCell = (fn) => { const b = base; base = IDENT; try { return fn(); } finally { base = b; } };
   const paint = (n, ctm) => {
     let s = '';
     if (n.fill && n.fill.pat) {
       const p = n.fill.pat;
-      const id = add(stream(`/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /Matrix [${mat(mul(base, mul(ctm, p.m)))}] /Resources << >>`, draw(p.kids, IDENT)));
+      const id = add(stream(`/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /Matrix [${mat(mul(base, mul(ctm, p.m)))}] /Resources ${RES} 0 R`, inCell(() => draw(p.kids, IDENT))));
       pats.push(id);
       s += `/Pattern cs /P${id} scn\n`;
     } else if (n.fill && n.fill.grad) {
@@ -908,7 +946,7 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) {
         if (!det) continue;
         const I = [M[3] / det, -M[1] / det, -M[2] / det, M[0] / det, (M[2] * M[5] - M[3] * M[4]) / det, (M[1] * M[4] - M[0] * M[5]) / det];
         if (!gs.has(key)) gs.set(key, add(`<< /Type /ExtGState /ca ${key} /CA ${key} >>`));
-        const id = add(stream(`/Type /XObject /Subtype /Form /BBox [0 0 ${f(W)} ${f(H)}] /Matrix [${I.map((v) => +v.toFixed(6)).join(' ')}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources ${RES} 0 R`, `q\n${mat(M)} cm\n${draw(n.kids, ctm)}Q`));
+        const id = add(stream(`/Type /XObject /Subtype /Form /BBox [${base === page0 ? `0 0 ${f(W)} ${f(H)}` : '-100000 -100000 100000 100000'}] /Matrix [${I.map((v) => +v.toFixed(6)).join(' ')}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources ${RES} 0 R`, `q\n${mat(M)} cm\n${draw(n.kids, ctm)}Q`));
         forms.push(id);
         s += `q /G${gs.get(key)} gs /X${id} Do Q\n`;
       } else if (n.t === 'clip') {
@@ -1009,11 +1047,16 @@ function epsOf({ box, nodes, bg, doc }, title, fonts = {}) {
     return r;
   };
   const W = box.w * PT, H = box.h * PT;
-  const base = [PT, 0, 0, -PT, -box.x * PT, (box.y + box.h) * PT];
+  const page0 = [PT, 0, 0, -PT, -box.x * PT, (box.y + box.h) * PT];
+  // the space a pattern's or gradient's matrix counts from: the page, or (inside a tiling's cell,
+  // for a motif with its own gradient or pattern) the cell's own space
+  let base = page0;
   // PostScript has no transparency: the color is mixed with the background (white, if there is no
   // background color) by the opacity
   const paper = bg || [1, 1, 1];
-  const mix = (c, op) => c.map((v, i) => paper[i] * (1 - op) + op * v);
+  // what a translucent color mixes with: the paper, or the object's own background under its pattern
+  let ground = paper;
+  const mix = (c, op) => c.map((v, i) => ground[i] * (1 - op) + op * v);
   const rgb = (c, op) => mix(c, op).map(f).join(' ');
   const path = (segs) => {
     let s = 'n\n';
@@ -1029,7 +1072,12 @@ function epsOf({ box, nodes, bg, doc }, title, fonts = {}) {
     let s = '';
     for (const n of list) {
       // zero opacity: paints nothing (mixing with the paper would paint a paper-colored stroke on top)
-      if (n.t === 'alpha') { if (op * n.op > 0.002) s += draw(n.kids, op * n.op); }
+      if (n.t === 'alpha') {
+        if (op * n.op <= 0.002) continue;
+        // (only for an opaque object: with its own opacity too, it mixes with the paper as before)
+        if (n.under && op >= 1) { const g0 = ground; ground = n.under; s += draw(n.kids, n.op); ground = g0; }
+        else s += draw(n.kids, op * n.op);
+      }
       else if (n.t === 'q') {
         s += 'gsave\n';
         if (n.clip) s += `${n.clip.map(f).join(' ')} rectclip\n`;
