@@ -124,7 +124,9 @@ export function setStyle(key, val, phase = 'set') {
     refreshStyles();
     return;
   }
-  if (!styleTx) styleTx = beginTx(targets.map((o) => o.id), (o) => [...(isTexty(o) ? ['ow', 'fill', 'hgap', 'gang', 'dl', 'dg'] : fillable(o) ? ['sw', 'hgap', 'gang', 'dl', 'dg'] : o.type === 'image' ? ['sw', 'dl', 'dg', 'fo'] : ['sw', 'dl', 'dg']), 'op', 'so', 'fa', 'pa', 'hw']);
+  if (!styleTx) styleTx = beginTx(targets.map((o) => o.id), (o) => [...(isTexty(o) ? ['ow', 'fill', 'hgap', 'gang', 'dl', 'dg'] : fillable(o) ? ['sw', 'hgap', 'gang', 'dl', 'dg'] : o.type === 'image' ? ['sw', 'dl', 'dg', 'fo'] : ['sw', 'dl', 'dg']), 'op', 'so', 'fa', 'pa', 'hw',
+    // colors dragged in the color picker (color-picker.js)
+    ...(o.type === 'image' ? ['stroke'] : ['stroke', 'fill', 'fill2', 'hcol'])]);
   transient(ops);
   if (phase === 'end') endStyleDrag();
 }

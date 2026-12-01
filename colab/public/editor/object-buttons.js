@@ -6,7 +6,9 @@ import { pasteZibzo, selectionDoc, selectionObjects } from './clipboard.js';
 import { drawingBox, fillLayers, hatchTile, imageOf, toSVG } from '../shared.js';
 import { button, clamp, el, icon, store, STORE_PREFIX, ui } from '../ui.js';
 import { refreshStyles } from './styles-panel.js';
-import { $, BLUE, COLORS, G, S, actionButtons, buttons, colorpick, panels, r2, toWorld, uid } from './state.js';
+import { $, BLUE, COLORS, G, S, actionButtons, buttons, panels, r2, toWorld, uid } from './state.js';
+import { openColorPicker } from './color-picker.js';
+import { normHex, usedColors } from './color-math.js';
 import { detach } from './groups.js';
 import { buildTree, embeddedFontCSS, fontsReady } from './render.js';
 import { clone, exec, seenImages } from './ops.js';
@@ -353,23 +355,40 @@ export function swatchRow(body, y, key, pad, noNone = false) {
     const on = c === 'custom' ? isCustom : c === current;
     el('title', null, g).textContent = c === 'none' ? 'No color' : c === 'custom' ? 'Pick another color' : c;
     // the color in one piece and the border in another
-    el('rect', { width: SZ, height: SZ, rx: 7, fill: c === 'none' ? 'white' : c === 'custom' ? (isCustom ? current : 'url(#rainbow)') : c }, g);
+    // (the "+" tile always shows the rainbow and the "+": it opens the Color palette; a custom color in use
+    // shows highlighted among the small squares below)
+    el('rect', { width: SZ, height: SZ, rx: 7, fill: c === 'none' ? 'white' : c === 'custom' ? 'url(#rainbow)' : c }, g);
     el('rect', { width: SZ, height: SZ, rx: 7, fill: 'none', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
     if (on) el('rect', { x: 3, y: 3, width: SZ - 6, height: SZ - 6, rx: 5, fill: 'none', stroke: 'white', 'stroke-width': 1.5 }, g);
     if (c === 'none') el('path', { d: `M6 ${SZ - 6} L${SZ - 6} 6`, stroke: '#e03131', 'stroke-width': 3, 'stroke-linecap': 'round' }, g);
-    if (c === 'custom' && !isCustom) el('path', { d: 'M18 11 V25 M11 18 H25', stroke: 'white', 'stroke-width': 3, 'stroke-linecap': 'round' }, g);
+    if (c === 'custom') el('path', { d: 'M18 11 V25 M11 18 H25', stroke: 'white', 'stroke-width': 3, 'stroke-linecap': 'round' }, g);
     ui(g, {
       tap() {
         if (c !== 'custom') return setStyle(key, c);
-        colorpick.value = isCustom ? current.slice(0, 7) : '#1971c2';
-        colorpick.oninput = () => setStyle(key, colorpick.value);
-        colorpick.onchange = null; // (the background picker uses onchange)
-        colorpick.click();
+        openColorPicker(key);
       },
     });
   });
-  return y + 2 * (SZ + GAP);
+  y += 2 * (SZ + GAP);
+  // the colors most used in the drawing that aren't in the grid above, in small squares
+  const used = usedColors(Object.values(S.doc.objects)).filter((c) => !items.includes(c)).slice(0, 10);
+  if (used.length) {
+    const MINI = 18, MGAP = (5 * SZ + 4 * GAP - 10 * MINI) / 9;
+    const row = el('g', { transform: `translate(${pad} ${y + 2})` }, body);
+    el('title', null, row).textContent = 'Colors most used in this drawing';
+    used.forEach((c, i) => {
+      const g = el('g', { transform: `translate(${i * (MINI + MGAP)} 0)` }, row);
+      el('title', null, g).textContent = `${c} (used in this drawing)`;
+      el('rect', { width: MINI, height: MINI, rx: 4, fill: c }, g);
+      const on = c === normHex(current);
+      el('rect', { width: MINI, height: MINI, rx: 4, fill: 'none', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 3 : 1 }, g);
+      ui(g, { tap: () => setStyle(key, c) });
+    });
+    y += MINI + 6;
+  }
+  return y;
 }
+
 
 export const HATCH_BUTTONS = [
   ['solid', 'No pattern'], ['diag1', 'Hatch /'], ['diag2', 'Hatch \\'], ['horiz', 'Horizontal hatch'], ['vert', 'Vertical hatch'],

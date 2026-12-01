@@ -324,6 +324,48 @@ test('panels: Info shows the position, Styles changes the selection color', asyn
   await settle();
 });
 
+test('Color palette: "+" opens it, typed and dragged colors apply, a drag is one undo step', async () => {
+  await closeAll();
+  await page.keyboard.press('v');
+  const r = (await objects()).find((o) => o.type === 'rect');
+  await page.evaluate((id) => window.zibzo.select([id]), r.id);
+  await settle();
+  const rect = async () => (await objects()).find((o) => o.id === r.id);
+  const colorsOf = (o) => [o.stroke, o.fill, o.fill2, o.hcol];
+  const byTitle = (re) => page.locator('#everything g').filter({ has: page.locator('title', { hasText: re }) }).last(); // (the last: the panels around it contain the title too)
+  const center = async (loc, fx = 0.5, fy = 0.5) => { const b = await loc.boundingBox(); return [b.x + b.width * fx, b.y + b.height * fy]; };
+  await page.mouse.click(...await center(byTitle(/^Pick another color$/)));
+  await settle();
+  const shown = () => page.evaluate(() => { const g = document.querySelector('[data-panel="color"]'); return !!g && g.style.display !== 'none'; });
+  assert.ok(await shown(), 'the Color palette opens');
+  // a typed hex code
+  await page.mouse.click(...await center(byTitle(/^Hexadecimal code/)));
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('#123456');
+  await page.keyboard.press('Enter');
+  await settle();
+  assert.ok(colorsOf(await rect()).includes('#123456'), 'the typed color is applied');
+  // a drag on the square: the color changes, and one undo brings back the typed one
+  const [x0, y0] = await center(byTitle(/^Saturation \(left/), 0.2, 0.2);
+  const [x1, y1] = await center(byTitle(/^Saturation \(left/), 0.8, 0.3);
+  await page.mouse.move(x0, y0);
+  await page.mouse.down();
+  await page.mouse.move(x1, y1, { steps: 6 });
+  await page.mouse.up();
+  await settle();
+  assert.ok(!colorsOf(await rect()).includes('#123456'), 'the drag changed the color');
+  await page.keyboard.press('Control+z');
+  await settle();
+  assert.ok(colorsOf(await rect()).includes('#123456'), 'one undo undoes the whole drag');
+  // the drawing's own colors show as small squares under the grid of the Styles panel
+  assert.ok(await page.locator('#everything rect[fill="#123456"][width="18"]').count() > 0, 'small square with the drawing color');
+  assert.ok((await page.evaluate(() => JSON.parse(localStorage.getItem('zibzo.recentColors') || '[]'))).length > 0, 'recent colors remembered');
+  await tap('Close');
+  assert.ok(!(await shown()), 'Close hides the palette');
+  await page.keyboard.press('Control+z');
+  await settle();
+});
+
 test('Copy style and Copy object create new buttons', async () => {
   const r = (await objects()).find((o) => o.type === 'rect');
   await page.evaluate((id) => window.zibzo.select([id]), r.id);

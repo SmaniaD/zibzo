@@ -172,7 +172,7 @@
     background: rgba(255,255,255,0.85); resize: none; overflow: hidden;
     font-family: Helvetica, Arial, sans-serif; line-height: 1.25; white-space: pre;
   }
-  #colorpick, #filepick { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; }
+  #filepick { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; }
 </style>
 </head>
 <body>
@@ -279,7 +279,6 @@
 </svg>
 
 <textarea id="editor" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
-<input type="color" id="colorpick" tabindex="-1" aria-hidden="true">
 <input type="file" id="filepick" accept=".zibzo,.mexendo,.json,application/json" tabindex="-1" aria-hidden="true">
 
 <dialog id="ghDialog">

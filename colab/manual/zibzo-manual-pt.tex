@@ -500,7 +500,7 @@ e a moldura da seleção. A escolha é só sua e fica guardada no navegador.
 
 \section{Fundo do desenho}\label{sec:background}\index{cor de fundo}
 \btn{Background}{Background} abre as cores de fundo do desenho: \emph{transparente} (mostrado como
-xadrez), oito cores e o quadrinho de arco-íris para qualquer outra cor (Figura~\ref{fig:bg}). Ao contrário do tema,
+xadrez), oito cores e o quadrinho de arco-íris para qualquer outra cor, que abre o seletor de cor (Figura~\ref{fig:bg}, Seção~\ref{sec:colorpicker}). Ao contrário do tema,
 o fundo \emph{pertence ao desenho}: todos na sala o veem, ele é um passo de desfazer e vai
 para todas as exportações como um retângulo atrás de tudo (veja a Seção~\ref{sec:exportbg}). Num fundo escuro,
 a grade passa a ter linhas mais claras para continuar visível.
@@ -951,6 +951,28 @@ das linhas}. Por padrão as linhas do padrão acompanham o espaçamento; depois 
 largura escolhida, e \ui{Automatic}, logo abaixo do controle, volta ao padrão. O copiar estilo leva essa largura junto
 com o padrão. Para textos e fórmulas, a espessura é a largura do \emph{contorno} das letras
 (Seção~\ref{sec:textstyle}).
+
+Abaixo da grade, quadradinhos menores mostram as cores mais usadas no desenho que não estão na grade
+(até dez, a mais usada primeiro)\index{cor!usadas no desenho}: um toque dá essa cor ao que a aba está mudando, e assim
+fica fácil repetir as cores de uma figura.
+
+\subsection*{O seletor de cor}\label{sec:colorpicker}\index{cor!seletor|textbf}\index{seletor de cor|see{cor}}
+O quadrinho de arco-íris com o \textbf{+} abre a paleta \emph{Color} (Figura~\ref{fig:colorpicker}). Ela é uma paleta
+como as outras: arraste-a pelo título, toque no título para recolhê-la ou empurre-a até uma borda para virar aba
+(Seção~\ref{sec:palettes}). O título diz qual cor ela muda: a da aba atual de \ui{Colors} (traço, fundo, fim do degradê ou
+padrão); escolha outra aba ou outro objeto e a paleta acompanha. Arraste no quadrado grande para escolher a saturação
+(esquerda--direita) e o brilho (cima--baixo), e na barra abaixo dele para escolher o matiz: o objeto muda enquanto você
+arrasta, e cada arrasto é um passo só para o \ui{Undo}. Os dois quadrados à esquerda do código mostram a cor de antes
+(toque neles para voltar a ela) e a de agora. Toque no código, nos campos \ui{RGB} (0--255) ou \ui{HSL} (matiz 0--360,
+saturação e luminosidade 0--100) para digitar um valor, como \texttt{\#1971c2} ou a forma curta \texttt{\#17c}.
+\ui{In this drawing} lista as cores que o desenho já usa, e \ui{Recent} as últimas escolhidas. No Chrome e no Edge do
+computador, \ui{Eyedropper} pega uma cor de qualquer lugar da tela. \ui{Close} esconde a paleta. O menu do fundo
+(Seção~\ref{sec:background}) abre a mesma paleta, aí para o fundo do desenho.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.55\linewidth]{img/color-picker.jpg}
+\caption{A paleta Color ao lado de Styles; abaixo da grade de cores, os quadradinhos com as cores mais usadas no desenho.}\label{fig:colorpicker}
+\end{figure}
 
 \section{Preenchimento: cor e degradês}\label{sec:fill}\index{preenchimento|textbf}\index{degradê|textbf}
 Formas fechadas (retângulos, elipses, polígonos, estrelas, curvas fechadas, setas grossas) e também textos e fórmulas

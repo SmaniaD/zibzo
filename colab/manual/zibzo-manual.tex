@@ -501,7 +501,7 @@ the browser.
 
 \section{Background of the drawing}\label{sec:background}\index{background color}
 \btn{Background}{Background} opens the background colors of the drawing: \emph{transparent} (shown as a
-checkerboard), eight colors, and the rainbow tile for any other color (Figure~\ref{fig:bg}). Unlike the theme,
+checkerboard), eight colors, and the rainbow tile for any other color, which opens the color picker (Figure~\ref{fig:bg}, Section~\ref{sec:colorpicker}). Unlike the theme,
 the background \emph{belongs to the drawing}: everyone in the room sees it, it is one undo step, and it goes
 into every export as a rectangle behind everything (see Section~\ref{sec:exportbg}). On a dark background
 the grid switches to lighter lines so it stays visible.
@@ -943,6 +943,28 @@ of the pattern lines (the dots grow with it)\index{pattern!line thickness}. By d
 pattern spacing; once you move the slider they keep the width you chose, and \ui{Automatic} below the slider brings
 back the default. Copy style carries it with the pattern. For text and formulas, the thickness is the width of the \emph{outline} of the letters
 (Section~\ref{sec:textstyle}).
+
+Under the grid, small squares show the colors most used in the drawing that are not in the grid
+(up to ten, the most used first)\index{color!used in the drawing}: one tap gives that color to whatever the tab is changing, so
+the colors of a figure are easy to reuse.
+
+\subsection*{The color picker}\label{sec:colorpicker}\index{color!picker|textbf}\index{color picker|see{color}}
+The rainbow tile with the \textbf{+} opens the \emph{Color} palette (Figure~\ref{fig:colorpicker}). It is a palette like
+the others: drag it by its title, tap the title to collapse it, or push it to an edge to make a tab
+(Section~\ref{sec:palettes}). Its title says which color it changes: the one of the current tab of \ui{Colors} (stroke,
+background, gradient end or pattern); pick another tab or another object and the palette follows it.
+Drag in the large square to choose saturation (left--right) and brightness (up--down), and on the bar below it to
+choose the hue: the object changes while you drag, and each drag is a single step for \ui{Undo}. The two squares on the left
+of the code show the color before (tap them to go back to it) and now. Tap the code, the \ui{RGB} fields (0--255) or the
+\ui{HSL} fields (hue 0--360, saturation and lightness 0--100) to type a value, like \texttt{\#1971c2} or the short form
+\texttt{\#17c}. \ui{In this drawing} lists the colors the drawing already uses, and \ui{Recent} the last ones chosen.
+In Chrome and Edge on a computer, \ui{Eyedropper} takes a color from anywhere on the screen. \ui{Close} hides the
+palette. The background menu (Section~\ref{sec:background}) opens the same palette, then for the drawing background.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.55\linewidth]{img/color-picker.jpg}
+\caption{The Color palette next to Styles; under the color grid, the small squares with the colors most used in the drawing.}\label{fig:colorpicker}
+\end{figure}
 
 \section{Fill: color and gradients}\label{sec:fill}\index{fill|textbf}\index{gradient|textbf}
 Closed shapes --- rectangles, ellipses, polygons, stars, closed curves, thick arrows --- and also text and formulas

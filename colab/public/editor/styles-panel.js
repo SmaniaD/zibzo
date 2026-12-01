@@ -10,6 +10,7 @@ import { toast } from './chips.js';
 import { HL_COLOR, HL_OP, NIB_NAMES, NIB_PRESET, bottomZ, savePen } from './pen.js';
 import { PW, panelHomes } from './palettes.js';
 import { setCursor } from './cursor.js';
+import { syncColorPicker } from './color-picker.js';
 import { HGAP, colorTargets, fillTarget, gradRow, hatchRow, label, swFromT, swatchRow, tFromSw } from './object-buttons.js';
 import { LINE_BUTTONS, colorName, dashSum, dspaceAt, dspaceT, fmtX, hasDashes, nameOf, styleSection } from './info-panel.js';
 
@@ -392,6 +393,7 @@ const styleGroupTitle = (g) => {
 // everything that changes the style rebuilds all the Styles palettes
 export function refreshStyles() {
   for (const g of styleGroups) panels[g.id]?.refresh();
+  syncColorPicker(); // the Color palette follows the color of the current tab
 }
 
 export let curStyle = null; // the Styles palette being drawn (the section titles register in it)

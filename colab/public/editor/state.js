@@ -14,7 +14,6 @@ export const $ = (id) => document.getElementById(id);
 export const svg = $('everything');
 export const G = { canvas: $('Canvas'), layers: $('Layers'), drafts: $('Drafts'), overlay: $('Overlay'), menu: $('Menu'), top: $('Top') };
 export const editor = $('editor');
-export const colorpick = $('colorpick');
 export const filepick = $('filepick');
 
 export const COLORS = ['#1e1e1e', '#ffffff', '#e03131', '#f08c00', '#ffd43b', '#2f9e44', '#1971c2', '#9c36b5'];
