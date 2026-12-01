@@ -231,7 +231,7 @@ const COMMON = {
   // to `fill2` at angle `gang`) and, on top, a pattern (`hatch`, with lines every `hgap` px)
   // in color `hcol`. `hcol` = '' is the old format: the pattern uses the `fill` color and there is no background.
   hatch: (v) => HATCHES.includes(v),
-  hgap: num(2, 200),
+  hgap: num(2, 2000),
   // Tiling pattern (hatch 'tile'): `htl` = the tiling's id (doc.t_<id>), `hts` = its size on this
   // object (1 = as drawn in the tiling's tab; absent = 1).
   htl: (v) => v === '' || isId(v),
@@ -251,7 +251,7 @@ const COMMON = {
   hlpts: (v) => Array.isArray(v) && (v.length === 0 || (v.length === 4 && v.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 50))),
   // width of the pattern's lines (px; the dots' radius follows). 0 or absent = automatic,
   // proportional to the spacing (see hatchWidth)
-  hw: num(0, 100),
+  hw: num(0, 2000),
   hcol: (v) => v === '' || paint(v),
   grad: (v) => GRADS.includes(v),
   fill2: paint,
@@ -1238,7 +1238,8 @@ const r2 = (v) => Math.round(v * 100) / 100;
 // [tag, attributes, children].
 // Width of a pattern's lines with spacing g: the chosen one (hw, at most the spacing)
 // or the automatic one. Dot radius: proportional to it.
-export const hatchWidth = (g, hw) => (hw > 0 ? Math.min(hw, g) : Math.min(4, Math.max(1, g * 0.14)));
+// (automatic: up to 4 px for spacings up to 60 px, as always; wider spacings, wide stripes, get proportionally wider lines)
+export const hatchWidth = (g, hw) => (hw > 0 ? Math.min(hw, g) : g > 60 ? 4 + (g - 60) * 0.14 : Math.min(4, Math.max(1, g * 0.14)));
 export const hatchDot = (g, hw) => (hw > 0 ? Math.min(g * 0.48, hw * 1.15) : Math.max(0.8, g * 0.16));
 export function hatchTile(kind, g, color, hw = 0) {
   const line = (d) => ['path', { d, stroke: color, 'stroke-width': r2(hatchWidth(g, hw)), fill: 'none', 'stroke-linecap': 'square' }, []];

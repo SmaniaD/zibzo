@@ -129,7 +129,7 @@
 
   \item \textsf  {Finger} (botão)\dotfill \hyperpage{13}, 
 		\hyperpage{57}, \hyperpage{59}
-  \item \textsf  {Fit} (botão)\dotfill \hyperpage{8}, \hyperpage{32}, 
+  \item \textsf  {Fit} (botão)\dotfill \hyperpage{8}, \hyperpage{33}, 
 		\hyperpage{57}
   \item \textsf  {Flip H} (botão)\dotfill \hyperpage{26}, 
 		\hyperpage{56}
@@ -371,8 +371,8 @@
   \item \textsf  {Theme} (botão)\dotfill \hyperpage{6}, \hyperpage{11}, 
 		\hyperpage{28}, \hyperpage{57}
   \item TikZ\dotfill \hyperindexformat{\textbf}{53}
-  \item \textsf  {Tiling} (botão)\dotfill \hyperpage{31}, 
-		\hyperpage{33}, \hyperpage{56}
+  \item \textsf  {Tiling} (botão)\dotfill \hyperpage{32, 33}, 
+		\hyperpage{56}
   \item Times\dotfill \hyperpage{37}
   \item tipo de linha\dotfill \hyperpage{35}
   \item \textsf  {To back} (botão)\dotfill \hyperpage{26}, 

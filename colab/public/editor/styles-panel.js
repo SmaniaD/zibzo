@@ -12,7 +12,7 @@ import { PW, panelHomes } from './palettes.js';
 import { setCursor } from './cursor.js';
 import { syncColorPicker } from './color-picker.js';
 import { tilingRow } from './tiling.js';
-import { HGAP, colorTargets, fillTarget, gradRow, hatchRow, label, swFromT, swatchRow, tFromSw } from './object-buttons.js';
+import { colorTargets, fillTarget, gapFromT, gradRow, hatchRow, label, swFromTk, swatchRow, tFromGap, tFromSwk } from './object-buttons.js';
 import { LINE_BUTTONS, colorName, dashSum, dspaceAt, dspaceT, fmtX, hasDashes, nameOf, styleSection } from './info-panel.js';
 
 // ---- Pen section of the Styles panel: the tip, the nib angle, the smoothing and the shapes
@@ -169,6 +169,7 @@ const styleSecs = {
     if (!swList.some(([k]) => k === swTarget)) swTarget = 'sw';
     const hwNow = () => r2(hatchWidth(S.style.hgap || 10, S.style.hw));
     const swVal = (k) => (k === 'hw' ? hwNow() : S.style.sw);
+    const swMax = () => (swTarget === 'hw' ? Math.max(60, S.style.hgap || 10) : 60);
     const strokeSum = () => `${S.style.sw} px${swList.length > 1 ? ` · P ${S.style.hw > 0 ? '' : 'auto '}${hwNow()} px` : ''}`;
     sec = styleSection(body, y, width, 'stroke', 'Thickness', { text: strokeSum() });
     const strokeText = sec.text;
@@ -206,12 +207,12 @@ const styleSecs = {
         w: inner,
         set: (t, phase) => {
           if (t === null) return endStyleDrag();
-          setStyle(swTarget, swFromT(t), phase);
+          setStyle(swTarget, swFromTk(t, swMax()), phase);
           showSw();
         },
       });
       s1.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
-      s1.render(tFromSw(swVal(swTarget)));
+      s1.render(tFromSwk(swVal(swTarget), swMax()));
       body.appendChild(s1.g);
       y += 52;
       // pattern with the chosen width: back to automatic (follows the spacing)
@@ -280,12 +281,12 @@ const styleSecs = {
           w: inner,
           set: (t, phase) => {
             if (t === null) return endStyleDrag();
-            setStyle('hgap', Math.round(HGAP[0] + (HGAP[1] - HGAP[0]) * t), phase);
+            setStyle('hgap', gapFromT(t), phase);
             gapText.textContent = `Pattern spacing ${S.style.hgap} px`;
           },
         });
         s0.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
-        s0.render((st.hgap - HGAP[0]) / (HGAP[1] - HGAP[0]));
+        s0.render(tFromGap(st.hgap));
         body.appendChild(s0.g);
         y += 54;
       }

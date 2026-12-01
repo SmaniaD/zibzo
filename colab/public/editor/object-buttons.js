@@ -410,7 +410,13 @@ export const HATCH_BUTTONS = [
   ['cross', 'Cross hatch'], ['grid', 'Grid'], ['checker', 'Checkerboard'], ['dots', 'Dots'], ['zig', 'Zigzag'],
 ];
 
-export const HGAP = [3, 60]; // smallest and largest spacing on the bar
+export const HGAP = [3, 1000]; // smallest and largest spacing on the bar
+// the spacing bar is logarithmic: fine steps for thin hatching, and room for wide stripes
+export const gapFromT = (t) => Math.round(HGAP[0] * (HGAP[1] / HGAP[0]) ** clamp(t, 0, 1));
+export const tFromGap = (g) => clamp(Math.log(Math.max(g, HGAP[0]) / HGAP[0]) / Math.log(HGAP[1] / HGAP[0]), 0, 1);
+// width bar: up to 60 px, or (the pattern's lines) up to the spacing when that is larger
+export const swFromTk = (t, max = 60) => (max <= 60 ? swFromT(t) : Math.round((1 + (max - 1) * t * t) * 2) / 2);
+export const tFromSwk = (sw, max = 60) => (max <= 60 ? tFromSw(sw) : Math.sqrt(clamp((sw - 1) / (max - 1), 0, 1)));
 
 function setHatch(kind) {
   // a pattern without color wouldn't show: use the stroke color

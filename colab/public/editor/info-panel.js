@@ -20,7 +20,7 @@ import { toast } from './chips.js';
 import { SIDES_MAX, convertSelection, endSidesDrag, infoKind, setArrow, setCorner, setSides, setTextAlign, setTextStyle, setTextWrap, showInfo, textToShapes } from './shape-options.js';
 import { addNode, cancelBezier, enterNodeEdit, finishBezier, leaveNodeEdit, popBezier, removeNode, smoothNode, toggleClosed } from './bezier.js';
 import { openEditor } from './textbox.js';
-import { HGAP, label } from './object-buttons.js';
+import { gapFromT, label, tFromGap } from './object-buttons.js';
 
 // ---- painel Info (setas)
 
@@ -650,12 +650,12 @@ function hatchSpacing(body, y, pad, inner) {
     w: inner,
     set: (t, phase) => {
       if (t === null) return endStyleDrag();
-      setStyle('hgap', Math.round(HGAP[0] + (HGAP[1] - HGAP[0]) * t), phase);
+      setStyle('hgap', gapFromT(t), phase);
       gapText.textContent = `Pattern spacing ${S.style.hgap} px`;
     },
   });
   s0.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
-  s0.render((S.style.hgap - HGAP[0]) / (HGAP[1] - HGAP[0]));
+  s0.render(tFromGap(S.style.hgap));
   body.appendChild(s0.g);
   return y + 54;
 }
