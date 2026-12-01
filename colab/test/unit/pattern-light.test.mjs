@@ -37,7 +37,7 @@ test('hlk and hlpts are kept by cleanObject; bad values are dropped', () => {
 
 test('PDF export draws the shaded pattern cell by cell inside a clip', () => {
   const doc = { layers: [{ id: 'L', name: 'L', visible: true }], objects: { r1: rect({ hlum: 0.8, hlk: 'radial' }) } };
-  const out = toPDF(doc), pdf = typeof out === 'string' ? out : new TextDecoder('latin1').decode(out);
+  const out = toPDF(doc, { compress: false }), pdf = typeof out === 'string' ? out : new TextDecoder('latin1').decode(out);
   assert.ok(/ W n/.test(pdf), 'clip path');
 });
 

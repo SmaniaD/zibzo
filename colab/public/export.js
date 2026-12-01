@@ -746,7 +746,8 @@ function lumTiles(n) {
     const m = mul(M, [1, 0, 0, 1, i * G, j * G]);
     const cx = m[0] * G / 2 + m[2] * G / 2 + m[4], cy = m[1] * G / 2 + m[3] * G / 2 + m[5];
     const t = Math.min(1, Math.max(0, along(cx, cy)));
-    const to = t < 0.5 ? [1, 1, 1] : [0, 0, 0], k = L * Math.abs(1 - 2 * t);
+    // (the tint in 1/40 steps, too small to see: cells of the same tint are written the same, which compresses well)
+    const to = t < 0.5 ? [1, 1, 1] : [0, 0, 0], k = Math.round(40 * L * Math.abs(1 - 2 * t)) / 40;
     cells.push({ t: 'q', m, kids: [{ t: 'q', m: IDENT, clip: [0, 0, G, G], kids: tintNodes(p.kids, (c) => c.map((v, q) => v + (to[q] - v) * k)) }] });
   }
   return [{ t: 'clip', segs: n.segs, kids: cells }, ...(n.stroke ? [{ ...n, fill: null }] : [])];
@@ -873,7 +874,7 @@ function a85(b) {
 }
 
 export function toPDF(doc, opts = {}) { return withTileDoc(doc, () => toPDF0(doc, opts), false); }
-function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) {
+function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = true } = {}) {
   const { box, nodes } = scene(doc, margin);
   const W = box.w * PT, H = box.h * PT;
   // from the SVG space (px, y down) to the page's (pt, y up)
@@ -885,6 +886,13 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) {
   const objs = []; // body of each object in the file; the number is the position + 1
   const add = (body) => objs.push(body);
   const stream = (dict, data) => `<< ${dict} /Length ${data.length} >>\nstream\n${data}\nendstream`;
+  // drawing streams are compressed (Flate, then ASCII85 so that the file stays text)
+  const zstream = (dict, data) => {
+    if (!compress || data.length < 400) return stream(dict, data);
+    const b = new Uint8Array(data.length);
+    for (let i = 0; i < data.length; i++) b[i] = data.charCodeAt(i);
+    return stream(`${dict} /Filter [/ASCII85Decode /FlateDecode]`, a85(zlibSync(b, { level: 9 })));
+  };
   add(''); add(''); add(''); add(''); add(''); // 1 catalog, 2 pages, 3 page, 4 content, 5 resources
   const RES = 5;
   // the standard fonts: objects 6 (F1) to 17 (F12), then Symbol and ZapfDingbats; those that come with the
@@ -893,6 +901,14 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) {
   fontRefs.push(...Object.entries(SYM_FONTS).map(([k, name]) => `/${k} ${add(`<< /Type /Font /Subtype /Type1 /BaseFont /${name} >>`)} 0 R`));
   const usedFaces = new Set();
   const gs = new Map(), pats = [], forms = [];
+  // gradients of shapes: a shading painted inside the shape's outline (sh), in the space where the shape
+  // is drawn, so the same gradient anywhere (a motif's copies, light-and-shade cells) is one object
+  const shades = new Map();
+  const shadeRef = (g) => {
+    const sd = shading(g, f);
+    if (!shades.has(sd)) shades.set(sd, add(sd));
+    return shades.get(sd);
+  };
   // each image of the drawing goes in once (an XObject), even if used in several places
   const imgRefs = new Map();
   const imageRef = (id) => {
@@ -918,7 +934,7 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) {
     let s = '';
     if (n.fill && n.fill.pat) {
       const p = n.fill.pat;
-      const id = add(stream(`/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /Matrix [${mat(mul(base, mul(ctm, p.m)))}] /Resources ${RES} 0 R`, inCell(() => draw(p.kids, IDENT))));
+      const id = add(zstream(`/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /Matrix [${mat(mul(base, mul(ctm, p.m)))}] /Resources ${RES} 0 R`, inCell(() => draw(p.kids, IDENT))));
       pats.push(id);
       s += `/Pattern cs /P${id} scn\n`;
     } else if (n.fill && n.fill.grad) {
@@ -946,11 +962,15 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) {
         if (!det) continue;
         const I = [M[3] / det, -M[1] / det, -M[2] / det, M[0] / det, (M[2] * M[5] - M[3] * M[4]) / det, (M[1] * M[4] - M[0] * M[5]) / det];
         if (!gs.has(key)) gs.set(key, add(`<< /Type /ExtGState /ca ${key} /CA ${key} >>`));
-        const id = add(stream(`/Type /XObject /Subtype /Form /BBox [${base === page0 ? `0 0 ${f(W)} ${f(H)}` : '-100000 -100000 100000 100000'}] /Matrix [${I.map((v) => +v.toFixed(6)).join(' ')}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources ${RES} 0 R`, `q\n${mat(M)} cm\n${draw(n.kids, ctm)}Q`));
+        const id = add(zstream(`/Type /XObject /Subtype /Form /BBox [${base === page0 ? `0 0 ${f(W)} ${f(H)}` : '-100000 -100000 100000 100000'}] /Matrix [${I.map((v) => +v.toFixed(6)).join(' ')}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources ${RES} 0 R`, `q\n${mat(M)} cm\n${draw(n.kids, ctm)}Q`));
         forms.push(id);
         s += `q /G${gs.get(key)} gs /X${id} Do Q\n`;
       } else if (n.t === 'clip') {
         s += `q\n${pdfPath(n.segs)}W n\n${draw(n.kids, ctm)}Q\n`;
+      } else if (n.t === 'path' && n.fill && n.fill.grad) {
+        const g = n.fill.grad, gm = g.kind === 'radial' ? g.m : IDENT;
+        s += `q\n${pdfPath(n.segs)}W n\n${isIdent(gm) ? '' : mat(gm) + ' cm\n'}/S${shadeRef(g)} sh\nQ\n`;
+        if (n.stroke) s += paint({ ...n, fill: null }, ctm) + pdfPath(n.segs) + 'S\n';
       } else if (n.t === 'path') {
         s += paint(n, ctm);
         s += pdfPath(n.segs) + (n.fill && n.stroke ? 'B\n' : n.fill ? 'f\n' : 'S\n');
@@ -981,7 +1001,7 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) {
     flush();
     const key = f(n.op);
     if (!gs.has(key)) gs.set(key, add(`<< /Type /ExtGState /ca ${key} /CA ${key} >>`));
-    const id = add(stream(`/Type /XObject /Subtype /Form /BBox [0 0 ${f(W)} ${f(H)}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources ${RES} 0 R`, `q\n${mat(base)} cm\n${draw(n.kids, IDENT)}Q`));
+    const id = add(zstream(`/Type /XObject /Subtype /Form /BBox [0 0 ${f(W)} ${f(H)}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources ${RES} 0 R`, `q\n${mat(base)} cm\n${draw(n.kids, IDENT)}Q`));
     forms.push(id);
     page += `q /G${gs.get(key)} gs /X${id} Do Q\n`;
   }
@@ -993,9 +1013,9 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) {
   objs[0] = '<< /Type /Catalog /Pages 2 0 R >>';
   objs[1] = '<< /Type /Pages /Kids [3 0 R] /Count 1 >>';
   objs[2] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(W)} ${f(H)}] /Resources ${RES} 0 R /Contents 4 0 R >>`;
-  objs[3] = stream('', page);
+  objs[3] = zstream('', page);
   const dict = (prefix, ids) => ids.map((id) => `/${prefix}${id} ${id} 0 R`).join(' ');
-  objs[4] = `<< /Font << ${fontRefs.join(' ')} >> /ExtGState << ${dict('G', [...gs.values()])} >> /Pattern << ${dict('P', pats)} >> /XObject << ${dict('X', forms)} >> >>`;
+  objs[4] = `<< /Font << ${fontRefs.join(' ')} >> /ExtGState << ${dict('G', [...gs.values()])} >> /Pattern << ${dict('P', pats)} >> /Shading << ${dict('S', [...shades.values()])} >> /XObject << ${dict('X', forms)} >> >>`;
 
   let out = '%PDF-1.4\n';
   const offsets = [];

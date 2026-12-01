@@ -18,14 +18,14 @@ const text = (out) => (typeof out === 'string' ? out : new TextDecoder('latin1')
 test('a motif with a gradient keeps its colors in PDF and EPS (it went black)', () => {
   const doc = tiled({ fill: '#ffd43b', grad: 'linear', fill2: '#e03131', gang: 0 });
   // the gradient's ends: 1 0.831 0.231 (#ffd43b) and 0.878 0.192 0.192 (#e03131)
-  for (const out of [text(toPDF(doc)), toEPS(doc)]) {
+  for (const out of [text(toPDF(doc, { compress: false })), toEPS(doc)]) {
     assert.ok(out.includes('/C0 [1 0.831 0.231]'), 'first color');
     assert.ok(out.includes('/C1 [0.878 0.192 0.192]'), 'second color');
   }
 });
 
 test('a motif with a pattern: the PDF cell can find it (its resources are the page\'s)', () => {
-  const pdf = text(toPDF(tiled({ fill: '#fff3bf', hatch: 'cross', hgap: 6, hcol: '#1864ab' })));
+  const pdf = text(toPDF(tiled({ fill: '#fff3bf', hatch: 'cross', hgap: 6, hcol: '#1864ab' }), { compress: false }));
   assert.ok(!pdf.includes('/Resources << >>'), 'no empty resources in a pattern');
   const cells = pdf.match(/\/PatternType 1 [^\n]*/g) || [];
   assert.ok(cells.length >= 2, 'the tiling and the motif\'s hatching');
@@ -50,4 +50,30 @@ test('a TikZ picture too big for pdflatex says to compile with lualatex', async 
   assert.match(tex, /Compile with lualatex/);
   assert.match(tex, /BIG DRAWING/);
   assert.match(toTikZ(big), /BIG DRAWING/);
+});
+
+test('PDF streams are compressed: much smaller, and they unpack to the same drawing', async () => {
+  const { inflateSync } = await import('node:zlib');
+  const doc = tiled({ fill: '#ffd43b', grad: 'linear', fill2: '#e03131', gang: 0 });
+  Object.assign(doc.objects.r1, { w: 1200, h: 900, hts: 0.2, hlum: 0.8, hlk: 'linear' });
+  const raw = text(toPDF(doc, { compress: false })), z = text(toPDF(doc));
+  assert.ok(z.length * 4 < raw.length, `${z.length} vs ${raw.length}`);
+  assert.ok(/^[\x00-\x7f]*$/.test(z), 'the file stays ASCII');
+  // ASCII85 back to bytes
+  const a85 = (s) => {
+    const out = [];
+    let g = [];
+    for (const c of s.replace(/\s/g, '').replace(/~>$/, '')) {
+      if (c === 'z' && !g.length) { out.push(0, 0, 0, 0); continue; }
+      g.push(c.charCodeAt(0) - 33);
+      if (g.length === 5) { let v = 0; for (const d of g) v = v * 85 + d; out.push(v >>> 24, (v >>> 16) & 255, (v >>> 8) & 255, v & 255); g = []; }
+    }
+    if (g.length) { const n = g.length; while (g.length < 5) g.push(84); let v = 0; for (const d of g) v = v * 85 + d; out.push(...[v >>> 24, (v >>> 16) & 255, (v >>> 8) & 255, v & 255].slice(0, n - 1)); }
+    return Buffer.from(out);
+  };
+  const streams = (pdf) => [...pdf.matchAll(/<< ([^\n]*?)\/Length (\d+) >>\nstream\n/g)].map((m) => {
+    const data = pdf.substr(m.index + m[0].length, +m[2]);
+    return m[1].includes('/FlateDecode') && !m[1].includes('/Image') ? inflateSync(a85(data)).toString('latin1') : data;
+  });
+  assert.deepEqual(streams(z), streams(raw));
 });
