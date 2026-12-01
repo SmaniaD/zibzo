@@ -17,7 +17,7 @@
 //   {k:'ldel', id}           deletes the level and its objects
 //   {k:'lmove',id, to}       moves the level to another position
 
-import { cellMatrix, copies, fixDef, inv, isGroupId, polyBox } from './wallpaper.js';
+import { cellMatrix, copies, domain, fixDef, inv, isGroupId, polyBox } from './wallpaper.js';
 
 export const MAX_OBJECTS = 20000;
 export const MAX_LAYERS = 40;
@@ -440,7 +440,8 @@ const DOC_PROPS = { bg: (v) => v === '' || isBg(v) };
 // name?: what the person called it } (see wallpaper.js; '' removes it)
 export const isTileKey = (k) => /^t_[A-Za-z0-9_-]{1,40}$/.test(k);
 const isTileDef = (v) => v === '' || (v && typeof v === 'object' && !Array.isArray(v) && isGroupId(v.g)
-  && Object.keys(v).every((k) => ['g', 'a', 'r', 'ang', 'name'].includes(k))
+  && Object.keys(v).every((k) => ['g', 'a', 'r', 'ang', 'name', 'free'].includes(k))
+  && (v.free === undefined || typeof v.free === 'boolean')
   && num(1, 5000)(v.a) && (v.r === undefined || num(0.05, 20)(v.r)) && (v.ang === undefined || num(1, 179)(v.ang))
   && (v.name === undefined || (typeof v.name === 'string' && v.name.length <= 60)));
 export const tileDefs = (doc) => Object.keys(doc || {}).filter((k) => isTileKey(k) && doc[k]).map((k) => ({ id: k.slice(2), ...doc[k] }));
@@ -1302,6 +1303,10 @@ export function tileWhite(tp) {
 // The pattern of tiling `id`: { tree, P } — the tree to put in the <pattern> (one cell, with every copy of
 // the motif that reaches into it) and P, the matrix from the pattern's space (square of side TILE_G) to
 // the drawing. null = no such tiling.
+const intersectBox = (a, b) => {
+  const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y), x2 = Math.min(a.x + a.w, b.x + b.w), y2 = Math.min(a.y + a.h, b.y + b.h);
+  return x2 > x && y2 > y ? { x, y, w: x2 - x, h: y2 - y } : null;
+};
 export function tilePattern(id, doc = tileSource(id)) {
   const def = doc && doc['t_' + id];
   if (!def || tileDepth > 0) return null; // (a motif can't use a tiling inside: no endless nesting)
@@ -1319,8 +1324,20 @@ export function tilePattern(id, doc = tileSource(id)) {
   const kids = [...defs];
   if (nodes.length) {
     const cell = polyBox([[0, 0], [B[0], B[1]], [B[2], B[3]], [B[0] + B[2], B[1] + B[3]]]);
-    for (const m of copies(d, cell, mb ? { x: mb.x - 1, y: mb.y - 1, w: mb.w + 2, h: mb.h + 2 } : null, 3000)) {
-      kids.push(['g', { transform: `matrix(${m.map((v) => +v.toFixed(5)).join(' ')})` }, nodes]);
+    // Clipped to the fundamental domain (the default; def.free = true turns it off): each copy shows only
+    // what was drawn inside the domain, so the copies fit together without overlapping. The clip goes
+    // as a clipPath (SVG) and as the polygon itself (data-clip, for the exporters).
+    const clipped = !def.free, D = domain(d);
+    let body = nodes, box = mb;
+    if (clipped) {
+      const cid = `tcl-${id}`;
+      kids.push(['clipPath', { id: cid, clipPathUnits: 'userSpaceOnUse' }, [['path', { d: 'M' + D.map((q) => q.map((v) => +v.toFixed(3)).join(' ')).join('L') + 'Z' }, []]]]);
+      body = [['g', { 'clip-path': `url(#${cid})`, 'data-clip': D.map((q) => q.map((v) => +v.toFixed(3)).join(',')).join(' ') }, nodes]];
+      const db = polyBox(D);
+      box = mb ? intersectBox(mb, db) : null;
+    }
+    if (box) for (const m of copies(d, cell, { x: box.x - 1, y: box.y - 1, w: box.w + 2, h: box.h + 2 }, 3000)) {
+      kids.push(['g', { transform: `matrix(${m.map((v) => +v.toFixed(5)).join(' ')})` }, body]);
     }
   }
   const P = [B[0] / TILE_G, B[1] / TILE_G, B[2] / TILE_G, B[3] / TILE_G, 0, 0];

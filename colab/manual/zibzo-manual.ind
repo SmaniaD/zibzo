@@ -58,7 +58,7 @@
 		\hyperpage{56}
   \item copy style\dotfill \hyperindexformat{\textbf}{35}
   \item \textsf  {Copy style} button\dotfill \hyperpage{20}, 
-		\hyperpage{33}, \hyperpage{35}, \hyperpage{56}
+		\hyperpage{34, 35}, \hyperpage{56}
   \item Courier\dotfill \hyperpage{37}
   \item cursor\dotfill \hyperindexformat{\see{mouse pointer}}{8}
   \item curve\dotfill \hyperindexformat{\see{Bézier curve}}{18}
@@ -362,7 +362,7 @@
     \subitem as a pattern\dotfill \hyperpage{33}
     \subitem lattice\dotfill \hyperpage{32}
     \subitem light and shade\dotfill \hyperpage{33}
-  \item \textsf  {Tiling} button\dotfill \hyperpage{31, 32}, 
+  \item \textsf  {Tiling} button\dotfill \hyperpage{31}, \hyperpage{33}, 
 		\hyperpage{56}
   \item tiling's tab\dotfill \hyperpage{32}
   \item Times\dotfill \hyperpage{37}

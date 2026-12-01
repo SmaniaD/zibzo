@@ -60,7 +60,7 @@
 \contentsline {paragraph}{\nonumberline The lattice.}{32}{paragraph*.49}%
 \contentsline {paragraph}{\nonumberline Using it.}{33}{paragraph*.51}%
 \contentsline {paragraph}{\nonumberline Light and shade.}{33}{paragraph*.53}%
-\contentsline {paragraph}{\nonumberline In the files and the exports.}{33}{paragraph*.56}%
+\contentsline {paragraph}{\nonumberline In the files and the exports.}{34}{paragraph*.56}%
 \contentsline {section}{\numberline {6.5}Line types and opacity}{34}{section.6.5}%
 \contentsline {section}{\numberline {6.6}Style buttons (copy style)}{35}{section.6.6}%
 \contentsline {section}{\numberline {6.7}Object buttons (copy object)}{35}{section.6.7}%

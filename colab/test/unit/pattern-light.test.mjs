@@ -46,3 +46,15 @@ test('flipping mirrors the light and shade ends', () => {
   const p = flipPatch(o, 'x', 100);
   assert.deepEqual(p.hlpts, [0.9, 0.5, 0.1, 0.5]);
 });
+
+test('a tiling is clipped to its fundamental domain by default; free: true turns it off', async () => {
+  const { tilePattern, cleanDoc } = await import('../../public/shared.js');
+  const motif = { id: 'm1', type: 'rect', layer: 'L', z: 1, tl: 't1', x: -50, y: -50, w: 300, h: 300, stroke: 'none', fill: '#ff0000', sw: 1, dash: 'solid', op: 1 };
+  const doc = (free) => ({ layers: [{ id: 'L', name: 'L', visible: true }], objects: { m1: motif }, t_t1: { g: 'p4m', a: 200, ...(free ? { free: true } : {}) } });
+  const flat = (t) => JSON.stringify(t);
+  const on = tilePattern('t1', doc(false)), off = tilePattern('t1', doc(true));
+  assert.ok(flat(on.tree).includes('clip-path'), 'clipped copies');
+  assert.ok(flat(on.tree).includes('data-clip'), 'polygon for the exporters');
+  assert.ok(!flat(off.tree).includes('clip-path'), 'not clipped when free');
+  assert.equal(cleanDoc(doc(true)).t_t1.free, true, 'the switch is kept');
+});

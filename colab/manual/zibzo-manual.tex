@@ -1013,7 +1013,10 @@ size. Where the group allows, a second dot changes the other side: in \ui{p1} an
 length and its angle; in the rectangular groups only its length. The square and hexagonal groups have one dot,
 because their cell can only grow or shrink. The \ui{Tiling} panel shows the group, changes it
 (\ui{Change symmetry\dots}: the motif stays, the lattice is fitted to the new group) and turns the symmetry lines on
-and off. \ui{Zoom to the domain} (and \btn{Fit}{Fit} in this tab) shows the orange piece large, to draw in it. A new
+and off. \ui{Clip to the domain} (on by default) repeats only what is drawn inside the orange piece: whatever goes
+past its edge is cut off in every copy, so the copies fit together without overlapping (a shape that crosses a mirror
+is cut along it and meets its reflection there). Turned off, the whole motif is repeated, and what goes past the edge
+overlaps the neighbouring copies. \ui{Zoom to the domain} (and \btn{Fit}{Fit} in this tab) shows the orange piece large, to draw in it. A new
 tiling starts with its orange piece about 500~px across, and on the shapes it starts smaller (\ui{Tiling size}).
 \ui{Domain smaller} and \ui{Domain larger} change the piece and the motif together, in one step; the shapes that use
 the tiling keep their look.

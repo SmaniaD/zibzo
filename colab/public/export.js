@@ -436,7 +436,16 @@ function treeNode([tag, a, kids], inh, paints) {
   }
   const m = parseTransform(a.transform);
   const wrap = (inner, extra) => (inner.length ? (isIdent(m) && !extra ? inner : [{ t: 'q', m, kids: inner, ...extra }]) : []);
-  if (tag === 'g') return wrap(Array.isArray(kids) ? kids.flatMap((k) => treeNode(k, st, paints)) : []);
+  if (tag === 'g') {
+    const inner = Array.isArray(kids) ? kids.flatMap((k) => treeNode(k, st, paints)) : [];
+    // a tiling's copy clipped to the fundamental domain (data-clip: the polygon, "x,y x,y …")
+    if (a['data-clip'] && inner.length) {
+      const P = String(a['data-clip']).trim().split(/\s+/).map((q) => q.split(',').map(Number));
+      if (P.length > 2 && P.every((q) => q.length === 2 && q.every(Number.isFinite))) return wrap([{ t: 'clip', segs: [...P.map((q, i) => [i ? 'L' : 'M', q[0], q[1]]), ['Z']], kids: inner }]);
+    }
+    return wrap(inner);
+  }
+  if (tag === 'clipPath') return [];
   if (tag === 'svg') {
     // inner <svg>: a window (x, y, width, height) that shows the whole viewBox, without
     // distorting, centered, and clips whatever overflows

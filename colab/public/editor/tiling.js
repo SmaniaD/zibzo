@@ -372,6 +372,10 @@ function visibleBox() {
   return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y };
 }
 
+const boxAnd = (a, b) => {
+  const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y), x2 = Math.min(a.x + a.w, b.x + b.w), y2 = Math.min(a.y + a.h, b.y + b.h);
+  return x2 > x && y2 > y ? { x, y, w: x2 - x, h: y2 - y } : null;
+};
 function drawTileView() {
   const def = tileDef(tiling.id);
   if (!V.g) return;
@@ -380,15 +384,22 @@ function drawTileView() {
   const box = visibleBox();
   let mb = null;
   for (const o of tileMotif(S.doc, tiling.id)) mb = unionBox(mb, aabb(o));
-  const key = JSON.stringify([def, mb, box, showLines.on]);
+  const clipped = !S.doc['t_' + tiling.id]?.free;
+  const key = JSON.stringify([def, mb, box, showLines.on, clipped]);
   if (key !== V.key) {
     V.key = key;
     const B = basis(def), D = domain(def);
     setAttrs(V.cell, { d: `M0 0L${B[0]} ${B[1]}L${B[0] + B[2]} ${B[1] + B[3]}L${B[2]} ${B[3]}Z` });
     setAttrs(V.dom, { d: 'M' + D.map((p) => p.join(' ')).join('L') + 'Z' });
     V.uses.textContent = '';
-    if (mb) {
-      for (const m of copies(def, box, mb, 1500).slice(1)) el('use', { href: '#Layers', transform: `matrix(${m.map((v) => +v.toFixed(5)).join(' ')})` }, V.uses);
+    // clipped to the domain (the default): each copy shows only what is inside it, like the pattern
+    if (clipped) {
+      const cp = el('clipPath', { id: 'TileDomClip', clipPathUnits: 'userSpaceOnUse' }, V.uses);
+      el('path', { d: 'M' + D.map((p) => p.join(' ')).join('L') + 'Z' }, cp);
+    }
+    const db = polyBox(D), cb = clipped && mb ? boxAnd(mb, db) : mb;
+    if (cb) {
+      for (const m of copies(def, box, cb, 1500).slice(1)) el('use', { href: '#Layers', transform: `matrix(${m.map((v) => +v.toFixed(5)).join(' ')})`, ...(clipped ? { 'clip-path': 'url(#TileDomClip)' } : {}) }, V.uses);
     }
     V.lines.textContent = '';
     if (showLines.on) drawElements(V.lines, def, box, 1 / S.view.k);
@@ -457,7 +468,8 @@ export function scaleTiling(id, f) {
   for (const o of Object.values(S.doc.objects)) if (o.hatch === 'tile' && o.htl === id) ops.push({ k: 'set', id: o.id, p: { hts: clamp(Math.round(((o.hts || 1) / k) * 1000) / 1000, 0.05, 20) } });
   if (exec(ops)) setTimeout(fitView, 60);
 }
-const keepName = (d) => { const old = S.doc['t_' + tiling.id]; return old?.name ? { ...d, name: old.name } : d; };
+// the settings fixDef doesn't carry (the name, the clip switch) stay as they were
+const keepName = (d) => { const old = S.doc['t_' + tiling.id]; return { ...d, ...(old?.name ? { name: old.name } : {}), ...(old?.free ? { free: true } : {}) }; };
 
 // changes the group of the open tiling (the lattice is fitted to what the new group allows)
 function changeGroup(gid) {
@@ -513,6 +525,12 @@ export function tilingPanel(body, width) {
     queueTileView();
     panels.tiling?.refresh();
   }, showLines.on);
+  const raw = S.doc['t_' + tiling.id], clipped = !raw?.free;
+  btn(clipped ? 'Clip to the domain: on' : 'Clip to the domain: off', 'On: only what is drawn inside the orange piece is repeated, and the copies fit without overlapping. Off: the whole motif is repeated, even what goes past the edge', () => {
+    exec([{ k: 'dset', p: { ['t_' + tiling.id]: clipped ? { ...raw, free: true } : Object.fromEntries(Object.entries(raw).filter(([k]) => k !== 'free')) } }]);
+    queueTileView();
+    panels.tiling?.refresh();
+  }, clipped);
   btn('Zoom to the domain', 'Show the fundamental domain large, to draw in it', () => fitView());
   // the domain's real size (the motif grows or shrinks along; the shapes using it keep their look)
   const half = (width - 2 * pad - 6) / 2;
