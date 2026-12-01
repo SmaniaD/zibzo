@@ -190,7 +190,7 @@ export function drawObject(o, g) {
 // its shapes tab.
 // The motifs of tilings (`tl`) only appear in their tiling's tab.
 export const inFocus = (o) => {
-  if (tiling) return o.tl === tiling.id;
+  if (tiling) return o.tl === tiling.id && !o.cmp;
   if (!focus) return !o.cmp && !o.tl;
   if (focus.shape) return o.id === focus.id || o.cmp === curLevel();
   return !o.cmp && !o.tl && (o.id === focus.id || (!!focus.gid && gIn(o.group, focus.gid)));

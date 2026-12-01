@@ -189,6 +189,7 @@ function strokeToCurve(o) {
   if (!nodes || nodes.length > 11994) return false;
   const next = { id: o.id, type: 'bezier', closed: false, ...pick(o, ['layer', 'z', 'stroke', 'sw', 'dash', 'dl', 'dg', 'op', 'so']), fill: 'none', ...nodesPatch(nodes, false) };
   if (o.group) Object.assign(next, pick(o, ['group', 'grot', 'grots', 'slock']));
+  if (o.tl) next.tl = o.tl; // a motif's stroke stays in its tiling
   return exec([{ k: 'del', id: o.id }, { k: 'add', o: next }]) && S.doc.objects[o.id]?.type === 'bezier';
 }
 

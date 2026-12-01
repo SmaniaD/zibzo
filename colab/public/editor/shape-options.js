@@ -253,7 +253,7 @@ async function textShapeOps(o, perLetter = false) {
   }
   // the style: what paints the letter now paints the shape
   const fl = fillLayers(o), rot = o.rot || 0, ct = boxCenter(localBox(o));
-  const keep = pick(o, ['layer', 'z', 'group', 'grot', 'grots', 'slock', 'op', 'so', 'fa', 'pa', 'dash', 'dl', 'dg', 'cmp', 'bop', 'boff']);
+  const keep = pick(o, ['layer', 'z', 'group', 'grot', 'grots', 'slock', 'op', 'so', 'fa', 'pa', 'dash', 'dl', 'dg', 'cmp', 'bop', 'boff', 'tl']);
   const paint = tp.legacy
     // (the usual letter is painted in the stroke color, with its opacity, `so`: in the shape it becomes
     // the fill, so the opacity goes to the background, `fa`)

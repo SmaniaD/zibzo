@@ -1287,7 +1287,8 @@ export const TILE_G = 100; // side of a tiling pattern's square, in its own unit
 const tileCache = new Map(); // tiling id -> { key, value }
 let tileDepth = 0;
 // the motif of a tiling: its objects, in painting order
-export const tileMotif = (doc, id) => Object.values(doc?.objects || {}).filter((o) => o.tl === id).sort((a, b) => a.z - b.z || (a.id < b.id ? -1 : 1));
+// (the shapes kept inside a combined shape, `cmp`, are left out unless `all`: only the result is drawn)
+export const tileMotif = (doc, id, all = false) => Object.values(doc?.objects || {}).filter((o) => o.tl === id && (all || !o.cmp)).sort((a, b) => a.z - b.z || (a.id < b.id ? -1 : 1));
 // one object as a tree ([tag, attributes, children]); defs: where its gradients/patterns go
 function objectTree(o, defs) {
   const s = spec(o), kids = [];

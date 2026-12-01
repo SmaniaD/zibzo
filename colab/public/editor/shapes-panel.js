@@ -88,6 +88,7 @@ function forkShapes(A, row) {
   const C = {
     id: uid(), type: 'bezier', layer: B.layer, z: B.z, closed: true, live: true, cmp: B.cmp, bop: current(B, 'bop'), boff: false,
     ...pick(B, ['stroke', 'fill', 'sw', 'dash', 'dl', 'dg', 'op']), ...nodesPatch([...pt, ...pt], true, [2]),
+    ...(B.tl ? { tl: B.tl } : {}),
   };
   exec([
     { k: 'add', o: C },

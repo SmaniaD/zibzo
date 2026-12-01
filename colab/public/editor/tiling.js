@@ -227,7 +227,7 @@ export function deleteTiling(id) {
   const users = Object.values(S.doc.objects).filter((o) => o.hatch === 'tile' && o.htl === id);
   const ops = [
     ...users.map((o) => ({ k: 'set', id: o.id, p: { hatch: 'solid', htl: '' } })),
-    ...tileMotif(S.doc, id).map((o) => ({ k: 'del', id: o.id })),
+    ...tileMotif(S.doc, id, true).map((o) => ({ k: 'del', id: o.id })),
     { k: 'dset', p: { ['t_' + id]: '' } },
   ];
   if (!exec(ops)) return;
@@ -330,7 +330,7 @@ export function openTilingList() {
 }
 
 // A tiling as a style button carries it (in this browser): its settings and a copy of its motif
-export const tileCarry = (id) => (S.doc['t_' + id] ? { id, def: { ...S.doc['t_' + id] }, motif: tileMotif(S.doc, id).map((o) => JSON.parse(JSON.stringify(o))) } : null);
+export const tileCarry = (id) => (S.doc['t_' + id] ? { id, def: { ...S.doc['t_' + id] }, motif: tileMotif(S.doc, id, true).map((o) => JSON.parse(JSON.stringify(o))) } : null);
 // a small drawing holding only that tiling (for the button's picture)
 const carryDocs = new WeakMap();
 export function tileCarryDoc(t) {
@@ -342,7 +342,9 @@ export function tileCarryDoc(t) {
 export function tileBringOps(t) {
   if (!t || S.doc['t_' + t.id]) return [];
   const layer = S.doc.layers[0].id;
-  return [{ k: 'dset', p: { ['t_' + t.id]: t.def } }, ...t.motif.map((o) => ({ k: 'add', o: { ...o, id: uid(), layer, tl: t.id } }))];
+  // new ids; a shape kept inside a combined one (cmp) follows its combined shape's new id
+  const ids = new Map(t.motif.map((o) => [o.id, uid()]));
+  return [{ k: 'dset', p: { ['t_' + t.id]: t.def } }, ...t.motif.map((o) => ({ k: 'add', o: { ...o, id: ids.get(o.id), layer, tl: t.id, ...(o.cmp ? { cmp: ids.get(o.cmp) || '' } : {}) } }))];
 }
 
 // What a tiling's tab exports (SVG, PDF, PNG...): a rectangle three cells wide filled with the
@@ -353,7 +355,7 @@ export function tileSampleDoc(id) {
   const B = basis(def), n = 3;
   const xs = [0, n * B[0], n * B[2], n * (B[0] + B[2])], ys = [0, n * B[1], n * B[3], n * (B[1] + B[3])];
   const x = Math.min(...xs), y = Math.min(...ys);
-  const objects = Object.fromEntries(tileMotif(S.doc, id).map((o) => [o.id, o]));
+  const objects = Object.fromEntries(tileMotif(S.doc, id, true).map((o) => [o.id, o]));
   objects['tile-sample'] = { id: 'tile-sample', type: 'rect', layer: S.doc.layers[0].id, z: 0, x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y, stroke: 'none', fill: 'none', sw: 1, dash: 'solid', op: 1, hatch: 'tile', htl: id };
   return { ...S.doc, bg: S.doc.bg, objects };
 }
@@ -583,7 +585,7 @@ export function scaleTiling(id, f) {
   if (Math.abs(k - 1) < 1e-3) return;
   const U = { x: 0, y: 0, w: 1, h: 1 }, V1 = { x: 0, y: 0, w: k, h: k };
   const ops = [{ k: 'dset', p: { ['t_' + id]: { ...def, a } } }];
-  for (const o of tileMotif(S.doc, id)) ops.push({ k: 'set', id: o.id, p: { ...mapPatch(o, U, V1), ...(o.sw > 0 && !(o.type === 'text' || o.type === 'tex') ? { sw: Math.round(o.sw * k * 100) / 100 } : {}) } });
+  for (const o of tileMotif(S.doc, id, true)) ops.push({ k: 'set', id: o.id, p: { ...mapPatch(o, U, V1), ...(o.sw > 0 && !(o.type === 'text' || o.type === 'tex') ? { sw: Math.round(o.sw * k * 100) / 100 } : {}) } });
   for (const o of Object.values(S.doc.objects)) if (o.hatch === 'tile' && o.htl === id) ops.push({ k: 'set', id: o.id, p: { hts: clamp(Math.round(((o.hts || 1) / k) * 1000) / 1000, 0.05, 20) } });
   if (exec(ops)) setTimeout(fitView, 60);
 }

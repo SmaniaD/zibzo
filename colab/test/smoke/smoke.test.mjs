@@ -775,6 +775,15 @@ test('tilings: chooser, new tiling as a pattern, the tiling tab draws into the m
   assert.match(await tab.evaluate(() => window.zibzo.toSVG()), /mask="url\(#m-tR\)"/);
   const pdf = await tab.evaluate(async () => { const E = await import('./export.js'); const out = E.toPDF(window.zibzo.S.doc); return typeof out === 'string' ? out.length : out.length || Object.keys(out).length; });
   assert.ok(pdf > 1000);
+  // shape operations in the tiling's tab: the result stays in the motif (it vanished from the tab)
+  const comb = await tt.evaluate(async (id) => {
+    const z = window.zibzo, vis = () => Object.values(z.S.doc.objects).filter((o) => o.tl === id && !o.cmp);
+    const two = vis().filter((o) => o.type === 'rect' || o.type === 'bezier').slice(0, 2), n = vis().length;
+    z.select(two.map((o) => o.id));
+    await (await import('./editor/commands.js')).combineSelection('subtract');
+    return { before: n, after: vis().length, live: vis().filter((o) => o.live).length };
+  }, st.htl);
+  assert.deepEqual(comb, { before: comb.before, after: comb.before - 1, live: 1 });
   await tt.close();
   // many tilings: the Fill row keeps one line (the last used, "…" and "+"); "…" lists them all
   await tab.evaluate(async () => { const T = await import('./editor/tiling.js'); for (const g of ['p1', 'p2', 'pm', 'pg', 'cm', 'p4', 'p6']) T.newTiling(g); window.zibzo.select(['tR']); });

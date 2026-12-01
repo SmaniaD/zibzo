@@ -310,6 +310,7 @@ export async function combineSelection(kind) {
     ...pick(back, ['stroke', 'fill', 'sw', 'dash', 'dl', 'dg', 'op', 'so', 'fa', 'pa', 'hatch', 'hgap', 'hcol', 'hw', 'htl', 'hts', 'hlum', 'hlang', 'hlk', 'hlpts', 'hox', 'hoy', 'grad', 'fill2', 'gang', 'gpts']),
     ...nodesPatch(r.nodes, true, parts),
   };
+  if (top.tl) o.tl = top.tl; // in a tiling's tab: the result stays in the motif
   if (back.type === 'line' && o.fill === 'none') o.fill = back.stroke; // thick arrow without an inside color
   // stays in the group (the innermost) that holds all the shapes, if any
   let common = gParts(top.group);
