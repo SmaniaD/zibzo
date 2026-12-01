@@ -16,6 +16,7 @@ import { net } from './net.js';
 import { buildTree, drawObject, nodes } from './render.js';
 import { selected } from './selection.js';
 import { refreshStyles } from './styles-panel.js';
+import { mapPatch } from './commands.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 export const tileDef = (id, doc = S.doc) => (doc && doc['t_' + id] ? fixDef(doc['t_' + id]) : null);
@@ -66,12 +67,14 @@ export function redrawTiles(ids) {
 
 // A new tiling of group `g`, with a small motif to start from (so the pattern shows at once;
 // it can be erased). Returns its id.
+const DOMAIN_PX = 500;
+// how big a tiling's cell starts on a shape (px): its size factor hts there = SHAPE_CELL / the cell's side
+const SHAPE_CELL = 150;
 export function newTiling(g, color = '#1971c2') {
-  // the cell's size: groups with many copies per cell have a small domain, so their cell starts larger
-  // (the domain about as big as in p2), from 120 to 240 px
-  const d0 = fixDef({ g, a: 120, r: 1, ang: GROUP[g].lattice === 'hex' ? 120 : 90 }), B0 = basis(d0);
-  const n = Math.abs(B0[0] * B0[3] - B0[1] * B0[2]) / Math.max(polyArea(domain(d0)), 1);
-  const id = uid(), def = fixDef({ ...d0, a: Math.round(clamp(120 * Math.sqrt(n / 2), 120, 240)) });
+  // the cell's size: the fundamental domain (where the motif is drawn) starts about DOMAIN_PX across,
+  // comfortable to draw in; on the shapes, the tiling starts smaller (hts, see applyTiling)
+  const d0 = fixDef({ g, a: 120, r: 1, ang: GROUP[g].lattice === 'hex' ? 120 : 90 }), b0 = polyBox(domain(d0));
+  const id = uid(), def = fixDef({ ...d0, a: Math.round(clamp((120 * DOMAIN_PX) / Math.max(b0.w, b0.h, 1), 120, 2000)) });
   const D = domain(def), c = centroid(D), s = innerSize(D, c);
   const nodesF = starterMotif(c, s);
   const layer = S.doc.layers[S.doc.layers.length - 1].id;
@@ -101,7 +104,6 @@ function innerSize(P, c) {
   });
   return d;
 }
-const polyArea = (p) => Math.abs(p.reduce((s, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return s + x * v - u * y; }, 0)) / 2;
 
 export function openTileTab(id) {
   const url = pageUrl({ room, tile: id });
@@ -116,12 +118,15 @@ export function openTileTab(id) {
 
 // Puts tiling `id` as the pattern on top of the selected shapes (and of the next ones drawn)
 export function applyTiling(id) {
-  Object.assign(S.style, { hatch: 'tile', htl: id });
+  const def = tileDef(id), hts0 = def && def.a > SHAPE_CELL ? clamp(Math.round((SHAPE_CELL / def.a) * 100) / 100, 0.05, 20) : 1;
+  Object.assign(S.style, { hatch: 'tile', htl: id, ...(S.style.htl !== id ? { hts: hts0 } : {}) });
   store.set('style', S.style);
   const ops = [];
   for (const o of selected()) {
     if (!canFillObj(o)) continue;
     const p = { hatch: 'tile', htl: id };
+    // a shape getting this tiling now: it starts at a moderate size (the cell drawn large, for editing)
+    if (o.htl !== id && hts0 !== 1) p.hts = hts0;
     if (o.hatch && o.hatch !== 'solid' && !o.hcol) { p.hcol = o.fill; p.fill = 'none'; } // old format first
     ops.push({ k: 'set', id: o.id, p });
   }
@@ -415,6 +420,19 @@ function latticeDrag(which) {
     cancel() { latTx = null; },
   };
 }
+// Make the tiling's cell (and the motif with it) larger or smaller by f, in one step: the shapes using it
+// keep their look (their size factor hts is divided by f)
+export function scaleTiling(id, f) {
+  const def = S.doc['t_' + id];
+  if (!def) return;
+  const a = clamp(Math.round(fixDef(def).a * f), 8, 2000), k = a / fixDef(def).a;
+  if (Math.abs(k - 1) < 1e-3) return;
+  const U = { x: 0, y: 0, w: 1, h: 1 }, V1 = { x: 0, y: 0, w: k, h: k };
+  const ops = [{ k: 'dset', p: { ['t_' + id]: { ...def, a } } }];
+  for (const o of tileMotif(S.doc, id)) ops.push({ k: 'set', id: o.id, p: { ...mapPatch(o, U, V1), ...(o.sw > 0 && !(o.type === 'text' || o.type === 'tex') ? { sw: Math.round(o.sw * k * 100) / 100 } : {}) } });
+  for (const o of Object.values(S.doc.objects)) if (o.hatch === 'tile' && o.htl === id) ops.push({ k: 'set', id: o.id, p: { hts: clamp(Math.round(((o.hts || 1) / k) * 1000) / 1000, 0.05, 20) } });
+  if (exec(ops)) setTimeout(fitView, 60);
+}
 const keepName = (d) => { const old = S.doc['t_' + tiling.id]; return old?.name ? { ...d, name: old.name } : d; };
 
 // changes the group of the open tiling (the lattice is fitted to what the new group allows)
@@ -472,6 +490,16 @@ export function tilingPanel(body, width) {
     panels.tiling?.refresh();
   }, showLines.on);
   btn('Zoom to the domain', 'Show the fundamental domain large, to draw in it', () => fitView());
+  // the domain's real size (the motif grows or shrinks along; the shapes using it keep their look)
+  const half = (width - 2 * pad - 6) / 2;
+  [['Domain smaller', 'Make the cell and the motif smaller (the filled shapes keep their look)', 1 / 1.5], ['Domain larger', 'Make the cell and the motif larger, easier to draw in (the filled shapes keep their look)', 1.5]].forEach(([label, title, f], i) => {
+    const b = el('g', { transform: `translate(${pad + i * (half + 6)} ${y})` }, body);
+    el('title', null, b).textContent = title;
+    el('rect', { width: half, height: 36, rx: 8, fill: 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, b);
+    el('text', { x: half / 2, y: 23, 'font-size': 13, 'text-anchor': 'middle', fill: '#1b1b1b', 'pointer-events': 'none' }, b).textContent = label;
+    ui(b, { tap: () => scaleTiling(tiling.id, f) });
+  });
+  y += 42;
   const free = FREE[g.lattice];
   const info = el('text', { x: pad, y: y + 10, 'font-size': 11, fill: 'var(--panel-text)', opacity: 0.8 }, body);
   info.textContent = `Cell ${Math.round(def.a)} px` + (free.r ? ` × ${Math.round(def.a * def.r)} px` : '') + (free.ang ? ` · ${Math.round(def.ang)}°` : '');

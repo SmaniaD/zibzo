@@ -1013,8 +1013,10 @@ size. Where the group allows, a second dot changes the other side: in \ui{p1} an
 length and its angle; in the rectangular groups only its length. The square and hexagonal groups have one dot,
 because their cell can only grow or shrink. The \ui{Tiling} panel shows the group, changes it
 (\ui{Change symmetry\dots}: the motif stays, the lattice is fitted to the new group) and turns the symmetry lines on
-and off. \ui{Zoom to the domain} (and \btn{Fit}{Fit} in this tab) shows the orange piece large, to draw in it; a new
-tiling of a group with many copies per cell starts with a larger cell, so its piece is not tiny.
+and off. \ui{Zoom to the domain} (and \btn{Fit}{Fit} in this tab) shows the orange piece large, to draw in it. A new
+tiling starts with its orange piece about 500~px across, and on the shapes it starts smaller (\ui{Tiling size}).
+\ui{Domain smaller} and \ui{Domain larger} change the piece and the motif together, in one step; the shapes that use
+the tiling keep their look.
 \ui{Highlight the domain} fades the copies around it, only on the screen: at 0\% the whole tiling shows as it is;
 going up, the copies get paler and lose their color; at 100\% only the motif you are drawing is left. In the tiling's tab, \btn{Tiling}{Tiling} does the same as \ui{Change symmetry\dots}. The chip at the bottom
 goes back to the whole drawing.
@@ -1028,14 +1030,15 @@ one tiling can be fine on one shape and large on another.
 \paragraph{Light and shade.}\index{tiling!light and shade}\index{light and shade}\index{pattern!light and shade}
 \ui{Light and shade} works on any pattern on top, a tiling or a hatching. It keeps the pattern's colors and lays over
 them a gradient that goes from white, through nothing in the middle, to black: only the lightness changes, not the
-hue, and there is no color to choose. The slider sets how strong it is. The two buttons under it choose
-\ui{linear} (from the light side to the dark side) or \ui{radial} (light in a center point, dark at the edge). With the
+hue, and there is no color to choose. Its three buttons are off, \ui{linear} (from the light side to the dark
+side) and \ui{radial} (light in a center point, dark at the edge). It is always at full strength: white and black are
+reached at the ends of its segment, so a longer segment gives a gentler change and a shorter one a stronger change. With the
 shape selected, the drawing shows an orange segment named \ui{pattern gradient} with a white dot (the light end, or
 the center) and a black dot (the dark end, or the edge): drag them to set its direction and size, like the background
 gradient, whose blue segment is named \ui{background gradient} (Figure~\ref{fig:tilefill}). A gradient inside a single tile
 is simpler: give the motif's shapes a gradient in the tiling's tab, and every copy repeats it.
 
-\shot{tiling-fill}{A rectangle with a \ui{p4m} tiling at 60\% and light and shade at 45° (its orange \ui{pattern gradient} segment on the drawing), and a circle with a
+\shot{tiling-fill}{A rectangle with a \ui{p4m} tiling and linear light and shade at 45° (its orange \ui{pattern gradient} segment on the drawing), and a circle with a
 \ui{p3} tiling. On the right, the \ui{Fill} section with the row \ui{Tilings}.}{fig:tilefill}
 
 \paragraph{In the files and the exports.} The tiling (its group, its lattice and its motif) lives in the drawing: it

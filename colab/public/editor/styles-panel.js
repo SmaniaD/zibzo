@@ -290,39 +290,37 @@ const styleSecs = {
         y += 54;
       }
       if (st.hatch !== 'solid' && !(st.hatch === 'tile' && tiling)) {
-        // light and shade over the pattern: strength, then the kind (linear / radial) while it is on;
-        // its direction and size are dragged on the drawing (the "pattern gradient" dots)
-        const lumText = () => (S.style.hlum > 0 ? `Light and shade ${Math.round(S.style.hlum * 100)}%` : 'Light and shade: off');
-        const lt = label(body, pad, y, lumText());
-        const s2 = slider({
-          w: inner,
-          set: (t, phase) => {
-            if (t === null) { endStyleDrag(); return refreshStyles(); }
-            setStyle('hlum', Math.round(t * 100) / 100, phase);
-            lt.textContent = lumText();
-          },
-        });
-        s2.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
-        s2.render(st.hlum || 0);
-        body.appendChild(s2.g);
-        y += 54;
-        if (st.hlum > 0) {
-          const SZ = 36, kinds = [['linear', 'Light and shade from one side to the other'], ['radial', 'Light and shade from a center point to the edge']];
-          kinds.forEach(([kind, title], i) => {
-            const on = (st.hlk || 'linear') === kind;
-            const g = el('g', { transform: `translate(${pad + i * (SZ + 4)} ${y - 8})` }, body);
-            el('title', null, g).textContent = title;
-            el('rect', { width: SZ, height: SZ, rx: 7, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
+        // light and shade over the pattern: off, linear or radial (always at full strength: how strong it
+        // looks is set by the length of its segment on the drawing, the "pattern gradient" dots)
+        label(body, pad, y, 'Light and shade');
+        y += 8;
+        const SZ = 36, cur = st.hlum > 0 ? st.hlk || 'linear' : 'off';
+        const kinds = [['off', 'No light and shade'], ['linear', 'Light and shade from one side to the other'], ['radial', 'Light and shade from a center point to the edge']];
+        kinds.forEach(([kind, title], i) => {
+          const on = cur === kind;
+          const g = el('g', { transform: `translate(${pad + i * (SZ + 4)} ${y})` }, body);
+          el('title', null, g).textContent = title;
+          el('rect', { width: SZ, height: SZ, rx: 7, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
+          if (kind === 'off') el('path', { d: `M8 ${SZ - 8}L${SZ - 8} 8`, stroke: '#e03131', 'stroke-width': 2.5, 'stroke-linecap': 'round' }, g);
+          else {
             const id = 'ui-hl-' + kind, gr = el(kind === 'linear' ? 'linearGradient' : 'radialGradient', { id }, g);
             el('stop', { offset: 0, 'stop-color': '#ffffff' }, gr);
             el('stop', { offset: 1, 'stop-color': '#000000' }, gr);
             el('rect', { x: 5, y: 5, width: SZ - 10, height: SZ - 10, rx: 3, fill: `url(#${id})`, stroke: '#1b1b1b', 'stroke-width': 1 }, g);
-            ui(g, { tap: () => setStyle('hlk', kind) });
+          }
+          ui(g, {
+            tap: () => {
+              if (kind === 'off') return setStyle('hlum', 0);
+              if ((S.style.hlk || 'linear') !== kind) setStyle('hlk', kind);
+              if (S.style.hlum !== 1) setStyle('hlum', 1);
+            },
           });
-          const t = label(body, pad + 2 * (SZ + 4) + 6, y + 14, 'Drag its dots');
+        });
+        if (cur !== 'off') {
+          const t = label(body, pad + 3 * (SZ + 4) + 6, y + 22, 'Drag its dots');
           t.setAttribute('opacity', 0.75);
-          y += SZ + 4;
         }
+        y += SZ + 8;
       }
       y += 2;
     } else y = sec.y + 10;

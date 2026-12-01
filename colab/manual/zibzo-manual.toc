@@ -58,7 +58,7 @@
 \contentsline {section}{\numberline {6.3}Patterns}{30}{section.6.3}%
 \contentsline {section}{\numberline {6.4}Tilings: patterns with symmetry}{31}{section.6.4}%
 \contentsline {paragraph}{\nonumberline The lattice.}{32}{paragraph*.49}%
-\contentsline {paragraph}{\nonumberline Using it.}{32}{paragraph*.51}%
+\contentsline {paragraph}{\nonumberline Using it.}{33}{paragraph*.51}%
 \contentsline {paragraph}{\nonumberline Light and shade.}{33}{paragraph*.53}%
 \contentsline {paragraph}{\nonumberline In the files and the exports.}{33}{paragraph*.56}%
 \contentsline {section}{\numberline {6.5}Line types and opacity}{34}{section.6.5}%
