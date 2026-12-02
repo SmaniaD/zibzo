@@ -1079,6 +1079,51 @@ test('a panel taller than the window scrolls (wheel, or dragging its background)
   await settle();
 });
 
+test('dragging the Styles corner zooms the panel and its buttons; the zoom is remembered', async () => {
+  await closeAll();
+  await settle();
+  const st = () => page.evaluate(async () => {
+    const { panels } = await import('./editor/state.js');
+    const p = panels.style;
+    return { z: p.z, w: p.width, right: p.x + p.width, saved: JSON.parse(localStorage.getItem('zibzo.pal.style') || '{}').z };
+  });
+  const a = await st();
+  const gb = await page.locator('[data-panel=style] [data-grip=right] rect').boundingBox();
+  const gx = gb.x + gb.width / 2, gy = gb.y + gb.height / 2;
+  await page.mouse.move(gx, gy);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(gx + i, gy + i * 14);
+  await page.mouse.up();
+  await settle();
+  const b = await st();
+  assert.ok(b.z > a.z + 0.2, `zoomed in (${a.z} -> ${b.z})`);
+  assert.ok(Math.abs(b.w - 212 * b.z) < 2, 'the width follows the zoom');
+  assert.ok(b.right <= 1280 + 1, 'a panel that grew past the window comes back in');
+  assert.equal(b.saved, b.z, 'saved');
+  // the popovers take the same zoom
+  await page.locator('[data-panel=style] title', { hasText: /^Stroke color: .*Tap to change it$/ }).first().locator('..').click();
+  await settle();
+  const pop = await page.locator('[data-gridpop]').boundingBox();
+  assert.ok(pop.width > 212 * b.z - 4, 'the popover is zoomed too');
+  // a slider in a zoomed popover: the thumb lands where the pointer is (tap at 3/4 of the stroke opacity track)
+  await page.evaluate(async () => (await import('./editor/palettes.js')).closePopup());
+  await page.locator('[data-panel=style] title', { hasText: /^Stroke opacity: / }).first().locator('..').click();
+  await settle();
+  const track = await page.locator('[data-gridpop] rect[fill="var(--track)"]').first().boundingBox();
+  await page.mouse.click(track.x + track.width * 0.75, track.y + track.height / 2);
+  await settle();
+  const so = await page.evaluate(() => window.zibzo.S.style.so);
+  assert.ok(Math.abs(so - 0.75) <= 0.05, `the slider follows the pointer in a zoomed popover (so = ${so})`);
+  await page.keyboard.press('Control+z');
+  await page.evaluate(async () => {
+    const { panels } = await import('./editor/state.js');
+    (await import('./editor/palettes.js')).closePopup();
+    panels.style.setZoom(1);
+    panels.style.persist();
+  });
+  await settle();
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

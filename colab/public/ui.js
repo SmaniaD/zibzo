@@ -258,7 +258,7 @@ export function slider({ w, set }) {
   const at = (e, phase) => {
     const m = g.getScreenCTM();
     if (!m) return; // the bar was rebuilt mid-drag
-    const t = clamp((e.clientX - m.e - 12) / (w - 24), 0, 1);
+    const t = clamp(((e.clientX - m.e) / (m.a || 1) - 12) / (w - 24), 0, 1); // (/ m.a: in a zoomed panel or popover)
     render(t);
     set(t, phase);
   };
@@ -808,20 +808,30 @@ export class Strip extends Movable {
 }
 
 // Panel (stroke, layers): cover with a title on top and a body of free content.
+const Z_MIN = 0.75, Z_MAX = 2; // how far a zoomable panel shrinks or grows
+const r2 = (v) => Math.round(v * 100) / 100;
 export class Panel extends Movable {
-  constructor(parent, { id, x, y, width, title, build, open }) {
+  constructor(parent, { id, x, y, width, title, build, open, zoomable, cards }) {
     const saved = store.get('pal.' + id, null) || {};
     super(parent, { x: saved.x ?? x, y: saved.y ?? y, open: saved.o ?? open ?? true });
     this.id = id;
     this.title = title;
     this.home = { x, y, open: open ?? true }; // default position (for "restore")
     this.g.setAttribute('data-panel', id);
+    // a zoomable panel (Styles): dragging its bottom right corner makes everything in it bigger or smaller;
+    // the body is built at baseW and drawn scaled by z (width is the size on screen)
+    this.baseW = width;
+    this.z = zoomable ? clamp(+saved.z || 1, Z_MIN, Z_MAX) : 1;
+    this.rawH = 0;
+    width = r2(width * this.z);
     this.width = width;
+    this.g.setAttribute('data-zoom', this.z);
     this.build = build;
     this.clipId = 'clip-pal-' + ++clipSeq;
     this.clipRect = el('rect', { x: -2, y: 25, width: width + 4, height: 0 }, el('clipPath', { id: this.clipId }, this.g));
     this.wrap = el('g', { 'clip-path': `url(#${this.clipId})` }, this.g);
-    this.bg = el('rect', { x: 0, y: 30, width, rx: 8, fill: 'var(--panel)', stroke: 'var(--panel-edge)', 'stroke-width': 1 }, this.wrap);
+    // (a panel of cards, like Styles: the cards are drawn by the body, the background is see-through but still catches taps)
+    this.bg = el('rect', cards ? { x: 0, y: 30, width, fill: 'transparent' } : { x: 0, y: 30, width, rx: 8, fill: 'var(--panel)', stroke: 'var(--panel-edge)', 'stroke-width': 1 }, this.wrap);
     // the panel background swallows the tap (doesn't draw underneath); on a panel taller than the
     // window, dragging the background (a finger between the buttons) scrolls it
     let s0 = 0;
@@ -837,6 +847,7 @@ export class Panel extends Movable {
       e.stopPropagation();
       this.scrollTo(this.scroll + e.deltaY * (e.deltaMode === 1 ? 16 : 1));
     }, { passive: false });
+    if (zoomable) this.makeGrip();
     this.a = cap(this.g, `${title}: drag to move, tap to collapse`);
     setAttrs(this.a.r, { x: 0, y: 0, width, height: 25 });
     this.titleText = el('text', {
@@ -850,6 +861,41 @@ export class Panel extends Movable {
     if (this.dock) { this.k = this.dock.o ? 1 : 0; this.t = 1; this.sync(); }
   }
   capSize() { return [this.width, 25]; }
+  // the grip at the bottom right corner (the usual place): drag it to zoom the panel; the top left
+  // corner stays, the grip follows the pointer (on release, a panel past the window's edge comes back in)
+  makeGrip() {
+    this.grips = [1].map((side) => { // (side -1 would be a grip at the bottom left)
+      const g = el('g', { 'data-grip': 'right' }, this.wrap);
+      el('title', null, g).textContent = 'Drag to make the panel and its buttons bigger or smaller';
+      el('rect', { x: -22, y: -22, width: 26, height: 26, fill: 'transparent' }, g);
+      el('path', { d: 'M-14 -3 L-3 -14 M-9 -3 L-3 -9', stroke: 'var(--panel-text)', 'stroke-width': 1.8, 'stroke-linecap': 'round', opacity: 0.75, fill: 'none', 'pointer-events': 'none' }, g);
+      let z0 = 1, cw = 1, ch = 1;
+      ui(g, {
+        down: () => {
+          this.zooming = true;
+          this.front();
+          z0 = this.z; cw = this.width; ch = this.viewH || 1;
+        },
+        move: (e, dx, dy, moved) => {
+          if (!moved) return;
+          dx *= side;
+          this.setZoom(z0 * (1 + (dx * cw + dy * ch) / (cw * cw + ch * ch)));
+        },
+        up: () => { this.zooming = false; this.persist(); this.clampToView(); },
+        cancel: () => { this.zooming = false; this.persist(); },
+      });
+      return g;
+    });
+  }
+  setZoom(z) {
+    z = Math.round(clamp(z, Z_MIN, Z_MAX) * 100) / 100;
+    if (z === this.z) return;
+    this.z = z;
+    this.g.setAttribute('data-zoom', z);
+    this.applyWidth(r2(this.baseW * z));
+    this.height = this.rawH * z;
+    this.layout();
+  }
   fullSize() { return [this.width, (this.viewH || this.height) + 32]; }
   scrollTo(v) {
     const s = clamp(v, 0, Math.max(0, this.height - this.viewH));
@@ -866,7 +912,10 @@ export class Panel extends Movable {
     const over = this.height - this.viewH;
     this.scroll = clamp(this.scroll, 0, Math.max(0, over));
     this.bg.setAttribute('height', this.viewH);
-    this.body.setAttribute('transform', `translate(0 ${30 - this.scroll})`);
+    this.body.setAttribute('transform', `translate(0 ${r2(30 - this.scroll)})` + (this.z !== 1 ? ` scale(${this.z})` : ''));
+    if (this.grips) {
+      this.grips[0].setAttribute('transform', `translate(${this.width} ${30 + this.viewH})`);
+    }
     // scrolled: the clip starts at the body's top edge, so nothing shows above the panel background
     if (over > 0.5) setAttrs(this.clipRect, { y: 30, height: this.t * (this.viewH + 2) });
     else setAttrs(this.clipRect, { y: 25, height: this.t * (this.viewH + 7) });
@@ -898,12 +947,17 @@ export class Panel extends Movable {
   label() { return this.title; }
   // changes the width (a panel that resizes, like Result)
   setWidth(w) {
+    this.baseW = w;
+    this.applyWidth(r2(w * this.z));
+    this.refresh();
+  }
+  applyWidth(w) {
     this.width = w;
     this.clipRect.setAttribute('width', w + 4);
     this.bg.setAttribute('width', w);
     this.a.r.setAttribute('width', w);
     this.bar.setAttribute('x', w - 6);
-    this.refresh();
+    this.fitTitle();
   }
   // context panel: hides when it has nothing to show (the position stays saved)
   setShown(on) {
@@ -913,7 +967,7 @@ export class Panel extends Movable {
     this.sync();
     return true;
   }
-  persist() { store.set('pal.' + this.id, { x: this.x, y: this.y, o: this.open, d: this.dock || undefined }); }
+  persist() { store.set('pal.' + this.id, { x: this.x, y: this.y, o: this.open, d: this.dock || undefined, z: this.z !== 1 ? this.z : undefined }); }
   reset() {
     this.undock(true);
     Object.assign(this, this.home);
@@ -924,7 +978,8 @@ export class Panel extends Movable {
   }
   refresh() {
     this.body.textContent = '';
-    this.height = this.build(this.body, this.width);
+    this.rawH = this.build(this.body, this.baseW);
+    this.height = this.rawH * this.z;
     this.layout();
   }
   layout() {

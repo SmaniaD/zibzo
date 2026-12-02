@@ -158,14 +158,16 @@ function openGridPop(anchor, title, build) {
   const g = el('g', { 'data-gridpop': '' }, G.top);
   S.ui.popup = g;
   gridPop = { g, title, build, style: JSON.stringify(S.style) };
-  const h = drawGridPop(gridPop), W = PW;
+  // (a zoomed Styles panel: the popover takes the same zoom)
+  const panel = anchor.closest('[data-panel]'), z = +panel?.getAttribute('data-zoom') || 1;
+  const h = drawGridPop(gridPop) * z, W = PW * z;
   // beside the panel (on the side with room), level with the button
-  const a = anchor.getBoundingClientRect(), p = (anchor.closest('[data-panel]') || anchor).getBoundingClientRect();
+  const a = anchor.getBoundingClientRect(), p = (panel || anchor).getBoundingClientRect();
   let x = p.left - W - 8;
   if (x < 8) x = p.right + 8;
   x = clamp(x, 8, Math.max(8, window.innerWidth - W - 8));
   const y = clamp(a.top - 32, 8, Math.max(8, window.innerHeight - h - 8));
-  g.setAttribute('transform', `translate(${r2(x)} ${r2(y)})`);
+  g.setAttribute('transform', `translate(${r2(x)} ${r2(y)})` + (z !== 1 ? ` scale(${z})` : ''));
 }
 // a style was chosen in it (or the selection brought another style): it closes; anything else
 // (the Default / Drawing / Mine switch): it is drawn again, open
@@ -504,8 +506,19 @@ export let curStyle = null; // the Styles palette being drawn (the section title
 function buildStyleGroup(id, body, width) {
   const g = styleGroups.find((x) => x.id === id) || { id, s: [] }, P = panels[id];
   curStyle = [];
-  let y = 18;
-  for (const k of g.s) y = styleSecs[k](body, y, width);
+  // each section on a card of its own, with a see-through gap between them (like the buttons of a palette)
+  const GAP = 20; // (8 px between cards)
+  let y = 18, shown = 0;
+  for (const k of g.s) {
+    const y0 = y, prev = body.lastChild; // (the card goes behind this section's content)
+    y = styleSecs[k](body, y, width);
+    if (y === y0) continue; // (a section that doesn't show now, like Pen)
+    const card = el('rect', { x: 0, y: y0 - 18, width, height: y - y0 + 12, rx: 8, fill: 'var(--panel)', stroke: 'var(--panel-edge)', 'stroke-width': 1, 'pointer-events': 'none' });
+    body.insertBefore(card, prev ? prev.nextSibling : body.firstChild); // (taps go to the panel background behind it)
+    y += GAP;
+    shown++;
+  }
+  if (shown) y -= GAP;
   const heads = curStyle;
   curStyle = null;
   if (P) P.heads = heads;
@@ -516,7 +529,7 @@ function buildStyleGroup(id, body, width) {
 }
 
 function makeStylePanel(g, x, y, open = true) {
-  const P = new Panel(G.menu, { id: g.id, title: styleGroupTitle(g), width: PW, x, y, open, build: (body, w) => buildStyleGroup(g.id, body, w) });
+  const P = new Panel(G.menu, { id: g.id, title: styleGroupTitle(g), width: PW, x, y, open, zoomable: true, cards: true, build: (body, w) => buildStyleGroup(g.id, body, w) });
   panels[g.id] = P;
   P.onMoved = () => joinIfOver(P);
   return P;

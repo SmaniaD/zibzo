@@ -155,7 +155,7 @@ function buildColorPanel(body) {
     const at = (e, phase) => {
       const m = g.getScreenCTM();
       if (!m) return;
-      onPoint(clamp((e.clientX - m.e) / INNER, 0, 1), clamp((e.clientY - m.f) / h, 0, 1));
+      onPoint(clamp((e.clientX - m.e) / (m.a || 1) / INNER, 0, 1), clamp((e.clientY - m.f) / (m.d || 1) / h, 0, 1));
       P.hex = rgbToHex(hsvToRgb(P.hsv));
       P.dragging = phase === 'move';
       updateParts();
