@@ -899,14 +899,25 @@ function pieceObjs(o, r) {
     if (f.fill !== 'none' || (f.hatch && f.hatch !== 'solid')) out.push(f);
   }
   if (o.type !== 'line' && o.stroke !== 'none' && o.sw > 0) {
+    // the pieces of the outline: one open curve with a line per piece (as few shapes as possible)
+    let cur = [];
+    const flush = () => {
+      if (!cur.length) return;
+      const parts = cur.map((n) => n.length / 6);
+      out.push(strip({ ...clone(o), type: 'bezier', closed: false, ...nodesPatch(cur.flat(), false, parts.length > 1 ? parts : undefined), fill: 'none', hatch: 'solid', grad: 'none' }));
+      cur = [];
+    };
     for (const nodes of r.lines) {
-      const l = strip({ ...clone(o), type: 'bezier', closed: false, ...nodesPatch(nodes, false), fill: 'none', hatch: 'solid', grad: 'none' });
-      delete l.parts;
-      out.push(l);
+      if (cur.length && (cur.reduce((a, n) => a + n.length, nodes.length) > 6 * 1900 || cur.length >= 1900)) flush();
+      cur.push(nodes);
     }
+    flush();
   }
+  // a piece with no pattern keeps none of the pattern's settings (a lighter file)
+  for (const q of out) if (q !== o && (!q.hatch || q.hatch === 'solid')) for (const k of PAT_KEYS) delete q[k];
   return out;
 }
+const PAT_KEYS = ['htl', 'hts', 'hlum', 'hlk', 'hlpts', 'hlang', 'hox', 'hoy', 'hgap', 'hw', 'hcol', 'pa'];
 // a motif shape taken by the affine map A (rotation, scale and maybe a mirror): an ordinary shape of the drawing
 function placeCopy(src, A) {
   const o = clone(src);

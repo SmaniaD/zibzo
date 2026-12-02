@@ -23,7 +23,7 @@ export function loadPaper() {
 
 // shapes that have an "inside": rectangle, ellipse, closed curve, thick arrow
 export const canCombine = (o) =>
-  o.type === 'rect' || o.type === 'ellipse' || (o.type === 'bezier' && (o.closed || bezierRings(o.nodes.length / 6, o.parts).length > 1)) || (o.type === 'line' && o.thick > 0);
+  o.type === 'rect' || o.type === 'ellipse' || (o.type === 'bezier' && !!o.closed) || (o.type === 'line' && o.thick > 0);
 
 // the object as a Paper path, in drawing coordinates (with the rotation applied)
 function toItem(P, o, open = false) {
@@ -138,6 +138,8 @@ export function clipPieces(P, o, region) {
     if (!(closed && r0 && item.contains(r0))) return null; // apart (or only the region's inside the shape: cut below)
   }
   const fill = closed ? outlines(P, item.intersect(region, { insert: false })) : null;
-  const lines = openLines(P, item.intersect(region, { insert: false, trace: false }));
+  // (an open curve with several lines: Paper cuts open paths one at a time)
+  const cut = (it) => openLines(P, it.intersect(region, { insert: false, trace: false }));
+  const lines = !closed && item instanceof P.CompoundPath ? item.children.flatMap(cut) : cut(item);
   return fill || lines.length ? { fill, lines } : null;
 }

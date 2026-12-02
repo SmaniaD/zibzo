@@ -659,7 +659,8 @@ export function ptsBox(pts) {
 
 // the curve's segments: each one is [p0x,p0y, c1x,c1y, c2x,c2y, p1x,p1y]
 // The outlines of a curve: [{ s: first node, c: how many nodes }]. A `parts` that doesn't add up
-// with the nodes is ignored (becomes a single outline). With several outlines, all are closed.
+// with the nodes is ignored (becomes a single outline). Closed, each outline is a ring (holes, letters);
+// open, each is a separate line (the pieces of a cut outline, as Tiling to shapes makes them).
 export function bezierRings(count, parts) {
   if (Array.isArray(parts) && parts.length > 1 && parts.reduce((a, b) => a + b, 0) === count) {
     let s = 0;
@@ -670,7 +671,7 @@ export function bezierRings(count, parts) {
 
 // the curve's segments (cubics), with the nodes each one leaves from and arrives at
 export function bezierSegRefs(count, closed, parts) {
-  const rings = bezierRings(count, parts), shut = closed || rings.length > 1, out = [];
+  const rings = bezierRings(count, parts), shut = !!closed, out = [];
   rings.forEach(({ s, c }, r) => {
     for (let j = 0; j + 1 < c + (shut ? 1 : 0); j++) out.push({ a: s + j, b: s + ((j + 1) % c), r, j });
   });
@@ -725,7 +726,7 @@ export function bezierNodes(o) {
 }
 
 export function bezierPath(n, closed, parts) {
-  const rings = bezierRings(n.length / 6, parts), shut = closed || rings.length > 1;
+  const rings = bezierRings(n.length / 6, parts), shut = !!closed;
   let d = '';
   for (const { s, c } of rings) {
     d += `M${r2(n[6 * s])} ${r2(n[6 * s + 1])}`;
