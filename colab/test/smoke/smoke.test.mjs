@@ -933,6 +933,15 @@ test('tilings: chooser, new tiling as a pattern, the tiling tab draws into the m
   });
   assert.equal(edged.grad, 'linear');
   assert.notEqual(edged.stroke, '#1971c2', 'the outline darkens with the light and shade');
+  // a hatching with light and shade is drawn once, in its tinted colors (an overlay left a ring of the plain
+  // color around each dot, where the soft edges were counted twice)
+  const ring = await tab.evaluate(async () => {
+    const Sh = await import('./shared.js');
+    const s = Sh.spec({ id: 'r', type: 'rect', x: 0, y: 0, w: 200, h: 100, stroke: '#1e1e1e', sw: 2, fill: '#ffffff', hatch: 'dots', hcol: '#c92a2a', hgap: 20, hlum: 1, hlk: 'linear' });
+    const drawn = s.els.filter((e) => !e.defs), grad = s.els.find((e) => e.a.id === 'hl-r');
+    return { plain: drawn.filter((e) => e.a.fill === 'url(#h-r)').length, tinted: drawn.filter((e) => e.lum).length, stops: grad.tree.map((t) => t[1]['stop-color']) };
+  });
+  assert.deepEqual(ring, { plain: 0, tinted: 1, stops: ['#ffffff', '#c92a2a', '#000000'] });
   await tab.close();
 });
 

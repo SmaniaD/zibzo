@@ -1694,16 +1694,23 @@ const patOrigin = (o, a) => (a === 'x' ? (o.x ?? Math.min(o.x1, o.x2)) + (o.hox 
 // `white`, a tree for a <pattern> of side `side`). The pattern is the last of els. Returns true when
 // the mask layer must be added (on the screen and in SVG); for exporters without masks (tileMasks
 // false) the gradient goes as data on the pattern (e.lum) and nothing else is added.
-function lumLayer(o, els, inner, white, side) {
+// col: the pattern's one color (a hatching): then the layer is the pattern itself, in its tinted colors (white,
+// the color, black), and the plain pattern is not drawn: an overlay would leave a ring of the plain color
+// around the dots and lines, where their soft edges are counted twice
+function lumLayer(o, els, inner, white, side, col = null) {
   const kind = lumKind(o), gg = lumGeom(o), L = o.hlum, pat = els[els.length - 1];
   if (!tileMasks) { pat.lum = { s: L, kind, ...gg }; return false; }
   els.push({ tag: 'pattern', defs: true, geo: [], a: { id: `hm-${o.id}`, patternUnits: 'userSpaceOnUse', width: side, height: side, patternTransform: pat.a.patternTransform }, tree: white });
   const g2 = inner ? innerGeom(gg, inner) : gg;
-  const stops = [['stop', { offset: 0, 'stop-color': '#ffffff', 'stop-opacity': L }, []], ['stop', { offset: 0.5, 'stop-color': '#ffffff', 'stop-opacity': 0 }, []], ['stop', { offset: 0.5, 'stop-color': '#000000', 'stop-opacity': 0 }, []], ['stop', { offset: 1, 'stop-color': '#000000', 'stop-opacity': L }, []]];
+  const rgb = col && /^#[0-9a-f]{6}$/i.test(col) ? [1, 3, 5].map((i) => parseInt(col.slice(i, i + 2), 16)) : null;
+  const tint = (to) => '#' + rgb.map((v) => Math.round(v + (to - v) * L).toString(16).padStart(2, '0')).join('');
+  const stops = rgb
+    ? [['stop', { offset: 0, 'stop-color': tint(255) }, []], ['stop', { offset: 0.5, 'stop-color': col }, []], ['stop', { offset: 1, 'stop-color': tint(0) }, []]]
+    : [['stop', { offset: 0, 'stop-color': '#ffffff', 'stop-opacity': L }, []], ['stop', { offset: 0.5, 'stop-color': '#ffffff', 'stop-opacity': 0 }, []], ['stop', { offset: 0.5, 'stop-color': '#000000', 'stop-opacity': 0 }, []], ['stop', { offset: 1, 'stop-color': '#000000', 'stop-opacity': L }, []]];
   els.push(kind === 'radial'
     ? { tag: 'radialGradient', defs: true, geo: [], a: { id: `hl-${o.id}`, gradientUnits: 'userSpaceOnUse', cx: 0, cy: 0, r: 1, gradientTransform: `matrix(${g2.m.map((v) => +v.toFixed(4)).join(' ')})` }, tree: stops }
     : { tag: 'linearGradient', defs: true, geo: [], a: { id: `hl-${o.id}`, gradientUnits: 'userSpaceOnUse', x1: r2(g2.x1), y1: r2(g2.y1), x2: r2(g2.x2), y2: r2(g2.y2) }, tree: stops });
-  return true;
+  return rgb ? 'own' : true;
 }
 
 export function spec(o, img = null) {
@@ -1762,7 +1769,7 @@ export function spec(o, img = null) {
       });
       if (fl.base !== 'none') under = paintA.fill;
       paintA.fill = `url(#h-${o.id})`;
-      if (o.hlum > 0) lumMask = lumLayer(o, els, inner, hatchTile(fl.pat, g, '#ffffff', o.hw), g);
+      if (o.hlum > 0) lumMask = lumLayer(o, els, inner, hatchTile(fl.pat, g, '#ffffff', o.hw), g, fl.pcol);
     }
   }
   switch (o.type) {
@@ -1903,14 +1910,16 @@ export function spec(o, img = null) {
     if (i >= 0 && !els[i].lines) {
       const e = els[i], geoA = { ...e.a, fill: `url(#hm-${o.id})`, stroke: 'none', 'stroke-width': null, 'stroke-dasharray': null };
       els.splice(i, 0, { tag: 'mask', defs: true, geo: [], a: { id: `m-${o.id}`, maskUnits: 'userSpaceOnUse', x: -1e6, y: -1e6, width: 2e6, height: 2e6 }, tree: [[e.tag, geoA, e.tree || []]] });
-      els.splice(i + 2, 0, { tag: e.tag, a: { ...e.a, fill: `url(#hl-${o.id})`, stroke: 'none', 'stroke-width': null, 'stroke-dasharray': null, mask: `url(#m-${o.id})` }, geo: e.geo, ...(e.tree ? { tree: e.tree } : {}), lum: true });
+      const layer = { tag: e.tag, a: { ...e.a, fill: `url(#hl-${o.id})`, stroke: 'none', 'stroke-width': null, 'stroke-dasharray': null, mask: `url(#m-${o.id})` }, geo: e.geo, ...(e.tree ? { tree: e.tree } : {}), lum: true };
+      // a hatching's own tinted layer: it replaces the plain pattern, under the shape's outline
+      if (lumMask === 'own') { e.a.fill = 'none'; els.splice(i + 1, 0, layer); } else els.splice(i + 2, 0, layer);
     }
   }
   if (under) {
     // background and pattern together: the same shape twice, first the background (no stroke), then the pattern with the stroke
     // (a text with formulas: the letters and every formula path, all backgrounds first)
-    const i = els.findIndex((e) => !e.defs);
-    const base = i < 0 ? [] : o.type === 'text' ? els.filter((e) => !e.defs && (e.lines || e.mathPath)) : [els[i]];
+    const i = els.findIndex((e) => !e.defs), j = els.findIndex((e) => !e.defs && !e.lum);
+    const base = i < 0 ? [] : o.type === 'text' ? els.filter((e) => !e.defs && (e.lines || e.mathPath)) : [els[j]];
     if (i >= 0) els.splice(i, 0, ...base.map((e) => ({ tag: e.tag, a: { ...e.a, fill: under, stroke: 'none', 'stroke-width': null, 'stroke-dasharray': null }, geo: e.geo, ...(e.lines ? { lines: e.lines } : {}), ...(e.tree ? { tree: e.tree } : {}), ...(e.math ? { math: e.math } : {}), under: true })));
   }
   let transform;
