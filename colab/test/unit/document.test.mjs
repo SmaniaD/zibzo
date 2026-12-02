@@ -1,7 +1,7 @@
 // The document model (shared.js): what goes in, what is refused and how ops change the drawing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyOp, cleanDoc, cleanObject, cleanPatch, newDoc } from '../../public/shared.js';
+import { MAX_OBJECTS, applyOp, cleanDoc, cleanObject, cleanPatch, newDoc } from '../../public/shared.js';
 import { sampleDoc } from './fixtures.mjs';
 
 const rect = (extra = {}) => ({ id: 'a1', type: 'rect', layer: 'base', x: 0, y: 0, w: 10, h: 10, ...extra });
@@ -66,6 +66,24 @@ test('applyOp add / set / del', () => {
   assert.equal(applyOp(d, { k: 'set', id: 'a1', p: { x: 1 } }), 'gone');
   assert.equal(applyOp(d, { k: 'nada' }), 'bad');
   assert.equal(applyOp(d, null), 'bad');
+});
+
+test('applyOp keeps the object limit while adding, deleting and replacing (counted without walking the drawing)', () => {
+  const d = newDoc(), layer = d.layers[0].id;
+  const add = (i) => applyOp(d, { k: 'add', o: rect({ id: 'o' + i, layer }) });
+  const t = performance.now();
+  for (let i = 0; i < MAX_OBJECTS; i++) assert.equal(add(i), 'ok');
+  assert.ok(performance.now() - t < 5000, 'adding is not quadratic');
+  assert.equal(add(MAX_OBJECTS), 'bad', 'full');
+  assert.equal(add(5), 'ok', 'replacing an object that exists is not a new one');
+  assert.equal(applyOp(d, { k: 'del', id: 'o7' }), 'ok');
+  assert.equal(applyOp(d, { k: 'del', id: 'o7' }), 'gone');
+  assert.equal(add(MAX_OBJECTS), 'ok', 'room for one again');
+  assert.equal(add(MAX_OBJECTS + 1), 'bad');
+  // objects removed behind applyOp's back: at the limit it counts again
+  delete d.objects.o8;
+  assert.equal(add(MAX_OBJECTS + 1), 'ok');
+  assert.equal(Object.keys(d.objects).length, MAX_OBJECTS);
 });
 
 test('applyOp with levels: create, move, delete (deletes its objects along)', () => {

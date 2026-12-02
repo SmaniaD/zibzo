@@ -39,15 +39,22 @@ export function startHub(roomName) {
     const clients = new Map(); // cid -> room client
 
     // saves without a timer: one save at a time, and the next one already carries everything that changed in the
-    // meantime (timers are slow in hidden tabs, and the leader may be hidden)
+    // meantime (timers are slow in hidden tabs, and the leader may be hidden). A big drawing (thousands of
+    // shapes) takes tens of ms to store and, while it is dragged, changes at every frame: then it rests a few
+    // times as long as the save took before the next one, so saving doesn't eat the drag (closing the tab
+    // still saves what is pending, see 'down' below).
     let saving = false, dirty = false;
     const save = () => {
       dirty = true;
       if (saving) return;
       saving = true;
       dirty = false;
+      const t0 = performance.now();
       saveDoc(roomName, room.doc).catch((e) => console.warn('zibzo: could not save the drawing', e))
-        .finally(() => { saving = false; if (dirty) save(); });
+        .finally(() => {
+          const rest = Math.min(2000, (performance.now() - t0) * 4), next = () => { saving = false; if (dirty) save(); };
+          if (rest < 40) next(); else setTimeout(next, rest);
+        });
     };
     const room = createRoom(roomName, doc, { onChange: save });
     if (!rec) save(); // the drawing now exists in the library

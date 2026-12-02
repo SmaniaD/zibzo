@@ -540,13 +540,25 @@ export const layerIndex = (doc, id) => doc.layers.findIndex((l) => l.id === id);
 //   'ok'   aplicada
 //   'gone' target no longer exists (harmless race: someone deleted it first)
 //   'bad'  invalid
+// How many objects a document has, kept by applyOp: counting them at every add made adding thousands
+// of objects take quadratic time. Counted again when unknown (another objects table) or at the limit.
+const objCount = new WeakMap();
+const countObjects = (doc, exact = false) => {
+  let n = exact ? undefined : objCount.get(doc.objects);
+  if (n === undefined) { n = Object.keys(doc.objects).length; objCount.set(doc.objects, n); }
+  return n;
+};
 export function applyOp(doc, op) {
   if (!op || typeof op !== 'object') return 'bad';
   switch (op.k) {
     case 'add': {
       const o = cleanObject(op.o);
       if (!o || layerIndex(doc, o.layer) < 0) return 'bad';
-      if (!doc.objects[o.id] && Object.keys(doc.objects).length >= MAX_OBJECTS) return 'bad';
+      if (!doc.objects[o.id]) {
+        const n = countObjects(doc);
+        if (n >= MAX_OBJECTS && countObjects(doc, true) >= MAX_OBJECTS) return 'bad';
+        objCount.set(doc.objects, objCount.get(doc.objects) + 1);
+      }
       doc.objects[o.id] = o;
       return 'ok';
     }
@@ -564,6 +576,7 @@ export function applyOp(doc, op) {
       if (!isId(op.id)) return 'bad';
       if (!doc.objects[op.id]) return 'gone';
       delete doc.objects[op.id];
+      if (objCount.has(doc.objects)) objCount.set(doc.objects, objCount.get(doc.objects) - 1);
       return 'ok';
     }
     case 'ladd': {
@@ -589,6 +602,7 @@ export function applyOp(doc, op) {
       if (doc.layers.length <= 1) return 'bad';
       doc.layers.splice(i, 1);
       for (const id in doc.objects) if (doc.objects[id].layer === op.id) delete doc.objects[id];
+      objCount.delete(doc.objects);
       return 'ok';
     }
     case 'img': {

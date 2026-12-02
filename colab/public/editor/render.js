@@ -326,16 +326,24 @@ export function nodeFor(o) {
   return g;
 }
 
-// puts the <g> in the right layer, in z order (tie: id)
+// puts the <g> in the right layer, in z order (tie: id). Looks from both ends at once: objects usually
+// arrive on top (new ones) or from the bottom (undo puts them back last first), so adding thousands
+// doesn't walk the whole layer each time.
 export function placeObject(o, g) {
   const L = layerNodes.get(o.layer);
   if (!L) return;
   g._z = o.z;
-  let ref = null;
-  for (const c of L.children) {
-    if (c !== g && (c._z > o.z || (c._z === o.z && c._id > o.id))) { ref = c; break; }
+  const above = (c) => c._z > o.z || (c._z === o.z && c._id > o.id);
+  let top = L.lastElementChild, bot = L.firstElementChild, ref;
+  for (;;) {
+    if (top === g) top = top.previousElementSibling;
+    if (bot === g) bot = bot.nextElementSibling;
+    if (!top || !above(top)) { ref = top ? top.nextElementSibling : L.firstElementChild; break; }
+    if (!bot || above(bot)) { ref = bot; break; }
+    top = top.previousElementSibling;
+    bot = bot.nextElementSibling;
   }
-  L.insertBefore(g, ref);
+  if (ref !== g && !(g.parentNode === L && g.nextElementSibling === ref)) L.insertBefore(g, ref);
 }
 
 export function syncLayers() {

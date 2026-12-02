@@ -11,7 +11,7 @@ import { addMyColor, myColors, openColorPicker } from './color-picker.js';
 import { normHex, usedColors } from './color-math.js';
 import { detach } from './groups.js';
 import { buildTree, embeddedFontCSS, fontsReady } from './render.js';
-import { clone, exec, seenImages } from './ops.js';
+import { clone, exec, isLive, seenImages } from './ops.js';
 import { ov, selected, withGroups } from './selection.js';
 import { activeLayerOK, fillable, setStyle } from './commands.js';
 import { toast } from './chips.js';
@@ -60,7 +60,7 @@ function saveObjects() {
 // the figure and its group, with the shapes kept in combined ones
 function objectsWithMembers(ids) {
   const out = [], seen = new Set();
-  const add = (o) => { if (!o || seen.has(o.id)) return; seen.add(o.id); out.push(o); for (const m of membersOf(S.doc, o.id)) add(m); };
+  const add = (o) => { if (!o || seen.has(o.id)) return; seen.add(o.id); out.push(o); if (isLive(o)) for (const m of membersOf(S.doc, o.id)) add(m); }; // (only combined shapes keep shapes)
   for (const id of ids) add(S.doc.objects[id]);
   return out;
 }

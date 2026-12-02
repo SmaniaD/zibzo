@@ -11,7 +11,7 @@ import { anyLocked, lockSelection } from './lock-help.js';
 import { G, S, focus, r2, room, svg, toWorld, uid } from './state.js';
 import { detach, hasUnits, selUnit } from './groups.js';
 import { addNew, embeddedFontCSS, fontsReady, inFocus, layerOf, loadFonts, newProps, pickable, usable } from './render.js';
-import { clone, seenImages } from './ops.js';
+import { clone, isLive, seenImages } from './ops.js';
 import { canDragOut, dragFileURL, select, selected } from './selection.js';
 import { activeLayerOK, addCopies, deleteSelection, duplicate, groupSelection, reorder, styleFor, ungroupSelection } from './commands.js';
 import { objectAt } from './actions.js';
@@ -75,13 +75,14 @@ export async function insertImages(files, at) {
 // text (becomes a text object). With none of these, Ctrl+V pastes what was copied here.
 const CLIP_TAG = 'zibzo-clip';
 const b64utf8 = (s) => { const u = new TextEncoder().encode(s); let b = ''; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(b); };
-const utf8b64 = (s) => new TextDecoder().decode(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
+const utf8b64 = (s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new TextDecoder().decode(u); }; // (a plain loop: Uint8Array.from with a function took ½ s on a big paste)
 const readDataURL = (blob) => new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = fail; r.readAsDataURL(blob); });
 
 // the selection and the shapes kept in the combined ones within it
+// (only a combined shape keeps shapes: asking every object walked the whole drawing once per object)
 export function selectionObjects() {
   const out = [], seen = new Set();
-  const add = (o) => { if (seen.has(o.id)) return; seen.add(o.id); out.push(o); for (const m of membersOf(S.doc, o.id)) add(m); };
+  const add = (o) => { if (seen.has(o.id)) return; seen.add(o.id); out.push(o); if (isLive(o)) for (const m of membersOf(S.doc, o.id)) add(m); };
   selected().forEach(add);
   return out;
 }

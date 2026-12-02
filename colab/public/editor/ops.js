@@ -20,6 +20,10 @@ import { curLevel, drawObject, inFocus, layerOf, metrics, nodeFor, nodes, placeO
 
 // ------------------------------------------------------------- operations
 
+// the Info panel follows once per change, not once per object (locking thousands rebuilt it thousands of times)
+let infoQueued = false;
+const queueInfo = () => { if (!infoQueued) { infoQueued = true; queueMicrotask(() => { infoQueued = false; showInfo(); }); } };
+
 // reflects on screen an op already applied to the document
 
 function reflect(op) {
@@ -44,7 +48,7 @@ function reflect(op) {
         if (focus && o.id === focus.id) syncFocus();
         else if (!showHide(o, g) && !inFocus(o)) S.sel.delete(o.id);
       }
-      if ('lock' in op.p && S.sel.has(o.id)) showInfo(); // the Info panel padlock follows
+      if ('lock' in op.p && S.sel.has(o.id)) queueInfo(); // the Info panel padlock follows
       drawObject(o, g);
       break;
     }
@@ -161,10 +165,17 @@ function inverse(op) {
 }
 
 const undoStack = [], redoStack = [];
+// History limit: 300 steps, and also by size. With thousands of objects, each "move them all" step
+// kept about 1 MB, so 300 such steps held hundreds of MB. The oldest steps go first; the last one stays.
+const UNDO_STEPS = 300, UNDO_BUDGET = 500000; // in ops (an op with a long list of points counts for more)
+const opWeight = (op) => { const v = op.o || op.p; return 1 + ((v?.nodes?.length || 0) + (v?.pts?.length || 0)) / 16; };
+const weightOf = (e) => (e.w ??= e.undo.reduce((n, op) => n + opWeight(op), 0) + e.redo.reduce((n, op) => n + opWeight(op), 0));
+let undoWeight = 0; // of what is in undoStack
 
 export function pushUndo(entry) {
   undoStack.push(entry);
-  if (undoStack.length > 300) undoStack.shift();
+  undoWeight += weightOf(entry);
+  while (undoStack.length > UNDO_STEPS || (undoStack.length > 1 && undoWeight > UNDO_BUDGET)) undoWeight -= weightOf(undoStack.shift());
   redoStack.length = 0;
 }
 
@@ -180,15 +191,14 @@ export function exec(ops, { undoable = true, members = true } = {}) {
   if (touchesLocked(ops)) { toast('Locked: tap the padlock to unlock it first'); return false; }
   ops = keepPatterns(relinkMoved(ops));
   if (members) ops = withMembers(ops);
-  let inv = [];
-  const done = [], d = derived(ops);
+  const invs = [], done = [], d = derived(ops);
   for (const op of ops) {
     const i = inverse(op);
-    if (d.apply(op)) { done.push(op); inv = [...i, ...inv]; }
+    if (d.apply(op)) { done.push(op); invs.push(i); }
   }
   if (!done.length) return false;
   net.send([...done, ...d.finish()], true);
-  if (undoable) pushUndo({ undo: inv, redo: done });
+  if (undoable) pushUndo({ undo: invs.reverse().flat(), redo: done }); // undone last op first
   return true;
 }
 
@@ -209,6 +219,7 @@ function replay(ops) {
 export function undo() {
   const e = undoStack.pop();
   if (!e) return toast('Nothing to undo');
+  undoWeight -= weightOf(e);
   redoStack.push(e);
   replay(e.undo);
 }
@@ -216,6 +227,7 @@ export function redo() {
   const e = redoStack.pop();
   if (!e) return toast('Nothing to redo');
   undoStack.push(e);
+  undoWeight += weightOf(e);
   replay(e.redo);
 }
 
