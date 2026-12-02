@@ -190,39 +190,41 @@
 \indexentry{radial gradient|hyperpage}{30}
 \indexentry{pattern|hyperindexformat{\textbf}}{30}
 \indexentry{hatching|hyperindexformat{\see{pattern}}}{30}
-\indexentry{tiling|hyperindexformat{\textbf}}{31}
-\indexentry{wallpaper group|hyperindexformat{\see{tiling}}}{31}
-\indexentry{symmetry|hyperindexformat{\see{tiling}}}{31}
-\indexentry{tiling|hyperpage}{31}
-\indexentry{fundamental domain|hyperpage}{31}
-\indexentry{Tiling button@\textsf  {Tiling} button|hyperpage}{31}
+\indexentry{pattern!to shapes|hyperpage}{31}
+\indexentry{Undo button@\textsf  {Undo} button|hyperpage}{31}
+\indexentry{tiling|hyperindexformat{\textbf}}{32}
+\indexentry{wallpaper group|hyperindexformat{\see{tiling}}}{32}
+\indexentry{symmetry|hyperindexformat{\see{tiling}}}{32}
+\indexentry{tiling|hyperpage}{32}
+\indexentry{fundamental domain|hyperpage}{32}
+\indexentry{Tiling button@\textsf  {Tiling} button|hyperpage}{32}
 \indexentry{tiling's tab|hyperpage}{32}
 \indexentry{Unite button@\textsf  {Unite} button|hyperpage}{32}
 \indexentry{Subtract button@\textsf  {Subtract} button|hyperpage}{32}
 \indexentry{Intersect button@\textsf  {Intersect} button|hyperpage}{32}
 \indexentry{Open alone button@\textsf  {Open alone} button|hyperpage}{32}
 \indexentry{tiling!lattice|hyperpage}{32}
-\indexentry{Fit button@\textsf  {Fit} button|hyperpage}{33}
-\indexentry{Tiling button@\textsf  {Tiling} button|hyperpage}{33}
-\indexentry{tiling!as a pattern|hyperpage}{33}
-\indexentry{Undo button@\textsf  {Undo} button|hyperpage}{33}
-\indexentry{pattern!moving inside the shape|hyperpage}{33}
+\indexentry{Fit button@\textsf  {Fit} button|hyperpage}{32}
+\indexentry{Tiling button@\textsf  {Tiling} button|hyperpage}{32}
+\indexentry{tiling!as a pattern|hyperpage}{32}
+\indexentry{Undo button@\textsf  {Undo} button|hyperpage}{34}
+\indexentry{pattern!moving inside the shape|hyperpage}{34}
 \indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{34}
 \indexentry{tiling!light and shade|hyperpage}{34}
 \indexentry{light and shade|hyperpage}{34}
 \indexentry{pattern!light and shade|hyperpage}{34}
 \indexentry{tiling!to shapes|hyperpage}{34}
 \indexentry{Undo button@\textsf  {Undo} button|hyperpage}{34}
-\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{35}
+\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{34}
 \indexentry{line type|hyperpage}{35}
 \indexentry{dashes|hyperpage}{35}
 \indexentry{opacity|hyperpage}{35}
 \indexentry{dashes!spacing|hyperpage}{35}
 \indexentry{opacity!stroke, fill, pattern|hyperpage}{35}
-\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{35}
-\indexentry{copy style|hyperindexformat{\textbf}}{35}
-\indexentry{style buttons|hyperpage}{35}
-\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{35}
+\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{36}
+\indexentry{copy style|hyperindexformat{\textbf}}{36}
+\indexentry{style buttons|hyperpage}{36}
+\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{36}
 \indexentry{copy object|hyperindexformat{\textbf}}{36}
 \indexentry{object buttons|hyperpage}{36}
 \indexentry{Copy object button@\textsf  {Copy object} button|hyperpage}{36}

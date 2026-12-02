@@ -22,10 +22,10 @@
   \item árvore de construção\dotfill \hyperpage{44}
   \item atalhos de teclado\dotfill \hyperindexformat{\textbf}{59}
   \item Avant Garde\dotfill \hyperpage{38}
-  \item azulejamento\dotfill \hyperindexformat{\textbf}{31}, 
-		\hyperpage{31}
-    \subitem como padrão\dotfill \hyperpage{33}
-    \subitem em formas\dotfill \hyperpage{35}
+  \item azulejamento\dotfill \hyperindexformat{\textbf}{32}, 
+		\hyperpage{32}
+    \subitem como padrão\dotfill \hyperpage{34}
+    \subitem em formas\dotfill \hyperpage{34}
     \subitem luz e sombra\dotfill \hyperpage{34}
     \subitem rede\dotfill \hyperpage{32}
 
@@ -97,7 +97,7 @@
   \item desfazer\dotfill \hyperpage{25}
   \item deslocar a tela\dotfill \hyperpage{8}
   \item distribuir\dotfill \hyperpage{23}
-  \item domínio fundamental\dotfill \hyperpage{31}
+  \item domínio fundamental\dotfill \hyperpage{32}
   \item Dropbox\dotfill \hyperindexformat{\textbf}{50}
   \item duplicar\dotfill \hyperpage{24}
   \item \textsf  {Duplicate} (botão)\dotfill \hyperpage{24}, 
@@ -130,7 +130,7 @@
 
   \item \textsf  {Finger} (botão)\dotfill \hyperpage{13}, 
 		\hyperpage{58}, \hyperpage{60}
-  \item \textsf  {Fit} (botão)\dotfill \hyperpage{8}, \hyperpage{33}, 
+  \item \textsf  {Fit} (botão)\dotfill \hyperpage{8}, \hyperpage{32}, 
 		\hyperpage{58}
   \item \textsf  {Flip H} (botão)\dotfill \hyperpage{26}, 
 		\hyperpage{57}
@@ -162,7 +162,7 @@
   \item grupo\dotfill \hyperindexformat{\textbf}{26}
     \subitem dentro de grupo\dotfill \hyperpage{26}
   \item grupo de papel de parede\dotfill 
-		\hyperindexformat{\see{azulejamento}}{31}
+		\hyperindexformat{\see{azulejamento}}{32}
   \item guias\dotfill \hyperindexformat{\see{guias inteligentes}}{9}
   \item guias inteligentes\dotfill \hyperpage{9}
   \item \textsf  {Guides} (botão)\dotfill \hyperpage{9}, 
@@ -264,6 +264,7 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large P}\par\nopagebreak
 
   \item padrão\dotfill \hyperindexformat{\textbf}{31}
+    \subitem em formas\dotfill \hyperpage{31}
     \subitem espessura das linhas\dotfill \hyperpage{29}
     \subitem luz e sombra\dotfill \hyperpage{34}
     \subitem mover dentro da forma\dotfill \hyperpage{34}
@@ -342,7 +343,7 @@
     \subitem grossa\dotfill \hyperpage{16}
     \subitem ligada a formas\dotfill \hyperpage{17}
   \item Shapes (painel)\dotfill \hyperpage{44}
-  \item simetria\dotfill \hyperindexformat{\see{azulejamento}}{31}
+  \item simetria\dotfill \hyperindexformat{\see{azulejamento}}{32}
   \item snap\dotfill \hyperindexformat{\see{encaixe na grade}}{9}
   \item \textsf  {Snap} (botão)\dotfill \hyperpage{9}, \hyperpage{58}
   \item \textsf  {Star} (botão)\dotfill \hyperpage{18}, \hyperpage{56}
@@ -374,8 +375,8 @@
   \item \textsf  {Theme} (botão)\dotfill \hyperpage{6}, \hyperpage{11}, 
 		\hyperpage{28}, \hyperpage{58}
   \item TikZ\dotfill \hyperindexformat{\textbf}{54}
-  \item \textsf  {Tiling} (botão)\dotfill \hyperpage{32, 33}, 
-		\hyperpage{57}
+  \item \textsf  {Tiling} (botão)\dotfill \hyperpage{32}, 
+		\hyperpage{34}, \hyperpage{57}
   \item Times\dotfill \hyperpage{38}
   \item tipo de linha\dotfill \hyperpage{35}
   \item \textsf  {To back} (botão)\dotfill \hyperpage{26}, 
@@ -395,8 +396,8 @@
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large U}\par\nopagebreak
 
-  \item \textsf  {Undo} (botão)\dotfill \hyperpage{25}, \hyperpage{33}, 
-		\hyperpage{35}, \hyperpage{57}
+  \item \textsf  {Undo} (botão)\dotfill \hyperpage{25}, \hyperpage{32}, 
+		\hyperpage{34}, \hyperpage{57}
   \item \textsf  {Ungroup} (botão)\dotfill \hyperpage{26, 27}, 
 		\hyperpage{57}
   \item unir\dotfill \hyperpage{43}
