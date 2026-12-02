@@ -1,0 +1,170 @@
+From dda60fc6b1d300f9e10f6be4282a849cd5c4e424 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 2 Dec 2026 17:58:07 +0000
+Subject: [PATCH] Where tabs can't sync (http outside localhost, such as
+ http://[::]:8000), a tiling's tab and the other views of the drawing open in
+ the same tab
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_015sD1LQFLUs6MJKSQn9cc13
+---
+ colab/public/editor/chips.js      | 29 ++++++++++++++++++++++++++---
+ colab/public/editor/library-ui.js |  4 ++--
+ colab/public/editor/ops.js        |  6 ++----
+ colab/public/editor/tiling.js     |  4 +++-
+ colab/test/smoke/smoke.test.mjs   | 19 +++++++++++++++++++
+ 5 files changed, 52 insertions(+), 10 deletions(-)
+
+diff --git a/colab/public/editor/chips.js b/colab/public/editor/chips.js
+index 61e5460..6f900c8 100644
+--- a/colab/public/editor/chips.js
++++ b/colab/public/editor/chips.js
+@@ -10,6 +10,7 @@ import { baseGroup, selUnit } from './groups.js';
+ import { focusTl, inFocus } from './render.js';
+ import { net } from './net.js';
+ import { selected } from './selection.js';
++import { canSyncTabs } from '../localhub.js';
+ 
+ // ------------------------------------------------- indicators and notices
+ 
+@@ -137,6 +138,30 @@ export function toast(text) {
+   toastTimer = setTimeout(() => chips.toast.setAttribute('opacity', 0), 2600);
+ }
+ 
++// Another view of this same drawing (a tiling's tab, an object alone, a combined shape's shapes) opens in a
++// new browser tab. Without a server, over an address the browser doesn't treat as secure (http outside
++// localhost, such as http://[::]:8000 or the computer's network address), the tabs of a drawing can't stay in
++// sync: a second tab would edit its own copy, and its changes would never reach the drawing (and one tab's
++// save would overwrite the other's). There the view opens in this same tab instead.
++export const soloTabs = () => LOCAL && !canSyncTabs;
++export const syncAddress = () => `http://localhost${location.port ? ':' + location.port : ''}`;
++export function openSameDrawing(url) {
++  net.flush();
++  if (soloTabs()) {
++    try { sessionStorage.setItem('zibzo.soloNote', '1'); } catch { /* no storage: no note */ }
++    location.href = url;
++    return;
++  }
++  if (!window.open(url, '_blank')) location.href = url; // the browser blocked the new tab: open in this one
++}
++// the note, once the view opened in the same tab
++export function soloNote() {
++  let had = false;
++  try { had = sessionStorage.getItem('zibzo.soloNote') === '1'; sessionStorage.removeItem('zibzo.soloNote'); } catch { /* no storage */ }
++  if (had) setTimeout(() => toast(`Opened in this tab: on this address the tabs of a drawing do not sync. To use several tabs, open ${syncAddress()}`), 1600);
++  return had;
++}
++
+ // opens the selected object (or group) alone in another browser tab
+ export function openIsolated() {
+   const objs = selected();
+@@ -147,7 +172,5 @@ export function openIsolated() {
+   }
+   // a group opens at its own level (a group inside a group: only it); a lone object, in the open group
+   const g = gParts(k || baseGroup()).pop();
+-  const url = pageUrl({ room, focus: objs[0].id, ...(g ? { g } : {}) });
+-  net.flush();
+-  if (!window.open(url, '_blank')) location.href = url; // the browser blocked the new tab: open in this one
++  openSameDrawing(pageUrl({ room, focus: objs[0].id, ...(g ? { g } : {}) }));
+ }
+diff --git a/colab/public/editor/library-ui.js b/colab/public/editor/library-ui.js
+index 404eeaa..484618f 100644
+--- a/colab/public/editor/library-ui.js
++++ b/colab/public/editor/library-ui.js
+@@ -7,7 +7,7 @@ import { zipStore } from '../export.js';
+ import { canSyncTabs } from '../localhub.js';
+ import { $, LOCAL, S, focus, pageUrl, params, room, roomName } from './state.js';
+ import { net } from './net.js';
+-import { toast, updateChips } from './chips.js';
++import { soloNote, syncAddress, toast, updateChips } from './chips.js';
+ import { FILE_EXT, FILE_FORMAT, isDrawingFile } from './files.js';
+ import { APP_VERSION, fileAppVersion, isNewerFile } from '../version.js';
+ import { cloudRename } from './cloud.js';
+@@ -219,7 +219,7 @@ export function initLibrary() {
+     }
+     // came back from the browser's page cache (back button): reload so tab syncing starts again
+     addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+-    if (!canSyncTabs) setTimeout(() => toast('Here the tabs of the same drawing do not sync (this needs https or localhost)'), 1500);
++    if (!canSyncTabs && !soloNote()) setTimeout(() => toast(`On this address the tabs of the same drawing do not sync, and zibzo does not work offline. Open ${syncAddress()} instead`), 1500);
+     // An old server.mjs (started before this version) serves the "no server" mode.js: the page
+     // would land here, with the browser's drawings and not the server's. If a server is answering, warn.
+     if (!params.has('mode') && location.protocol === 'http:') { // server.mjs is http; GitHub Pages, https
+diff --git a/colab/public/editor/ops.js b/colab/public/editor/ops.js
+index 47d3aa2..d44a3d0 100644
+--- a/colab/public/editor/ops.js
++++ b/colab/public/editor/ops.js
+@@ -12,7 +12,7 @@ import { linkOps, relinkMoved } from './connectors-ui.js';
+ import { net } from './net.js';
+ import { queueButtonStates } from './button-state.js';
+ import { redrawTiles, tilesTouched } from './tiling.js';
+-import { toast } from './chips.js';
++import { openSameDrawing, toast } from './chips.js';
+ import { clamp } from '../ui.js';
+ import { nodesPatch } from './bezier.js';
+ import { compoundShape, loadPaper, membersOf } from '../boolean.js';
+@@ -461,9 +461,7 @@ function refreshOp(rid) {
+ 
+ // opens the shapes tab of a combined shape
+ export function openShapeTab(id) {
+-  const url = pageUrl({ room, focus: id, shape: '1' });
+-  net.flush();
+-  if (!window.open(url, '_blank')) location.href = url;
++  openSameDrawing(pageUrl({ room, focus: id, shape: '1' }));
+ }
+ 
+ // place in the stack for a new shape in the shapes tab: on top of those already there
+diff --git a/colab/public/editor/tiling.js b/colab/public/editor/tiling.js
+index 77cee86..b07ef2a 100644
+--- a/colab/public/editor/tiling.js
++++ b/colab/public/editor/tiling.js
+@@ -22,7 +22,7 @@ import { textShapeOps } from './shape-options.js';
+ import { refreshStyles } from './styles-panel.js';
+ import { mapPatch } from './commands.js';
+ import { openPopup } from './palettes.js';
+-import { toast } from './chips.js';
++import { openSameDrawing, soloTabs, toast } from './chips.js';
+ import { lumOf, shadePiece } from './pattern-shapes.js';
+ 
+ const NS = 'http://www.w3.org/2000/svg';
+@@ -163,6 +163,8 @@ function innerSize(P, c) {
+ export function openTileTab(id) {
+   touchTiling(id);
+   const url = pageUrl({ room, tile: id });
++  // where the tabs can't sync, in this same tab (see openSameDrawing)
++  if (soloTabs()) return openSameDrawing(url);
+   net.flush();
+   // a link with noopener: a tab opened by window.open shares this tab's event loop, and while it loads
+   // this tab's changes (and the tab keeping the drawing, often this one) could stall
+diff --git a/colab/test/smoke/smoke.test.mjs b/colab/test/smoke/smoke.test.mjs
+index 9356be9..5e1b04f 100644
+--- a/colab/test/smoke/smoke.test.mjs
++++ b/colab/test/smoke/smoke.test.mjs
+@@ -1207,6 +1207,25 @@ test('Modify buttons are greyed out when they have nothing to act on', async ()
+   await page.evaluate(() => window.zibzo.select([]));
+ });
+ 
++test('where tabs cannot sync (http outside localhost), a tiling opens in the same tab', async () => {
++  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
++  await ctx.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'locks', { get: () => undefined }); });
++  const p = await ctx.newPage();
++  p.on('pageerror', (e) => problems.push(`JavaScript error (no locks): ${e.message}`));
++  const pages = [];
++  ctx.on('page', (x) => pages.push(x));
++  await p.goto(url + '?room=solo&mode=local');
++  await p.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
++  const id = await p.evaluate(async () => (await import('./editor/tiling.js')).newTiling('p1'));
++  await p.evaluate(async (t) => (await import('./editor/tiling.js')).openTileTab(t), id);
++  await p.waitForURL(new RegExp(`tile=${id}`), { timeout: 10000 });
++  await p.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
++  assert.equal(pages.length, 0, 'no second tab');
++  // the tiling made in the first view is here (same tab, same copy of the drawing)
++  assert.ok(await p.evaluate((t) => !!window.zibzo.S.doc['t_' + t], id));
++  await ctx.close();
++});
++
+ test('no console errors from start to finish', () => {
+   assert.deepEqual(problems, []);
+ });
+-- 
+2.43.0
+

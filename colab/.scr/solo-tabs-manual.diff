@@ -1,0 +1,52 @@
+diff --git a/colab/manual/zibzo-manual-pt.tex b/colab/manual/zibzo-manual-pt.tex
+index 2c3d3d0..53a1d04 100644
+--- a/colab/manual/zibzo-manual-pt.tex
++++ b/colab/manual/zibzo-manual-pt.tex
+@@ -1504,7 +1504,10 @@ Dropbox guarda por 30 dias ou mais, dependendo do plano.
+ \section{Várias abas do mesmo desenho}\index{abas do navegador}
+ No aplicativo, duas abas ou janelas que mostram o mesmo desenho o editam juntas: o que você faz numa aparece na hora na
+ outra. Uma aba é a \emph{líder} e guarda o desenho; se ela fechar, outra assume. Isso precisa de um endereço
+-\verb|https| ou \verb|localhost|; nos outros casos cada aba trabalha sozinha, e o zibzo avisa.
++\verb|https| ou \verb|localhost|; nos outros casos cada aba trabalha sozinha, e o zibzo avisa. Nesses endereços a aba de
++um azulejamento, um objeto aberto sozinho e as formas de uma forma combinada abrem na mesma aba, e não numa nova, para que
++nenhuma segunda cópia do desenho seja editada à parte. Atenção: \verb|http://[::]:8000| (o endereço que o
++\verb|python3 -m http.server| mostra) não é \verb|localhost|: abra \verb|http://localhost:8000|.
+ 
+ Desenhos diferentes podem ficar abertos em abas diferentes ao mesmo tempo, cada um editado por conta própria: cada
+ desenho tem a sua aba líder, e as abas de um desenho não mexem nos outros. Abra outro desenho numa aba nova com
+@@ -1730,7 +1733,8 @@ Pontos do degradê & Mover o início, o fim ou o centro de um degradê (azul: fu
+ 
+ \section{Rodar a sua própria cópia}\index{publicar}\index{GitHub Pages}
+ O aplicativo é um conjunto de arquivos estáticos, a pasta \file{colab/public}. Qualquer servidor web estático em \verb|https| ou \verb|localhost|
+-pode servi-lo; para um teste local rápido, \verb|python3 -m http.server| dentro dessa pasta basta. O repositório tem um
++pode servi-lo; para um teste local rápido, \verb|python3 -m http.server| dentro dessa pasta basta (depois abra
++\verb|http://localhost:8000|, e não o \verb|http://[::]:8000| que ele mostra). O repositório tem um
+ workflow do GitHub Actions que publica \file{colab/public} no GitHub Pages a cada push que mexe nela; antes de
+ publicar, ele roda \verb|node colab/tools/build-sw.mjs|, que escreve a lista de arquivos e a versão da cópia offline.
+ 
+diff --git a/colab/manual/zibzo-manual.tex b/colab/manual/zibzo-manual.tex
+index aa9e9b9..c9e6b71 100644
+--- a/colab/manual/zibzo-manual.tex
++++ b/colab/manual/zibzo-manual.tex
+@@ -1494,7 +1494,10 @@ Dropbox keeps for 30 days or more, depending on the plan.
+ \section{Several tabs of the same drawing}\index{tabs}
+ In the app, two tabs or windows that show the same drawing edit it together: what you do in one appears at once in the
+ other. One tab is the \emph{leader} and keeps the drawing; if it closes, another takes over. This needs an
+-\verb|https| or \verb|localhost| address; elsewhere each tab works on its own, and zibzo says so.
++\verb|https| or \verb|localhost| address; elsewhere each tab works on its own, and zibzo says so. There a tiling's tab,
++an object opened alone and a combined shape's shapes open in the same tab instead of a new one, so no second copy of the
++drawing is edited apart. Note that \verb|http://[::]:8000| (the address \verb|python3 -m http.server| prints) is not
++\verb|localhost|: open \verb|http://localhost:8000| instead.
+ 
+ Different drawings can be open in different tabs at the same time, each edited on its own: every drawing has its own
+ leader tab, and the tabs of one drawing never touch the others. Open another drawing in a new tab with
+@@ -1720,7 +1723,8 @@ Gradient dots & Move the start, end or centre of a gradient (blue: background; o
+ 
+ \section{Running your own copy}\index{publishing}\index{GitHub Pages}
+ The app is a set of static files, the folder \file{colab/public}. Any static web server on \verb|https| or \verb|localhost|
+-can serve it; for a quick local test, \verb|python3 -m http.server| inside that folder is enough. The repository has a
++can serve it; for a quick local test, \verb|python3 -m http.server| inside that folder is enough (then open
++\verb|http://localhost:8000|, not the \verb|http://[::]:8000| it prints). The repository has a
+ GitHub Actions workflow that publishes \file{colab/public} to GitHub Pages on every push that touches it; before
+ publishing, it runs \verb|node colab/tools/build-sw.mjs|, which writes the file list and version of the offline copy.
+ 

@@ -1,0 +1,28 @@
+diff --git a/colab/manual/zibzo-manual-pt.tex b/colab/manual/zibzo-manual-pt.tex
+index 53a1d04..723592a 100644
+--- a/colab/manual/zibzo-manual-pt.tex
++++ b/colab/manual/zibzo-manual-pt.tex
+@@ -1071,7 +1071,8 @@ volta para o desenho inteiro.
+ \emph{padrão por cima}: em \ui{Styles} $\to$ \ui{Pattern}, o botão \ui{Type} abre os padrões, e abaixo deles a linha \ui{Tilings} mostra os azulejamentos deste desenho usados por último (ela fica numa linha só: com muitos azulejamentos,
+ \ui{\ldots} abre uma janela com todos em figuras grandes, onde um toque usa um deles e \ui{Edit motif} e \ui{Delete} ficam embaixo de cada um); toque
+ num deles para dá-lo à seleção (a linha não muda de ordem, então tocar de novo acerta o mesmo). Segure a figura de um azulejamento para abrir o menu dele,
+-que abre a aba dele (\ui{Edit its motif}) e também apaga o azulejamento (o motivo vai junto, e as formas que o usavam perdem esse padrão; \btn{Undo}{Undo} traz tudo de volta). O fundo continua embaixo (cor ou degradê), e
++que abre a aba dele (\ui{Edit its motif}; cada azulejamento tem uma aba só: se ela já estiver aberta, o zibzo avisa em vez
++de abrir outra) e também apaga o azulejamento (o motivo vai junto, e as formas que o usavam perdem esse padrão; \btn{Undo}{Undo} traz tudo de volta). O fundo continua embaixo (cor ou degradê), e
+ a \ui{Opacity} do cartão \ui{Pattern} o deixa mais claro (o azulejamento mantém as cores do motivo, então o cartão não tem botão \ui{Color}). \ui{Tiling size} muda a escala só naquela forma (10\% a 400\%), então
+ o mesmo azulejamento pode ser miúdo numa forma e grande em outra.
+ 
+diff --git a/colab/manual/zibzo-manual.tex b/colab/manual/zibzo-manual.tex
+index c9e6b71..93e9cbe 100644
+--- a/colab/manual/zibzo-manual.tex
++++ b/colab/manual/zibzo-manual.tex
+@@ -1062,7 +1062,8 @@ goes back to the whole drawing.
+ \paragraph{Using it.}\index{tiling!as a pattern} Any shape that has a fill uses a tiling as its \emph{pattern on
+ top}: in \ui{Styles} $\to$ \ui{Pattern}, the \ui{Type} button opens the patterns, and below them the row \ui{Tilings} shows the tilings of this drawing used last (it stays one line: with many tilings, \ui{\ldots} opens a window
+ with all of them in big pictures, where a tap uses one and \ui{Edit motif} and \ui{Delete} sit under each); tap one to give it to
+-the selection (the row keeps its order, so tapping again hits the same one). Hold a tiling's picture for its menu, which opens its tab (\ui{Edit its motif}) and can also delete the
++the selection (the row keeps its order, so tapping again hits the same one). Hold a tiling's picture for its menu, which opens its tab (\ui{Edit its motif}; a tiling has one tab at a time: if its tab is already open,
++zibzo says so instead of opening another) and can also delete the
+ tiling (its motif goes with it, and the shapes that used it lose that pattern; \btn{Undo}{Undo} brings it all back). The background stays below it (a color or a gradient), and
+ the \ui{Opacity} of the \ui{Pattern} card makes it lighter (a tiling keeps the colors of its motif, so the card has no \ui{Color} button). \ui{Tiling size} scales it on that shape only (10\% to 400\%), so
+ one tiling can be fine on one shape and large on another.

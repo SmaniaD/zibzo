@@ -1,0 +1,588 @@
+From 6c8057b6051c59118b96beb8561f8b3b4280a926 Mon Sep 17 00:00:00 2001
+From: Daniel Smania <daniel.smania@gmail.com>
+Date: Wed, 2 Dec 2026 17:00:36 +0000
+Subject: [PATCH] Style and object buttons saved with the drawing, no
+ duplicates on open
+
+The style buttons and object buttons made in this browser also go into the
+open drawing (doc sb_/ob_ entries keyed by a content hash), so the library,
+.zibzo files, GitHub/Dropbox and the server keep them, and opening the
+drawing elsewhere brings them back without duplicating buttons already there.
+repoFile now also writes the tilings (t_ entries), which GitHub/Dropbox saves
+were losing. Manuals: new section "Buttons travel with the drawing".
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_015sD1LRXNREcWy3y4hoJxCf
+---
+ colab/public/editor/files.js          |   7 +-
+ colab/public/editor/kit.js            | 112 ++++++++++++++++++++++++++
+ colab/public/editor/net.js            |   3 +
+ colab/public/editor/object-buttons.js |  55 ++++++++++++-
+ colab/public/editor/style-buttons.js  |  33 ++++++--
+ colab/public/github.js                |  11 ++-
+ colab/public/shared.js                |  66 ++++++++++++++-
+ colab/test/unit/kit.test.mjs          |  63 +++++++++++++++
+ 8 files changed, 334 insertions(+), 16 deletions(-)
+ create mode 100644 colab/public/editor/kit.js
+ create mode 100644 colab/test/unit/kit.test.mjs
+
+diff --git a/colab/public/editor/files.js b/colab/public/editor/files.js
+index 17553b7..018c389 100644
+--- a/colab/public/editor/files.js
++++ b/colab/public/editor/files.js
+@@ -21,6 +21,7 @@ import { toast } from './chips.js';
+ import { APP_VERSION, APP_VERSION_LABEL, fileAppVersion, isNewerFile } from '../version.js';
+ import { openPopup } from './palettes.js';
+ import { setTool } from './cursor.js';
++import { kitImport } from './kit.js';
+ import { insertImages } from './clipboard.js';
+ 
+ // ---- download the drawing. All formats have the same box (the SVG one): SVG, PDF and EPS are
+@@ -123,7 +124,9 @@ export function importDrawing(text) {
+   if (!src || typeof src !== 'object' || !Array.isArray(src.layers) || !src.objects || typeof src.objects !== 'object') return toast('This is not a zibzo drawing file');
+   const doc = cleanDoc(src); // the same check the server does: whatever isn't valid is left out
+   const by = sortedObjects(doc, true), total = Object.keys(doc.objects).length;
+-  if (!total) return toast('The file has no objects');
++  const kitN = kitImport(doc); // the file's style and object buttons (those this browser doesn't have)
++  const kitSaid = kitN ? ` (and ${kitN} new button${kitN === 1 ? '' : 's'})` : '';
++  if (!total) return toast(kitN ? `The file has no objects, only buttons: ${kitN} added` : 'The file has no objects');
+   if (Object.keys(S.doc.objects).length + total > MAX_OBJECTS) return toast('Too many objects: the file does not fit in this drawing');
+   const wasEmpty = !Object.keys(S.doc.objects).length;
+   const ops = [], here = S.doc.layers.map((l) => l.id), shift = here.length - doc.layers.length, target = [];
+@@ -170,7 +173,7 @@ export function importDrawing(text) {
+   select(got.filter((id) => usable(layerOf(S.doc.objects[id].layer)) && inFocus(S.doc.objects[id])));
+   if (wasEmpty) fitView();
+   if (isNewerFile(raw)) return toast(`This file comes from zibzo ${fileAppVersion(raw)}, newer than this one (${APP_VERSION_LABEL}): what this version does not know was left out`);
+-  toast(got.length === total ? `${got.length} object${got.length === 1 ? '' : 's'} added from the file` : `${got.length} of ${total} objects added from the file`);
++  toast((got.length === total ? `${got.length} object${got.length === 1 ? '' : 's'} added from the file` : `${got.length} of ${total} objects added from the file`) + kitSaid);
+ }
+ 
+ // ---- Open (the "import" button): a file in place of this drawing (which stays saved), in a
+diff --git a/colab/public/editor/kit.js b/colab/public/editor/kit.js
+new file mode 100644
+index 0000000..be727eb
+--- /dev/null
++++ b/colab/public/editor/kit.js
+@@ -0,0 +1,112 @@
++// kit.js — the buttons that travel with the drawing
++// The style buttons and object buttons live in this browser (localStorage), and also go into the open
++// drawing's document as doc['sb_…'] / doc['ob_…'] (see cleanKit in shared.js). So whatever saves the document
++// (the library, the .zibzo file, GitHub, Dropbox, the server) keeps them, and opening the drawing elsewhere
++// brings them into that browser's palettes. The key comes from the button's content: a button that is
++// already here is not added again, however many times the drawing is opened or added into another one.
++//   - opening a drawing: its buttons that this browser doesn't have come in; then this browser's buttons go
++//     into the drawing (all of them: a saved drawing carries every button made so far)
++//   - making, changing or removing a button here: the open drawing follows
++//   - another tab or person adds or removes one in the same drawing: this browser follows
++// The style buttons carry their tiling (settings and motif) inside the style; the tilings themselves
++// (doc['t_…']) were already part of the document.
++// None of this goes into undo.
++
++import { imageOf, isKitKey, kitEntries } from '../shared.js';
++import { S } from './state.js';
++import { exec } from './ops.js';
++
++// each kind of button: { prefix: 'sb' | 'ob', list(): [[key, value, name]] (this browser's buttons),
++//   add(value, doc): true if a button was made, remove(name), images?(value): Promise<{ id: image }> }
++const kinds = [];
++export const registerKit = (kind) => kinds.push(kind);
++
++const kindOf = (key) => kinds.find((k) => key.startsWith(k.prefix + '_'));
++// this browser's buttons, by key (two equal buttons have the same key)
++function localKit() {
++  const out = new Map();
++  for (const k of kinds) for (const [key, v, name] of k.list()) {
++    if (!key) continue;
++    if (!out.has(key)) out.set(key, { v, names: [] });
++    out.get(key).names.push(name);
++  }
++  return out;
++}
++
++let ready = false; // the document has arrived
++let known = new Set(); // this browser's keys at the last sync: one missing now was removed here
++
++// the drawing's buttons that this browser doesn't have yet are made here (only `keys`, if given)
++function pull(doc, keys = kitEntries(doc)) {
++  const have = localKit();
++  let n = 0;
++  for (const key of keys) {
++    if (!isKitKey(key) || !doc[key] || have.has(key)) continue;
++    const kind = kindOf(key);
++    if (kind && kind.add(doc[key], doc)) { have.set(key, { v: doc[key], names: [] }); n++; }
++  }
++  return n;
++}
++
++// the open drawing gets this browser's buttons (and loses those removed here)
++let syncing = null, again = false, timer = 0;
++export function kitChanged() {
++  if (!ready) return;
++  clearTimeout(timer);
++  timer = setTimeout(syncKit, 200);
++}
++export async function syncKit() {
++  if (!ready) return;
++  if (syncing) { again = true; return; }
++  syncing = (async () => {
++    const local = localKit(), ops = [];
++    const gone = [...known].filter((key) => !local.has(key) && S.doc[key]);
++    if (gone.length) ops.push({ k: 'dset', p: Object.fromEntries(gone.map((key) => [key, ''])) });
++    known = new Set(local.keys());
++    for (const [key, { v }] of local) {
++      if (S.doc[key]) continue;
++      const kind = kindOf(key);
++      // an object button's images go into the drawing first (op 'img'), so they are saved with it
++      if (kind?.images) {
++        const imgs = await kind.images(v).catch(() => ({}));
++        for (const [id, im] of Object.entries(imgs)) if (!imageOf(S.doc, id)) ops.push({ k: 'img', id, im: { d: im.d, w: im.w, h: im.h } });
++      }
++      ops.push({ k: 'dset', p: { [key]: v } });
++    }
++    if (ops.length) exec(ops, { undoable: false, members: false });
++  })();
++  try { await syncing; } finally {
++    syncing = null;
++    if (again) { again = false; syncKit(); }
++  }
++}
++
++// the document arrived (opening, reconnecting): its buttons come in, then ours go out
++export function kitAdopt() {
++  ready = true;
++  pull(S.doc);
++  known = new Set(localKit().keys());
++  syncKit();
++}
++
++// a file added into this drawing ("Add a file", a figure from the cloud): its buttons come in too
++export function kitImport(doc) {
++  const n = pull(doc);
++  if (n) kitChanged();
++  return n;
++}
++
++// ops from another tab or person: buttons added there come in, buttons removed there leave
++export function kitRemote(ops) {
++  const added = [], removed = [];
++  for (const op of ops) if (op.k === 'dset') for (const k in op.p) if (isKitKey(k)) (op.p[k] === '' ? removed : added).push(k);
++  if (!added.length && !removed.length) return;
++  const local = localKit();
++  for (const key of removed) {
++    if (S.doc[key] || !local.has(key)) continue;
++    const kind = kindOf(key);
++    for (const name of local.get(key).names) kind?.remove(name);
++  }
++  pull(S.doc, added);
++  known = new Set(localKit().keys());
++}
+diff --git a/colab/public/editor/net.js b/colab/public/editor/net.js
+index e5ce963..ce2accc 100644
+--- a/colab/public/editor/net.js
++++ b/colab/public/editor/net.js
+@@ -11,6 +11,7 @@ import { G, LOCAL, S, fitView, r2, room } from './state.js';
+ import { drawObject, renderAll, syncLayers } from './render.js';
+ import { apply } from './ops.js';
+ import { refreshStyles } from './styles-panel.js';
++import { kitAdopt, kitRemote } from './kit.js';
+ 
+ // ------------------------------------------------------------------- rede
+ //
+@@ -114,6 +115,7 @@ export const net = {
+     renderAll();
+     selectionChanged();
+     refreshStyles(); // the Fill row shows this drawing's tilings (the panel may have been built before the document came)
++    kitAdopt(); // the drawing's buttons come into this browser, and this browser's go into the drawing
+   },
+ 
+   onMessage(m) {
+@@ -147,6 +149,7 @@ export const net = {
+             if (any) apply(op.k === 'dset' ? { k: 'dset', p } : { k: op.k, id: op.id, p });
+           } else apply(op);
+         }
++        kitRemote(m.ops); // buttons added or removed in another tab / by someone else
+         if (S.sel.size && !S.ui.nodeEdit) S.sel = withGroups(S.sel); // someone grouped something I had selected
+         selectionChanged(false);
+         break;
+diff --git a/colab/public/editor/object-buttons.js b/colab/public/editor/object-buttons.js
+index 2a27ab8..022d41b 100644
+--- a/colab/public/editor/object-buttons.js
++++ b/colab/public/editor/object-buttons.js
+@@ -3,7 +3,7 @@
+ 
+ import { membersOf } from '../boolean.js';
+ import { pasteZibzo, selectionDoc, selectionObjects } from './clipboard.js';
+-import { drawingBox, fillLayers, hatchTile, imageOf, toSVG } from '../shared.js';
++import { cleanKit, drawingBox, fillLayers, hatchTile, imageOf, kitKey, toSVG } from '../shared.js';
+ import { button, clamp, el, icon, store, STORE_PREFIX, ui } from '../ui.js';
+ import { refreshStyles } from './styles-panel.js';
+ import { $, BLUE, COLORS, G, S, actionButtons, buttons, panels, r2, toWorld, uid } from './state.js';
+@@ -19,6 +19,7 @@ import { addStrip, closePopup, freeSpot, openPopup, removeStrip, saveLayout } fr
+ import { handOff, refreshCursor, setCursor } from './cursor.js';
+ import { setPickLock } from './lock-help.js';
+ import { dragFigure, figureAt, outlineOn, setPickStyle } from './style-buttons.js';
++import { kitChanged, registerKit } from './kit.js';
+ 
+ // ---- object buttons
+ // The "Copy object" button (Modify) keeps a copy of the selection (or of the tapped figure / where it is
+@@ -26,7 +27,8 @@ import { dragFigure, figureAt, outlineOn, setPickStyle } from './style-buttons.j
+ // Tapping the button places an identical copy in the middle of the screen; dragging it onto the drawing places the copy
+ // where it is dropped; holding it opens the menu (place in the middle, replace with the selection, move to another
+ // palette, remove). They stay in this browser: the objects and the thumbnail in localStorage
+-// (`zibzo.objbtns`), the images they use in IndexedDB (zibzo-objects), by hash.
++// (`zibzo.objbtns`), the images they use in IndexedDB (zibzo-objects), by hash. They also travel with the
++// open drawing (kit.js), images included, so opening it elsewhere brings them back.
+ //   def = { id, objs: [objects, with the shapes kept in combined ones], th: thumbnail (PNG), im?: images (without IndexedDB) }
+ 
+ export const objDefs = new Map(); // button name ('obj:<id>') -> def
+@@ -54,7 +56,9 @@ async function objImages(mode, fn) {
+ const usedImages = (objs) => [...new Set(objs.filter((o) => o.type === 'image' && typeof o.img === 'string').map((o) => o.img))];
+ 
+ function saveObjects() {
+-  try { localStorage.setItem(STORE_PREFIX + 'objbtns', JSON.stringify([...objDefs.values()])); return true; } catch { return false; }
++  try { localStorage.setItem(STORE_PREFIX + 'objbtns', JSON.stringify([...objDefs.values()])); } catch { return false; }
++  kitChanged();
++  return true;
+ }
+ 
+ // the figure and its group, with the shapes kept in combined ones
+@@ -540,3 +544,48 @@ export function hatchRow(body, y, pad) {
+   });
+   return y + 2 * (SZ + GAP);
+ }
++
++// ---- the object buttons in the drawing's kit (kit.js): same objects, same key
++const kitCache = new WeakMap(); // def -> [key, value] (a def is replaced, never changed, when its objects change)
++registerKit({
++  prefix: 'ob',
++  list: () => [...objDefs].map(([name, d]) => {
++    if (!kitCache.has(d)) {
++      const v = cleanKit('ob', { objs: d.objs, th: d.th });
++      kitCache.set(d, [v && kitKey('ob', v), v]);
++    }
++    return [...kitCache.get(d), name];
++  }),
++  // an object button that came with a drawing (its images come from that drawing)
++  add(v, doc) {
++    if (objDefs.size >= 200) return false;
++    const d = { id: uid(), objs: clone(v.objs), th: v.th || '' };
++    const imgs = usedImages(d.objs).map((id) => [id, imageOf(doc, id) || imageOf(S.doc, id) || seenImages.get(id)]).filter(([, im]) => im);
++    for (const [id, im] of imgs) seenImages.set(id, im);
++    const strip = objectStrip(), b = addObjectButton(d);
++    strip.insert(b);
++    strip.clampToView();
++    if (!saveObjects()) {
++      removeObject(b.name, true);
++      saveObjects();
++      toast('Not enough room in this browser for the object buttons of this drawing');
++      return false;
++    }
++    saveLayout();
++    if (imgs.length) {
++      objImages('readwrite', (st) => { for (const [id, im] of imgs) st.put({ d: im.d, w: im.w, h: im.h }, id); })
++        .catch(() => { d.im = Object.fromEntries(imgs.map(([id, im]) => [id, { d: im.d, w: im.w, h: im.h }])); saveObjects(); });
++    }
++    // no thumbnail in the file: draw one here
++    if (!d.th) objectThumb(d.objs).then((th) => { d.th = th; if (buttons[b.name]) { redrawObjectButton(b.name); saveObjects(); } }).catch(() => {});
++    return true;
++  },
++  remove(name) {
++    removeObject(name, true);
++    saveObjects();
++    saveLayout();
++    pruneObjectImages();
++  },
++  // the images the button uses, to go into the drawing with it
++  images: (v) => objectImages({ objs: v.objs, im: Object.assign({}, ...[...objDefs.values()].map((d) => d.im || {})) }),
++});
+diff --git a/colab/public/editor/style-buttons.js b/colab/public/editor/style-buttons.js
+index 8013cfc..9b7d6b4 100644
+--- a/colab/public/editor/style-buttons.js
++++ b/colab/public/editor/style-buttons.js
+@@ -3,7 +3,7 @@
+ 
+ import { button, clamp, el, icon, setAttrs, store, ui } from '../ui.js';
+ import { HATCH_BUTTONS, setPickObject } from './object-buttons.js';
+-import { FONT_FAMILIES, aabb, dashArray, fillLayers, hatchTile, lineHeads, nibOf, textFont } from '../shared.js';
++import { FONT_FAMILIES, cleanKit, kitKey, aabb, dashArray, fillLayers, hatchTile, lineHeads, nibOf, textFont } from '../shared.js';
+ import { nibSample } from './styles-panel.js';
+ import { LINE_BUTTONS, colorName, nameOf, spacingText } from './info-panel.js';
+ import { BLUE, G, S, actionButtons, buttons, panels, r2, toScreen, toWorld, uid } from './state.js';
+@@ -17,13 +17,15 @@ import { onTilingsChanged, tileBringOps, tileCarry, tileCarryDoc, tileThumb } fr
+ import { addStrip, closePopup, freeSpot, liftAction, openPopup, removeStrip, saveLayout, stripLen } from './palettes.js';
+ import { handOff, refreshCursor, setCursor } from './cursor.js';
+ import { setPickLock } from './lock-help.js';
++import { kitChanged, registerKit } from './kit.js';
+ 
+ // ---- style buttons
+ // The style eyedropper ("copystyle" button) copies a figure's style into a new button,
+ // which lives in a palette like any other button. Tapping the button applies the style to the selection;
+ // dragging it over a figure applies it to that figure (and its group); holding it opens the menu:
+ // choose what it changes, move to another palette, remove. Hold and drag moves the button,
+-// as with the others. The buttons stay in this browser, together with the palette arrangement.
++// as with the others. The buttons stay in this browser, together with the palette arrangement, and also
++// travel with the open drawing (kit.js), so opening it elsewhere brings them back.
+ //   def = { id, s: { stroke, sw | size, dash, dl, dg, op, fill, grad, fill2, gang, hatch, hgap, hcol, h1, h2, hs }, a: [aspects] }
+ 
+ const STYLE_ASPECTS = [
+@@ -32,7 +34,7 @@ const STYLE_ASPECTS = [
+   ['thick', 'Thick arrow body width'], ['rr', 'Rounded corners'], ['font', 'Font, bold and italic'], ['nib', 'Pen tip'],
+ ];
+ export const styleDefs = new Map(); // button name ('style:<id>') -> def
+-const saveStyles = () => store.set('styles', [...styleDefs.values()]);
++const saveStyles = () => { store.set('styles', [...styleDefs.values()]); kitChanged(); };
+ // the aspects a style can change (a stroke has no fill; only the arrow has heads)
+ const styleHas = (s, k) => (k === 'fill' || k === 'grad' || k === 'hatch' ? 'fill' in s : k === 'heads' ? 'h1' in s : k === 'thick' ? 'thick' in s : k === 'rr' ? 'rr' in s : k === 'font' ? 'font' in s : k === 'nib' ? 'nib' in s : k === 'sw' ? 'sw' in s || 'size' in s : true);
+ 
+@@ -474,7 +476,7 @@ function styleEditor(name, x, y) {
+   S.ui.popup.setAttribute('transform', `translate(${px} ${py})`);
+ }
+ 
+-function removeStyle(name) {
++function removeStyle(name, quiet = false) {
+   const b = buttons[name];
+   if (!b) return;
+   const from = b.strip;
+@@ -485,9 +487,30 @@ function removeStyle(name) {
+   if (from && !from.buttons.length && S.ui.strips.length > 1) removeStrip(from);
+   saveStyles();
+   saveLayout();
+-  toast('Style removed');
++  if (!quiet) toast('Style removed');
+ }
+ 
++// the style buttons in the drawing's kit (kit.js): same content, same key
++registerKit({
++  prefix: 'sb',
++  list: () => [...styleDefs].map(([name, d]) => {
++    const v = cleanKit('sb', { s: d.s, a: d.a });
++    return [v && kitKey('sb', v), v, name];
++  }),
++  // a style button that came with a drawing
++  add(v) {
++    if (styleDefs.size >= 200) return false;
++    const strip = styleStrip();
++    const b = addStyleButton({ id: uid(), s: JSON.parse(JSON.stringify(v.s)), a: v.a.filter((k) => STYLE_ASPECTS.some(([x]) => x === k)) });
++    strip.insert(b);
++    strip.clampToView();
++    saveStyles();
++    saveLayout();
++    return true;
++  },
++  remove: (name) => removeStyle(name, true),
++});
++
+ // "Move to another palette": the next tap chooses the palette (or an empty spot: new palette)
+ export function finishStyleMove(e) {
+   const b = buttons[S.ui.styleMove];
+diff --git a/colab/public/github.js b/colab/public/github.js
+index 63ae4c6..b64139f 100644
+--- a/colab/public/github.js
++++ b/colab/public/github.js
+@@ -8,6 +8,7 @@
+ // Only what talks to the API is here; what decides when to save and the menus are in app.js.
+ 
+ import { APP_VERSION } from './version.js';
++import { isKitKey, isTileKey } from './shared.js';
+ 
+ const b64encode = (text) => {
+   const bytes = new TextEncoder().encode(text);
+@@ -141,9 +142,13 @@ export function canonical(v) {
+ // order, so the git "diff" shows only what changed.
+ export function repoFile(room, doc, saved) {
+   const ids = Object.keys(doc.objects).sort();
+-  const head = `{"format":"zibzo-drawing","version":1,"app":${JSON.stringify(APP_VERSION)},"room":${JSON.stringify(room)},"saved":${JSON.stringify(saved)},"doc":{"v":${JSON.stringify(doc.v ?? 1)},${doc.bg ? `"bg":${JSON.stringify(doc.bg)},` : ''}"layers":[\n`;
+-  // the images (those some object uses), one per line, after the objects
+-  const imgs = [...new Set(ids.map((id) => doc.objects[id]).filter((o) => o.type === 'image').map((o) => o.img))].filter((id) => doc.images && doc.images[id]).sort();
++  // the tilings and the buttons that travel with the drawing (kit), one per line, before the levels
++  const extra = Object.keys(doc).filter((k) => (isTileKey(k) || isKitKey(k)) && doc[k]).sort();
++  const head = `{"format":"zibzo-drawing","version":1,"app":${JSON.stringify(APP_VERSION)},"room":${JSON.stringify(room)},"saved":${JSON.stringify(saved)},"doc":{"v":${JSON.stringify(doc.v ?? 1)},${doc.bg ? `"bg":${JSON.stringify(doc.bg)},` : ''}`
++    + extra.map((k) => `\n${JSON.stringify(k)}:${canonical(doc[k])},`).join('') + `"layers":[\n`;
++  // the images (those some object or object button uses), one per line, after the objects
++  const kitObjs = extra.filter(isKitKey).flatMap((k) => doc[k].objs || []);
++  const imgs = [...new Set([...ids.map((id) => doc.objects[id]), ...kitObjs].filter((o) => o.type === 'image').map((o) => o.img))].filter((id) => doc.images && doc.images[id]).sort();
+   const tail = imgs.length ? ',"images":{\n' + imgs.map((id) => `${JSON.stringify(id)}:${canonical(doc.images[id])}`).join(',\n') + '\n}' : '';
+   return head + doc.layers.map((l) => canonical(l)).join(',\n') + '\n],"objects":{\n' + ids.map((id) => `${JSON.stringify(id)}:${canonical(doc.objects[id])}`).join(',\n') + '\n}' + tail + '}}\n';
+ }
+diff --git a/colab/public/shared.js b/colab/public/shared.js
+index f8c204c..92be029 100644
+--- a/colab/public/shared.js
++++ b/colab/public/shared.js
+@@ -451,11 +451,63 @@ const isTileDef = (v) => v === '' || (v && typeof v === 'object' && !Array.isArr
+ export const tileDefs = (doc) => Object.keys(doc || {}).filter((k) => isTileKey(k) && doc[k]).map((k) => ({ id: k.slice(2), ...doc[k] }));
+ export const docBg = (doc) => (doc && isBg(doc.bg) ? doc.bg : '');
+ 
++// ---- buttons that travel with the drawing (the "kit"): the style buttons and object buttons someone
++// made go into the document, so a saved file (library, .zibzo, GitHub, Dropbox) brings them back when
++// opened. doc['sb_' + hash] = style button { s, a } (see style-buttons.js); doc['ob_' + hash] = object
++// button { objs, th } (see object-buttons.js). The hash comes from the content (kitKey), so the same button
++// has the same key in any browser or drawing: opening or merging never makes copies.
++export const isKitKey = (k) => /^(?:sb|ob)_[a-z0-9]{1,40}$/.test(k);
++export const MAX_KIT = 400; // entries in one drawing
++export const MAX_KIT_CHARS = 1e6; // one entry (an object button with many objects stays out)
++const plainJSON = (v, depth = 0) => depth < 40 && (v === null || typeof v === 'string' || typeof v === 'boolean'
++  || (typeof v === 'number' && Number.isFinite(v))
++  || (Array.isArray(v) ? v.every((x) => plainJSON(x, depth + 1))
++    : typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype && Object.values(v).every((x) => plainJSON(x, depth + 1))));
++const TH_RE = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
++// checks a kit entry (key 'sb_…' / 'ob_…' or just the prefix 'sb' / 'ob'); returns the clean value or null
++export function cleanKit(k, v) {
++  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
++  let out;
++  if (k.startsWith('sb')) {
++    if (!v.s || typeof v.s !== 'object' || Array.isArray(v.s) || !Array.isArray(v.a) || v.a.length > 30) return null;
++    if (!v.a.every((x) => typeof x === 'string' && x.length <= 20)) return null;
++    let s;
++    try { s = JSON.parse(JSON.stringify(v.s)); } catch { return null; }
++    if (!plainJSON(s)) return null;
++    out = { s, a: [...v.a] };
++  } else if (k.startsWith('ob')) {
++    if (!Array.isArray(v.objs) || !v.objs.length || v.objs.length > MAX_OBJECTS) return null;
++    const objs = v.objs.map(cleanObject).filter(Boolean);
++    if (!objs.length) return null;
++    out = { objs, th: typeof v.th === 'string' && v.th.length < 400000 && TH_RE.test(v.th) ? v.th : '' };
++  } else return null;
++  return JSON.stringify(out).length <= MAX_KIT_CHARS ? out : null;
++}
++// JSON with the keys in order (same content, same text)
++const canon = (v) => (Array.isArray(v) ? `[${v.map(canon).join(',')}]`
++  : v && typeof v === 'object' ? `{${Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => `${JSON.stringify(k)}:${canon(v[k])}`).join(',')}}`
++    : JSON.stringify(v));
++// the key of a kit entry: kitKey('sb', { s, a }) -> 'sb_…' (null if invalid). The thumbnail doesn't count
++// (each browser draws it a little differently), the button's own id isn't part of it.
++export function kitKey(kind, v) {
++  const c = cleanKit(kind, v);
++  if (!c) return null;
++  return kind + '_' + textHash(canon(kind === 'sb' ? { s: c.s, a: c.a } : { objs: c.objs }));
++}
++export const kitEntries = (doc) => Object.keys(doc || {}).filter((k) => isKitKey(k) && doc[k]);
++
+ function cleanDocPatch(p) {
+   if (!p || typeof p !== 'object') return null;
+   const out = {};
+   let n = 0;
+   for (const k in p) {
++    if (isKitKey(k)) {
++      const v = p[k] === '' ? '' : cleanKit(k, p[k]);
++      if (v === null) return null;
++      out[k] = v;
++      n++;
++      continue;
++    }
+     if (isTileKey(k) ? !isTileDef(p[k]) : !Object.hasOwn(DOC_PROPS, k) || !DOC_PROPS[k](p[k])) return null;
+     out[k] = p[k];
+     n++;
+@@ -478,6 +530,13 @@ export function cleanDoc(raw) {
+   // the tilings (settings; their motifs are among the objects)
+   let nt = 0;
+   for (const k in raw) if (isTileKey(k) && raw[k] && isTileDef(raw[k]) && nt++ < 500) doc[k] = { ...raw[k] };
++  // the buttons that travel with the drawing
++  let nk = 0;
++  for (const k in raw) {
++    if (!isKitKey(k) || !raw[k] || nk >= MAX_KIT) continue;
++    const v = cleanKit(k, raw[k]);
++    if (v) { doc[k] = v; nk++; }
++  }
+   if (raw.objects && typeof raw.objects === 'object') {
+     let n = 0;
+     for (const id in raw.objects) {
+@@ -487,7 +546,7 @@ export function cleanDoc(raw) {
+   }
+   // only the images some object uses (the others belonged to objects already deleted)
+   if (raw.images && typeof raw.images === 'object') {
+-    const used = new Set(Object.values(doc.objects).filter((o) => o.type === 'image').map((o) => o.img));
++    const used = new Set([...Object.values(doc.objects), ...kitEntries(doc).flatMap((k) => doc[k].objs || [])].filter((o) => o.type === 'image').map((o) => o.img));
+     let total = 0;
+     for (const id of used) {
+       const im = Object.hasOwn(raw.images, id) && isId(id) ? cleanImage(raw.images[id]) : null;
+@@ -515,7 +574,8 @@ export function cleanImage(im) {
+   return { d, w, h };
+ }
+ // id from the content: two 53-bit hashes (cyrb53) of the text, in base 36
+-export function imageId(d) {
++export function imageId(d) { return 'im' + textHash(d); }
++export function textHash(d) {
+   const hash = (seed) => {
+     let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+     for (let i = 0; i < d.length; i++) {
+@@ -527,7 +587,7 @@ export function imageId(d) {
+     h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+     return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+   };
+-  return 'im' + hash(1) + hash(7);
++  return hash(1) + hash(7);
+ }
+ const imagesChars = (doc) => Object.values(doc.images || {}).reduce((a, im) => a + im.d.length, 0);
+ // an object's image (or null) and whoever looks it up to draw: id -> { href, w, h }
+diff --git a/colab/test/unit/kit.test.mjs b/colab/test/unit/kit.test.mjs
+new file mode 100644
+index 0000000..de60208
+--- /dev/null
++++ b/colab/test/unit/kit.test.mjs
+@@ -0,0 +1,63 @@
++// Buttons that travel with the drawing (kit): style and object buttons stored in the document.
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { applyOp, cleanDoc, cleanKit, isKitKey, kitEntries, kitKey, newDoc } from '../../public/shared.js';
++import { repoFile } from '../../public/github.js';
++
++const style = { s: { stroke: '#ff0000', sw: 3, dash: 'solid', op: 1 }, a: ['stroke', 'sw'] };
++const rect = { id: 'r1', type: 'rect', layer: 'base', x: 0, y: 0, w: 10, h: 10 };
++const pic = { id: 'p1', type: 'image', layer: 'base', x: 0, y: 0, w: 4, h: 4, img: 'imabc' };
++const PNG = 'data:image/png;base64,iVBORw0KGgo=';
++
++test('kitKey depends only on the content: same button, same key; other content, other key', () => {
++  const k = kitKey('sb', style);
++  assert.ok(isKitKey(k) && k.startsWith('sb_'));
++  assert.equal(kitKey('sb', JSON.parse(JSON.stringify(style))), k);
++  assert.equal(kitKey('sb', { s: { op: 1, dash: 'solid', sw: 3, stroke: '#ff0000' }, a: ['stroke', 'sw'] }), k); // key order
++  assert.notEqual(kitKey('sb', { ...style, a: ['stroke'] }), k);
++  // the thumbnail doesn't count, the cleaned objects do
++  assert.equal(kitKey('ob', { objs: [rect], th: PNG }), kitKey('ob', { objs: [rect], th: '' }));
++  const v = cleanKit('ob', { objs: [rect], th: PNG });
++  assert.equal(kitKey('ob', v), kitKey('ob', cleanKit('ob', v))); // cleaning twice changes nothing
++});
++
++test('cleanKit refuses broken entries', () => {
++  assert.equal(cleanKit('sb', { s: 'x', a: [] }), null);
++  assert.equal(cleanKit('sb', { s: {}, a: [1] }), null);
++  assert.equal(cleanKit('ob', { objs: [] }), null);
++  assert.equal(cleanKit('ob', { objs: [{ id: 'x', type: 'nope' }] }), null);
++  assert.equal(cleanKit('ob', { objs: [rect], th: 'javascript:alert(1)' }).th, '');
++  assert.equal(cleanKit('xx', style), null);
++});
++
++test('dset adds and removes kit entries; invalid ones are refused', () => {
++  const doc = newDoc(), k = kitKey('sb', style);
++  assert.equal(applyOp(doc, { k: 'dset', p: { [k]: style } }), 'ok');
++  assert.deepEqual(kitEntries(doc), [k]);
++  assert.equal(applyOp(doc, { k: 'dset', p: { [k]: { s: 5 } } }), 'bad');
++  assert.equal(applyOp(doc, { k: 'dset', p: { [k]: '' } }), 'ok');
++  assert.deepEqual(kitEntries(doc), []);
++});
++
++test('cleanDoc keeps the kit and the images object buttons use', () => {
++  const kb = kitKey('ob', { objs: [pic] }), ks = kitKey('sb', style);
++  const raw = { ...newDoc(), [ks]: style, [kb]: { objs: [pic], th: '' }, sb_bad: { s: 1 }, images: { imabc: { d: PNG, w: 1, h: 1 }, imzzz: { d: PNG, w: 1, h: 1 } } };
++  const doc = cleanDoc(raw);
++  assert.deepEqual(kitEntries(doc).sort(), [kb, ks].sort());
++  assert.ok(doc.images.imabc);
++  assert.equal(doc.images.imzzz, undefined);
++});
++
++test('repoFile (GitHub/Dropbox) carries tilings, kit and the kit images, and reads back the same', () => {
++  const kb = kitKey('ob', { objs: [pic] }), ks = kitKey('sb', style);
++  const doc = cleanDoc({ ...newDoc(), t_a1: { g: 'p4m', a: 100 }, [ks]: style, [kb]: { objs: [pic], th: '' }, images: { imabc: { d: PNG, w: 1, h: 1 } } });
++  const back = cleanDoc(JSON.parse(repoFile('room', doc, '2026-12-02T00:00:00Z')).doc);
++  assert.deepEqual(back, doc);
++  assert.ok(back.t_a1 && back[ks] && back[kb] && back.images.imabc);
++});
++
++test('an old file without kit still opens the same', () => {
++  const doc = cleanDoc({ ...newDoc(), objects: { r1: rect } });
++  assert.deepEqual(kitEntries(doc), []);
++  assert.ok(doc.objects.r1);
++});
+-- 
+2.34.1
+

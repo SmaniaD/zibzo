@@ -1,0 +1,163 @@
+From 2942c4f3714c5eaa50363e57b2c5bb38cd80248b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 2 Dec 2026 18:10:01 +0000
+Subject: [PATCH] One tab per tiling: editing a tiling whose tab is open points
+ to that tab instead of opening another
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_015sD1LQFLUs6MJKSQn9cc13
+---
+ colab/public/editor/chips.js    |  8 ++++--
+ colab/public/editor/tiling.js   | 44 ++++++++++++++++++++++++++++++++-
+ colab/public/localhub.js        |  4 +++
+ colab/test/smoke/smoke.test.mjs | 13 ++++++++++
+ 4 files changed, 66 insertions(+), 3 deletions(-)
+
+diff --git a/colab/public/editor/chips.js b/colab/public/editor/chips.js
+index 6f900c8..a991d05 100644
+--- a/colab/public/editor/chips.js
++++ b/colab/public/editor/chips.js
+@@ -10,7 +10,7 @@ import { baseGroup, selUnit } from './groups.js';
+ import { focusTl, inFocus } from './render.js';
+ import { net } from './net.js';
+ import { selected } from './selection.js';
+-import { canSyncTabs } from '../localhub.js';
++import { canSyncTabs, saveHubNow } from '../localhub.js';
+ 
+ // ------------------------------------------------- indicators and notices
+ 
+@@ -145,10 +145,14 @@ export function toast(text) {
+ // save would overwrite the other's). There the view opens in this same tab instead.
+ export const soloTabs = () => LOCAL && !canSyncTabs;
+ export const syncAddress = () => `http://localhost${location.port ? ':' + location.port : ''}`;
+-export function openSameDrawing(url) {
++export async function openSameDrawing(url) {
+   net.flush();
+   if (soloTabs()) {
+     try { sessionStorage.setItem('zibzo.soloNote', '1'); } catch { /* no storage: no note */ }
++    // the last changes reach this tab's copy and are stored before the page changes (the next page reads them)
++    const t0 = Date.now();
++    while (net.unacked.length && Date.now() - t0 < 3000) await new Promise((ok) => setTimeout(ok, 30));
++    await saveHubNow(room);
+     location.href = url;
+     return;
+   }
+diff --git a/colab/public/editor/tiling.js b/colab/public/editor/tiling.js
+index b07ef2a..3493162 100644
+--- a/colab/public/editor/tiling.js
++++ b/colab/public/editor/tiling.js
+@@ -160,8 +160,24 @@ function innerSize(P, c) {
+   return d;
+ }
+ 
+-export function openTileTab(id) {
++// One tab per tiling: its tab holds a lock named after it while open. Opening a tiling that already has its
++// tab doesn't open another one: that tab is asked to come forward (browsers rarely let a tab bring itself to
++// the front, so a message says where it is too). A second tab of the same tiling opened some other way
++// (an old link, the browser restoring tabs) turns into the whole drawing.
++const tileLockName = (id) => `zibzo-tile:${room}:${id}`;
++let tabsChannel;
++const tileTabs = () => (tabsChannel ??= typeof BroadcastChannel === 'function' ? new BroadcastChannel('zibzo-tiletab:' + room) : null); // (made on first use: `room` isn't ready while modules load)
++async function tileTabOpen(id) {
++  if (!navigator.locks?.query) return false;
++  try { return (await navigator.locks.query()).held.some((l) => l.name === tileLockName(id)); } catch { return false; }
++}
++export async function openTileTab(id) {
+   touchTiling(id);
++  if (tiling?.id === id) return; // already here
++  if (await tileTabOpen(id)) {
++    tileTabs()?.postMessage({ front: id });
++    return toast('This tiling is already open in another tab: go to that tab to edit it');
++  }
+   const url = pageUrl({ room, tile: id });
+   // where the tabs can't sync, in this same tab (see openSameDrawing)
+   if (soloTabs()) return openSameDrawing(url);
+@@ -753,6 +769,7 @@ export function tilingPanel(body, width) {
+ // what runs when the page opens (app.js calls this, in the usual order)
+ export function initTiling() {
+   setTileDoc(() => S.doc); // the tiling patterns read the settings and the motifs from this drawing
++  tileTabNote();
+   if (!tiling) return;
+   V.g = el('g', { id: 'TileView', class: 'nohit' });
+   G.canvas.insertBefore(V.g, G.layers);
+@@ -767,6 +784,31 @@ export function initTiling() {
+   V.handles = el('g', null, G.overlay);
+   buildChip();
+   window.addEventListener('resize', () => { updateChip(); queueTileView(); });
++  // this tab is the tiling's only tab (see openTileTab)
++  if (navigator.locks?.request) {
++    navigator.locks.request(tileLockName(tiling.id), { ifAvailable: true }, (lock) => {
++      if (!lock) {
++        tileTabs()?.postMessage({ front: tiling.id });
++        net.flush();
++        location.replace(pageUrl({ room }) + '&tiletab=1');
++        return null;
++      }
++      return new Promise(() => {}); // held while the tab is open
++    }).catch(() => {});
++  }
++  if (tileTabs()) tileTabs().onmessage = (e) => {
++    if (e.data?.front !== tiling.id) return;
++    try { window.focus(); } catch { /* not allowed */ }
++    toast('This is the tab of this tiling');
++  };
++}
++// the note, when a second tab of a tiling turned into the drawing
++function tileTabNote() {
++  if (!new URLSearchParams(location.search).has('tiletab')) return;
++  const q = new URLSearchParams(location.search);
++  q.delete('tiletab');
++  history.replaceState(null, '', '?' + q);
++  setTimeout(() => toast('That tiling is already open in another tab: this tab shows the whole drawing'), 1600);
+ }
+ // on every overlay redraw (view changed, something moved): the copies, the lines, the chip
+ export function tileOverlay() {
+diff --git a/colab/public/localhub.js b/colab/public/localhub.js
+index 22f5dc1..6f2406c 100644
+--- a/colab/public/localhub.js
++++ b/colab/public/localhub.js
+@@ -27,6 +27,9 @@ const channelName = (room) => 'zibzo-room:' + room + solo;
+ // ------------------------------------------------------------------ the leader
+ 
+ const hubs = new Map(); // room -> promise (only once per tab)
++const saveNow = new Map(); // room -> () => promise: stores the drawing now (this tab's leader)
++// before this tab leaves for another view of the same drawing (no tab sync: see chips.js openSameDrawing)
++export const saveHubNow = (roomName) => saveNow.get(roomName)?.() || Promise.resolve();
+ 
+ export function startHub(roomName) {
+   if (hubs.has(roomName)) return hubs.get(roomName);
+@@ -57,6 +60,7 @@ export function startHub(roomName) {
+         });
+     };
+     const room = createRoom(roomName, doc, { onChange: save });
++    saveNow.set(roomName, () => saveDoc(roomName, room.doc).catch(() => {}));
+     if (!rec) save(); // the drawing now exists in the library
+ 
+     const sendTo = (cid) => (obj) => bc.postMessage({ k: 'h2c', hub: hubId, to: cid, text: JSON.stringify(obj) });
+diff --git a/colab/test/smoke/smoke.test.mjs b/colab/test/smoke/smoke.test.mjs
+index 5e1b04f..6bc6560 100644
+--- a/colab/test/smoke/smoke.test.mjs
++++ b/colab/test/smoke/smoke.test.mjs
+@@ -784,6 +784,19 @@ test('tilings: chooser, new tiling as a pattern, the tiling tab draws into the m
+   assert.equal(st.def.g, 'p4g');
+   assert.match(tt.url(), new RegExp(`tile=${st.htl}`));
+   await tt.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
++  // one tab per tiling: editing it again doesn't open a second tab; a second tab opened anyway becomes the drawing
++  await tt.waitForFunction(async (id) => (await navigator.locks.query()).held.some((l) => l.name.endsWith(':' + id)), st.htl, { timeout: 5000 });
++  const extra = [];
++  const onPage = (x) => extra.push(x);
++  tab.context().on('page', onPage);
++  await tab.evaluate(async (id) => (await import('./editor/tiling.js')).openTileTab(id), st.htl);
++  await tab.waitForTimeout(800);
++  assert.equal(extra.length, 0, 'no second tab of the same tiling');
++  const dup = await tab.context().newPage();
++  await dup.goto(tt.url());
++  await dup.waitForURL((u) => !u.searchParams.has('tile'), { timeout: 10000 });
++  await dup.close();
++  tab.context().off('page', onPage);
+   // the starter motif (the bird: body, wing, eye) shows, with its copies all around
+   await tt.waitForFunction(() => document.querySelectorAll('#TileView use').length > 20, null, { timeout: 5000 });
+   // a rectangle drawn in the tiling's tab goes into the motif, and the shape in the drawing changes
+-- 
+2.43.0
+
