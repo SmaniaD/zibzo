@@ -117,7 +117,7 @@ export function github(cfg) {
       }
       return list.map((c) => ({ sha: c.sha, message: (c.commit.message || '').split('\n')[0], date: c.commit.author?.date || c.commit.committer?.date || '', who: c.commit.author?.name || '' }));
     },
-    // the files of a folder: [{ name, path, sha }]
+    // the files and subfolders of a folder: [{ name, path, sha }] (subfolders carry folder: true)
     async list(dir) {
       let items;
       try {
@@ -126,7 +126,14 @@ export function github(cfg) {
         if (e.status === 404) return [];
         throw e;
       }
-      return Array.isArray(items) ? items.filter((i) => i.type === 'file').map((i) => ({ name: i.name, path: i.path, sha: i.sha })) : [];
+      return Array.isArray(items) ? items.filter((i) => i.type === 'file' || i.type === 'dir')
+        .map((i) => ({ name: i.name, path: i.path, sha: i.sha, ...(i.type === 'dir' ? { folder: true } : {}) })) : [];
+    },
+    // a new folder: Git keeps no empty folders, so it gets a small .keep file
+    async mkdir(dir) {
+      const keep = `${dir}/.keep`;
+      if (await this.read(keep).catch(() => null)) return;
+      await this.write(keep, '', `New folder ${dir}`);
     },
   };
 }

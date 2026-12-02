@@ -4,7 +4,7 @@
 import { el, icon, setAttrs, store, ui } from '../ui.js';
 import { applyBg } from './theme.js';
 import { openEditor } from './textbox.js';
-import { G, LOCAL, S, focus, pageUrl, room, zoomAt } from './state.js';
+import { G, LOCAL, S, focus, home, pageUrl, room, zoomAt } from './state.js';
 import { gParts } from '../shared.js';
 import { baseGroup, selUnit } from './groups.js';
 import { focusTl, inFocus } from './render.js';
@@ -123,6 +123,9 @@ export function updateFocusChip() {
 
 let toastTimer = 0;
 export function toast(text) {
+  // on the start screen the canvas (and its toast) is hidden: the message goes to the screen's own line
+  const hs = home && document.getElementById('homeStatus');
+  if (hs) hs.textContent = text;
   chips.toastText.textContent = text;
   const w = chips.toastText.getComputedTextLength() + 36;
   setAttrs(chips.toastBg, { x: -w / 2, width: w });

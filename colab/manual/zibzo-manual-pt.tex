@@ -1463,7 +1463,11 @@ Para abrir um, toque em \btn{Open}{Open}\index{abrir um desenho} e escolha:
         navegador barrar a aba nova, o zibzo oferece mais um toque para abri-la;
   \item \ui{Add a file into this drawing}: o desenho do arquivo é \emph{acrescentado} ao atual (veja abaixo);
   \item \ui{Drawings on this device} (no aplicativo) abre a biblioteca, e \ui{Saved on GitHub/Dropbox} (com a nuvem
-        configurada) lista as figuras guardadas lá.
+        configurada) lista as figuras guardadas lá;
+  \item \ui{Close this drawing (start screen)} salva o desenho (também no GitHub ou Dropbox, com o salvamento
+        automático ligado), fecha as outras abas dele neste navegador (azulejamentos, objetos sozinhos, grupos) e leva
+        esta aba à tela inicial. Uma aba do desenho aberta à mão não pode ser fechada pelo zibzo (o navegador só deixa
+        fechar as abas que ele mesmo abriu): ela também fecha o desenho e vai para a tela inicial.
 \end{itemize}
 Um arquivo aberto como desenho próprio leva o nome do arquivo (\verb|?room=<nome>|); se o nome já estiver em uso, ganha
 \verb|-2|, \verb|-3|\ldots{} Arrastar um arquivo \file{.zibzo} para a tela também o acrescenta ao desenho atual.
@@ -1486,7 +1490,11 @@ No aplicativo, \btn{Library}{Library} abre os desenhos guardados neste dispositi
   \item \ui{Open files as new drawings} importa arquivos \file{.zibzo}, cada um como um desenho próprio;
   \item \ui{Back up all} baixa um \file{.zip} com todos os desenhos como arquivos \file{.zibzo}.
 \end{itemize}
-Cada desenho tem um endereço, \verb|?room=<nome>|, que pode ser salvo nos favoritos.
+Cada desenho tem um endereço, \verb|?room=<nome>|, que pode ser salvo nos favoritos. O endereço sem \verb|?room=| mostra a
+tela inicial, \ui{What are we drawing today?}: crie um desenho (sem nome digitado ele se chama \file{draw} e seis
+dígitos aleatórios, como \file{draw483920}; o mesmo vale para \ui{New drawing} na biblioteca), continue um recente ou
+abra um deste aparelho, do GitHub ou Dropbox, ou de um arquivo. \ui{Close this drawing}, no menu \ui{Open}, volta a
+ela; o desenho continua salvo.
 
 \shot[0.8\linewidth]{library-crop}{A biblioteca: os desenhos neste dispositivo.}{fig:library}
 
@@ -1524,7 +1532,10 @@ Depois de configurado, \btn{Cloud}{Cloud} abre um menu:
         Com várias abas abertas, só uma delas salva.
   \item[Versions of this figure]\index{versões} lista os dez últimos commits; tocar num deles abre aquela versão em outra aba,
         sem mexer no desenho atual.
-  \item[Open a figure from GitHub] lista as figuras da pasta e abre uma.
+  \item[Open a figure or organize folders on GitHub] mostra a pasta como um navegador de arquivos: toque numa subpasta
+        para entrar (o caminho no alto volta), toque numa figura para abri-la. \ui{New folder…} cria uma subpasta, e
+        \ui{Move this drawing here} move a figura aberta (e a cópia SVG) para a pasta na tela; os próximos salvamentos
+        vão para lá. No Dropbox é igual.
 \end{description}
 
 \paragraph{O ponto de estado.} Um pontinho no botão da nuvem mostra a situação da figura: \textcolor{green!55!black}{\textbf{verde}},

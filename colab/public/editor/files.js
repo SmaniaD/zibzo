@@ -5,12 +5,13 @@ import { MAX_OBJECTS, cleanDoc, docBg, drawingBox, imageOf, kitEntries, sortedOb
 import { tileSampleDoc } from './tiling.js';
 import { fontFiles, toEPS, toPDF, toPSfrag, toTikZ, zipStore } from '../export.js';
 import { openLibrary } from './library-ui.js';
-import { cloudName, ghList, ghReady, handOver } from './cloud.js';
+import { cloudName, cloudSaveNow, ghList, ghReady, handOver } from './cloud.js';
+import { saveHubNow } from '../localhub.js';
 import { createDrawing } from '../library.js';
 import { store } from '../ui.js';
 import { isImageFile } from '../images.js';
 import { remapHolds } from '../connect.js';
-import { LOCAL, S, actionButtons, filepick, fitView, focus, pageUrl, room, roomName, tiling, toWorld, uid } from './state.js';
+import { LOCAL, S, actionButtons, filepick, fitView, focus, home, pageUrl, room, roomName, tiling, toWorld, uid } from './state.js';
 import { copyPath } from './groups.js';
 import { embeddedFontCSS, fontsReady, inFocus, layerOf, loadFonts, usable } from './render.js';
 import { clone, exec, seenImages } from './ops.js';
@@ -196,15 +197,81 @@ export function importDrawing(text, { keep = false } = {}) {
 const openpick = Object.assign(document.createElement('input'), { id: 'openpick', type: 'file', accept: '.zibzo,.mexendo,.json,application/json' });
 let openWhere = 'here';
 const openSpot = () => { const r = actionButtons.import.g.getBoundingClientRect(); return [r.left, r.bottom + 8]; };
+// a .zibzo file from this computer: 'here' (this tab) or 'tab' (a new one)
+export function pickFile(where) { openWhere = where; openpick.value = ''; openpick.click(); }
+// ---- Closing the drawing (Daniel, 2026-12-02): it is saved, every other tab of this browser on the same drawing
+// (the whole drawing, tilings, objects alone, groups) saves and closes too. The tab where Close was tapped is
+// never closed: it goes to the start screen. Browsers let a page close its own tab only when a script opened it,
+// so a tab opened by hand closes the drawing and goes to the start screen too (Daniel, 2026-12-02).
+// The tabs talk over BroadcastChannel 'zibzo-close': the closer sends {t:'close'}, each tab of the room answers
+// 'busy', saves, answers 'done' and waits for 'finish' before closing.
+const CLOSE_ID = Math.random().toString(36).slice(2);
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+// this tab's last changes reach the drawing and the library (and the cloud, if autosave is on)
+async function saveBeforeClosing() {
+  net.flush();
+  for (const t0 = Date.now(); net.unacked.length && Date.now() - t0 < 3000;) await wait(30);
+  if (LOCAL) await saveHubNow(room);
+  await cloudSaveNow();
+}
+// closes this tab; if the browser refuses, goes to the start screen instead
+function leave() {
+  window.close();
+  setTimeout(() => { location.href = pageUrl({ closed: room }); }, 300);
+}
+let closing = false;
+export async function closeDrawing() {
+  if (closing) return;
+  closing = true;
+  toast('Saving and closing the drawing…');
+  const others = new Set(), done = new Set();
+  let ch = null;
+  if ('BroadcastChannel' in window) {
+    ch = new BroadcastChannel('zibzo-close');
+    ch.onmessage = (e) => {
+      const m = e.data;
+      if (!m || m.to !== CLOSE_ID) return;
+      if (m.t === 'busy') others.add(m.from);
+      if (m.t === 'done') done.add(m.from);
+    };
+    ch.postMessage({ t: 'close', room, from: CLOSE_ID });
+  }
+  await saveBeforeClosing();
+  // the others answer within a moment; then wait (up to 20 s) until each one has saved
+  await wait(400);
+  for (const t0 = Date.now(); [...others].some((t) => !done.has(t)) && Date.now() - t0 < 20000;) await wait(50);
+  if (LOCAL) await saveHubNow(room); // what the others sent last, stored once more
+  if (ch) { ch.postMessage({ t: 'finish', room, from: CLOSE_ID }); ch.close(); }
+  location.href = pageUrl({});
+}
+// another tab is closing this drawing: save, then close this tab (or go to the start screen)
+function listenForClose() {
+  if (!('BroadcastChannel' in window) || home) return;
+  const ch = new BroadcastChannel('zibzo-close');
+  let closer = '', told = 0;
+  ch.onmessage = async (e) => {
+    const m = e.data;
+    if (!m || m.room !== room || m.from === CLOSE_ID) return;
+    if (m.t === 'finish' && m.from === closer) { clearTimeout(told); return leave(); }
+    if (m.t !== 'close' || closing) return;
+    closing = true;
+    closer = m.from;
+    ch.postMessage({ t: 'busy', to: m.from, from: CLOSE_ID });
+    try { await saveBeforeClosing(); } catch { /* saved as far as it could */ }
+    ch.postMessage({ t: 'done', to: m.from, from: CLOSE_ID });
+    told = setTimeout(leave, 25000); // the closer vanished: close anyway
+  };
+}
 export function openMenu() {
-  const pick = (where) => () => { openWhere = where; openpick.value = ''; openpick.click(); };
+  const pick = (where) => () => pickFile(where);
   const items = [
     ['Open a file, closing this drawing', pick('here')],
     ['Open a file in a new tab', pick('tab')],
     ['Add a file into this drawing', () => { filepick.value = ''; filepick.click(); }],
   ];
   if (LOCAL) items.push(['Drawings on this device…', openLibrary]);
-  if (ghReady()) items.push([`Saved on ${cloudName()}…  (new tab)`, ghList]);
+  if (ghReady()) items.push([`Saved on ${cloudName()}…`, ghList]);
+  items.push(['Close this drawing (start screen)', closeDrawing]);
   openPopup(...openSpot(), items, 300);
 }
 // with a server: an empty room named after the file (name, name-2, name-3...)
@@ -240,6 +307,7 @@ export function exportMenu() {
 
 // what runs when the page opens (app.js calls this, in the usual order)
 export function initFiles() {
+  listenForClose();
   filepick.onchange = () => {
     const file = filepick.files && filepick.files[0];
     if (file) file.text().then(importDrawing, () => toast('Could not read the file'));

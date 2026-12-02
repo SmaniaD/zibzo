@@ -5,7 +5,7 @@ import { TRASH_DAYS, createDrawing, getDrawing, keepStorage, listDrawings, onLib
 import { cleanDoc, newDoc, toSVG } from '../shared.js';
 import { zipStore } from '../export.js';
 import { canSyncTabs } from '../localhub.js';
-import { $, LOCAL, S, focus, pageUrl, params, room, roomName } from './state.js';
+import { $, LOCAL, S, focus, home, pageUrl, params, randomRoom, room, roomName } from './state.js';
 import { net } from './net.js';
 import { soloNote, syncAddress, toast, updateChips } from './chips.js';
 import { FILE_EXT, FILE_FORMAT, isDrawingFile } from './files.js';
@@ -24,7 +24,7 @@ const libWhen = (t) => new Date(t).toLocaleString('en', { month: 'short', day: '
 const libGo = (id) => { net.flush(); location.href = pageUrl({ room: id }); };
 const libThumbs = new Map(); // id -> { updated, url }
 
-function libThumb(r) {
+export function libThumb(r) {
   const have = libThumbs.get(r.id);
   if (have && have.updated === r.updated) return have.url;
   let url = '';
@@ -42,6 +42,7 @@ function libThumb(r) {
 // the tab title shows the drawing's name from the library (the room code when it has none)
 // (every tab of the drawing learns the name, also the isolation ones: GitHub and Dropbox save under it, see cloud.js)
 function showTitle() {
+  if (home) return; // the start screen keeps its own title
   getDrawing(room).then((r) => {
     S.title = r?.title && r.title !== room ? r.title : null;
     if (!focus) document.title = S.title ? `${S.title} — zibzo` : `zibzo — ${room}`;
@@ -192,7 +193,7 @@ export function initLibrary() {
     if (what === 'install') return installApp();
     if (what === 'new') {
       const title = libForm.elements.title.value.trim().slice(0, 80) || 'Untitled';
-      const id = await createDrawing(roomName(title === 'Untitled' ? 'drawing' : title), title, newDoc());
+      const id = await createDrawing(title === 'Untitled' ? randomRoom() : roomName(title), title, newDoc());
       return libGo(id);
     }
     if (what === 'backup') {

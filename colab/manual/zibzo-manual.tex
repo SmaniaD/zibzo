@@ -1451,7 +1451,11 @@ To open one, tap \btn{Open}{Open}\index{opening a drawing} and choose:
         blocks the new tab, zibzo offers one more tap to open it;
   \item \ui{Add a file into this drawing}: the file's drawing is \emph{added} to the current one (see below);
   \item \ui{Drawings on this device} (in the app) opens the library, and \ui{Saved on GitHub/Dropbox} (when the cloud
-        is set up) lists the figures saved there.
+        is set up) lists the figures saved there;
+  \item \ui{Close this drawing (start screen)} saves the drawing (also to GitHub or Dropbox when autosave is on),
+        closes its other tabs in this browser (tilings, objects alone, groups) and takes this tab to the start screen.
+        A tab of the drawing that you opened by hand can't be closed by zibzo (browsers only let it close the tabs it
+        opened itself): it closes the drawing too and goes to the start screen.
 \end{itemize}
 A file opened as a drawing of its own takes the file's name (\verb|?room=<name>|); if that name is taken, it gets
 \verb|-2|, \verb|-3|\ldots{} Dragging a \file{.zibzo} file onto the canvas also adds it to the current drawing.
@@ -1474,7 +1478,11 @@ In the app, \btn{Library}{Library} opens the drawings kept on this device, each 
   \item \ui{Open files as new drawings} imports \file{.zibzo} files, each as a drawing of its own;
   \item \ui{Back up all} downloads a \file{.zip} with all the drawings as \file{.zibzo} files.
 \end{itemize}
-Each drawing has an address, \verb|?room=<name>|, that can be bookmarked.
+Each drawing has an address, \verb|?room=<name>|, that can be bookmarked. The address without \verb|?room=| shows the
+start screen, \ui{What are we drawing today?}: create a drawing (with no name typed it is called \file{draw} and six
+random digits, such as \file{draw483920}; so is \ui{New drawing} in the library), continue a recent one, or open one
+from this device, from GitHub or Dropbox, or from a file. \ui{Close this drawing}, in the \ui{Open} menu, brings you
+back to it; the drawing stays saved.
 
 \shot[0.8\linewidth]{library-crop}{The library: the drawings on this device.}{fig:library}
 
@@ -1512,7 +1520,10 @@ Once set up, \btn{Cloud}{Cloud} opens a menu:
         With several tabs open, only one of them saves.
   \item[Versions of this figure]\index{versions} lists the last ten commits; tapping one opens that version in another tab,
         without touching the current drawing.
-  \item[Open a figure from GitHub] lists the figures in the folder and opens one.
+  \item[Open a figure or organize folders on GitHub] shows the folder like a file browser: tap a subfolder to go in
+        (the path on top goes back up), tap a figure to open it. \ui{New folder…} creates a subfolder, and
+        \ui{Move this drawing here} moves the open figure (and its SVG copy) into the folder on screen; its next saves
+        go there. Dropbox works the same way.
 \end{description}
 
 \paragraph{The status dot.} A small dot on the cloud button tells where the figure stands: \textcolor{green!55!black}{\textbf{green}},

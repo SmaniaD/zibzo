@@ -11,7 +11,7 @@ import { setPickObject } from './object-buttons.js';
 import { snapStep } from './snap.js';
 import { shiftLevel } from './levels-panel.js';
 import { updateChips } from './chips.js';
-import { S, fitView, zoomAt } from './state.js';
+import { S, fitView, home, zoomAt } from './state.js';
 import { detach } from './groups.js';
 import { layerOf, pickable, usable } from './render.js';
 import { clone, exec, redo, undo } from './ops.js';
@@ -27,7 +27,7 @@ const KEY_TOOLS = { v: 'select', h: 'pan', p: 'pen', e: 'eraser', l: 'line', a: 
 // what runs when the page opens (app.js calls this, in the usual order)
 export function initKeyboard() {
   window.addEventListener('keydown', (e) => {
-    if (S.ui.editing || document.querySelector('dialog[open]')) return; // typing in a field: keys are not shortcuts
+    if (S.ui.editing || home || document.querySelector('dialog[open]')) return; // typing in a field (or on the start screen): keys are not shortcuts
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     if (S.ui.bez) {
       // curve being built: Enter finishes, Esc cancels, delete/undo removes the last point

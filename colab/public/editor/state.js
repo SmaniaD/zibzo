@@ -52,13 +52,23 @@ export const LOCAL = MODE === 'local' || (MODE !== 'server' && !window.ZIBZO_SER
 export const pageUrl = (q) => `${location.pathname}?${new URLSearchParams({ ...q, ...(MODE ? { mode: MODE } : {}) })}`;
 // ?room=name (old links used ?sala= and the default room was called "principal")
 const legacyRoom = params.get('room') === null ? params.get('sala') : null;
+// a fresh drawing's name: "draw" + 6 random digits (e.g. draw483920), never "main"
+export const randomRoom = () => 'draw' + String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
 // room name: lowercase, no accents, only letters, numbers, - and _
 export const roomName = (text) => String(text).toLowerCase().normalize('NFD')
-  .replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64) || 'main';
-export const room = roomName(params.get('room') || (legacyRoom === 'principal' ? 'main' : legacyRoom) || 'main');
+  .replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64) || randomRoom();
+// No ?room in the address (first launch, the installed app, or after "Close this drawing"): the start
+// screen shows (editor/home.js) and no drawing is opened. Old links (?sala=) still open their room.
+export const home = !params.get('room') && !legacyRoom;
+export const room = roomName(params.get('room') || (legacyRoom === 'principal' ? 'main' : legacyRoom) || randomRoom());
+// the drawings opened in this browser, newest first (the start screen lists them when there is no library)
+if (!home) {
+  const seen = store.get('recent', []);
+  store.set('recent', [{ id: room, t: Date.now() }, ...(Array.isArray(seen) ? seen : []).filter((r) => r && r.id !== room)].slice(0, 12));
+}
 const legacyFocus = params.get('focus') === null ? params.get('foco') : null;
 if (legacyFocus) params.set('focus', legacyFocus);
-if (params.get('room') !== room || params.has('sala') || params.has('foco')) {
+if (!home && (params.get('room') !== room || params.has('sala') || params.has('foco'))) {
   const f = params.get('focus'), sh = params.get('shape');
   for (const k of ['sala', 'foco', 'room', 'focus', 'shape']) params.delete(k);
   params.set('room', room);
