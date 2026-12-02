@@ -69,6 +69,8 @@ export function shadePiece(nw, lum) {
   const lb = localBox(nw), lc = boxCenter(lb), un = ([x, y]) => { const q = rotatePoint({ x, y }, lc, -(nw.rot || 0)); return [(q.x - lb.x) / Math.max(lb.w, 1e-6), (q.y - lb.y) / Math.max(lb.h, 1e-6)]; };
   const gp = [...un(pa), ...un(pb)].map((v) => Math.round(v * 1e4) / 1e4);
   if (gp.some((v) => !Number.isFinite(v) || Math.abs(v) > 50)) return flat();
+  // its outline can't take a gradient: the tint of its middle, as the lines' (it was left untouched)
+  if (hexToRgb(nw.stroke)) nw.stroke = lum.color(nw.stroke, t0);
   const base = nw.fill;
   nw.fill = lum.color(base, tAt(sa));
   nw.fill2 = lum.color(base, tAt(sb));

@@ -923,6 +923,16 @@ test('tilings: chooser, new tiling as a pattern, the tiling tab draws into the m
     return { ok, circles: dots.filter((q) => q.type === 'ellipse').length > 80, refused: adds.filter((q) => !Sh.cleanObject(q)).length, graded: dots.every((q) => q.grad === 'linear'), fill: o.fill, hatch: o.hatch, together: new Set(adds.map((q) => q.group)).size === 1 && adds[0].group === o.group };
   });
   assert.deepEqual(pat, { ok: true, circles: true, refused: 0, graded: true, fill: '#ffd43b', hatch: 'solid', together: true });
+  // a filled piece with an outline (a tiling's motif shape): the light and shade reaches its outline too
+  const edged = await tab.evaluate(async () => {
+    const PS = await import('./editor/pattern-shapes.js');
+    const lum = PS.lumOf({ id: 'x', type: 'rect', x: 0, y: 0, w: 1000, h: 100, hatch: 'tile', hlum: 1, hlk: 'linear', hlang: 0 });
+    const piece = { id: 'y', type: 'ellipse', x: 880, y: 40, w: 20, h: 20, fill: '#e03131', stroke: '#1971c2', sw: 4 };
+    PS.shadePiece(piece, lum);
+    return { grad: piece.grad, stroke: piece.stroke };
+  });
+  assert.equal(edged.grad, 'linear');
+  assert.notEqual(edged.stroke, '#1971c2', 'the outline darkens with the light and shade');
   await tab.close();
 });
 
