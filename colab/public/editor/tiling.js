@@ -888,7 +888,8 @@ export function explodeOps(o, P, letters = null) {
 function pieceObjs(o, r) {
   if (r === 'in') return [o];
   if (!r) return [];
-  const out = [], drop = ['rr', 'sides', 'star', 'x1', 'y1', 'x2', 'y2', 'h1', 'h2', 'bend', 'thick', 'live', 'gpts'];
+  // the pieces' points are where the shape is drawn (its rotation already applied): they keep no rot
+  const out = [], drop = ['rr', 'sides', 'star', 'x1', 'y1', 'x2', 'y2', 'h1', 'h2', 'bend', 'thick', 'live', 'gpts', 'rot'];
   const strip = (q) => { for (const k of drop) delete q[k]; return q; };
   const ends = gradEnds(o);
   if (r.fill) {
@@ -912,7 +913,10 @@ function placeCopy(src, A) {
   for (const key of ['tl', 'lock', 'live', 'bop', 'boff', 'cmp', 'c1', 'c2', 'group', 'grot', 'grots']) delete o[key];
   const det = A[0] * A[3] - A[1] * A[2], s = Math.sqrt(Math.abs(det));
   const P = (x, y) => [A[0] * x + A[2] * y + A[4], A[1] * x + A[3] * y + A[5]];
-  for (const key of ['sw', 'hgap', 'hw', 'thick']) if (o[key] > 0) o[key] = r2(o[key] * s);
+  // scaled down, a size can fall under what a drawing accepts (the shape would be refused and vanish):
+  // it stays at the smallest allowed (0.1 px lines, 2 px between hatch lines)
+  const MIN = { sw: 0.1, hgap: 2, size: 1 };
+  for (const key of ['sw', 'hgap', 'hw', 'thick']) if (o[key] > 0) o[key] = Math.max(MIN[key] || 0, r2(o[key] * s));
   if (o.type === 'line') {
     const [x1, y1] = P(src.x1, src.y1), [x2, y2] = P(src.x2, src.y2);
     Object.assign(o, { x1: r2(x1), y1: r2(y1), x2: r2(x2), y2: r2(y2) });
@@ -943,7 +947,7 @@ function placeCopy(src, A) {
   }
   const th = (Math.atan2(B[1], B[0]) * 180) / Math.PI, c0 = boxCenter(localBox(cur));
   const [tx, ty] = [B[0] * c0.x + B[2] * c0.y + B[4], B[1] * c0.x + B[3] * c0.y + B[5]];
-  for (const key of ['w', 'h', 'rr', 'size']) if (o[key] > 0) o[key] = r2(o[key] * s);
+  for (const key of ['w', 'h', 'rr', 'size']) if (o[key] > 0) o[key] = Math.max(MIN[key] || 0, r2(o[key] * s));
   o.rot = Math.round(((((cur.rot || 0) + th + 180) % 360 + 360) % 360 - 180) * 100) / 100;
   const c1 = boxCenter(localBox({ ...cur, ...o }));
   o.x = r2(o.x + tx - c1.x); o.y = r2(o.y + ty - c1.y);

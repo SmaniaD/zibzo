@@ -886,6 +886,21 @@ test('tilings: chooser, new tiling as a pattern, the tiling tab draws into the m
   assert.equal(await tab.evaluate(() => window.zibzo.S.doc.objects.tS.htl), last.id, 'the tapped tiling went to the selected shape');
   assert.deepEqual((await fillRow()).map((t) => t.id), r0.map((t) => t.id), 'the row keeps its order');
   assert.equal(tab.context().pages().length, pages, 'a double tap opens no tab');
+  // Tiling to shapes with a small tiling and a rotated motif shape with a thin line: every shape made is
+  // one the drawing accepts (lines scaled under 0.1 px were refused and that part of the motif vanished)
+  const small = await tab.evaluate(async () => {
+    const z = window.zibzo, T = await import('./editor/tiling.js'), Sh = await import('./shared.js'), B = await import('./boolean.js');
+    const id = T.newTiling('p3m1'), D = (await import('./wallpaper.js')).domain(z.S.doc['t_' + id]);
+    const cx = (D[0][0] + D[1][0] + D[2][0]) / 3, cy = (D[0][1] + D[1][1] + D[2][1]) / 3;
+    z.exec([{ k: 'add', o: { id: 'tm1', type: 'rect', layer: z.S.layer, z: 30, tl: id, x: cx - 300, y: cy - 20, w: 600, h: 40, rot: 37, stroke: '#1e1e1e', sw: 1.1, dash: 'solid', op: 1, fill: '#e03131', hgap: 10 } },
+      { k: 'add', o: { id: 'tSm', type: 'rect', layer: z.S.layer, x: 100, y: 600, w: 300, h: 200, z: 31, stroke: '#1e1e1e', fill: '#ffffff', sw: 2, dash: 'solid', op: 1, hatch: 'tile', htl: id, hts: 0.075 } }]);
+    const r = T.explodeOps(z.S.doc.objects.tSm, await B.loadPaper());
+    const adds = r.ops.filter((op) => op.k === 'add').map((op) => op.o);
+    return { refused: adds.filter((o) => !Sh.cleanObject(o)).length, red: adds.filter((o) => o.fill === '#e03131').length, rotated: adds.filter((o) => o.fill === '#e03131' && o.rot).length };
+  });
+  assert.equal(small.refused, 0, JSON.stringify(small));
+  assert.ok(small.red > 0, JSON.stringify(small));
+  assert.equal(small.rotated, 0, 'the pieces carry their rotation in their points');
   await tab.close();
 });
 
