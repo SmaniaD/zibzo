@@ -52,18 +52,19 @@
 \contentsline {section}{\numberline {5.8}Locking objects}{26}{section.5.8}%
 \contentsline {section}{\numberline {5.9}Opening an object alone}{27}{section.5.9}%
 \contentsline {chapter}{\numberline {6}Styles}{28}{chapter.6}%
-\contentsline {paragraph}{\nonumberline Arranging the sections.}{28}{paragraph*.42}%
-\contentsline {section}{\numberline {6.1}Colors and thickness}{28}{section.6.1}%
-\contentsline {section}{\numberline {6.2}Fill: color and gradients}{30}{section.6.2}%
-\contentsline {section}{\numberline {6.3}Patterns}{30}{section.6.3}%
-\contentsline {paragraph}{\nonumberline Pattern to shapes.}{31}{paragraph*.47}%
+\contentsline {paragraph}{\nonumberline Making it bigger.}{28}{paragraph*.43}%
+\contentsline {paragraph}{\nonumberline Arranging the sections.}{28}{paragraph*.45}%
+\contentsline {section}{\numberline {6.1}Stroke: color, width and line type}{30}{section.6.1}%
+\contentsline {section}{\numberline {6.2}Fill: color and gradients}{31}{section.6.2}%
+\contentsline {section}{\numberline {6.3}Patterns}{31}{section.6.3}%
+\contentsline {paragraph}{\nonumberline Pattern to shapes.}{31}{paragraph*.50}%
 \contentsline {section}{\numberline {6.4}Tilings: patterns with symmetry}{32}{section.6.4}%
-\contentsline {paragraph}{\nonumberline The lattice.}{32}{paragraph*.51}%
-\contentsline {paragraph}{\nonumberline Using it.}{32}{paragraph*.53}%
-\contentsline {paragraph}{\nonumberline Moving the pattern.}{34}{paragraph*.55}%
-\contentsline {paragraph}{\nonumberline Light and shade.}{34}{paragraph*.57}%
-\contentsline {paragraph}{\nonumberline Tiling to shapes.}{34}{paragraph*.60}%
-\contentsline {paragraph}{\nonumberline In the files and the exports.}{34}{paragraph*.62}%
+\contentsline {paragraph}{\nonumberline The lattice.}{32}{paragraph*.54}%
+\contentsline {paragraph}{\nonumberline Using it.}{34}{paragraph*.56}%
+\contentsline {paragraph}{\nonumberline Moving the pattern.}{34}{paragraph*.58}%
+\contentsline {paragraph}{\nonumberline Light and shade.}{34}{paragraph*.60}%
+\contentsline {paragraph}{\nonumberline Tiling to shapes.}{34}{paragraph*.63}%
+\contentsline {paragraph}{\nonumberline In the files and the exports.}{34}{paragraph*.65}%
 \contentsline {section}{\numberline {6.5}Line types and opacity}{35}{section.6.5}%
 \contentsline {section}{\numberline {6.6}Style buttons (copy style)}{36}{section.6.6}%
 \contentsline {section}{\numberline {6.7}Object buttons (copy object)}{36}{section.6.7}%
@@ -72,7 +73,7 @@
 \contentsline {subsection}{\numberline {7.1.1}Fonts}{38}{subsection.7.1.1}%
 \contentsline {subsection}{\numberline {7.1.2}Alignment and wrapping}{38}{subsection.7.1.2}%
 \contentsline {subsection}{\numberline {7.1.3}Formulas inside a text}{40}{subsection.7.1.3}%
-\contentsline {paragraph}{\nonumberline Which one to use.}{40}{paragraph*.69}%
+\contentsline {paragraph}{\nonumberline Which one to use.}{40}{paragraph*.72}%
 \contentsline {subsection}{\numberline {7.1.4}Styled text}{41}{subsection.7.1.4}%
 \contentsline {subsection}{\numberline {7.1.5}Converting text to shapes}{41}{subsection.7.1.5}%
 \contentsline {section}{\numberline {7.2}\LaTeX \ formulas}{41}{section.7.2}%
@@ -84,36 +85,37 @@
 \contentsline {section}{\numberline {9.1}Highlighting a level}{45}{section.9.1}%
 \contentsline {chapter}{\numberline {10}Files, library and cloud}{47}{chapter.10}%
 \contentsline {section}{\numberline {10.1}Saving happens by itself}{47}{section.10.1}%
-\contentsline {section}{\numberline {10.2}The zibzo file}{47}{section.10.2}%
-\contentsline {paragraph}{\nonumberline Version of the file.}{48}{paragraph*.75}%
-\contentsline {section}{\numberline {10.3}The library of drawings}{48}{section.10.3}%
-\contentsline {section}{\numberline {10.4}Keep copies elsewhere}{48}{section.10.4}%
-\contentsline {section}{\numberline {10.5}Saving to GitHub}{49}{section.10.5}%
-\contentsline {paragraph}{\nonumberline Set it up once.}{49}{paragraph*.78}%
-\contentsline {paragraph}{\nonumberline The cloud menu.}{49}{paragraph*.81}%
-\contentsline {paragraph}{\nonumberline The status dot.}{50}{paragraph*.83}%
-\contentsline {section}{\numberline {10.6}Saving to Dropbox}{50}{section.10.6}%
-\contentsline {paragraph}{\nonumberline Set it up once.}{50}{paragraph*.85}%
-\contentsline {chapter}{\numberline {11}Working together}{51}{chapter.11}%
-\contentsline {section}{\numberline {11.1}Several tabs of the same drawing}{51}{section.11.1}%
-\contentsline {section}{\numberline {11.2}Drawing with other people}{51}{section.11.2}%
-\contentsline {section}{\numberline {11.3}How it works}{51}{section.11.3}%
-\contentsline {chapter}{\numberline {12}Exporting}{53}{chapter.12}%
-\contentsline {section}{\numberline {12.1}SVG}{53}{section.12.1}%
-\contentsline {section}{\numberline {12.2}PDF}{54}{section.12.2}%
-\contentsline {section}{\numberline {12.3}EPS}{54}{section.12.3}%
-\contentsline {section}{\numberline {12.4}TikZ and standalone \LaTeX }{54}{section.12.4}%
-\contentsline {section}{\numberline {12.5}\LaTeX \ + PSfrag}{55}{section.12.5}%
-\contentsline {section}{\numberline {12.6}PNG and JPG}{55}{section.12.6}%
-\contentsline {section}{\numberline {12.7}Background in the exports}{55}{section.12.7}%
-\contentsline {section}{\numberline {12.8}Limits to know}{55}{section.12.8}%
-\contentsline {chapter}{\numberline {A}Button reference}{56}{appendix.A}%
-\contentsline {chapter}{\numberline {B}Keyboard shortcuts and gestures}{59}{appendix.B}%
-\contentsline {chapter}{\numberline {C}For administrators}{61}{appendix.C}%
-\contentsline {section}{\numberline {C.1}Running your own copy}{61}{section.C.1}%
-\contentsline {section}{\numberline {C.2}Choosing the mode}{61}{section.C.2}%
-\contentsline {section}{\numberline {C.3}Files of the program}{62}{section.C.3}%
-\contentsline {section}{\numberline {C.4}License}{62}{section.C.4}%
-\contentsline {section}{\numberline {C.5}Licenses of bundled components}{62}{section.C.5}%
-\contentsline {chapter}{Index}{63}{section*.93}%
+\contentsline {section}{\numberline {10.2}Buttons travel with the drawing}{47}{section.10.2}%
+\contentsline {section}{\numberline {10.3}The zibzo file}{47}{section.10.3}%
+\contentsline {paragraph}{\nonumberline Version of the file.}{48}{paragraph*.78}%
+\contentsline {section}{\numberline {10.4}The library of drawings}{48}{section.10.4}%
+\contentsline {section}{\numberline {10.5}Keep copies elsewhere}{48}{section.10.5}%
+\contentsline {section}{\numberline {10.6}Saving to GitHub}{49}{section.10.6}%
+\contentsline {paragraph}{\nonumberline Set it up once.}{49}{paragraph*.81}%
+\contentsline {paragraph}{\nonumberline The cloud menu.}{49}{paragraph*.84}%
+\contentsline {paragraph}{\nonumberline The status dot.}{50}{paragraph*.86}%
+\contentsline {section}{\numberline {10.7}Saving to Dropbox}{50}{section.10.7}%
+\contentsline {paragraph}{\nonumberline Set it up once.}{50}{paragraph*.88}%
+\contentsline {chapter}{\numberline {11}Working together}{52}{chapter.11}%
+\contentsline {section}{\numberline {11.1}Several tabs of the same drawing}{52}{section.11.1}%
+\contentsline {section}{\numberline {11.2}Drawing with other people}{52}{section.11.2}%
+\contentsline {section}{\numberline {11.3}How it works}{52}{section.11.3}%
+\contentsline {chapter}{\numberline {12}Exporting}{54}{chapter.12}%
+\contentsline {section}{\numberline {12.1}SVG}{54}{section.12.1}%
+\contentsline {section}{\numberline {12.2}PDF}{55}{section.12.2}%
+\contentsline {section}{\numberline {12.3}EPS}{55}{section.12.3}%
+\contentsline {section}{\numberline {12.4}TikZ and standalone \LaTeX }{55}{section.12.4}%
+\contentsline {section}{\numberline {12.5}\LaTeX \ + PSfrag}{56}{section.12.5}%
+\contentsline {section}{\numberline {12.6}PNG and JPG}{56}{section.12.6}%
+\contentsline {section}{\numberline {12.7}Background in the exports}{56}{section.12.7}%
+\contentsline {section}{\numberline {12.8}Limits to know}{56}{section.12.8}%
+\contentsline {chapter}{\numberline {A}Button reference}{57}{appendix.A}%
+\contentsline {chapter}{\numberline {B}Keyboard shortcuts and gestures}{60}{appendix.B}%
+\contentsline {chapter}{\numberline {C}For administrators}{62}{appendix.C}%
+\contentsline {section}{\numberline {C.1}Running your own copy}{62}{section.C.1}%
+\contentsline {section}{\numberline {C.2}Choosing the mode}{62}{section.C.2}%
+\contentsline {section}{\numberline {C.3}Files of the program}{63}{section.C.3}%
+\contentsline {section}{\numberline {C.4}License}{63}{section.C.4}%
+\contentsline {section}{\numberline {C.5}Licenses of bundled components}{63}{section.C.5}%
+\contentsline {chapter}{Index}{64}{section*.96}%
 \providecommand \tocbasic@end@toc@file {}\tocbasic@end@toc@file 

@@ -3,7 +3,7 @@
 
 import { button, clamp, el, icon, setAttrs, store, ui } from '../ui.js';
 import { HATCH_BUTTONS, setPickObject } from './object-buttons.js';
-import { FONT_FAMILIES, aabb, dashArray, fillLayers, hatchTile, lineHeads, nibOf, textFont } from '../shared.js';
+import { FONT_FAMILIES, cleanKit, kitKey, aabb, dashArray, fillLayers, hatchTile, lineHeads, nibOf, textFont } from '../shared.js';
 import { nibSample } from './styles-panel.js';
 import { LINE_BUTTONS, colorName, nameOf, spacingText } from './info-panel.js';
 import { BLUE, G, S, actionButtons, buttons, panels, r2, toScreen, toWorld, uid } from './state.js';
@@ -17,13 +17,15 @@ import { onTilingsChanged, tileBringOps, tileCarry, tileCarryDoc, tileThumb } fr
 import { addStrip, closePopup, freeSpot, liftAction, openPopup, removeStrip, saveLayout, stripLen } from './palettes.js';
 import { handOff, refreshCursor, setCursor } from './cursor.js';
 import { setPickLock } from './lock-help.js';
+import { kitChanged, registerKit } from './kit.js';
 
 // ---- style buttons
 // The style eyedropper ("copystyle" button) copies a figure's style into a new button,
 // which lives in a palette like any other button. Tapping the button applies the style to the selection;
 // dragging it over a figure applies it to that figure (and its group); holding it opens the menu:
 // choose what it changes, move to another palette, remove. Hold and drag moves the button,
-// as with the others. The buttons stay in this browser, together with the palette arrangement.
+// as with the others. The buttons stay in this browser, together with the palette arrangement, and also
+// travel with the open drawing (kit.js), so opening it elsewhere brings them back.
 //   def = { id, s: { stroke, sw | size, dash, dl, dg, op, fill, grad, fill2, gang, hatch, hgap, hcol, h1, h2, hs }, a: [aspects] }
 
 const STYLE_ASPECTS = [
@@ -32,7 +34,7 @@ const STYLE_ASPECTS = [
   ['thick', 'Thick arrow body width'], ['rr', 'Rounded corners'], ['font', 'Font, bold and italic'], ['nib', 'Pen tip'],
 ];
 export const styleDefs = new Map(); // button name ('style:<id>') -> def
-const saveStyles = () => store.set('styles', [...styleDefs.values()]);
+const saveStyles = () => { store.set('styles', [...styleDefs.values()]); kitChanged(); };
 // the aspects a style can change (a stroke has no fill; only the arrow has heads)
 const styleHas = (s, k) => (k === 'fill' || k === 'grad' || k === 'hatch' ? 'fill' in s : k === 'heads' ? 'h1' in s : k === 'thick' ? 'thick' in s : k === 'rr' ? 'rr' in s : k === 'font' ? 'font' in s : k === 'nib' ? 'nib' in s : k === 'sw' ? 'sw' in s || 'size' in s : true);
 
@@ -474,7 +476,7 @@ function styleEditor(name, x, y) {
   S.ui.popup.setAttribute('transform', `translate(${px} ${py})`);
 }
 
-function removeStyle(name) {
+function removeStyle(name, quiet = false) {
   const b = buttons[name];
   if (!b) return;
   const from = b.strip;
@@ -485,8 +487,29 @@ function removeStyle(name) {
   if (from && !from.buttons.length && S.ui.strips.length > 1) removeStrip(from);
   saveStyles();
   saveLayout();
-  toast('Style removed');
+  if (!quiet) toast('Style removed');
 }
+
+// the style buttons in the drawing's kit (kit.js): same content, same key
+registerKit({
+  prefix: 'sb',
+  list: () => [...styleDefs].map(([name, d]) => {
+    const v = cleanKit('sb', { s: d.s, a: d.a });
+    return [v && kitKey('sb', v), v, name];
+  }),
+  // a style button that came with a drawing
+  add(v) {
+    if (styleDefs.size >= 200) return false;
+    const strip = styleStrip();
+    const b = addStyleButton({ id: uid(), s: JSON.parse(JSON.stringify(v.s)), a: v.a.filter((k) => STYLE_ASPECTS.some(([x]) => x === k)) });
+    strip.insert(b);
+    strip.clampToView();
+    saveStyles();
+    saveLayout();
+    return true;
+  },
+  remove: (name) => removeStyle(name, true),
+});
 
 // "Move to another palette": the next tap chooses the palette (or an empty spot: new palette)
 export function finishStyleMove(e) {

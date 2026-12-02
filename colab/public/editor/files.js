@@ -21,6 +21,7 @@ import { toast } from './chips.js';
 import { APP_VERSION, APP_VERSION_LABEL, fileAppVersion, isNewerFile } from '../version.js';
 import { openPopup } from './palettes.js';
 import { setTool } from './cursor.js';
+import { kitImport } from './kit.js';
 import { insertImages } from './clipboard.js';
 
 // ---- download the drawing. All formats have the same box (the SVG one): SVG, PDF and EPS are
@@ -123,7 +124,9 @@ export function importDrawing(text) {
   if (!src || typeof src !== 'object' || !Array.isArray(src.layers) || !src.objects || typeof src.objects !== 'object') return toast('This is not a zibzo drawing file');
   const doc = cleanDoc(src); // the same check the server does: whatever isn't valid is left out
   const by = sortedObjects(doc, true), total = Object.keys(doc.objects).length;
-  if (!total) return toast('The file has no objects');
+  const kitN = kitImport(doc); // the file's style and object buttons (those this browser doesn't have)
+  const kitSaid = kitN ? ` (and ${kitN} new button${kitN === 1 ? '' : 's'})` : '';
+  if (!total) return toast(kitN ? `The file has no objects, only buttons: ${kitN} added` : 'The file has no objects');
   if (Object.keys(S.doc.objects).length + total > MAX_OBJECTS) return toast('Too many objects: the file does not fit in this drawing');
   const wasEmpty = !Object.keys(S.doc.objects).length;
   const ops = [], here = S.doc.layers.map((l) => l.id), shift = here.length - doc.layers.length, target = [];
@@ -170,7 +173,7 @@ export function importDrawing(text) {
   select(got.filter((id) => usable(layerOf(S.doc.objects[id].layer)) && inFocus(S.doc.objects[id])));
   if (wasEmpty) fitView();
   if (isNewerFile(raw)) return toast(`This file comes from zibzo ${fileAppVersion(raw)}, newer than this one (${APP_VERSION_LABEL}): what this version does not know was left out`);
-  toast(got.length === total ? `${got.length} object${got.length === 1 ? '' : 's'} added from the file` : `${got.length} of ${total} objects added from the file`);
+  toast((got.length === total ? `${got.length} object${got.length === 1 ? '' : 's'} added from the file` : `${got.length} of ${total} objects added from the file`) + kitSaid);
 }
 
 // ---- Open (the "import" button): a file in place of this drawing (which stays saved), in a

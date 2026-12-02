@@ -8,6 +8,7 @@
 // Only what talks to the API is here; what decides when to save and the menus are in app.js.
 
 import { APP_VERSION } from './version.js';
+import { isKitKey, isTileKey } from './shared.js';
 
 const b64encode = (text) => {
   const bytes = new TextEncoder().encode(text);
@@ -141,9 +142,13 @@ export function canonical(v) {
 // order, so the git "diff" shows only what changed.
 export function repoFile(room, doc, saved) {
   const ids = Object.keys(doc.objects).sort();
-  const head = `{"format":"zibzo-drawing","version":1,"app":${JSON.stringify(APP_VERSION)},"room":${JSON.stringify(room)},"saved":${JSON.stringify(saved)},"doc":{"v":${JSON.stringify(doc.v ?? 1)},${doc.bg ? `"bg":${JSON.stringify(doc.bg)},` : ''}"layers":[\n`;
-  // the images (those some object uses), one per line, after the objects
-  const imgs = [...new Set(ids.map((id) => doc.objects[id]).filter((o) => o.type === 'image').map((o) => o.img))].filter((id) => doc.images && doc.images[id]).sort();
+  // the tilings and the buttons that travel with the drawing (kit), one per line, before the levels
+  const extra = Object.keys(doc).filter((k) => (isTileKey(k) || isKitKey(k)) && doc[k]).sort();
+  const head = `{"format":"zibzo-drawing","version":1,"app":${JSON.stringify(APP_VERSION)},"room":${JSON.stringify(room)},"saved":${JSON.stringify(saved)},"doc":{"v":${JSON.stringify(doc.v ?? 1)},${doc.bg ? `"bg":${JSON.stringify(doc.bg)},` : ''}`
+    + extra.map((k) => `\n${JSON.stringify(k)}:${canonical(doc[k])},`).join('') + `"layers":[\n`;
+  // the images (those some object or object button uses), one per line, after the objects
+  const kitObjs = extra.filter(isKitKey).flatMap((k) => doc[k].objs || []);
+  const imgs = [...new Set([...ids.map((id) => doc.objects[id]), ...kitObjs].filter((o) => o.type === 'image').map((o) => o.img))].filter((id) => doc.images && doc.images[id]).sort();
   const tail = imgs.length ? ',"images":{\n' + imgs.map((id) => `${JSON.stringify(id)}:${canonical(doc.images[id])}`).join(',\n') + '\n}' : '';
   return head + doc.layers.map((l) => canonical(l)).join(',\n') + '\n],"objects":{\n' + ids.map((id) => `${JSON.stringify(id)}:${canonical(doc.objects[id])}`).join(',\n') + '\n}' + tail + '}}\n';
 }

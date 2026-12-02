@@ -3,7 +3,7 @@
 
 import { membersOf } from '../boolean.js';
 import { pasteZibzo, selectionDoc, selectionObjects } from './clipboard.js';
-import { drawingBox, fillLayers, hatchTile, imageOf, toSVG } from '../shared.js';
+import { cleanKit, drawingBox, fillLayers, hatchTile, imageOf, kitKey, toSVG } from '../shared.js';
 import { button, clamp, el, icon, store, STORE_PREFIX, ui } from '../ui.js';
 import { refreshStyles } from './styles-panel.js';
 import { $, BLUE, COLORS, G, S, actionButtons, buttons, panels, r2, toWorld, uid } from './state.js';
@@ -19,6 +19,7 @@ import { addStrip, closePopup, freeSpot, openPopup, removeStrip, saveLayout } fr
 import { handOff, refreshCursor, setCursor } from './cursor.js';
 import { setPickLock } from './lock-help.js';
 import { dragFigure, figureAt, outlineOn, setPickStyle } from './style-buttons.js';
+import { kitChanged, registerKit } from './kit.js';
 
 // ---- object buttons
 // The "Copy object" button (Modify) keeps a copy of the selection (or of the tapped figure / where it is
@@ -26,7 +27,8 @@ import { dragFigure, figureAt, outlineOn, setPickStyle } from './style-buttons.j
 // Tapping the button places an identical copy in the middle of the screen; dragging it onto the drawing places the copy
 // where it is dropped; holding it opens the menu (place in the middle, replace with the selection, move to another
 // palette, remove). They stay in this browser: the objects and the thumbnail in localStorage
-// (`zibzo.objbtns`), the images they use in IndexedDB (zibzo-objects), by hash.
+// (`zibzo.objbtns`), the images they use in IndexedDB (zibzo-objects), by hash. They also travel with the
+// open drawing (kit.js), images included, so opening it elsewhere brings them back.
 //   def = { id, objs: [objects, with the shapes kept in combined ones], th: thumbnail (PNG), im?: images (without IndexedDB) }
 
 export const objDefs = new Map(); // button name ('obj:<id>') -> def
@@ -54,7 +56,9 @@ async function objImages(mode, fn) {
 const usedImages = (objs) => [...new Set(objs.filter((o) => o.type === 'image' && typeof o.img === 'string').map((o) => o.img))];
 
 function saveObjects() {
-  try { localStorage.setItem(STORE_PREFIX + 'objbtns', JSON.stringify([...objDefs.values()])); return true; } catch { return false; }
+  try { localStorage.setItem(STORE_PREFIX + 'objbtns', JSON.stringify([...objDefs.values()])); } catch { return false; }
+  kitChanged();
+  return true;
 }
 
 // the figure and its group, with the shapes kept in combined ones
@@ -540,3 +544,48 @@ export function hatchRow(body, y, pad) {
   });
   return y + 2 * (SZ + GAP);
 }
+
+// ---- the object buttons in the drawing's kit (kit.js): same objects, same key
+const kitCache = new WeakMap(); // def -> [key, value] (a def is replaced, never changed, when its objects change)
+registerKit({
+  prefix: 'ob',
+  list: () => [...objDefs].map(([name, d]) => {
+    if (!kitCache.has(d)) {
+      const v = cleanKit('ob', { objs: d.objs, th: d.th });
+      kitCache.set(d, [v && kitKey('ob', v), v]);
+    }
+    return [...kitCache.get(d), name];
+  }),
+  // an object button that came with a drawing (its images come from that drawing)
+  add(v, doc) {
+    if (objDefs.size >= 200) return false;
+    const d = { id: uid(), objs: clone(v.objs), th: v.th || '' };
+    const imgs = usedImages(d.objs).map((id) => [id, imageOf(doc, id) || imageOf(S.doc, id) || seenImages.get(id)]).filter(([, im]) => im);
+    for (const [id, im] of imgs) seenImages.set(id, im);
+    const strip = objectStrip(), b = addObjectButton(d);
+    strip.insert(b);
+    strip.clampToView();
+    if (!saveObjects()) {
+      removeObject(b.name, true);
+      saveObjects();
+      toast('Not enough room in this browser for the object buttons of this drawing');
+      return false;
+    }
+    saveLayout();
+    if (imgs.length) {
+      objImages('readwrite', (st) => { for (const [id, im] of imgs) st.put({ d: im.d, w: im.w, h: im.h }, id); })
+        .catch(() => { d.im = Object.fromEntries(imgs.map(([id, im]) => [id, { d: im.d, w: im.w, h: im.h }])); saveObjects(); });
+    }
+    // no thumbnail in the file: draw one here
+    if (!d.th) objectThumb(d.objs).then((th) => { d.th = th; if (buttons[b.name]) { redrawObjectButton(b.name); saveObjects(); } }).catch(() => {});
+    return true;
+  },
+  remove(name) {
+    removeObject(name, true);
+    saveObjects();
+    saveLayout();
+    pruneObjectImages();
+  },
+  // the images the button uses, to go into the drawing with it
+  images: (v) => objectImages({ objs: v.objs, im: Object.assign({}, ...[...objDefs.values()].map((d) => d.im || {})) }),
+});

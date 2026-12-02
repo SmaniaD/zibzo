@@ -1138,7 +1138,8 @@ eyedropper onto the figure): a new button appears next to it, painted with that 
   \item \textbf{hold} it to choose which aspects it carries --- stroke color, thickness, line type (with its dash spacing), opacity, fill, gradient,
         pattern, arrowheads, thick arrow body width, rounded corners, font, pen tip --- to move it to another palette, or to remove it.
 \end{itemize}
-Style buttons are stored in the browser, like the palettes, not in the drawing, so they are there for every drawing.
+Style buttons are stored in the browser, like the palettes, so they are there for every drawing; they are also saved
+inside the drawings, so opening a drawing in another browser brings them along (Section~\ref{sec:kit}).
 
 \begin{figure}[!htbp]\centering\framed{width=0.5\linewidth}{copystyle}
 \caption{Two style buttons taken from the sphere and from the green box, next to a palette.}\label{fig:copystyle}\end{figure}
@@ -1155,8 +1156,8 @@ whole group). A new button named \ui{Object} appears in a palette of its own, sh
 \end{itemize}
 The copy is identical to what was kept, with its own style (colors, line, fill, font), whatever the \ui{Styles} panel shows;
 a group comes out as a new group, and the copy comes out selected. Each copy is one step for \ui{Undo}. Like style buttons,
-object buttons are stored in this browser, not in the drawing, so they work in every drawing; images they use are kept in the
-browser's storage too.
+object buttons are stored in this browser, so they work in every drawing; images they use are kept in the
+browser's storage too. They are also saved inside the drawings, images included (Section~\ref{sec:kit}).
 
 \begin{figure}[!htbp]\centering\framed{width=0.6\linewidth}{copyobject}
 \caption{Two object buttons, taken from the grouped box and from the green circle, under \ui{Copy object}; the circle's
@@ -1381,6 +1382,19 @@ level moves the highlight. It only changes your own screen.
 There is no \emph{Save} command for the drawing: every change is kept as you make it. In the app, the drawing is
 kept in the browser's storage on this device; with the server, in the server's \file{data} folder. What this
 chapter adds are ways to keep \emph{copies} elsewhere and to move drawings around.
+
+\section{Buttons travel with the drawing}\label{sec:kit}\index{style buttons!saved with the drawing}\index{object buttons!saved with the drawing}
+The style buttons and object buttons you make live in your browser, and zibzo also writes all of them into the drawing
+that is open. So whatever saves the drawing --- the library on this device, the \file{.zibzo} file, GitHub or Dropbox,
+the server --- saves the buttons with it, and opening that drawing in another browser (or on another computer, or after
+clearing the browser) brings them back into the palettes. Tilings are part of the drawing already, and a style button
+that uses a tiling carries the tiling inside it.
+
+There are no duplicates: each button is recognized by its content, so a button that is already in the palettes is not
+added again, however many times you open the drawing or add it into another one with \ui{Add a file into this drawing}.
+Removing a button removes it from the drawing that is open, and from the other tabs showing that same drawing; another
+drawing saved earlier still has it, and brings it back when opened. If someone else edits the same drawing with you, the
+buttons you each make reach the other too. None of this is a step for \ui{Undo}.
 
 \section{The zibzo file}\label{sec:zibzofile}\index{zibzo file@\file{.zibzo} file|textbf}
 A \file{.zibzo} file is the drawing itself, complete and editable: every object, level, group and formula. It is the

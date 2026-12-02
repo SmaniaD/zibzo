@@ -451,11 +451,63 @@ const isTileDef = (v) => v === '' || (v && typeof v === 'object' && !Array.isArr
 export const tileDefs = (doc) => Object.keys(doc || {}).filter((k) => isTileKey(k) && doc[k]).map((k) => ({ id: k.slice(2), ...doc[k] }));
 export const docBg = (doc) => (doc && isBg(doc.bg) ? doc.bg : '');
 
+// ---- buttons that travel with the drawing (the "kit"): the style buttons and object buttons someone
+// made go into the document, so a saved file (library, .zibzo, GitHub, Dropbox) brings them back when
+// opened. doc['sb_' + hash] = style button { s, a } (see style-buttons.js); doc['ob_' + hash] = object
+// button { objs, th } (see object-buttons.js). The hash comes from the content (kitKey), so the same button
+// has the same key in any browser or drawing: opening or merging never makes copies.
+export const isKitKey = (k) => /^(?:sb|ob)_[a-z0-9]{1,40}$/.test(k);
+export const MAX_KIT = 400; // entries in one drawing
+export const MAX_KIT_CHARS = 1e6; // one entry (an object button with many objects stays out)
+const plainJSON = (v, depth = 0) => depth < 40 && (v === null || typeof v === 'string' || typeof v === 'boolean'
+  || (typeof v === 'number' && Number.isFinite(v))
+  || (Array.isArray(v) ? v.every((x) => plainJSON(x, depth + 1))
+    : typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype && Object.values(v).every((x) => plainJSON(x, depth + 1))));
+const TH_RE = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
+// checks a kit entry (key 'sb_…' / 'ob_…' or just the prefix 'sb' / 'ob'); returns the clean value or null
+export function cleanKit(k, v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  let out;
+  if (k.startsWith('sb')) {
+    if (!v.s || typeof v.s !== 'object' || Array.isArray(v.s) || !Array.isArray(v.a) || v.a.length > 30) return null;
+    if (!v.a.every((x) => typeof x === 'string' && x.length <= 20)) return null;
+    let s;
+    try { s = JSON.parse(JSON.stringify(v.s)); } catch { return null; }
+    if (!plainJSON(s)) return null;
+    out = { s, a: [...v.a] };
+  } else if (k.startsWith('ob')) {
+    if (!Array.isArray(v.objs) || !v.objs.length || v.objs.length > MAX_OBJECTS) return null;
+    const objs = v.objs.map(cleanObject).filter(Boolean);
+    if (!objs.length) return null;
+    out = { objs, th: typeof v.th === 'string' && v.th.length < 400000 && TH_RE.test(v.th) ? v.th : '' };
+  } else return null;
+  return JSON.stringify(out).length <= MAX_KIT_CHARS ? out : null;
+}
+// JSON with the keys in order (same content, same text)
+const canon = (v) => (Array.isArray(v) ? `[${v.map(canon).join(',')}]`
+  : v && typeof v === 'object' ? `{${Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => `${JSON.stringify(k)}:${canon(v[k])}`).join(',')}}`
+    : JSON.stringify(v));
+// the key of a kit entry: kitKey('sb', { s, a }) -> 'sb_…' (null if invalid). The thumbnail doesn't count
+// (each browser draws it a little differently), the button's own id isn't part of it.
+export function kitKey(kind, v) {
+  const c = cleanKit(kind, v);
+  if (!c) return null;
+  return kind + '_' + textHash(canon(kind === 'sb' ? { s: c.s, a: c.a } : { objs: c.objs }));
+}
+export const kitEntries = (doc) => Object.keys(doc || {}).filter((k) => isKitKey(k) && doc[k]);
+
 function cleanDocPatch(p) {
   if (!p || typeof p !== 'object') return null;
   const out = {};
   let n = 0;
   for (const k in p) {
+    if (isKitKey(k)) {
+      const v = p[k] === '' ? '' : cleanKit(k, p[k]);
+      if (v === null) return null;
+      out[k] = v;
+      n++;
+      continue;
+    }
     if (isTileKey(k) ? !isTileDef(p[k]) : !Object.hasOwn(DOC_PROPS, k) || !DOC_PROPS[k](p[k])) return null;
     out[k] = p[k];
     n++;
@@ -478,6 +530,13 @@ export function cleanDoc(raw) {
   // the tilings (settings; their motifs are among the objects)
   let nt = 0;
   for (const k in raw) if (isTileKey(k) && raw[k] && isTileDef(raw[k]) && nt++ < 500) doc[k] = { ...raw[k] };
+  // the buttons that travel with the drawing
+  let nk = 0;
+  for (const k in raw) {
+    if (!isKitKey(k) || !raw[k] || nk >= MAX_KIT) continue;
+    const v = cleanKit(k, raw[k]);
+    if (v) { doc[k] = v; nk++; }
+  }
   if (raw.objects && typeof raw.objects === 'object') {
     let n = 0;
     for (const id in raw.objects) {
@@ -487,7 +546,7 @@ export function cleanDoc(raw) {
   }
   // only the images some object uses (the others belonged to objects already deleted)
   if (raw.images && typeof raw.images === 'object') {
-    const used = new Set(Object.values(doc.objects).filter((o) => o.type === 'image').map((o) => o.img));
+    const used = new Set([...Object.values(doc.objects), ...kitEntries(doc).flatMap((k) => doc[k].objs || [])].filter((o) => o.type === 'image').map((o) => o.img));
     let total = 0;
     for (const id of used) {
       const im = Object.hasOwn(raw.images, id) && isId(id) ? cleanImage(raw.images[id]) : null;
@@ -515,7 +574,8 @@ export function cleanImage(im) {
   return { d, w, h };
 }
 // id from the content: two 53-bit hashes (cyrb53) of the text, in base 36
-export function imageId(d) {
+export function imageId(d) { return 'im' + textHash(d); }
+export function textHash(d) {
   const hash = (seed) => {
     let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
     for (let i = 0; i < d.length; i++) {
@@ -527,7 +587,7 @@ export function imageId(d) {
     h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
     return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
   };
-  return 'im' + hash(1) + hash(7);
+  return hash(1) + hash(7);
 }
 const imagesChars = (doc) => Object.values(doc.images || {}).reduce((a, im) => a + im.d.length, 0);
 // an object's image (or null) and whoever looks it up to draw: id -> { href, w, h }

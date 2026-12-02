@@ -1146,7 +1146,8 @@ conta-gotas até a figura): um novo botão aparece ao lado, pintado com aquele e
   \item \textbf{segure-o} para escolher quais aspectos ele leva (cor do traço, espessura, tipo de linha com o espaçamento do tracejado, opacidade, preenchimento, degradê,
         padrão, pontas de seta, largura do corpo da seta grossa, cantos arredondados, fonte, ponta da caneta), para movê-lo para outra paleta ou para removê-lo.
 \end{itemize}
-Os botões de estilo ficam guardados no navegador, como as paletas, e não no desenho, então estão disponíveis em todos os desenhos.
+Os botões de estilo ficam guardados no navegador, como as paletas, então estão disponíveis em todos os desenhos; eles também
+são salvos dentro dos desenhos, e abrir um desenho em outro navegador os traz junto (Seção~\ref{sec:kit}).
 
 \begin{figure}[!htbp]\centering\framed{width=0.5\linewidth}{copystyle}
 \caption{Dois botões de estilo tirados da esfera e da caixa verde, ao lado de uma paleta.}\label{fig:copystyle}\end{figure}
@@ -1163,8 +1164,9 @@ dos objetos (Figura~\ref{fig:copyobject}).
 \end{itemize}
 A cópia é idêntica ao que foi guardado, com o próprio estilo (cores, linha, preenchimento, fonte), seja qual for o estilo
 mostrado no painel \ui{Styles}; um grupo vira um grupo novo, e a cópia já sai selecionada. Cada cópia é um passo só no
-\ui{Undo}. Como os botões de estilo, os botões de objeto ficam guardados neste navegador, e não no desenho, então valem em
-todos os desenhos; as imagens que eles usam também ficam no armazenamento do navegador.
+\ui{Undo}. Como os botões de estilo, os botões de objeto ficam guardados neste navegador, então valem em
+todos os desenhos; as imagens que eles usam também ficam no armazenamento do navegador. Eles também são salvos dentro
+dos desenhos, com as imagens (Seção~\ref{sec:kit}).
 
 \begin{figure}[!htbp]\centering\framed{width=0.6\linewidth}{copyobject}
 \caption{Dois botões de objeto, tirados da caixa agrupada e do círculo verde, embaixo do \ui{Copy object}; o botão do
@@ -1390,6 +1392,19 @@ nível muda o destaque. Isso só muda a sua própria tela.
 Não existe um comando \emph{Salvar} para o desenho: cada mudança é guardada no momento em que você a faz. No aplicativo, o desenho
 fica no armazenamento do navegador neste dispositivo; com o servidor, na pasta \file{data} do servidor. O que este
 capítulo acrescenta são formas de guardar \emph{cópias} em outros lugares e de levar desenhos de um lado para o outro.
+
+\section{Os botões vão junto com o desenho}\label{sec:kit}\index{botões de estilo!salvos com o desenho}\index{botões de objeto!salvos com o desenho}
+Os botões de estilo e de objeto que você cria ficam no seu navegador, e o zibzo também grava todos eles no desenho que
+está aberto. Assim, tudo o que salva o desenho --- a biblioteca deste aparelho, o arquivo \file{.zibzo}, o GitHub ou o
+Dropbox, o servidor --- salva os botões junto, e abrir esse desenho em outro navegador (ou em outro computador, ou depois
+de limpar o navegador) os traz de volta para as paletas. Os azulejamentos já fazem parte do desenho, e um botão de estilo
+que usa um azulejamento leva o azulejamento dentro dele.
+
+Não há duplicatas: cada botão é reconhecido pelo conteúdo, então um botão que já está nas paletas não é acrescentado de
+novo, não importa quantas vezes você abra o desenho ou o acrescente a outro com \ui{Add a file into this drawing}.
+Remover um botão o remove do desenho aberto e das outras abas que mostram esse mesmo desenho; um outro desenho salvo antes
+ainda o tem, e o traz de volta quando for aberto. Se outra pessoa edita o mesmo desenho com você, os botões que cada um
+cria chegam ao outro também. Nada disso conta como passo do \ui{Undo}.
 
 \section{O arquivo zibzo}\label{sec:zibzofile}\index{zibzo file@arquivo \file{.zibzo}|textbf}
 Um arquivo \file{.zibzo} é o próprio desenho, completo e editável: todos os objetos, níveis, grupos e fórmulas. É o

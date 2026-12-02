@@ -11,6 +11,7 @@ import { G, LOCAL, S, fitView, r2, room } from './state.js';
 import { drawObject, renderAll, syncLayers } from './render.js';
 import { apply } from './ops.js';
 import { refreshStyles } from './styles-panel.js';
+import { kitAdopt, kitRemote } from './kit.js';
 
 // ------------------------------------------------------------------- rede
 //
@@ -114,6 +115,7 @@ export const net = {
     renderAll();
     selectionChanged();
     refreshStyles(); // the Fill row shows this drawing's tilings (the panel may have been built before the document came)
+    kitAdopt(); // the drawing's buttons come into this browser, and this browser's go into the drawing
   },
 
   onMessage(m) {
@@ -147,6 +149,7 @@ export const net = {
             if (any) apply(op.k === 'dset' ? { k: 'dset', p } : { k: op.k, id: op.id, p });
           } else apply(op);
         }
+        kitRemote(m.ops); // buttons added or removed in another tab / by someone else
         if (S.sel.size && !S.ui.nodeEdit) S.sel = withGroups(S.sel); // someone grouped something I had selected
         selectionChanged(false);
         break;

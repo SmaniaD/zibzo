@@ -1,15 +1,18 @@
 \relax 
+\providecommand\hyper@newdestlabel[2]{}
 \providecommand*\new@tpo@label[2]{}
 \providecommand\babel@aux[2]{}
 \@nameuse{bbl@beforestart}
 \catcode `"\active 
-\providecommand\hyper@newdestlabel[2]{}
 \providecommand\HyperFirstAtBeginDocument{\AtBeginDocument}
 \HyperFirstAtBeginDocument{\ifx\hyper@anchor\@undefined
+\global\let\oldcontentsline\contentsline
+\gdef\contentsline#1#2#3#4{\oldcontentsline{#1}{#2}{#3}}
 \global\let\oldnewlabel\newlabel
 \gdef\newlabel#1#2{\newlabelxx{#1}#2}
 \gdef\newlabelxx#1#2#3#4#5#6{\oldnewlabel{#1}{{#2}{#3}}}
 \AtEndDocument{\ifx\hyper@anchor\@undefined
+\let\contentsline\oldcontentsline
 \let\newlabel\oldnewlabel
 \fi}
 \fi}
@@ -208,57 +211,61 @@
 \@writefile{toc}{\contentsline {section}{\numberline {5.9}Abrir um objeto sozinho}{27}{section.5.9}\protected@file@percent }
 \newlabel{sec:isolate}{{5.9}{27}{Abrir um objeto sozinho}{section.5.9}{}}
 \BKM@entry{id=42,dest={636861707465722E36},srcline={905}}{5C3337365C3337375C303030365C3030305C3034305C303030455C303030735C303030745C303030695C3030306C5C3030306F5C30303073}
-\BKM@entry{id=43,dest={73656374696F6E2E362E31},srcline={941}}{5C3337365C3337375C303030365C3030302E5C303030315C3030305C3034305C303030435C3030306F5C303030725C303030655C303030735C3030305C3034305C303030655C3030305C3034305C303030655C303030735C303030705C303030655C303030735C303030735C303030755C303030725C30303061}
 \@writefile{toc}{\contentsline {chapter}{\numberline {6}Estilos}{28}{chapter.6}\protected@file@percent }
 \@writefile{lof}{\addvspace {10\p@ }}
 \@writefile{lot}{\addvspace {10\p@ }}
 \@writefile{lol}{\addvspace {10\p@ }}
 \newlabel{ch:styles}{{6}{28}{Estilos}{chapter.6}{}}
-\@writefile{toc}{\contentsline {paragraph}{\nonumberline Arrumar as seções.}{28}{paragraph*.42}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {6.1}Cores e espessura}{28}{section.6.1}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {6.1}{\ignorespaces O painel \textsf  {\bfseries  Styles}.\relax }}{29}{figure.caption.40}\protected@file@percent }
-\newlabel{fig:styles}{{6.1}{29}{O painel \ui {Styles}.\relax }{figure.caption.40}{}}
-\BKM@entry{id=44,dest={73656374696F6E2E362E32},srcline={980}}{5C3337365C3337375C303030365C3030302E5C303030325C3030305C3034305C303030505C303030725C303030655C303030655C3030306E5C303030635C303030685C303030695C3030306D5C303030655C3030306E5C303030745C3030306F5C3030303A5C3030305C3034305C303030635C3030306F5C303030725C3030305C3034305C303030655C3030305C3034305C303030645C303030655C303030675C303030725C303030615C303030645C3030305C3335325C30303073}
-\BKM@entry{id=45,dest={73656374696F6E2E362E33},srcline={990}}{5C3337365C3337375C303030365C3030302E5C303030335C3030305C3034305C303030505C303030615C303030645C303030725C3030305C3336355C303030655C30303073}
-\@writefile{lof}{\contentsline {figure}{\numberline {6.2}{\ignorespaces \textsf  {\bfseries  Line type} e \textsf  {\bfseries  Opacity} foram soltas fora do painel e viraram uma paleta Styles própria; \textsf  {\bfseries  Thickness} está sendo arrastada para ela, e a linha azul mostra onde vai entrar.\relax }}{30}{figure.caption.43}\protected@file@percent }
-\newlabel{fig:stylesarrange}{{6.2}{30}{\ui {Line type} e \ui {Opacity} foram soltas fora do painel e viraram uma paleta Styles própria; \ui {Thickness} está sendo arrastada para ela, e a linha azul mostra onde vai entrar.\relax }{figure.caption.43}{}}
-\newlabel{sec:colorpicker}{{6.1}{30}{O seletor de cor}{section*.44}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {6.2}Preenchimento: cor e degradês}{30}{section.6.2}\protected@file@percent }
-\newlabel{sec:fill}{{6.2}{30}{Preenchimento: cor e degradês}{section.6.2}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {6.3}{\ignorespaces A paleta Color ao lado de Styles; acima da grade de cores, os botões Default / Drawing / Mine (aqui, Drawing).\relax }}{31}{figure.caption.45}\protected@file@percent }
-\newlabel{fig:colorpicker}{{6.3}{31}{A paleta Color ao lado de Styles; acima da grade de cores, os botões Default / Drawing / Mine (aqui, Drawing).\relax }{figure.caption.45}{}}
+\@writefile{toc}{\contentsline {paragraph}{\nonumberline Aumentar o painel.}{28}{paragraph*.43}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\nonumberline Arrumar as seções.}{28}{paragraph*.45}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {6.1}{\ignorespaces O painel \textsf  {\bfseries  Styles}: os cartões \textsf  {\bfseries  Stroke}, \textsf  {\bfseries  Fill} e \textsf  {\bfseries  Pattern}.\relax }}{29}{figure.caption.40}\protected@file@percent }
+\newlabel{fig:styles}{{6.1}{29}{O painel \ui {Styles}: os cartões \ui {Stroke}, \ui {Fill} e \ui {Pattern}.\relax }{figure.caption.40}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {6.2}{\ignorespaces Um toque no botão \textsf  {\bfseries  Color} do traço abre a grade de cores num popover ao lado do painel.\relax }}{29}{figure.caption.41}\protected@file@percent }
+\newlabel{fig:stylespopover}{{6.2}{29}{Um toque no botão \ui {Color} do traço abre a grade de cores num popover ao lado do painel.\relax }{figure.caption.41}{}}
+\BKM@entry{id=43,dest={73656374696F6E2E362E31},srcline={964}}{5C3337365C3337375C303030365C3030302E5C303030315C3030305C3034305C303030545C303030725C303030615C3030305C3334375C3030306F5C3030303A5C3030305C3034305C303030635C3030306F5C303030725C3030302C5C3030305C3034305C303030655C303030735C303030705C303030655C303030735C303030735C303030755C303030725C303030615C3030305C3034305C303030655C3030305C3034305C303030745C303030695C303030705C3030306F5C3030305C3034305C303030645C303030655C3030305C3034305C3030306C5C303030695C3030306E5C303030685C30303061}
+\@writefile{lof}{\contentsline {figure}{\numberline {6.3}{\ignorespaces \textsf  {\bfseries  Pattern} foi solta fora do painel e virou uma paleta Styles própria (à esquerda).\relax }}{30}{figure.caption.46}\protected@file@percent }
+\newlabel{fig:stylesarrange}{{6.3}{30}{\ui {Pattern} foi solta fora do painel e virou uma paleta Styles própria (à esquerda).\relax }{figure.caption.46}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6.1}Traço: cor, espessura e tipo de linha}{30}{section.6.1}\protected@file@percent }
+\newlabel{sec:colorpicker}{{6.1}{30}{O seletor de cor}{section*.47}{}}
+\BKM@entry{id=44,dest={73656374696F6E2E362E32},srcline={997}}{5C3337365C3337375C303030365C3030302E5C303030325C3030305C3034305C303030505C303030725C303030655C303030655C3030306E5C303030635C303030685C303030695C3030306D5C303030655C3030306E5C303030745C3030306F5C3030303A5C3030305C3034305C303030635C3030306F5C303030725C3030305C3034305C303030655C3030305C3034305C303030645C303030655C303030675C303030725C303030615C303030645C3030305C3335325C30303073}
+\BKM@entry{id=45,dest={73656374696F6E2E362E33},srcline={1007}}{5C3337365C3337375C303030365C3030302E5C303030335C3030305C3034305C303030505C303030615C303030645C303030725C3030305C3336355C303030655C30303073}
+\@writefile{lof}{\contentsline {figure}{\numberline {6.4}{\ignorespaces A paleta Color, aberta pelo \textbf  {+} da cor \textsf  {\bfseries  End} do degradê, ao lado de Styles.\relax }}{31}{figure.caption.48}\protected@file@percent }
+\newlabel{fig:colorpicker}{{6.4}{31}{A paleta Color, aberta pelo \textbf {+} da cor \ui {End} do degradê, ao lado de Styles.\relax }{figure.caption.48}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6.2}Preenchimento: cor e degradês}{31}{section.6.2}\protected@file@percent }
+\newlabel{sec:fill}{{6.2}{31}{Preenchimento: cor e degradês}{section.6.2}{}}
 \@writefile{toc}{\contentsline {section}{\numberline {6.3}Padrões}{31}{section.6.3}\protected@file@percent }
 \newlabel{sec:patterns}{{6.3}{31}{Padrões}{section.6.3}{}}
-\@writefile{toc}{\contentsline {paragraph}{\nonumberline Pattern to shapes.}{31}{paragraph*.47}\protected@file@percent }
-\BKM@entry{id=46,dest={73656374696F6E2E362E34},srcline={1003}}{5C3337365C3337375C303030365C3030302E5C303030345C3030305C3034305C303030415C3030307A5C303030755C3030306C5C303030655C3030306A5C303030615C3030306D5C303030655C3030306E5C303030745C3030306F5C303030735C3030303A5C3030305C3034305C303030705C303030615C303030645C303030725C3030305C3336355C303030655C303030735C3030305C3034305C303030635C3030306F5C3030306D5C3030305C3034305C303030735C303030695C3030306D5C303030655C303030745C303030725C303030695C30303061}
+\BKM@entry{id=46,dest={73656374696F6E2E362E34},srcline={1024}}{5C3337365C3337375C303030365C3030302E5C303030345C3030305C3034305C303030415C3030307A5C303030755C3030306C5C303030655C3030306A5C303030615C3030306D5C303030655C3030306E5C303030745C3030306F5C303030735C3030303A5C3030305C3034305C303030705C303030615C303030645C303030725C3030305C3336355C303030655C303030735C3030305C3034305C303030635C3030306F5C3030306D5C3030305C3034305C303030735C303030695C3030306D5C303030655C303030745C303030725C303030695C30303061}
+\@writefile{toc}{\contentsline {paragraph}{\nonumberline Pattern to shapes.}{32}{paragraph*.50}\protected@file@percent }
 \@writefile{toc}{\contentsline {section}{\numberline {6.4}Azulejamentos: padrões com simetria}{32}{section.6.4}\protected@file@percent }
 \newlabel{sec:tilings}{{6.4}{32}{Azulejamentos: padrões com simetria}{section.6.4}{}}
-\@writefile{toc}{\contentsline {paragraph}{\nonumberline A rede.}{32}{paragraph*.51}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {6.4}{\ignorespaces Escolhendo um dos 17 grupos de simetria.\relax }}{33}{figure.caption.48}\protected@file@percent }
-\newlabel{fig:tilechooser}{{6.4}{33}{Escolhendo um dos 17 grupos de simetria.\relax }{figure.caption.48}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {6.5}{\ignorespaces A aba de um azulejamento: o motivo (aqui o passarinho e um ponto vermelho) desenhado no pedaço laranja, as cópias em volta, as linhas de simetria, o painel \textsf  {\bfseries  Tiling} e o ponto azul que define o tamanho da célula.\relax }}{33}{figure.caption.49}\protected@file@percent }
-\newlabel{fig:tiletab}{{6.5}{33}{A aba de um azulejamento: o motivo (aqui o passarinho e um ponto vermelho) desenhado no pedaço laranja, as cópias em volta, as linhas de simetria, o painel \ui {Tiling} e o ponto azul que define o tamanho da célula.\relax }{figure.caption.49}{}}
-\@writefile{toc}{\contentsline {paragraph}{\nonumberline Usando.}{34}{paragraph*.53}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{\nonumberline Movendo o padrão.}{34}{paragraph*.55}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{\nonumberline Luz e sombra.}{34}{paragraph*.57}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{\nonumberline Azulejamento em formas.}{34}{paragraph*.60}\protected@file@percent }
-\BKM@entry{id=47,dest={73656374696F6E2E362E35},srcline={1099}}{5C3337365C3337375C303030365C3030302E5C303030355C3030305C3034305C303030545C303030695C303030705C3030306F5C303030735C3030305C3034305C303030645C303030655C3030305C3034305C3030306C5C303030695C3030306E5C303030685C303030615C3030305C3034305C303030655C3030305C3034305C3030306F5C303030705C303030615C303030635C303030695C303030645C303030615C303030645C30303065}
-\@writefile{lof}{\contentsline {figure}{\numberline {6.6}{\ignorespaces Um retângulo com um azulejamento \textsf  {\bfseries  p4m} e luz e sombra linear a 45° (com o segmento laranja \textsf  {\bfseries  pattern gradient} no desenho), e um círculo com um azulejamento \textsf  {\bfseries  p3}. À direita, a seção \textsf  {\bfseries  Fill} com a linha \textsf  {\bfseries  Tilings}.\relax }}{35}{figure.caption.58}\protected@file@percent }
-\newlabel{fig:tilefill}{{6.6}{35}{Um retângulo com um azulejamento \ui {p4m} e luz e sombra linear a 45° (com o segmento laranja \ui {pattern gradient} no desenho), e um círculo com um azulejamento \ui {p3}. À direita, a seção \ui {Fill} com a linha \ui {Tilings}.\relax }{figure.caption.58}{}}
-\@writefile{toc}{\contentsline {paragraph}{\nonumberline Nos arquivos e nas exportações.}{35}{paragraph*.62}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\nonumberline A rede.}{32}{paragraph*.54}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {6.5}{\ignorespaces Escolhendo um dos 17 grupos de simetria.\relax }}{33}{figure.caption.51}\protected@file@percent }
+\newlabel{fig:tilechooser}{{6.5}{33}{Escolhendo um dos 17 grupos de simetria.\relax }{figure.caption.51}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {6.6}{\ignorespaces A aba de um azulejamento: o motivo (aqui o passarinho e um ponto vermelho) desenhado no pedaço laranja, as cópias em volta, as linhas de simetria, o painel \textsf  {\bfseries  Tiling} e o ponto azul que define o tamanho da célula.\relax }}{33}{figure.caption.52}\protected@file@percent }
+\newlabel{fig:tiletab}{{6.6}{33}{A aba de um azulejamento: o motivo (aqui o passarinho e um ponto vermelho) desenhado no pedaço laranja, as cópias em volta, as linhas de simetria, o painel \ui {Tiling} e o ponto azul que define o tamanho da célula.\relax }{figure.caption.52}{}}
+\@writefile{toc}{\contentsline {paragraph}{\nonumberline Usando.}{34}{paragraph*.56}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\nonumberline Movendo o padrão.}{34}{paragraph*.58}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\nonumberline Luz e sombra.}{34}{paragraph*.60}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\nonumberline Azulejamento em formas.}{34}{paragraph*.63}\protected@file@percent }
+\BKM@entry{id=47,dest={73656374696F6E2E362E35},srcline={1121}}{5C3337365C3337375C303030365C3030302E5C303030355C3030305C3034305C303030545C303030695C303030705C3030306F5C303030735C3030305C3034305C303030645C303030655C3030305C3034305C3030306C5C303030695C3030306E5C303030685C303030615C3030305C3034305C303030655C3030305C3034305C3030306F5C303030705C303030615C303030635C303030695C303030645C303030615C303030645C30303065}
+\@writefile{lof}{\contentsline {figure}{\numberline {6.7}{\ignorespaces Um retângulo com um azulejamento \textsf  {\bfseries  p4m} e luz e sombra linear da esquerda para a direita (com o segmento laranja \textsf  {\bfseries  pattern gradient} no desenho), e um círculo com um azulejamento \textsf  {\bfseries  p3}. À direita, o cartão \textsf  {\bfseries  Pattern}, com \textsf  {\bfseries  Tiling size}, \textsf  {\bfseries  Tiling to shapes} e \textsf  {\bfseries  Light and shade}, e o popover do seu \textsf  {\bfseries  Type} com a linha \textsf  {\bfseries  Tilings}.\relax }}{35}{figure.caption.61}\protected@file@percent }
+\newlabel{fig:tilefill}{{6.7}{35}{Um retângulo com um azulejamento \ui {p4m} e luz e sombra linear da esquerda para a direita (com o segmento laranja \ui {pattern gradient} no desenho), e um círculo com um azulejamento \ui {p3}. À direita, o cartão \ui {Pattern}, com \ui {Tiling size}, \ui {Tiling to shapes} e \ui {Light and shade}, e o popover do seu \ui {Type} com a linha \ui {Tilings}.\relax }{figure.caption.61}{}}
+\@writefile{toc}{\contentsline {paragraph}{\nonumberline Nos arquivos e nas exportações.}{35}{paragraph*.65}\protected@file@percent }
 \@writefile{toc}{\contentsline {section}{\numberline {6.5}Tipos de linha e opacidade}{35}{section.6.5}\protected@file@percent }
-\BKM@entry{id=48,dest={73656374696F6E2E362E36},srcline={1118}}{5C3337365C3337375C303030365C3030302E5C303030365C3030305C3034305C303030425C3030306F5C303030745C3030305C3336355C303030655C303030735C3030305C3034305C303030645C303030655C3030305C3034305C303030655C303030735C303030745C303030695C3030306C5C3030306F5C3030305C3034305C3030305C3035305C303030635C3030306F5C303030705C303030695C303030615C303030725C3030305C3034305C303030655C303030735C303030745C303030695C3030306C5C3030306F5C3030305C303531}
-\BKM@entry{id=49,dest={73656374696F6E2E362E37},srcline={1132}}{5C3337365C3337375C303030365C3030302E5C303030375C3030305C3034305C303030425C3030306F5C303030745C3030305C3336355C303030655C303030735C3030305C3034305C303030645C303030655C3030305C3034305C3030306F5C303030625C3030306A5C303030655C303030745C3030306F5C3030305C3034305C3030305C3035305C303030635C3030306F5C303030705C303030695C303030615C303030725C3030305C3034305C3030306F5C303030625C3030306A5C303030655C303030745C3030306F5C3030305C303531}
+\newlabel{sec:linetypes}{{6.5}{35}{Tipos de linha e opacidade}{section.6.5}{}}
+\BKM@entry{id=48,dest={73656374696F6E2E362E36},srcline={1140}}{5C3337365C3337375C303030365C3030302E5C303030365C3030305C3034305C303030425C3030306F5C303030745C3030305C3336355C303030655C303030735C3030305C3034305C303030645C303030655C3030305C3034305C303030655C303030735C303030745C303030695C3030306C5C3030306F5C3030305C3034305C3030305C3035305C303030635C3030306F5C303030705C303030695C303030615C303030725C3030305C3034305C303030655C303030735C303030745C303030695C3030306C5C3030306F5C3030305C303531}
+\BKM@entry{id=49,dest={73656374696F6E2E362E37},srcline={1155}}{5C3337365C3337375C303030365C3030302E5C303030375C3030305C3034305C303030425C3030306F5C303030745C3030305C3336355C303030655C303030735C3030305C3034305C303030645C303030655C3030305C3034305C3030306F5C303030625C3030306A5C303030655C303030745C3030306F5C3030305C3034305C3030305C3035305C303030635C3030306F5C303030705C303030695C303030615C303030725C3030305C3034305C3030306F5C303030625C3030306A5C303030655C303030745C3030306F5C3030305C303531}
 \@writefile{toc}{\contentsline {section}{\numberline {6.6}Botões de estilo (copiar estilo)}{36}{section.6.6}\protected@file@percent }
 \newlabel{sec:copystyle}{{6.6}{36}{Botões de estilo (copiar estilo)}{section.6.6}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {6.7}{\ignorespaces Dois botões de estilo tirados da esfera e da caixa verde, ao lado de uma paleta.\relax }}{36}{figure.caption.63}\protected@file@percent }
-\newlabel{fig:copystyle}{{6.7}{36}{Dois botões de estilo tirados da esfera e da caixa verde, ao lado de uma paleta.\relax }{figure.caption.63}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {6.7}Botões de objeto (copiar objeto)}{36}{section.6.7}\protected@file@percent }
-\newlabel{sec:copyobject}{{6.7}{36}{Botões de objeto (copiar objeto)}{section.6.7}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {6.8}{\ignorespaces Dois botões de objeto, tirados da caixa agrupada e do círculo verde, embaixo do \textsf  {\bfseries  Copy object}; o botão do círculo está sendo arrastado até o desenho.\relax }}{37}{figure.caption.64}\protected@file@percent }
-\newlabel{fig:copyobject}{{6.8}{37}{Dois botões de objeto, tirados da caixa agrupada e do círculo verde, embaixo do \ui {Copy object}; o botão do círculo está sendo arrastado até o desenho.\relax }{figure.caption.64}{}}
-\BKM@entry{id=50,dest={636861707465722E37},srcline={1153}}{5C3337365C3337375C303030375C3030305C3034305C303030545C303030655C303030785C303030745C3030306F5C3030305C3034305C303030655C3030305C3034305C303030665C3030305C3336335C303030725C3030306D5C303030755C3030306C5C303030615C30303073}
-\BKM@entry{id=51,dest={73656374696F6E2E372E31},srcline={1155}}{5C3337365C3337375C303030375C3030302E5C303030315C3030305C3034305C303030545C303030655C303030785C303030745C3030306F}
+\@writefile{lof}{\contentsline {figure}{\numberline {6.8}{\ignorespaces Dois botões de estilo tirados da esfera e da caixa verde, ao lado de uma paleta.\relax }}{36}{figure.caption.66}\protected@file@percent }
+\newlabel{fig:copystyle}{{6.8}{36}{Dois botões de estilo tirados da esfera e da caixa verde, ao lado de uma paleta.\relax }{figure.caption.66}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6.7}Botões de objeto (copiar objeto)}{37}{section.6.7}\protected@file@percent }
+\newlabel{sec:copyobject}{{6.7}{37}{Botões de objeto (copiar objeto)}{section.6.7}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {6.9}{\ignorespaces Dois botões de objeto, tirados da caixa agrupada e do círculo verde, embaixo do \textsf  {\bfseries  Copy object}; o botão do círculo está sendo arrastado até o desenho.\relax }}{37}{figure.caption.67}\protected@file@percent }
+\newlabel{fig:copyobject}{{6.9}{37}{Dois botões de objeto, tirados da caixa agrupada e do círculo verde, embaixo do \ui {Copy object}; o botão do círculo está sendo arrastado até o desenho.\relax }{figure.caption.67}{}}
+\BKM@entry{id=50,dest={636861707465722E37},srcline={1177}}{5C3337365C3337375C303030375C3030305C3034305C303030545C303030655C303030785C303030745C3030306F5C3030305C3034305C303030655C3030305C3034305C303030665C3030305C3336335C303030725C3030306D5C303030755C3030306C5C303030615C30303073}
+\BKM@entry{id=51,dest={73656374696F6E2E372E31},srcline={1179}}{5C3337365C3337375C303030375C3030302E5C303030315C3030305C3034305C303030545C303030655C303030785C303030745C3030306F}
 \@writefile{toc}{\contentsline {chapter}{\numberline {7}Texto e fórmulas}{38}{chapter.7}\protected@file@percent }
 \@writefile{lof}{\addvspace {10\p@ }}
 \@writefile{lot}{\addvspace {10\p@ }}
@@ -270,137 +277,140 @@
 \newlabel{sec:fonts}{{7.1.1}{38}{Fontes}{subsection.7.1.1}{}}
 \@writefile{toc}{\contentsline {subsection}{\numberline {7.1.2}Alinhamento e quebra de linha}{38}{subsection.7.1.2}\protected@file@percent }
 \newlabel{sec:textlines}{{7.1.2}{38}{Alinhamento e quebra de linha}{subsection.7.1.2}{}}
-\newlabel{fig:textpanel}{{7.1a}{39}{Fonte e estilo.\relax }{figure.caption.65}{}}
-\newlabel{sub@fig:textpanel}{{a}{39}{Fonte e estilo.\relax }{figure.caption.65}{}}
-\newlabel{fig:fonts}{{7.1b}{39}{As onze famílias e dois textos estilizados.\relax }{figure.caption.65}{}}
-\newlabel{sub@fig:fonts}{{b}{39}{As onze famílias e dois textos estilizados.\relax }{figure.caption.65}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {7.1}{\ignorespaces Texto no zibzo.\relax }}{39}{figure.caption.65}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {7.2}{\ignorespaces O mesmo texto quebrado na mesma largura: à esquerda, centralizado (selecionado, com as barras azuis que mudam a largura) e à direita.\relax }}{40}{figure.caption.66}\protected@file@percent }
-\newlabel{fig:textlines}{{7.2}{40}{O mesmo texto quebrado na mesma largura: à esquerda, centralizado (selecionado, com as barras azuis que mudam a largura) e à direita.\relax }{figure.caption.66}{}}
+\newlabel{fig:textpanel}{{7.1a}{39}{Fonte e estilo.\relax }{figure.caption.68}{}}
+\newlabel{sub@fig:textpanel}{{a}{39}{Fonte e estilo.\relax }{figure.caption.68}{}}
+\newlabel{fig:fonts}{{7.1b}{39}{As onze famílias e dois textos estilizados.\relax }{figure.caption.68}{}}
+\newlabel{sub@fig:fonts}{{b}{39}{As onze famílias e dois textos estilizados.\relax }{figure.caption.68}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {7.1}{\ignorespaces Texto no zibzo.\relax }}{39}{figure.caption.68}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {7.2}{\ignorespaces O mesmo texto quebrado na mesma largura: à esquerda, centralizado (selecionado, com as barras azuis que mudam a largura) e à direita.\relax }}{40}{figure.caption.69}\protected@file@percent }
+\newlabel{fig:textlines}{{7.2}{40}{O mesmo texto quebrado na mesma largura: à esquerda, centralizado (selecionado, com as barras azuis que mudam a largura) e à direita.\relax }{figure.caption.69}{}}
 \@writefile{toc}{\contentsline {subsection}{\numberline {7.1.3}Fórmulas dentro do texto}{40}{subsection.7.1.3}\protected@file@percent }
 \newlabel{sec:textmath}{{7.1.3}{40}{Fórmulas dentro do texto}{subsection.7.1.3}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {7.3}{\ignorespaces Um texto centralizado e quebrado, com três fórmulas dentro.\relax }}{40}{figure.caption.67}\protected@file@percent }
-\newlabel{fig:textmath}{{7.3}{40}{Um texto centralizado e quebrado, com três fórmulas dentro.\relax }{figure.caption.67}{}}
-\BKM@entry{id=52,dest={73656374696F6E2E372E32},srcline={1264}}{5C3337365C3337375C303030375C3030302E5C303030325C3030305C3034305C303030465C3030305C3336335C303030725C3030306D5C303030755C3030306C5C303030615C303030735C3030305C3034305C303030655C3030306D5C3030305C3034305C3030304C5C303030615C303030545C303030655C30303058}
-\@writefile{toc}{\contentsline {paragraph}{\nonumberline Qual usar.}{41}{paragraph*.69}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {7.3}{\ignorespaces Um texto centralizado e quebrado, com três fórmulas dentro.\relax }}{40}{figure.caption.70}\protected@file@percent }
+\newlabel{fig:textmath}{{7.3}{40}{Um texto centralizado e quebrado, com três fórmulas dentro.\relax }{figure.caption.70}{}}
+\BKM@entry{id=52,dest={73656374696F6E2E372E32},srcline={1288}}{5C3337365C3337375C303030375C3030302E5C303030325C3030305C3034305C303030465C3030305C3336335C303030725C3030306D5C303030755C3030306C5C303030615C303030735C3030305C3034305C303030655C3030306D5C3030305C3034305C3030304C5C303030615C303030545C303030655C30303058}
+\@writefile{toc}{\contentsline {paragraph}{\nonumberline Qual usar.}{41}{paragraph*.72}\protected@file@percent }
 \@writefile{toc}{\contentsline {subsection}{\numberline {7.1.4}Texto estilizado}{41}{subsection.7.1.4}\protected@file@percent }
 \newlabel{sec:textstyle}{{7.1.4}{41}{Texto estilizado}{subsection.7.1.4}{}}
 \@writefile{toc}{\contentsline {subsection}{\numberline {7.1.5}Converter texto em formas}{41}{subsection.7.1.5}\protected@file@percent }
 \@writefile{toc}{\contentsline {section}{\numberline {7.2}Fórmulas em \LaTeX  }{41}{section.7.2}\protected@file@percent }
 \newlabel{sec:formulas}{{7.2}{41}{Fórmulas em \LaTeX }{section.7.2}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {7.4}{\ignorespaces Digitando uma fórmula: o código em cima, o resultado composto embaixo.\relax }}{41}{figure.caption.70}\protected@file@percent }
-\newlabel{fig:formula}{{7.4}{41}{Digitando uma fórmula: o código em cima, o resultado composto embaixo.\relax }{figure.caption.70}{}}
-\BKM@entry{id=53,dest={636861707465722E38},srcline={1288}}{5C3337365C3337375C303030385C3030305C3034305C303030435C3030306F5C3030306D5C303030625C303030695C3030306E5C303030615C303030725C3030305C3034305C303030665C3030306F5C303030725C3030306D5C303030615C30303073}
-\BKM@entry{id=54,dest={73656374696F6E2E382E31},srcline={1290}}{5C3337365C3337375C303030385C3030302E5C303030315C3030305C3034305C303030555C3030306E5C303030695C303030725C3030302C5C3030305C3034305C303030695C3030306E5C303030745C303030655C303030725C303030735C303030655C303030635C303030745C303030615C303030725C3030302C5C3030305C3034305C303030735C303030755C303030625C303030745C303030725C303030615C303030695C30303072}
-\BKM@entry{id=55,dest={73656374696F6E2E382E32},srcline={1308}}{5C3337365C3337375C303030385C3030302E5C303030325C3030305C3034305C303030555C3030306D5C3030305C3034305C303030725C303030655C303030735C303030755C3030306C5C303030745C303030615C303030645C3030306F5C3030305C3034305C303030765C303030695C303030765C3030306F}
+\@writefile{lof}{\contentsline {figure}{\numberline {7.4}{\ignorespaces Digitando uma fórmula: o código em cima, o resultado composto embaixo.\relax }}{41}{figure.caption.73}\protected@file@percent }
+\newlabel{fig:formula}{{7.4}{41}{Digitando uma fórmula: o código em cima, o resultado composto embaixo.\relax }{figure.caption.73}{}}
+\BKM@entry{id=53,dest={636861707465722E38},srcline={1312}}{5C3337365C3337375C303030385C3030305C3034305C303030435C3030306F5C3030306D5C303030625C303030695C3030306E5C303030615C303030725C3030305C3034305C303030665C3030306F5C303030725C3030306D5C303030615C30303073}
+\BKM@entry{id=54,dest={73656374696F6E2E382E31},srcline={1314}}{5C3337365C3337375C303030385C3030302E5C303030315C3030305C3034305C303030555C3030306E5C303030695C303030725C3030302C5C3030305C3034305C303030695C3030306E5C303030745C303030655C303030725C303030735C303030655C303030635C303030745C303030615C303030725C3030302C5C3030305C3034305C303030735C303030755C303030625C303030745C303030725C303030615C303030695C30303072}
+\BKM@entry{id=55,dest={73656374696F6E2E382E32},srcline={1332}}{5C3337365C3337375C303030385C3030302E5C303030325C3030305C3034305C303030555C3030306D5C3030305C3034305C303030725C303030655C303030735C303030755C3030306C5C303030745C303030615C303030645C3030306F5C3030305C3034305C303030765C303030695C303030765C3030306F}
 \@writefile{toc}{\contentsline {chapter}{\numberline {8}Combinar formas}{43}{chapter.8}\protected@file@percent }
 \@writefile{lof}{\addvspace {10\p@ }}
 \@writefile{lot}{\addvspace {10\p@ }}
 \@writefile{lol}{\addvspace {10\p@ }}
 \newlabel{ch:boolean}{{8}{43}{Combinar formas}{chapter.8}{}}
 \@writefile{toc}{\contentsline {section}{\numberline {8.1}Unir, intersectar, subtrair}{43}{section.8.1}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {8.1}{\ignorespaces Combinando formas. O resultado mantém o padrão pontilhado da forma de trás.\relax }}{43}{figure.caption.71}\protected@file@percent }
-\newlabel{fig:bool}{{8.1}{43}{Combinando formas. O resultado mantém o padrão pontilhado da forma de trás.\relax }{figure.caption.71}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {8.1}{\ignorespaces Combinando formas. O resultado mantém o padrão pontilhado da forma de trás.\relax }}{43}{figure.caption.74}\protected@file@percent }
+\newlabel{fig:bool}{{8.1}{43}{Combinando formas. O resultado mantém o padrão pontilhado da forma de trás.\relax }{figure.caption.74}{}}
 \@writefile{toc}{\contentsline {section}{\numberline {8.2}Um resultado vivo}{43}{section.8.2}\protected@file@percent }
-\BKM@entry{id=56,dest={73656374696F6E2E382E33},srcline={1318}}{5C3337365C3337375C303030385C3030302E5C303030335C3030305C3034305C303030455C303030645C303030695C303030745C303030615C303030725C3030305C3034305C303030615C303030735C3030305C3034305C303030665C3030306F5C303030725C3030306D5C303030615C303030735C3030303A5C3030305C3034305C303030615C3030305C3034305C3030305C3334315C303030725C303030765C3030306F5C303030725C303030655C3030305C3034305C303030645C303030655C3030305C3034305C303030635C3030306F5C3030306E5C303030735C303030745C303030725C303030755C3030305C3334375C3030305C3334335C3030306F}
+\BKM@entry{id=56,dest={73656374696F6E2E382E33},srcline={1342}}{5C3337365C3337375C303030385C3030302E5C303030335C3030305C3034305C303030455C303030645C303030695C303030745C303030615C303030725C3030305C3034305C303030615C303030735C3030305C3034305C303030665C3030306F5C303030725C3030306D5C303030615C303030735C3030303A5C3030305C3034305C303030615C3030305C3034305C3030305C3334315C303030725C303030765C3030306F5C303030725C303030655C3030305C3034305C303030645C303030655C3030305C3034305C303030635C3030306F5C3030306E5C303030735C303030745C303030725C303030755C3030305C3334375C3030305C3334335C3030306F}
 \@writefile{toc}{\contentsline {section}{\numberline {8.3}Editar as formas: a árvore de construção}{44}{section.8.3}\protected@file@percent }
 \newlabel{sec:shapestab}{{8.3}{44}{Editar as formas: a árvore de construção}{section.8.3}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {8.2}{\ignorespaces Editando uma forma combinada na própria aba: o painel \textsf  {\bfseries  Shapes} com a árvore (um círculo subtraído de uma forma combinada) e o painel \textsf  {\bfseries  Result}.\relax }}{44}{figure.caption.72}\protected@file@percent }
-\newlabel{fig:booltab}{{8.2}{44}{Editando uma forma combinada na própria aba: o painel \ui {Shapes} com a árvore (um círculo subtraído de uma forma combinada) e o painel \ui {Result}.\relax }{figure.caption.72}{}}
-\BKM@entry{id=57,dest={636861707465722E39},srcline={1338}}{5C3337365C3337375C303030395C3030305C3034305C3030304E5C3030305C3335355C303030765C303030655C303030695C30303073}
-\BKM@entry{id=58,dest={73656374696F6E2E392E31},srcline={1353}}{5C3337365C3337375C303030395C3030302E5C303030315C3030305C3034305C303030445C303030655C303030735C303030745C303030615C303030635C303030615C303030725C3030305C3034305C303030755C3030306D5C3030305C3034305C3030306E5C3030305C3335355C303030765C303030655C3030306C}
+\@writefile{lof}{\contentsline {figure}{\numberline {8.2}{\ignorespaces Editando uma forma combinada na própria aba: o painel \textsf  {\bfseries  Shapes} com a árvore (um círculo subtraído de uma forma combinada) e o painel \textsf  {\bfseries  Result}.\relax }}{44}{figure.caption.75}\protected@file@percent }
+\newlabel{fig:booltab}{{8.2}{44}{Editando uma forma combinada na própria aba: o painel \ui {Shapes} com a árvore (um círculo subtraído de uma forma combinada) e o painel \ui {Result}.\relax }{figure.caption.75}{}}
+\BKM@entry{id=57,dest={636861707465722E39},srcline={1362}}{5C3337365C3337375C303030395C3030305C3034305C3030304E5C3030305C3335355C303030765C303030655C303030695C30303073}
+\BKM@entry{id=58,dest={73656374696F6E2E392E31},srcline={1377}}{5C3337365C3337375C303030395C3030302E5C303030315C3030305C3034305C303030445C303030655C303030735C303030745C303030615C303030635C303030615C303030725C3030305C3034305C303030755C3030306D5C3030305C3034305C3030306E5C3030305C3335355C303030765C303030655C3030306C}
 \@writefile{toc}{\contentsline {chapter}{\numberline {9}Níveis}{45}{chapter.9}\protected@file@percent }
 \@writefile{lof}{\addvspace {10\p@ }}
 \@writefile{lot}{\addvspace {10\p@ }}
 \@writefile{lol}{\addvspace {10\p@ }}
 \newlabel{ch:levels}{{9}{45}{Níveis}{chapter.9}{}}
 \@writefile{toc}{\contentsline {section}{\numberline {9.1}Destacar um nível}{45}{section.9.1}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {9.1}{\ignorespaces Níveis: as linhas de campo estão no nível 2, os rótulos no nível 1 e a placa no nível 3.\relax }}{46}{figure.caption.73}\protected@file@percent }
-\newlabel{fig:levels}{{9.1}{46}{Níveis: as linhas de campo estão no nível 2, os rótulos no nível 1 e a placa no nível 3.\relax }{figure.caption.73}{}}
-\BKM@entry{id=59,dest={636861707465722E3130},srcline={1365}}{5C3337365C3337375C303030315C303030305C3030305C3034305C303030415C303030725C303030715C303030755C303030695C303030765C3030306F5C303030735C3030302C5C3030305C3034305C303030625C303030695C303030625C3030306C5C303030695C3030306F5C303030745C303030655C303030635C303030615C3030305C3034305C303030655C3030305C3034305C3030306E5C303030755C303030765C303030655C3030306D}
-\BKM@entry{id=60,dest={73656374696F6E2E31302E31},srcline={1367}}{5C3337365C3337375C303030315C303030305C3030302E5C303030315C3030305C3034305C3030304F5C3030305C3034305C303030735C303030615C3030306C5C303030765C303030615C3030306D5C303030655C3030306E5C303030745C3030306F5C3030305C3034305C3030305C3335315C3030305C3034305C303030615C303030755C303030745C3030306F5C3030306D5C3030305C3334315C303030745C303030695C303030635C3030306F}
-\BKM@entry{id=61,dest={73656374696F6E2E31302E32},srcline={1372}}{5C3337365C3337375C303030315C303030305C3030302E5C303030325C3030305C3034305C3030304F5C3030305C3034305C303030615C303030725C303030715C303030755C303030695C303030765C3030306F5C3030305C3034305C3030307A5C303030695C303030625C3030307A5C3030306F}
+\@writefile{lof}{\contentsline {figure}{\numberline {9.1}{\ignorespaces Níveis: as linhas de campo estão no nível 2, os rótulos no nível 1 e a placa no nível 3.\relax }}{46}{figure.caption.76}\protected@file@percent }
+\newlabel{fig:levels}{{9.1}{46}{Níveis: as linhas de campo estão no nível 2, os rótulos no nível 1 e a placa no nível 3.\relax }{figure.caption.76}{}}
+\BKM@entry{id=59,dest={636861707465722E3130},srcline={1389}}{5C3337365C3337375C303030315C303030305C3030305C3034305C303030415C303030725C303030715C303030755C303030695C303030765C3030306F5C303030735C3030302C5C3030305C3034305C303030625C303030695C303030625C3030306C5C303030695C3030306F5C303030745C303030655C303030635C303030615C3030305C3034305C303030655C3030305C3034305C3030306E5C303030755C303030765C303030655C3030306D}
+\BKM@entry{id=60,dest={73656374696F6E2E31302E31},srcline={1391}}{5C3337365C3337375C303030315C303030305C3030302E5C303030315C3030305C3034305C3030304F5C3030305C3034305C303030735C303030615C3030306C5C303030765C303030615C3030306D5C303030655C3030306E5C303030745C3030306F5C3030305C3034305C3030305C3335315C3030305C3034305C303030615C303030755C303030745C3030306F5C3030306D5C3030305C3334315C303030745C303030695C303030635C3030306F}
+\BKM@entry{id=61,dest={73656374696F6E2E31302E32},srcline={1396}}{5C3337365C3337375C303030315C303030305C3030302E5C303030325C3030305C3034305C3030304F5C303030735C3030305C3034305C303030625C3030306F5C303030745C3030305C3336355C303030655C303030735C3030305C3034305C303030765C3030305C3334335C3030306F5C3030305C3034305C3030306A5C303030755C3030306E5C303030745C3030306F5C3030305C3034305C303030635C3030306F5C3030306D5C3030305C3034305C3030306F5C3030305C3034305C303030645C303030655C303030735C303030655C3030306E5C303030685C3030306F}
+\BKM@entry{id=62,dest={73656374696F6E2E31302E33},srcline={1409}}{5C3337365C3337375C303030315C303030305C3030302E5C303030335C3030305C3034305C3030304F5C3030305C3034305C303030615C303030725C303030715C303030755C303030695C303030765C3030306F5C3030305C3034305C3030307A5C303030695C303030625C3030307A5C3030306F}
 \@writefile{toc}{\contentsline {chapter}{\numberline {10}Arquivos, biblioteca e nuvem}{47}{chapter.10}\protected@file@percent }
 \@writefile{lof}{\addvspace {10\p@ }}
 \@writefile{lot}{\addvspace {10\p@ }}
 \@writefile{lol}{\addvspace {10\p@ }}
 \newlabel{ch:files}{{10}{47}{Arquivos, biblioteca e nuvem}{chapter.10}{}}
 \@writefile{toc}{\contentsline {section}{\numberline {10.1}O salvamento é automático}{47}{section.10.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {10.2}O arquivo zibzo}{47}{section.10.2}\protected@file@percent }
-\newlabel{sec:zibzofile}{{10.2}{47}{O arquivo zibzo}{section.10.2}{}}
-\BKM@entry{id=62,dest={73656374696F6E2E31302E33},srcline={1400}}{5C3337365C3337375C303030315C303030305C3030302E5C303030335C3030305C3034305C303030415C3030305C3034305C303030625C303030695C303030625C3030306C5C303030695C3030306F5C303030745C303030655C303030635C303030615C3030305C3034305C303030645C303030655C3030305C3034305C303030645C303030655C303030735C303030655C3030306E5C303030685C3030306F5C30303073}
-\BKM@entry{id=63,dest={73656374696F6E2E31302E34},srcline={1413}}{5C3337365C3337375C303030315C303030305C3030302E5C303030345C3030305C3034305C303030475C303030755C303030615C303030725C303030645C303030655C3030305C3034305C303030635C3030305C3336335C303030705C303030695C303030615C303030735C3030305C3034305C303030655C3030306D5C3030305C3034305C3030306F5C303030755C303030745C303030725C3030306F5C3030305C3034305C3030306C5C303030755C303030675C303030615C30303072}
-\@writefile{toc}{\contentsline {paragraph}{\nonumberline Versão do arquivo.}{48}{paragraph*.75}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {10.3}A biblioteca de desenhos}{48}{section.10.3}\protected@file@percent }
-\newlabel{sec:library}{{10.3}{48}{A biblioteca de desenhos}{section.10.3}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {10.1}{\ignorespaces A biblioteca: os desenhos neste dispositivo.\relax }}{48}{figure.caption.76}\protected@file@percent }
-\newlabel{fig:library}{{10.1}{48}{A biblioteca: os desenhos neste dispositivo.\relax }{figure.caption.76}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {10.4}Guarde cópias em outro lugar}{48}{section.10.4}\protected@file@percent }
-\newlabel{sec:storage}{{10.4}{48}{Guarde cópias em outro lugar}{section.10.4}{}}
-\BKM@entry{id=64,dest={73656374696F6E2E31302E35},srcline={1420}}{5C3337365C3337375C303030315C303030305C3030302E5C303030355C3030305C3034305C303030535C303030615C3030306C5C303030765C303030615C303030725C3030305C3034305C3030306E5C3030306F5C3030305C3034305C303030475C303030695C303030745C303030485C303030755C30303062}
-\@writefile{toc}{\contentsline {section}{\numberline {10.5}Salvar no GitHub}{49}{section.10.5}\protected@file@percent }
-\newlabel{sec:github}{{10.5}{49}{Salvar no GitHub}{section.10.5}{}}
-\@writefile{toc}{\contentsline {paragraph}{\nonumberline Configure uma vez.}{49}{paragraph*.78}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {10.2}{\ignorespaces As configurações da nuvem, para o GitHub. A opção \textsf  {\bfseries  Dropbox} no alto muda para o Dropbox.\relax }}{49}{figure.caption.79}\protected@file@percent }
-\newlabel{fig:cloud}{{10.2}{49}{As configurações da nuvem, para o GitHub. A opção \ui {Dropbox} no alto muda para o Dropbox.\relax }{figure.caption.79}{}}
-\BKM@entry{id=65,dest={73656374696F6E2E31302E36},srcline={1460}}{5C3337365C3337375C303030315C303030305C3030302E5C303030365C3030305C3034305C303030535C303030615C3030306C5C303030765C303030615C303030725C3030305C3034305C3030306E5C3030306F5C3030305C3034305C303030445C303030725C3030306F5C303030705C303030625C3030306F5C30303078}
-\@writefile{toc}{\contentsline {paragraph}{\nonumberline O menu da nuvem.}{50}{paragraph*.81}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{\nonumberline O ponto de estado.}{50}{paragraph*.83}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {10.6}Salvar no Dropbox}{50}{section.10.6}\protected@file@percent }
-\newlabel{sec:dropbox}{{10.6}{50}{Salvar no Dropbox}{section.10.6}{}}
-\@writefile{toc}{\contentsline {paragraph}{\nonumberline Configure uma vez.}{50}{paragraph*.85}\protected@file@percent }
-\BKM@entry{id=66,dest={636861707465722E3131},srcline={1478}}{5C3337365C3337375C303030315C303030315C3030305C3034305C303030545C303030725C303030615C303030625C303030615C3030306C5C303030685C303030615C303030725C3030305C3034305C303030655C3030306D5C3030305C3034305C303030635C3030306F5C3030306E5C3030306A5C303030755C3030306E5C303030745C3030306F}
-\BKM@entry{id=67,dest={73656374696F6E2E31312E31},srcline={1480}}{5C3337365C3337375C303030315C303030315C3030302E5C303030315C3030305C3034305C303030565C3030305C3334315C303030725C303030695C303030615C303030735C3030305C3034305C303030615C303030625C303030615C303030735C3030305C3034305C303030645C3030306F5C3030305C3034305C3030306D5C303030655C303030735C3030306D5C3030306F5C3030305C3034305C303030645C303030655C303030735C303030655C3030306E5C303030685C3030306F}
-\BKM@entry{id=68,dest={73656374696F6E2E31312E32},srcline={1489}}{5C3337365C3337375C303030315C303030315C3030302E5C303030325C3030305C3034305C303030445C303030655C303030735C303030655C3030306E5C303030685C303030615C303030725C3030305C3034305C303030635C3030306F5C3030306D5C3030305C3034305C3030306F5C303030755C303030745C303030725C303030615C303030735C3030305C3034305C303030705C303030655C303030735C303030735C3030306F5C303030615C30303073}
-\BKM@entry{id=69,dest={73656374696F6E2E31312E33},srcline={1506}}{5C3337365C3337375C303030315C303030315C3030302E5C303030335C3030305C3034305C303030435C3030306F5C3030306D5C3030306F5C3030305C3034305C303030665C303030755C3030306E5C303030635C303030695C3030306F5C3030306E5C30303061}
-\@writefile{toc}{\contentsline {chapter}{\numberline {11}Trabalhar em conjunto}{51}{chapter.11}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {10.2}Os botões vão junto com o desenho}{47}{section.10.2}\protected@file@percent }
+\newlabel{sec:kit}{{10.2}{47}{Os botões vão junto com o desenho}{section.10.2}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {10.3}O arquivo zibzo}{47}{section.10.3}\protected@file@percent }
+\newlabel{sec:zibzofile}{{10.3}{47}{O arquivo zibzo}{section.10.3}{}}
+\BKM@entry{id=63,dest={73656374696F6E2E31302E34},srcline={1437}}{5C3337365C3337375C303030315C303030305C3030302E5C303030345C3030305C3034305C303030415C3030305C3034305C303030625C303030695C303030625C3030306C5C303030695C3030306F5C303030745C303030655C303030635C303030615C3030305C3034305C303030645C303030655C3030305C3034305C303030645C303030655C303030735C303030655C3030306E5C303030685C3030306F5C30303073}
+\BKM@entry{id=64,dest={73656374696F6E2E31302E35},srcline={1450}}{5C3337365C3337375C303030315C303030305C3030302E5C303030355C3030305C3034305C303030475C303030755C303030615C303030725C303030645C303030655C3030305C3034305C303030635C3030305C3336335C303030705C303030695C303030615C303030735C3030305C3034305C303030655C3030306D5C3030305C3034305C3030306F5C303030755C303030745C303030725C3030306F5C3030305C3034305C3030306C5C303030755C303030675C303030615C30303072}
+\BKM@entry{id=65,dest={73656374696F6E2E31302E36},srcline={1457}}{5C3337365C3337375C303030315C303030305C3030302E5C303030365C3030305C3034305C303030535C303030615C3030306C5C303030765C303030615C303030725C3030305C3034305C3030306E5C3030306F5C3030305C3034305C303030475C303030695C303030745C303030485C303030755C30303062}
+\@writefile{toc}{\contentsline {paragraph}{\nonumberline Versão do arquivo.}{48}{paragraph*.78}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {10.4}A biblioteca de desenhos}{48}{section.10.4}\protected@file@percent }
+\newlabel{sec:library}{{10.4}{48}{A biblioteca de desenhos}{section.10.4}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {10.5}Guarde cópias em outro lugar}{48}{section.10.5}\protected@file@percent }
+\newlabel{sec:storage}{{10.5}{48}{Guarde cópias em outro lugar}{section.10.5}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {10.1}{\ignorespaces A biblioteca: os desenhos neste dispositivo.\relax }}{49}{figure.caption.79}\protected@file@percent }
+\newlabel{fig:library}{{10.1}{49}{A biblioteca: os desenhos neste dispositivo.\relax }{figure.caption.79}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {10.6}Salvar no GitHub}{49}{section.10.6}\protected@file@percent }
+\newlabel{sec:github}{{10.6}{49}{Salvar no GitHub}{section.10.6}{}}
+\@writefile{toc}{\contentsline {paragraph}{\nonumberline Configure uma vez.}{49}{paragraph*.81}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\nonumberline O menu da nuvem.}{49}{paragraph*.84}\protected@file@percent }
+\BKM@entry{id=66,dest={73656374696F6E2E31302E37},srcline={1497}}{5C3337365C3337375C303030315C303030305C3030302E5C303030375C3030305C3034305C303030535C303030615C3030306C5C303030765C303030615C303030725C3030305C3034305C3030306E5C3030306F5C3030305C3034305C303030445C303030725C3030306F5C303030705C303030625C3030306F5C30303078}
+\@writefile{lof}{\contentsline {figure}{\numberline {10.2}{\ignorespaces As configurações da nuvem, para o GitHub. A opção \textsf  {\bfseries  Dropbox} no alto muda para o Dropbox.\relax }}{50}{figure.caption.82}\protected@file@percent }
+\newlabel{fig:cloud}{{10.2}{50}{As configurações da nuvem, para o GitHub. A opção \ui {Dropbox} no alto muda para o Dropbox.\relax }{figure.caption.82}{}}
+\@writefile{toc}{\contentsline {paragraph}{\nonumberline O ponto de estado.}{50}{paragraph*.86}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {10.7}Salvar no Dropbox}{50}{section.10.7}\protected@file@percent }
+\newlabel{sec:dropbox}{{10.7}{50}{Salvar no Dropbox}{section.10.7}{}}
+\@writefile{toc}{\contentsline {paragraph}{\nonumberline Configure uma vez.}{50}{paragraph*.88}\protected@file@percent }
+\BKM@entry{id=67,dest={636861707465722E3131},srcline={1515}}{5C3337365C3337375C303030315C303030315C3030305C3034305C303030545C303030725C303030615C303030625C303030615C3030306C5C303030685C303030615C303030725C3030305C3034305C303030655C3030306D5C3030305C3034305C303030635C3030306F5C3030306E5C3030306A5C303030755C3030306E5C303030745C3030306F}
+\BKM@entry{id=68,dest={73656374696F6E2E31312E31},srcline={1517}}{5C3337365C3337375C303030315C303030315C3030302E5C303030315C3030305C3034305C303030565C3030305C3334315C303030725C303030695C303030615C303030735C3030305C3034305C303030615C303030625C303030615C303030735C3030305C3034305C303030645C3030306F5C3030305C3034305C3030306D5C303030655C303030735C3030306D5C3030306F5C3030305C3034305C303030645C303030655C303030735C303030655C3030306E5C303030685C3030306F}
+\BKM@entry{id=69,dest={73656374696F6E2E31312E32},srcline={1526}}{5C3337365C3337375C303030315C303030315C3030302E5C303030325C3030305C3034305C303030445C303030655C303030735C303030655C3030306E5C303030685C303030615C303030725C3030305C3034305C303030635C3030306F5C3030306D5C3030305C3034305C3030306F5C303030755C303030745C303030725C303030615C303030735C3030305C3034305C303030705C303030655C303030735C303030735C3030306F5C303030615C30303073}
+\BKM@entry{id=70,dest={73656374696F6E2E31312E33},srcline={1543}}{5C3337365C3337375C303030315C303030315C3030302E5C303030335C3030305C3034305C303030435C3030306F5C3030306D5C3030306F5C3030305C3034305C303030665C303030755C3030306E5C303030635C303030695C3030306F5C3030306E5C30303061}
+\@writefile{toc}{\contentsline {chapter}{\numberline {11}Trabalhar em conjunto}{52}{chapter.11}\protected@file@percent }
 \@writefile{lof}{\addvspace {10\p@ }}
 \@writefile{lot}{\addvspace {10\p@ }}
 \@writefile{lol}{\addvspace {10\p@ }}
-\newlabel{ch:collab}{{11}{51}{Trabalhar em conjunto}{chapter.11}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {11.1}Várias abas do mesmo desenho}{51}{section.11.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {11.2}Desenhar com outras pessoas}{51}{section.11.2}\protected@file@percent }
-\newlabel{sec:server}{{11.2}{51}{Desenhar com outras pessoas}{section.11.2}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {11.3}Como funciona}{51}{section.11.3}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {11.1}{\ignorespaces Em cima: o cursor de outra pessoa, Bruno, e o retângulo que ele está desenhando, visto enquanto é desenhado. Embaixo: a etiqueta da sala com duas pessoas online. Toque no nome da sala para copiar o link; toque no seu próprio ponto para mudar o seu nome.\relax }}{52}{figure.caption.86}\protected@file@percent }
-\newlabel{fig:collab}{{11.1}{52}{Em cima: o cursor de outra pessoa, Bruno, e o retângulo que ele está desenhando, visto enquanto é desenhado. Embaixo: a etiqueta da sala com duas pessoas online. Toque no nome da sala para copiar o link; toque no seu próprio ponto para mudar o seu nome.\relax }{figure.caption.86}{}}
-\BKM@entry{id=70,dest={636861707465722E3132},srcline={1521}}{5C3337365C3337375C303030315C303030325C3030305C3034305C303030455C303030785C303030705C3030306F5C303030725C303030745C303030615C30303072}
-\BKM@entry{id=71,dest={73656374696F6E2E31322E31},srcline={1547}}{5C3337365C3337375C303030315C303030325C3030302E5C303030315C3030305C3034305C303030535C303030565C30303047}
-\BKM@entry{id=72,dest={73656374696F6E2E31322E32},srcline={1551}}{5C3337365C3337375C303030315C303030325C3030302E5C303030325C3030305C3034305C303030505C303030445C30303046}
-\@writefile{toc}{\contentsline {chapter}{\numberline {12}Exportar}{53}{chapter.12}\protected@file@percent }
+\newlabel{ch:collab}{{11}{52}{Trabalhar em conjunto}{chapter.11}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {11.1}Várias abas do mesmo desenho}{52}{section.11.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {11.2}Desenhar com outras pessoas}{52}{section.11.2}\protected@file@percent }
+\newlabel{sec:server}{{11.2}{52}{Desenhar com outras pessoas}{section.11.2}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {11.3}Como funciona}{52}{section.11.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {11.1}{\ignorespaces Em cima: o cursor de outra pessoa, Bruno, e o retângulo que ele está desenhando, visto enquanto é desenhado. Embaixo: a etiqueta da sala com duas pessoas online. Toque no nome da sala para copiar o link; toque no seu próprio ponto para mudar o seu nome.\relax }}{53}{figure.caption.89}\protected@file@percent }
+\newlabel{fig:collab}{{11.1}{53}{Em cima: o cursor de outra pessoa, Bruno, e o retângulo que ele está desenhando, visto enquanto é desenhado. Embaixo: a etiqueta da sala com duas pessoas online. Toque no nome da sala para copiar o link; toque no seu próprio ponto para mudar o seu nome.\relax }{figure.caption.89}{}}
+\BKM@entry{id=71,dest={636861707465722E3132},srcline={1558}}{5C3337365C3337375C303030315C303030325C3030305C3034305C303030455C303030785C303030705C3030306F5C303030725C303030745C303030615C30303072}
+\BKM@entry{id=72,dest={73656374696F6E2E31322E31},srcline={1584}}{5C3337365C3337375C303030315C303030325C3030302E5C303030315C3030305C3034305C303030535C303030565C30303047}
+\BKM@entry{id=73,dest={73656374696F6E2E31322E32},srcline={1588}}{5C3337365C3337375C303030315C303030325C3030302E5C303030325C3030305C3034305C303030505C303030445C30303046}
+\@writefile{toc}{\contentsline {chapter}{\numberline {12}Exportar}{54}{chapter.12}\protected@file@percent }
 \@writefile{lof}{\addvspace {10\p@ }}
 \@writefile{lot}{\addvspace {10\p@ }}
 \@writefile{lol}{\addvspace {10\p@ }}
-\newlabel{ch:export}{{12}{53}{Exportar}{chapter.12}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {12.1}{\ignorespaces O menu de exportação e para que serve cada formato.\relax }}{53}{figure.caption.87}\protected@file@percent }
-\newlabel{fig:exportmenu}{{12.1}{53}{O menu de exportação e para que serve cada formato.\relax }{figure.caption.87}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {12.1}SVG}{53}{section.12.1}\protected@file@percent }
-\BKM@entry{id=73,dest={73656374696F6E2E31322E33},srcline={1556}}{5C3337365C3337375C303030315C303030325C3030302E5C303030335C3030305C3034305C303030455C303030505C30303053}
-\BKM@entry{id=74,dest={73656374696F6E2E31322E34},srcline={1562}}{5C3337365C3337375C303030315C303030325C3030302E5C303030345C3030305C3034305C303030545C303030695C3030306B5C3030305A5C3030305C3034305C303030655C3030305C3034305C3030304C5C303030615C303030545C303030655C303030585C3030305C3034305C303030695C3030306E5C303030645C303030655C303030705C303030655C3030306E5C303030645C303030655C3030306E5C303030745C30303065}
-\BKM@entry{id=75,dest={73656374696F6E2E31322E35},srcline={1591}}{5C3337365C3337375C303030315C303030325C3030302E5C303030355C3030305C3034305C3030304C5C303030615C303030545C303030655C303030585C3030305C3034305C3030302B5C3030305C3034305C303030505C303030535C303030665C303030725C303030615C30303067}
-\@writefile{toc}{\contentsline {section}{\numberline {12.2}PDF}{54}{section.12.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {12.3}EPS}{54}{section.12.3}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {12.4}TikZ e \LaTeX  \ independente}{54}{section.12.4}\protected@file@percent }
-\newlabel{sec:tikz}{{12.4}{54}{TikZ e \LaTeX \ independente}{section.12.4}{}}
-\BKM@entry{id=76,dest={73656374696F6E2E31322E36},srcline={1611}}{5C3337365C3337375C303030315C303030325C3030302E5C303030365C3030305C3034305C303030505C3030304E5C303030475C3030305C3034305C303030655C3030305C3034305C3030304A5C303030505C30303047}
-\BKM@entry{id=77,dest={73656374696F6E2E31322E37},srcline={1616}}{5C3337365C3337375C303030315C303030325C3030302E5C303030375C3030305C3034305C303030465C303030755C3030306E5C303030645C3030306F5C3030305C3034305C3030306E5C303030615C303030735C3030305C3034305C303030655C303030785C303030705C3030306F5C303030725C303030745C303030615C3030305C3334375C3030305C3336355C303030655C30303073}
-\BKM@entry{id=78,dest={73656374696F6E2E31322E38},srcline={1622}}{5C3337365C3337375C303030315C303030325C3030302E5C303030385C3030305C3034305C3030304C5C303030695C3030306D5C303030695C303030745C303030655C303030735C3030305C3034305C303030615C3030305C3034305C303030635C3030306F5C3030306E5C303030685C303030655C303030635C303030655C30303072}
-\@writefile{toc}{\contentsline {section}{\numberline {12.5}\LaTeX  \ + PSfrag}{55}{section.12.5}\protected@file@percent }
-\newlabel{sec:psfrag}{{12.5}{55}{\LaTeX \ + PSfrag}{section.12.5}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {12.6}PNG e JPG}{55}{section.12.6}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {12.7}Fundo nas exportações}{55}{section.12.7}\protected@file@percent }
-\newlabel{sec:exportbg}{{12.7}{55}{Fundo nas exportações}{section.12.7}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {12.8}Limites a conhecer}{55}{section.12.8}\protected@file@percent }
-\BKM@entry{id=79,dest={617070656E6469782E41},srcline={1634}}{5C3337365C3337375C303030415C3030305C3034305C303030525C303030655C303030665C303030655C303030725C3030305C3335325C3030306E5C303030635C303030695C303030615C3030305C3034305C303030645C3030306F5C303030735C3030305C3034305C303030625C3030306F5C303030745C3030305C3336355C303030655C30303073}
+\newlabel{ch:export}{{12}{54}{Exportar}{chapter.12}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {12.1}{\ignorespaces O menu de exportação e para que serve cada formato.\relax }}{54}{figure.caption.90}\protected@file@percent }
+\newlabel{fig:exportmenu}{{12.1}{54}{O menu de exportação e para que serve cada formato.\relax }{figure.caption.90}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {12.1}SVG}{54}{section.12.1}\protected@file@percent }
+\BKM@entry{id=74,dest={73656374696F6E2E31322E33},srcline={1593}}{5C3337365C3337375C303030315C303030325C3030302E5C303030335C3030305C3034305C303030455C303030505C30303053}
+\BKM@entry{id=75,dest={73656374696F6E2E31322E34},srcline={1599}}{5C3337365C3337375C303030315C303030325C3030302E5C303030345C3030305C3034305C303030545C303030695C3030306B5C3030305A5C3030305C3034305C303030655C3030305C3034305C3030304C5C303030615C303030545C303030655C303030585C3030305C3034305C303030695C3030306E5C303030645C303030655C303030705C303030655C3030306E5C303030645C303030655C3030306E5C303030745C30303065}
+\BKM@entry{id=76,dest={73656374696F6E2E31322E35},srcline={1628}}{5C3337365C3337375C303030315C303030325C3030302E5C303030355C3030305C3034305C3030304C5C303030615C303030545C303030655C303030585C3030305C3034305C3030302B5C3030305C3034305C303030505C303030535C303030665C303030725C303030615C30303067}
+\@writefile{toc}{\contentsline {section}{\numberline {12.2}PDF}{55}{section.12.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {12.3}EPS}{55}{section.12.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {12.4}TikZ e \LaTeX  \ independente}{55}{section.12.4}\protected@file@percent }
+\newlabel{sec:tikz}{{12.4}{55}{TikZ e \LaTeX \ independente}{section.12.4}{}}
+\BKM@entry{id=77,dest={73656374696F6E2E31322E36},srcline={1648}}{5C3337365C3337375C303030315C303030325C3030302E5C303030365C3030305C3034305C303030505C3030304E5C303030475C3030305C3034305C303030655C3030305C3034305C3030304A5C303030505C30303047}
+\BKM@entry{id=78,dest={73656374696F6E2E31322E37},srcline={1653}}{5C3337365C3337375C303030315C303030325C3030302E5C303030375C3030305C3034305C303030465C303030755C3030306E5C303030645C3030306F5C3030305C3034305C3030306E5C303030615C303030735C3030305C3034305C303030655C303030785C303030705C3030306F5C303030725C303030745C303030615C3030305C3334375C3030305C3336355C303030655C30303073}
+\BKM@entry{id=79,dest={73656374696F6E2E31322E38},srcline={1659}}{5C3337365C3337375C303030315C303030325C3030302E5C303030385C3030305C3034305C3030304C5C303030695C3030306D5C303030695C303030745C303030655C303030735C3030305C3034305C303030615C3030305C3034305C303030635C3030306F5C3030306E5C303030685C303030655C303030635C303030655C30303072}
+\@writefile{toc}{\contentsline {section}{\numberline {12.5}\LaTeX  \ + PSfrag}{56}{section.12.5}\protected@file@percent }
+\newlabel{sec:psfrag}{{12.5}{56}{\LaTeX \ + PSfrag}{section.12.5}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {12.6}PNG e JPG}{56}{section.12.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {12.7}Fundo nas exportações}{56}{section.12.7}\protected@file@percent }
+\newlabel{sec:exportbg}{{12.7}{56}{Fundo nas exportações}{section.12.7}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {12.8}Limites a conhecer}{56}{section.12.8}\protected@file@percent }
+\BKM@entry{id=80,dest={617070656E6469782E41},srcline={1671}}{5C3337365C3337375C303030415C3030305C3034305C303030525C303030655C303030665C303030655C303030725C3030305C3335325C3030306E5C303030635C303030695C303030615C3030305C3034305C303030645C3030306F5C303030735C3030305C3034305C303030625C3030306F5C303030745C3030305C3336355C303030655C30303073}
 \gdef \LT@ii {\LT@entry 
     {1}{34.14328pt}\LT@entry 
     {1}{76.82242pt}\LT@entry 
     {1}{332.89726pt}}
-\@writefile{toc}{\contentsline {chapter}{\numberline {A}Referência dos botões}{56}{appendix.A}\protected@file@percent }
+\@writefile{toc}{\contentsline {chapter}{\numberline {A}Referência dos botões}{57}{appendix.A}\protected@file@percent }
 \@writefile{lof}{\addvspace {10\p@ }}
 \@writefile{lot}{\addvspace {10\p@ }}
 \@writefile{lol}{\addvspace {10\p@ }}
-\newlabel{app:buttons}{{A}{56}{Referência dos botões}{appendix.A}{}}
+\newlabel{app:buttons}{{A}{57}{Referência dos botões}{appendix.A}{}}
 \gdef \LT@iii {\LT@entry 
     {1}{34.14328pt}\LT@entry 
     {1}{76.82242pt}\LT@entry 
@@ -409,32 +419,32 @@
     {1}{34.14328pt}\LT@entry 
     {1}{76.82242pt}\LT@entry 
     {1}{332.89726pt}}
-\BKM@entry{id=80,dest={617070656E6469782E42},srcline={1639}}{5C3337365C3337375C303030425C3030305C3034305C303030415C303030745C303030615C3030306C5C303030685C3030306F5C303030735C3030305C3034305C303030645C303030655C3030305C3034305C303030745C303030655C303030635C3030306C5C303030615C303030645C3030306F5C3030305C3034305C303030655C3030305C3034305C303030675C303030655C303030735C303030745C3030306F5C30303073}
-\@writefile{toc}{\contentsline {chapter}{\numberline {B}Atalhos de teclado e gestos}{59}{appendix.B}\protected@file@percent }
+\BKM@entry{id=81,dest={617070656E6469782E42},srcline={1676}}{5C3337365C3337375C303030425C3030305C3034305C303030415C303030745C303030615C3030306C5C303030685C3030306F5C303030735C3030305C3034305C303030645C303030655C3030305C3034305C303030745C303030655C303030635C3030306C5C303030615C303030645C3030306F5C3030305C3034305C303030655C3030305C3034305C303030675C303030655C303030735C303030745C3030306F5C30303073}
+\@writefile{toc}{\contentsline {chapter}{\numberline {B}Atalhos de teclado e gestos}{60}{appendix.B}\protected@file@percent }
 \@writefile{lof}{\addvspace {10\p@ }}
 \@writefile{lot}{\addvspace {10\p@ }}
 \@writefile{lol}{\addvspace {10\p@ }}
-\newlabel{app:keys}{{B}{59}{Atalhos de teclado e gestos}{appendix.B}{}}
-\BKM@entry{id=81,dest={617070656E6469782E43},srcline={1704}}{5C3337365C3337375C303030435C3030305C3034305C303030505C303030615C303030725C303030615C3030305C3034305C303030615C303030645C3030306D5C303030695C3030306E5C303030695C303030735C303030745C303030725C303030615C303030645C3030306F5C303030725C303030655C30303073}
-\BKM@entry{id=82,dest={73656374696F6E2E432E31},srcline={1706}}{5C3337365C3337375C303030435C3030302E5C303030315C3030305C3034305C303030525C3030306F5C303030645C303030615C303030725C3030305C3034305C303030615C3030305C3034305C303030735C303030755C303030615C3030305C3034305C303030705C303030725C3030305C3336335C303030705C303030725C303030695C303030615C3030305C3034305C303030635C3030305C3336335C303030705C303030695C30303061}
-\BKM@entry{id=83,dest={73656374696F6E2E432E32},srcline={1712}}{5C3337365C3337375C303030435C3030302E5C303030325C3030305C3034305C303030455C303030735C303030635C3030306F5C3030306C5C303030685C303030655C303030725C3030305C3034305C3030306F5C3030305C3034305C3030306D5C3030306F5C303030645C3030306F}
-\BKM@entry{id=84,dest={73656374696F6E2E432E33},srcline={1715}}{5C3337365C3337375C303030435C3030302E5C303030335C3030305C3034305C303030415C303030725C303030715C303030755C303030695C303030765C3030306F5C303030735C3030305C3034305C303030645C3030306F5C3030305C3034305C303030705C303030725C3030306F5C303030675C303030725C303030615C3030306D5C30303061}
-\@writefile{toc}{\contentsline {chapter}{\numberline {C}Para administradores}{61}{appendix.C}\protected@file@percent }
+\newlabel{app:keys}{{B}{60}{Atalhos de teclado e gestos}{appendix.B}{}}
+\BKM@entry{id=82,dest={617070656E6469782E43},srcline={1742}}{5C3337365C3337375C303030435C3030305C3034305C303030505C303030615C303030725C303030615C3030305C3034305C303030615C303030645C3030306D5C303030695C3030306E5C303030695C303030735C303030745C303030725C303030615C303030645C3030306F5C303030725C303030655C30303073}
+\BKM@entry{id=83,dest={73656374696F6E2E432E31},srcline={1744}}{5C3337365C3337375C303030435C3030302E5C303030315C3030305C3034305C303030525C3030306F5C303030645C303030615C303030725C3030305C3034305C303030615C3030305C3034305C303030735C303030755C303030615C3030305C3034305C303030705C303030725C3030305C3336335C303030705C303030725C303030695C303030615C3030305C3034305C303030635C3030305C3336335C303030705C303030695C30303061}
+\BKM@entry{id=84,dest={73656374696F6E2E432E32},srcline={1750}}{5C3337365C3337375C303030435C3030302E5C303030325C3030305C3034305C303030455C303030735C303030635C3030306F5C3030306C5C303030685C303030655C303030725C3030305C3034305C3030306F5C3030305C3034305C3030306D5C3030306F5C303030645C3030306F}
+\BKM@entry{id=85,dest={73656374696F6E2E432E33},srcline={1753}}{5C3337365C3337375C303030435C3030302E5C303030335C3030305C3034305C303030415C303030725C303030715C303030755C303030695C303030765C3030306F5C303030735C3030305C3034305C303030645C3030306F5C3030305C3034305C303030705C303030725C3030306F5C303030675C303030725C303030615C3030306D5C30303061}
+\@writefile{toc}{\contentsline {chapter}{\numberline {C}Para administradores}{62}{appendix.C}\protected@file@percent }
 \@writefile{lof}{\addvspace {10\p@ }}
 \@writefile{lot}{\addvspace {10\p@ }}
 \@writefile{lol}{\addvspace {10\p@ }}
-\newlabel{app:admin}{{C}{61}{Para administradores}{appendix.C}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {C.1}Rodar a sua própria cópia}{61}{section.C.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {C.2}Escolher o modo}{61}{section.C.2}\protected@file@percent }
-\BKM@entry{id=85,dest={73656374696F6E2E432E34},srcline={1738}}{5C3337365C3337375C303030435C3030302E5C303030345C3030305C3034305C3030304C5C303030695C303030635C303030655C3030306E5C3030305C3334375C30303061}
-\BKM@entry{id=86,dest={73656374696F6E2E432E35},srcline={1745}}{5C3337365C3337375C303030435C3030302E5C303030355C3030305C3034305C3030304C5C303030695C303030635C303030655C3030306E5C3030305C3334375C303030615C303030735C3030305C3034305C303030645C3030306F5C303030735C3030305C3034305C303030635C3030306F5C3030306D5C303030705C3030306F5C3030306E5C303030655C3030306E5C303030745C303030655C303030735C3030305C3034305C303030695C3030306E5C303030635C3030306C5C303030755C3030305C3335355C303030645C3030306F5C30303073}
-\@writefile{toc}{\contentsline {section}{\numberline {C.3}Arquivos do programa}{62}{section.C.3}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {C.4}Licença}{62}{section.C.4}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {C.5}Licenças dos componentes incluídos}{62}{section.C.5}\protected@file@percent }
-\BKM@entry{id=87,dest={73656374696F6E2A2E3933},srcline={1}}{5C3337365C3337375C3030305C3331355C3030306E5C303030645C303030695C303030635C303030655C3030305C3034305C303030725C303030655C3030306D5C303030695C303030735C303030735C303030695C303030765C3030306F}
-\@writefile{toc}{\contentsline {chapter}{Índice remissivo}{63}{section*.93}\protected@file@percent }
+\newlabel{app:admin}{{C}{62}{Para administradores}{appendix.C}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {C.1}Rodar a sua própria cópia}{62}{section.C.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {C.2}Escolher o modo}{62}{section.C.2}\protected@file@percent }
+\BKM@entry{id=86,dest={73656374696F6E2E432E34},srcline={1776}}{5C3337365C3337375C303030435C3030302E5C303030345C3030305C3034305C3030304C5C303030695C303030635C303030655C3030306E5C3030305C3334375C30303061}
+\BKM@entry{id=87,dest={73656374696F6E2E432E35},srcline={1783}}{5C3337365C3337375C303030435C3030302E5C303030355C3030305C3034305C3030304C5C303030695C303030635C303030655C3030306E5C3030305C3334375C303030615C303030735C3030305C3034305C303030645C3030306F5C303030735C3030305C3034305C303030635C3030306F5C3030306D5C303030705C3030306F5C3030306E5C303030655C3030306E5C303030745C303030655C303030735C3030305C3034305C303030695C3030306E5C303030635C3030306C5C303030755C3030305C3335355C303030645C3030306F5C30303073}
+\@writefile{toc}{\contentsline {section}{\numberline {C.3}Arquivos do programa}{63}{section.C.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {C.4}Licença}{63}{section.C.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {C.5}Licenças dos componentes incluídos}{63}{section.C.5}\protected@file@percent }
+\BKM@entry{id=88,dest={73656374696F6E2A2E3936},srcline={1}}{5C3337365C3337375C3030305C3331355C3030306E5C303030645C303030695C303030635C303030655C3030305C3034305C303030725C303030655C3030306D5C303030695C303030735C303030735C303030695C303030765C3030306F}
+\@writefile{toc}{\contentsline {chapter}{Índice remissivo}{64}{section*.96}\protected@file@percent }
 \global\csname @altsecnumformattrue\endcsname
 \global\@namedef{scr@dte@chapter@lastmaxnumwidth}{15.23177pt}
 \global\@namedef{scr@dte@section@lastmaxnumwidth}{23.54239pt}
 \@writefile{toc}{\providecommand\tocbasic@end@toc@file{}\tocbasic@end@toc@file}
-\gdef \@abspage@last{71}
+\gdef \@abspage@last{72}
