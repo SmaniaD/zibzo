@@ -485,7 +485,7 @@ export function openChooser(pick, current = '') {
 
 // ------------------------------------------------------------------ the tiling's tab
 
-const V = { g: null, cell: null, dom: null, uses: null, lines: null, handles: null, key: '', chip: null, panel: null };
+const V = { g: null, cell: null, dom: null, uses: null, src: null, srcHtml: '', lines: null, handles: null, key: '', chip: null, panel: null };
 export const showLines = { on: store.get('tileLines', true) };
 // Highlight of the fundamental domain (editor only, never exported): 0 = the whole tiling as it is;
 // going up, the copies around fade and lose their color; 1 = only the motif being drawn is seen
@@ -502,6 +502,31 @@ export function queueTileView() {
   if (!tiling || viewQueued) return;
   viewQueued = true;
   requestAnimationFrame(() => { viewQueued = false; drawTileView(); });
+}
+
+// The copies on screen are <use>s of a group holding only the motif: copies of the motif's own
+// drawn nodes, in the order they are drawn. (A <use> of the whole #Layers would also clone, in
+// every copy, all the hidden objects of the drawing: millions of nodes in a big drawing.)
+function syncMotifSource() {
+  const src = V.src;
+  const list = [];
+  for (const o of tileMotif(S.doc, tiling.id)) {
+    const g = nodes.get(o.id);
+    if (g && g.style.display !== 'none' && g.parentNode?.style.display !== 'none') list.push(g);
+  }
+  list.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+  // redone only when something drawn changed
+  const full = list.map((g) => g.outerHTML).join('');
+  if (full === V.srcHtml) return;
+  V.srcHtml = full;
+  src.textContent = '';
+  for (const g of list) {
+    const c = g.cloneNode(true);
+    c.removeAttribute('id');
+    c.removeAttribute('data-id');
+    c.style.display = '';
+    src.appendChild(c);
+  }
 }
 
 // what the screen shows of the drawing (world coordinates), with a margin
@@ -523,6 +548,7 @@ function drawTileView() {
   let mb = null;
   for (const o of tileMotif(S.doc, tiling.id)) mb = unionBox(mb, aabb(o));
   const clipped = !S.doc['t_' + tiling.id]?.free;
+  syncMotifSource();
   const key = JSON.stringify([def, mb, box, showLines.on, clipped]);
   if (key !== V.key) {
     V.key = key;
@@ -537,7 +563,13 @@ function drawTileView() {
     }
     const db = polyBox(D), cb = clipped && mb ? boxAnd(mb, db) : mb;
     if (cb) {
-      for (const m of copies(def, box, cb, 1500).slice(1)) el('use', { href: '#Layers', transform: `matrix(${m.map((v) => +v.toFixed(5)).join(' ')})`, ...(clipped ? { 'clip-path': 'url(#TileDomClip)' } : {}) }, V.uses);
+      // only the copies whose (clipped) motif reaches the screen
+      const corners = [[cb.x, cb.y], [cb.x + cb.w, cb.y], [cb.x, cb.y + cb.h], [cb.x + cb.w, cb.y + cb.h]];
+      for (const m of copies(def, box, cb, 1500).slice(1)) {
+        const q = corners.map(([x, y]) => at(m, x, y)), xs = q.map((p) => p[0]), ys = q.map((p) => p[1]);
+        if (Math.max(...xs) < box.x || Math.min(...xs) > box.x + box.w || Math.max(...ys) < box.y || Math.min(...ys) > box.y + box.h) continue;
+        el('use', { href: '#TileMotifSrc', transform: `matrix(${m.map((v) => +v.toFixed(5)).join(' ')})`, ...(clipped ? { 'clip-path': 'url(#TileDomClip)' } : {}) }, V.uses);
+      }
     }
     V.lines.textContent = '';
     if (showLines.on) drawElements(V.lines, def, box, 1 / S.view.k);
@@ -715,6 +747,8 @@ export function initTiling() {
   V.cell = el('path', { fill: 'none', stroke: 'var(--accent)', 'stroke-width': 1.5, 'stroke-dasharray': '6 5', 'vector-effect': 'non-scaling-stroke', opacity: 0.6 }, V.g);
   V.dom = el('path', { fill: 'rgba(255,146,43,0.16)', stroke: '#e8590c', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' }, V.g);
   V.uses = el('g', null, V.g);
+  const defs = el('defs', null, V.g);
+  V.src = el('g', { id: 'TileMotifSrc' }, defs);
   applyTileFocus();
   V.lines = el('g', { class: 'nohit' });
   G.canvas.appendChild(V.lines);
