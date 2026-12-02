@@ -1124,6 +1124,69 @@ test('dragging the Styles corner zooms the panel and its buttons; the zoom is re
   await settle();
 });
 
+test('holding a tiling in the Pattern popover opens its menu and the popover stays open under it', async () => {
+  await closeAll();
+  const r = (await objects()).find((o) => o.type === 'rect');
+  await page.evaluate(async (id) => {
+    const T = await import('./editor/tiling.js');
+    window.zibzo.select([id]);
+    T.applyTiling(T.newTiling('p4m'));
+  }, r.id);
+  await settle();
+  await page.locator('[data-panel=style] title', { hasText: /^Pattern: .*Tap to choose/ }).first().locator('..').click();
+  await settle();
+  const tile = page.locator('[data-gridpop] title', { hasText: /^Tiling p4m/ }).first().locator('..');
+  const b = await tile.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(900);
+  await page.mouse.up();
+  await settle();
+  assert.equal(await page.locator('[data-gridpop]').count(), 1, 'the popover is still open');
+  const item = page.locator('text', { hasText: 'Use it as the pattern' });
+  assert.equal(await item.count(), 1, 'the menu is open');
+  // a tap on the popover (not on the menu) closes only the menu
+  const pb = await page.locator('[data-gridpop]').boundingBox();
+  await page.mouse.click(pb.x + 20, pb.y + 12);
+  await settle();
+  assert.equal(await item.count(), 0, 'the menu closed');
+  assert.equal(await page.locator('[data-gridpop]').count(), 1, 'the popover stays');
+  await page.evaluate(async () => (await import('./editor/palettes.js')).closePopup());
+  await page.keyboard.press('Control+z');
+  await settle();
+});
+
+test('a section dragged out of a zoomed Styles palette keeps its zoom in the new palette', async () => {
+  await closeAll();
+  const r = (await objects()).find((o) => o.type === 'rect');
+  await page.evaluate(async (id) => {
+    window.zibzo.select([id]);
+    const { panels } = await import('./editor/state.js');
+    panels.style.setZoom(1.4);
+    panels.style.persist();
+  }, r.id);
+  await settle();
+  const t = await page.locator('[data-panel=style] .fold title', { hasText: /^Pattern: tap to/ }).first().locator('..').boundingBox();
+  await page.mouse.move(t.x + 40, t.y + t.height / 2);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i++) await page.mouse.move(t.x + 40 - i * 40, t.y + t.height / 2 + i * 20);
+  await page.mouse.up();
+  await settle();
+  const z = await page.evaluate(async () => {
+    const { panels } = await import('./editor/state.js');
+    return Object.keys(panels).filter((k) => k.startsWith('style')).map((k) => panels[k].z);
+  });
+  assert.equal(z.length, 2, 'a new Styles palette');
+  assert.deepEqual(z, [1.4, 1.4], 'both palettes keep the zoom');
+  await page.evaluate(async () => {
+    (await import('./editor/styles-panel.js')).resetStyleGroups();
+    const { panels } = await import('./editor/state.js');
+    panels.style.setZoom(1);
+    panels.style.persist();
+  });
+  await settle();
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

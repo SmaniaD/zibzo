@@ -385,7 +385,10 @@ class Movable {
     this.y = y;
     this.clampToView();
     const [w, h] = this.capSize(), W = window.innerWidth, H = window.innerHeight;
-    const over = { l: -x, r: x + w - W, t: -y, b: y + h - H };
+    // the top edge also arms when the cover just touches it, or the pointer is at the very top: in a maximized
+    // (full screen) window on macOS the menu bar and the browser bar slide over the page there, and the pointer
+    // can't go past the edge (Daniel, 2026-12-02: palettes would not become top tabs)
+    const over = { l: -x, r: x + w - W, t: Math.max(-y, y <= 2 || e.clientY <= 4 ? 3 : -1), b: y + h - H };
     let side = null;
     for (const s in over) if (over[s] > 2 && (!side || over[s] > over[side])) side = s;
     // just left a tab: only arms again after the finger moves away a little

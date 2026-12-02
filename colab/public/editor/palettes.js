@@ -283,11 +283,21 @@ export function liftAction(btn, e, stay = null) {
 
 export function closePopup() {
   S.ui.popup?.remove();
-  S.ui.popup = null;
+  S.ui.popupUnder?.remove();
+  S.ui.popup = S.ui.popupUnder = null;
+}
+// a tap outside the menu but on the Styles popover under it: only the menu closes
+export function closeMenuOnly() {
+  S.ui.popup?.remove();
+  S.ui.popup = S.ui.popupUnder;
+  S.ui.popupUnder = null;
 }
 
 export function openPopup(x, y, items, RW = 250) {
-  closePopup();
+  // opened from inside a Styles popover (holding a tiling): the popover stays open under the menu
+  const under = S.ui.popup?.hasAttribute?.('data-gridpop') && !S.ui.popupUnder ? S.ui.popup : null;
+  if (under) S.ui.popupUnder = under;
+  else closePopup();
   const RH = 44;
   S.ui.popup = el('g', null, G.top);
   ui(el('rect', { width: RW, height: items.length * RH + 12, rx: 10, fill: 'var(--popup)', stroke: 'var(--panel-edge)', 'stroke-width': 1 }, S.ui.popup), {});

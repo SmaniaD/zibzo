@@ -33,7 +33,34 @@ export const cloudCfg = () => (isDbx() ? dbx.cfg : gh.cfg);
 export const cloudName = () => (isDbx() ? 'Dropbox' : 'GitHub');
 const cloudApi = () => (isDbx() ? dropbox(dbx.cfg, dbxStore) : github(gh.cfg));
 export const ghReady = () => (isDbx() ? !!(dbx.cfg.appKey && dbx.cfg.refresh) : !!(gh.cfg.repo && gh.cfg.token));
-const ghPath = (ext, name = room) => (cloudCfg().dir ? cloudCfg().dir + '/' : '') + name + '.' + ext;
+// The file is named after the drawing's name in the library (Daniel, 2026-12-02: a renamed drawing saves under
+// its new name from then on; the old file stays); without a name, after the room code
+export const cloudBase = (title = S.title, id = room) => {
+  const t = String(title || '').replace(/[\u0000-\u001f/\\:*?"<>|]+/g, '-').replace(/\s+/g, ' ').replace(/^[\s.-]+|[\s.-]+$/g, '').slice(0, 80);
+  return t || id;
+};
+// A drawing was renamed in the library: its file (and its SVG copy) is moved on GitHub or Dropbox to the
+// new name, so the next saves continue it (Daniel, 2026-12-02). Dropbox carries the revisions along; GitHub
+// keeps the old commits in the repository. Nothing there yet: nothing to move.
+export async function cloudRename(id, oldTitle, newTitle) {
+  if (!ghReady()) return;
+  const from = cloudBase(oldTitle, id), to = cloudBase(newTitle, id);
+  if (from === to) return;
+  const api = cloudApi(), mine = id === room;
+  if (mine) gh.busy = true; // (this tab doesn't save while the file moves)
+  try {
+    const m = await api.move(ghPath(FILE_EXT, from), ghPath(FILE_EXT, to), `${id}: renamed to "${to}"`);
+    if (!m) return;
+    if (m.sha) ghRemember(ghPath(FILE_EXT, to), m.sha);
+    try { await api.move(ghPath('svg', from), ghPath('svg', to), `${id}: SVG copy renamed`); } catch { /* the SVG copy is rewritten at the next save */ }
+    toast(`Renamed on ${cloudName()}: ${to}.${FILE_EXT}`);
+  } catch (e) {
+    toast(`${cloudName()}: could not rename the file (${e.message}); the next save goes to "${to}.${FILE_EXT}"`);
+  } finally {
+    if (mine) gh.busy = false;
+  }
+}
+const ghPath = (ext, name = cloudBase()) => (cloudCfg().dir ? cloudCfg().dir + '/' : '') + name + '.' + ext;
 const ghKey = (path) => (isDbx() ? `dropbox:${dbx.cfg.account}/${path}` : `${gh.cfg.repo}@${gh.cfg.branch}/${path}`);
 // Always read and written in storage (not only in memory): another tab of the same browser
 // may have saved in the meantime, and the tab that takes over autosave needs to know.

@@ -147,11 +147,23 @@ export function dropbox(cfg, onTokens = () => {}) {
       const m = await (await call('upload', 'files/upload', { path: full(path), mode, autorename: false, mute: true }, text)).json();
       return { sha: m.rev, commit: m.rev, url: '' };
     },
+    // moves (renames) a file, with its revisions; null if there is nothing at `from`. Refuses (409) if `to` exists.
+    async move(from, to) {
+      try {
+        const r = await (await call('rpc', 'files/move_v2', { from_path: full(from), to_path: full(to), autorename: false, allow_ownership_transfer: false })).json();
+        return { sha: r.metadata?.rev };
+      } catch (e) {
+        if (e.status === 409 && /from_lookup\/not_found/.test(e.summary)) return null;
+        if (e.status === 409 && /to\/conflict/.test(e.summary)) throw new DropboxError(409, `"${to}" already exists on Dropbox`, e.summary);
+        throw e;
+      }
+    },
     // the file's revisions, newest to oldest (Dropbox keeps no message: the size goes instead)
     async history(path, count = 10) {
       let r;
       try {
-        r = await (await call('rpc', 'files/list_revisions', { path: full(path), mode: 'path', limit: count })).json();
+        // mode 'id': the file's revisions also from before it was moved or renamed (a renamed drawing keeps its history)
+        r = await (await call('rpc', 'files/list_revisions', { path: full(path), mode: 'id', limit: count })).json();
       } catch (e) {
         if (missing(e)) return [];
         throw e;

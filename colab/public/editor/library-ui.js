@@ -10,6 +10,7 @@ import { net } from './net.js';
 import { toast, updateChips } from './chips.js';
 import { FILE_EXT, FILE_FORMAT, isDrawingFile } from './files.js';
 import { APP_VERSION, fileAppVersion, isNewerFile } from '../version.js';
+import { cloudRename } from './cloud.js';
 
 // ---------------------------------------------------- library (without a server)
 //
@@ -38,6 +39,14 @@ function libThumb(r) {
   return url;
 }
 
+// the tab title shows the drawing's name from the library (the room code when it has none)
+// (every tab of the drawing learns the name, also the isolation ones: GitHub and Dropbox save under it, see cloud.js)
+function showTitle() {
+  getDrawing(room).then((r) => {
+    S.title = r?.title && r.title !== room ? r.title : null;
+    if (!focus) document.title = S.title ? `${S.title} — zibzo` : `zibzo — ${room}`;
+  }).catch(() => {});
+}
 function libButton(parent, text, fn, title = '') {
   const b = document.createElement('button');
   b.type = 'button';
@@ -82,7 +91,10 @@ function libCard(r, trash) {
     libButton(acts, 'New tab', () => window.open(pageUrl({ room: r.id }), '_blank'), 'Open in another tab (the tabs stay in sync)');
     libButton(acts, 'Rename', () => {
       const t = prompt('New name of the drawing', r.title || r.id);
-      if (t && t.trim()) updateDrawing(r.id, { title: t.trim().slice(0, 80) }).then(libRender);
+      if (!t || !t.trim()) return;
+      const title = t.trim().slice(0, 80);
+      // the file on GitHub or Dropbox moves to the new name first (the saves go on there)
+      cloudRename(r.id, r.title, title).finally(() => updateDrawing(r.id, { title }).then(() => { libRender(); if (r.id === room) showTitle(); }));
     });
     libButton(acts, 'Duplicate', async () => {
       const id = await createDrawing(roomName((r.title || r.id) + '-copy'), `${r.title || r.id} (copy)`, r.doc);
@@ -219,7 +231,8 @@ export function initLibrary() {
         }
       }).catch(() => {});
     }
-    // the name given in the library goes into the tab title
-    if (!focus) getDrawing(room).then((r) => { if (r?.title && r.title !== room) document.title = `${r.title} — zibzo`; }).catch(() => {});
+    // the name given in the library goes into the tab title, and follows a rename (here or in another tab)
+    showTitle();
+    onLibraryChange((id) => { if (id === room) showTitle(); });
   }
 }

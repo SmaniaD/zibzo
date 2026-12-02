@@ -93,6 +93,7 @@ export const S = {
   tool: 'select', // always opens on the select-and-move tool
   style: { stroke: '#1e1e1e', fill: 'none', sw: 4, dash: 'solid', dl: 1, dg: 1, op: 1, so: 1, fa: 1, pa: 1, hw: 0, hatch: 'solid', hgap: 10, hcol: '#1e1e1e', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], ...store.get('style', null) },
   layer: 'base',
+  title: null, // the drawing's name in this browser's library (no server); GitHub and Dropbox save under it
   sel: new Set(),
   peers: new Map(),
   me: { id: null, name: store.get('name', '') || 'Guest ' + Math.floor(100 + Math.random() * 900), color: '#888' },
@@ -128,6 +129,7 @@ export const S = {
     rectTx: null, // corner radius change in progress (a single undo step)
     clipboard: [], // copies kept by Ctrl+C (internal clipboard)
     popup: null, // the open menu (holding a cover, right click...)
+    popupUnder: null, // a Styles popover kept open under a menu opened from inside it (holding a tiling)
     pickingStyle: false, // eyedropper on: the next tap on a figure copies its style
     styleMove: null, // style button waiting for the tap on the palette it goes to
     pickingObject: false, // "Copy object" on with no selection: the next tap on a figure stores it

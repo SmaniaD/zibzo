@@ -329,8 +329,8 @@ Quando sai uma versão nova do zibzo, a próxima visita com internet a pega sozi
 \begin{enumerate}[leftmargin=*,label=\textbf{\arabic*.}]
   \item \textbf{Desenhe um círculo.} Toque em \btn{Ellipse}{Ellipse} (ou aperte \keys{O}) e arraste na tela.
         Segure \keys{Shift} para obter um círculo em vez de uma elipse.
-  \item \textbf{Dê a ele um degradê.} Com o círculo ainda selecionado, abra \ui{Fill} (preenchimento) no painel
-        \ui{Styles} e toque no quadrinho do degradê radial. Escolha as duas cores com as abas \ui{Start} e \ui{End}.
+  \item \textbf{Dê a ele um degradê.} Com o círculo ainda selecionado, toque em \ui{Type} no cartão
+        \ui{Fill} (preenchimento) do painel \ui{Styles} e escolha o quadrinho do degradê radial. Escolha as duas cores com os botões \ui{Start} e \ui{End}.
         Arraste os dois pontos que aparecem no círculo para mudar o lugar da luz.
   \item \textbf{Ponha uma seta.} Toque em \btn{Arrow}{Arrow} (\keys{A}) e arraste de onde ela começa até onde ela aponta.
         No painel \ui{Info}, escolha um caminho curvo e arraste a alça redonda do meio da seta para curvá-la.
@@ -711,10 +711,10 @@ proporções} fechado, então as alças mantêm o formato dela; abra o cadeado p
 \keys{Ctrl+C}/\keys{Ctrl+V} leva a imagem junto, até para outro desenho.
 
 \paragraph{Moldura.}\index{imagem!moldura}\index{moldura de uma imagem} O painel \ui{Styles} dá à imagem uma \textbf{moldura}: a
-cor do \ui{Stroke} (a amostra riscada tira a moldura), \ui{Thickness}, \ui{Line type} e o espaçamento do tracejado.
-Numa imagem, \ui{Opacity} tem duas abas: \ui{Image} (a imagem e a moldura) e \ui{Frame} (só a moldura). A moldura fica
-centrada na borda da imagem, como o contorno de um retângulo. Imagens não têm preenchimento, então a seção \ui{Fill} some
-enquanto só há imagens selecionadas. \btn{Copy_style}{Copy style} copia a moldura e as duas opacidades.
+cor (a amostra riscada tira a moldura), \ui{Width}, tipo de linha (\ui{Line}) e o espaçamento do tracejado: o cartão
+\ui{Stroke} passa a se chamar \ui{Frame}. Numa imagem ele tem dois botões de opacidade: \ui{Opacity} (só a moldura) e
+\ui{Image} (a imagem e a moldura). A moldura fica centrada na borda da imagem, como o contorno de um retângulo. Imagens não
+têm preenchimento, então os cartões \ui{Fill} e \ui{Pattern} somem enquanto só há imagens selecionadas. \btn{Copy_style}{Copy style} copia a moldura e as duas opacidades.
 
 \paragraph{Painel Info.} Com imagens selecionadas, o painel \ui{Info} mostra o tamanho da imagem guardada, em pixels, e oferece
 \ui{Original proportions} (a altura volta a seguir a largura, o centro fica) e \ui{Save image file}, que baixa a imagem como ela
@@ -905,19 +905,43 @@ toque de novo em \btn{Open_alone}{Open alone}.
 \chapter{Estilos}\label{ch:styles}
 
 O painel \ui{Styles} define a aparência do que você desenhar a seguir e, quando há algo selecionado, da seleção.
-Suas seções são \ui{Colors} (cores), \ui{Thickness} (espessura), \ui{Pen} (caneta, só com ela, seção~\ref{sec:pen}),
-\ui{Fill} (preenchimento), \ui{Line type} (tipo de linha) e \ui{Opacity} (opacidade). Um toque no título de uma seção
-a recolhe ou expande, e uma seção recolhida ainda mostra um resumo do seu valor (Figura~\ref{fig:styles}). O navegador
-lembra quais seções estão recolhidas.
+Ele tem uma seção para cada parte de um objeto que tem cor: \ui{Stroke} (traço: linhas e contornos), \ui{Fill}
+(preenchimento: o fundo de uma forma) e \ui{Pattern} (padrão: linhas, pontos ou um azulejamento por cima do fundo),
+além de \ui{Pen} (caneta), que só aparece com ela (seção~\ref{sec:pen}). Cada seção fica num cartão próprio e tem a
+mesma fileira de botões, cada um com uma legenda em cima (Figura~\ref{fig:styles}):
+\begin{description}
+  \item[Color] a cor atual (num degradê, dois botões, \ui{Start} e \ui{End});
+  \item[Width] a espessura, em pixels (\ui{Stroke}, e \ui{Pattern} quando ele tem linhas ou pontos);
+  \item[Opacity] a opacidade, de 5\% a 100\%;
+  \item[Type] o tipo: o tipo de linha em \ui{Stroke} (\ui{Line}), cor lisa ou degradê em \ui{Fill}, qual padrão ou
+        azulejamento em \ui{Pattern}.
+\end{description}
+Um toque num botão abre as opções num \term{popover} ao lado do painel (Figura~\ref{fig:stylespopover}): a grade de
+cores, um controle deslizante, ou os quadrinhos dos tipos de linha, de preenchimento ou de padrão. Escolher algo ali o
+fecha; um toque em qualquer outro lugar também. \ui{Fill} e \ui{Pattern} só aparecem quando a seleção (ou a ferramenta)
+pode ter preenchimento. Um toque no título de uma seção a recolhe ou expande; recolhida, ela ainda mostra um resumo dos
+seus valores. O navegador lembra quais seções estão recolhidas. Os ajustes que só fazem sentido para a escolha atual
+ficam abaixo dos botões: o espaçamento do tracejado, o espaçamento do padrão, o tamanho do azulejamento e a luz e sombra.
 
 \begin{figure}[!htbp]\centering
-\begin{subfigure}[b]{0.31\linewidth}\centering\framed{width=\linewidth}{styles-gradient}\caption{Degradê radial da esfera.}\end{subfigure}\hspace{8mm}
+\begin{subfigure}[b]{0.31\linewidth}\centering\framed{width=\linewidth}{styles-gradient}\caption{A esfera: degradê radial.}\end{subfigure}\hspace{8mm}
 \begin{subfigure}[b]{0.31\linewidth}\centering\framed{width=\linewidth}{styles-pattern}\caption{Hachura sobre fundo cinza.}\end{subfigure}
-\caption{O painel \ui{Styles}.}\label{fig:styles}
+\caption{O painel \ui{Styles}: os cartões \ui{Stroke}, \ui{Fill} e \ui{Pattern}.}\label{fig:styles}
 \end{figure}
 
+\begin{figure}[!htbp]\centering
+\framed{width=0.55\linewidth}{styles-popover}
+\caption{Um toque no botão \ui{Color} do traço abre a grade de cores num popover ao lado do painel.}\label{fig:stylespopover}
+\end{figure}
+
+\paragraph{Aumentar o painel.}\index{painel Styles!tamanho}\index{zoom!do painel Styles} Arraste a pequena alça no
+\textbf{canto inferior direito} do painel: o painel inteiro cresce ou diminui, de 75\% a 200\%, com os botões, os textos
+e os popovers, para os botões ficarem mais fáceis de ver e de tocar (num tablet, por exemplo). O canto superior esquerdo
+fica no lugar; um painel que passa da borda da janela volta para dentro quando você solta. O navegador lembra o tamanho
+de cada paleta Styles.
+
 \paragraph{Arrumar as seções.}\index{painel Styles!arrumar as seções}\index{paleta!Styles}
-O painel pode ficar comprido, então cada pessoa pode arrumá-lo do seu jeito (Figura~\ref{fig:stylesarrange}):
+Cada pessoa pode arrumar as seções do seu jeito (Figura~\ref{fig:stylesarrange}):
 \begin{itemize}
   \item \textbf{Arraste o título de uma seção} para cima ou para baixo para mudar a ordem das seções. Uma linha azul
         mostra onde ela vai entrar.
@@ -927,30 +951,23 @@ O painel pode ficar comprido, então cada pessoa pode arrumá-lo do seu jeito (F
   \item \textbf{Arraste uma paleta Styles pela barra do título até outra}: todas as seções dela se juntam à outra.
 \end{itemize}
 Todas as paletas Styles são iguais, e qualquer seção pode sair de qualquer uma delas. Cada uma tem o nome das suas
-seções, como \ui{Styles: Colors and Thickness} (só \ui{Styles} quando tem todas); a paleta que fica vazia some, e uma
+seções, como \ui{Styles: Fill and Pattern} (só \ui{Styles} quando tem todas); a paleta que fica vazia some, e uma
 paleta só com \ui{Pen} aparece só com a caneta. O arranjo fica guardado no navegador. \ui{Restore the default palettes}
 (no menu do \btn{Theme}{Theme} ou no menu do topo de uma paleta) põe todas as seções de volta num painel \ui{Styles} só,
 na ordem original.
 
 \begin{figure}[!htbp]\centering
-\framed{width=0.5\linewidth}{styles-arrange}
-\caption{\ui{Line type} e \ui{Opacity} foram soltas fora do painel e viraram uma paleta Styles própria;
-\ui{Thickness} está sendo arrastada para ela, e a linha azul mostra onde vai entrar.}\label{fig:stylesarrange}
+\framed{width=0.55\linewidth}{styles-arrange}
+\caption{\ui{Pattern} foi solta fora do painel e virou uma paleta Styles própria (à esquerda).}\label{fig:stylesarrange}
 \end{figure}
 
-\section{Cores e espessura}\index{traço}\index{espessura}\index{cor}
-\ui{Colors} tem uma grade de cores só (\emph{nenhuma}, o quadrinho com uma barra vermelha; preto, branco, sete cores,
-e o quadrinho de arco-íris com um \textbf{+} para qualquer outra cor) e abas que escolhem qual cor ela muda:
-\ui{Stroke}, a cor das linhas e contornos; \ui{Background}, a cor de preenchimento da forma; e \ui{Pattern}, a cor
-do padrão por cima, quando há um. Com degradê, \ui{Background} vira duas abas, \ui{Start} e \ui{End}, com o botão
-de trocar entre elas (Seção~\ref{sec:fill}). Cada aba mostra a cor atual, e o título da seção mostra todas. Com só
-linhas ou traços de caneta selecionados, há apenas a cor do traço, sem abas. \ui{Thickness} é a largura do traço,
-com uma linha de amostra ao lado. Quando há um padrão de linhas ou de bolinhas, \ui{Thickness} ganha duas abas, como
-\ui{Colors}: \ui{Stroke} e \ui{Pattern}, a largura das linhas do padrão (as bolinhas crescem junto)\index{padrão!espessura
-das linhas}. Por padrão as linhas do padrão acompanham o espaçamento; depois de mexer no controle, elas ficam com a
-largura escolhida, e \ui{Automatic}, logo abaixo do controle, volta ao padrão. O copiar estilo leva essa largura junto
-com o padrão. Para textos e fórmulas, a espessura é a largura do \emph{contorno} das letras
-(Seção~\ref{sec:textstyle}).
+\section{Traço: cor, espessura e tipo de linha}\index{traço}\index{espessura}\index{cor}
+\ui{Stroke} é a linha das linhas, setas, curvas e traços de caneta, e o contorno das formas. O botão \ui{Color} abre a
+grade de cores (\emph{nenhuma}, o quadrinho com uma barra vermelha; preto, branco, sete cores, e o quadrinho de
+arco-íris com um \textbf{+} para qualquer outra cor). \ui{Width} abre um controle para a espessura. \ui{Opacity} e
+\ui{Line} estão na Seção~\ref{sec:linetypes}. Para textos e fórmulas, a espessura é a largura do \emph{contorno} das
+letras (Seção~\ref{sec:textstyle}). Os cartões \ui{Fill} e \ui{Pattern} têm o mesmo botão \ui{Color} e a mesma grade,
+cada um para a sua cor, então não é preciso escolher antes o que a cor vai mudar.
 
 Acima da grade, três botões grandes escolhem quais cores ela mostra\index{cor!conjuntos}\index{cor!usadas no desenho}\index{cor!minhas cores}:
 \ui{Default}, as cores padrão; \ui{Drawing}, as oito cores mais usadas no desenho (a mais usada primeiro), para repetir
@@ -961,8 +978,8 @@ tamanho: \emph{nenhuma} primeiro, o \textbf{+} por último, e quadrados vazios (
 \subsection*{O seletor de cor}\label{sec:colorpicker}\index{cor!seletor|textbf}\index{seletor de cor|see{cor}}
 O quadrinho de arco-íris com o \textbf{+} abre a paleta \emph{Color} (Figura~\ref{fig:colorpicker}). Ela é uma paleta
 como as outras: arraste-a pelo título, toque no título para recolhê-la ou empurre-a até uma borda para virar aba
-(Seção~\ref{sec:palettes}). O título diz qual cor ela muda: a da aba atual de \ui{Colors} (traço, fundo, fim do degradê ou
-padrão); escolha outra aba ou outro objeto e a paleta acompanha. Arraste no quadrado grande para escolher a saturação
+(Seção~\ref{sec:palettes}). O título diz qual cor ela muda: a do botão \ui{Color} que a abriu (traço, preenchimento, fim do degradê ou
+padrão); escolha outro objeto e a paleta acompanha. Arraste no quadrado grande para escolher a saturação
 (esquerda--direita) e o brilho (cima--baixo), e na barra abaixo dele para escolher o matiz: o objeto muda enquanto você
 arrasta, e cada arrasto é um passo só para o \ui{Undo}. Os dois quadrados à esquerda do código mostram a cor de antes
 (toque neles para voltar a ela) e a de agora. Toque no código, nos campos \ui{RGB} (0--255) ou \ui{HSL} (matiz 0--360,
@@ -974,26 +991,30 @@ computador, \ui{Eyedropper} pega uma cor de qualquer lugar da tela. \ui{Close} e
 
 \begin{figure}[htbp]\centering
 \includegraphics[width=0.45\linewidth]{img/color-picker.jpg}
-\caption{A paleta Color ao lado de Styles; acima da grade de cores, os botões Default / Drawing / Mine (aqui, Drawing).}\label{fig:colorpicker}
+\caption{A paleta Color, aberta pelo \textbf{+} da cor \ui{End} do degradê, ao lado de Styles.}\label{fig:colorpicker}
 \end{figure}
 
 \section{Preenchimento: cor e degradês}\label{sec:fill}\index{preenchimento|textbf}\index{degradê|textbf}
 Formas fechadas (retângulos, elipses, polígonos, estrelas, curvas fechadas, setas grossas) e também textos e fórmulas
 têm um preenchimento em duas camadas: um \emph{fundo} e, por cima dele, um \emph{padrão}.
 
-O fundo é um de três quadrinhos: uma cor sólida, um \term{degradê linear} ou um \term{degradê radial}.
-Num degradê, as abas \ui{Start} e \ui{End} de \ui{Colors} escolhem qual das duas cores a grade muda, e
-o botão com duas setas entre elas as troca. No objeto selecionado, \textbf{dois pontos} definem o degradê: no linear,
+O fundo fica no cartão \ui{Fill}. O botão \ui{Type} oferece três quadrinhos: uma cor sólida, um \term{degradê linear}
+ou um \term{degradê radial} e, num degradê, \ui{Swap start and end colors}, que troca as duas cores. Com degradê, o
+cartão tem dois botões de cor, \ui{Start} e \ui{End}, um para cada cor. No objeto selecionado, \textbf{dois pontos} definem o degradê: no linear,
 onde ele começa e onde termina; no radial, o centro e um ponto na borda. Arraste-os para pôr a
 luz onde quiser (Figura~\ref{fig:select}).
 
 \section{Padrões}\label{sec:patterns}\index{padrão|textbf}\index{hachura|see{padrão}}
-\ui{Pattern on top} acrescenta linhas ou pontos sobre o fundo: hachuras inclinadas para um lado ou para o outro, horizontais, verticais,
-hachura cruzada, grade, xadrez, pontos ou zigue-zague. O padrão tem cor própria (a aba \ui{Pattern} de \ui{Colors}) e um controle \ui{Pattern spacing} de 3 a 1000\,px (mais fino na ponta pequena, para hachuras finas; espaçamentos grandes fazem listras largas, e as linhas do padrão podem então ser tão grossas quanto o espaçamento). Ele se move e gira com o objeto, e é exportado como
+O botão \ui{Type} do cartão \ui{Pattern} abre \ui{Pattern on top}, que acrescenta linhas ou pontos sobre o fundo: hachuras inclinadas para um lado ou para o outro, horizontais, verticais,
+hachura cruzada, grade, xadrez, pontos ou zigue-zague, e, abaixo deles, os azulejamentos (Seção~\ref{sec:tilings}). Quando há
+um padrão, o cartão mostra a sua \ui{Color}, a sua \ui{Opacity} e, para linhas e pontos, \ui{Width}: a largura das linhas do
+padrão (as bolinhas crescem junto)\index{padrão!espessura das linhas}. Por padrão as linhas acompanham o espaçamento; depois de
+mexer no controle de \ui{Width}, elas ficam com a largura escolhida, e \ui{Automatic}, logo abaixo do controle, volta ao padrão
+(o copiar estilo leva essa largura junto com o padrão). Abaixo dos botões, um controle \ui{Pattern spacing} de 3 a 1000\,px (mais fino na ponta pequena, para hachuras finas; espaçamentos grandes fazem listras largas, e as linhas do padrão podem então ser tão grossas quanto o espaçamento). Ele se move e gira com o objeto, e é exportado como
 um padrão de verdade em SVG e PDF.
 
 \paragraph{Pattern to shapes.}\index{padrão!em formas} Com uma forma preenchida com padrão selecionada, \ui{Pattern to shapes}
-(\ui{Styles} $\to$ \ui{Fill}, abaixo de \ui{Pattern spacing}) transforma o padrão em formas comuns: cada linha, ponto ou
+(\ui{Styles} $\to$ \ui{Pattern}, abaixo de \ui{Pattern spacing}) transforma o padrão em formas comuns: cada linha, ponto ou
 quadrado do padrão vira uma forma própria, na cor do padrão (um ponto continua um círculo, e um quadrado ou uma linha,
 um retângulo, a não ser que a borda da forma o corte), todas num grupo junto com a forma, que mantém o fundo e o
 contorno. Toque no grupo e depois dê um toque duplo num elemento para pegar só ele, e apague ou mude. A luz e sombra
@@ -1008,7 +1029,7 @@ simetrias fazem o resto.
 
 \begin{enumerate}
   \item Toque em \btn{Tiling}{Tiling} (em \ui{Objects}, depois de \ui{Image}) ou no \ui{+} no fim da linha
-        \ui{Tilings} em \ui{Styles} $\to$ \ui{Fill}. Uma janela mostra os 17 grupos (Figura~\ref{fig:tilechooser}): cada
+        \ui{Tilings} no popover de \ui{Styles} $\to$ \ui{Pattern} $\to$ \ui{Type}. Uma janela mostra os 17 grupos (Figura~\ref{fig:tilechooser}): cada
         figura repete um passarinho (ele não tem simetria própria, então cada cópia mostra como foi movida), o
         domínio fundamental em laranja, os espelhos em linhas vermelhas, as reflexões deslizantes em verde tracejado e os centros de rotação em pequenas
         marcas roxas (uma lente para meia volta; triângulo, quadrado ou hexágono para um terço, um quarto e um
@@ -1047,11 +1068,11 @@ Na aba do azulejamento, \btn{Tiling}{Tiling} faz o mesmo que \ui{Change symmetry
 volta para o desenho inteiro.
 
 \paragraph{Usando.}\index{azulejamento!como padrão} Qualquer forma com preenchimento usa um azulejamento como
-\emph{padrão por cima}: em \ui{Styles} $\to$ \ui{Fill}, a linha \ui{Tilings} mostra os azulejamentos deste desenho usados por último (ela fica numa linha só: com muitos azulejamentos,
+\emph{padrão por cima}: em \ui{Styles} $\to$ \ui{Pattern}, o botão \ui{Type} abre os padrões, e abaixo deles a linha \ui{Tilings} mostra os azulejamentos deste desenho usados por último (ela fica numa linha só: com muitos azulejamentos,
 \ui{\ldots} abre uma janela com todos em figuras grandes, onde um toque usa um deles e \ui{Edit motif} e \ui{Delete} ficam embaixo de cada um); toque
 num deles para dá-lo à seleção (a linha não muda de ordem, então tocar de novo acerta o mesmo). Segure a figura de um azulejamento para abrir o menu dele,
 que abre a aba dele (\ui{Edit its motif}) e também apaga o azulejamento (o motivo vai junto, e as formas que o usavam perdem esse padrão; \btn{Undo}{Undo} traz tudo de volta). O fundo continua embaixo (cor ou degradê), e
-\ui{Opacity} $\to$ \ui{Pattern} o deixa mais claro. \ui{Tiling size} muda a escala só naquela forma (10\% a 400\%), então
+a \ui{Opacity} do cartão \ui{Pattern} o deixa mais claro (o azulejamento mantém as cores do motivo, então o cartão não tem botão \ui{Color}). \ui{Tiling size} muda a escala só naquela forma (10\% a 400\%), então
 o mesmo azulejamento pode ser miúdo numa forma e grande em outra.
 
 \paragraph{Movendo o padrão.}\index{padrão!mover dentro da forma} Com uma forma que tem padrão selecionada, aparece no meio
@@ -1071,11 +1092,12 @@ o centro) e um preto (a ponta escura, ou a borda): arraste-os para mudar a dire�
 fundo, cujo segmento azul se chama \ui{background gradient} (Figura~\ref{fig:tilefill}). Um degradê dentro de cada ladrilho
 é mais simples: dê degradê às formas do motivo na aba do azulejamento, e cada cópia o repete.
 
-\shot{tiling-fill}{Um retângulo com um azulejamento \ui{p4m} e luz e sombra linear a 45° (com o segmento laranja \ui{pattern gradient} no desenho), e um círculo com um azulejamento
-\ui{p3}. À direita, a seção \ui{Fill} com a linha \ui{Tilings}.}{fig:tilefill}
+\shot{tiling-fill}{Um retângulo com um azulejamento \ui{p4m} e luz e sombra linear da esquerda para a direita (com o segmento laranja \ui{pattern gradient} no desenho), e um círculo com um azulejamento
+\ui{p3}. À direita, o cartão \ui{Pattern}, com \ui{Tiling size}, \ui{Tiling to shapes} e \ui{Light and shade}, e o popover
+do seu \ui{Type} com a linha \ui{Tilings}.}{fig:tilefill}
 
 \paragraph{Azulejamento em formas.}\index{azulejamento!em formas} Com uma forma preenchida por um azulejamento selecionada,
-\ui{Tiling to shapes} (\ui{Styles} $\to$ \ui{Fill}, abaixo do tamanho do azulejamento) transforma o padrão em formas comuns: cada cópia
+\ui{Tiling to shapes} (\ui{Styles} $\to$ \ui{Pattern}, abaixo do tamanho do azulejamento) transforma o padrão em formas comuns: cada cópia
 do motivo vira um grupo, e todas ficam num grupo junto com a forma, que mantém o fundo e o contorno. As cópias saem
 cortadas como o padrão as mostrava (no domínio do motivo e na borda da forma; num texto, nas letras), e a luz e sombra
 continua contínua: cada pedaço preenchido leva a sua parte do degradê da forma como um degradê próprio (exato
@@ -1096,22 +1118,22 @@ Por enquanto, o que passa da borda do pedaço laranja é copiado como está (nã
 transborda se sobrepõe aos vizinhos. Imagens ainda não entram nos motivos.
 \end{note}
 
-\section{Tipos de linha e opacidade}\index{tipo de linha}\index{tracejado}\index{opacidade}
-\ui{Line type} oferece contínua; tracejada normal, longa, curta e espaçada; pontilhada normal e espaçada; traço-ponto;
+\section{Tipos de linha e opacidade}\label{sec:linetypes}\index{tipo de linha}\index{tracejado}\index{opacidade}
+O botão \ui{Line} do cartão \ui{Stroke} oferece contínua; tracejada normal, longa, curta e espaçada; pontilhada normal e espaçada; traço-ponto;
 traço-ponto-ponto; e traços longos e curtos. Quando a linha não é contínua, dois controles definem o espaçamento\index{tracejado!espaçamento}:
 \ui{Dash length} estica ou encurta cada traço (não aparece nas linhas pontilhadas, cujos pontos continuam redondos) e
 \ui{Gap} o espaço vazio entre eles. Os dois vão de $\times0{,}2$ a $\times5$ do padrão do próprio tipo de linha,
 com $\times1$ no meio do controle; o título da seção mostra os valores diferentes de $\times1$. O
 padrão é medido em múltiplos da espessura, então mantém as proporções quando a linha fica mais grossa, e
-todas as exportações (SVG, PNG, PDF, EPS, TikZ, PSfrag) usam os mesmos traços. \ui{Opacity}\index{opacidade!traço, preenchimento, padrão} tem um controle só e até três abas, como as abas de
-\ui{Colors}: \ui{Stroke} (o traço), \ui{Fill} (o fundo: cor lisa ou degradê) e \ui{Pattern} (o padrão por cima). Cada parte
-tem a sua opacidade, de 5\% a 100\%: um contorno opaco em volta de um preenchimento transparente, ou um padrão suave sobre um
-fundo cheio. As abas \ui{Fill} e \ui{Pattern} só aparecem quando há preenchimento ou padrão; o título da seção mostra um valor
-só quando são todos iguais (\ui{50\%}) e cada um quando não são (\ui{S 100\% · F 40\% · P 70\%}). Uma linha, uma seta, um
+todas as exportações (SVG, PNG, PDF, EPS, TikZ, PSfrag) usam os mesmos traços.
+
+\ui{Opacity}\index{opacidade!traço, preenchimento, padrão} é um botão em cada cartão: \ui{Stroke} (o traço), \ui{Fill} (o
+fundo: cor lisa ou degradê) e \ui{Pattern} (o padrão por cima). Cada parte tem a sua opacidade, de 5\% a 100\%: um contorno
+opaco em volta de um preenchimento transparente, ou um padrão suave sobre um fundo cheio. Uma linha, uma seta, um
 traço de caneta ou um texto simples só têm o traço: a opacidade vale para o objeto inteiro, e a ponta da seta não escurece onde
 encontra a linha. Onde as partes se sobrepõem, cada uma é pintada com a sua opacidade, o traço por cima, como no SVG.
-Desenhos feitos antes das abas tinham uma opacidade só para o objeto inteiro; eles continuam iguais, e mexer numa aba
-transforma esse valor nas três. Todas as exportações acompanham: PDF e TikZ usam um grupo de transparência por parte; o EPS,
+Desenhos feitos antes das opacidades separadas tinham uma opacidade só para o objeto inteiro; eles continuam iguais, e mudar
+uma das três transforma esse valor nas três. Todas as exportações acompanham: PDF e TikZ usam um grupo de transparência por parte; o EPS,
 que não tem transparência, mistura cada parte com a cor de fundo. \btn{Copy_style}{Copy style} e os botões de estilo levam as
 três opacidades juntas (aspecto \ui{Opacity}).
 
@@ -1229,7 +1251,7 @@ nas outras.
   como letras até serem editados.
   \item Uma fórmula com erro fica como código, entre cifrões, e uma mensagem mostra o erro do \LaTeX.
   \item As fórmulas são pintadas como as letras. Um texto simples fica todo na cor do traço. Dê ao texto um
-  preenchimento, degradê ou padrão, e uma \ui{Thickness} para o contorno (Seção~\ref{sec:textstyle}), e a frase inteira
+  preenchimento, degradê ou padrão, e uma espessura (\ui{Width} do traço) para o contorno (Seção~\ref{sec:textstyle}), e a frase inteira
   recebe o estilo, fórmulas incluídas: o degradê e o padrão passam pelas palavras e pelas fórmulas, sem precisar
   converter o texto em formas.
 \end{itemize}
@@ -1252,7 +1274,7 @@ A regra completa está na Seção~\ref{sec:psfrag}.
 
 \subsection{Texto estilizado}\label{sec:textstyle}\index{texto!estilizado}\index{contorno das letras}
 Um texto aceita o painel \ui{Styles} como uma forma. Um texto simples é pintado na cor do traço. Dê a ele um preenchimento, um
-degradê ou um padrão, e as letras são pintadas com isso; o controle \ui{Thickness} passa então a desenhar um \emph{contorno}
+degradê ou um padrão, e as letras são pintadas com isso; a espessura do traço (\ui{Width}) passa então a desenhar um \emph{contorno}
 em volta das letras, na cor e no tipo de linha do traço. O contorno cresce junto com o texto quando ele é redimensionado. As duas
 palavras grandes embaixo na Figura~\ref{fig:fonts} são um degradê linear com contorno e um padrão de hachura.
 
@@ -1600,7 +1622,7 @@ latex figura.tex && dvips figura.dvi && ps2pdf figura.ps    # evite dvips -E
 Um texto (\btn{Text}{Text}) ou uma fórmula (\btn{Formula}{Formula}) vira etiqueta, trocada pelo \LaTeX\ via
 \verb|\psfrag|, só quando valem as duas coisas:
 \begin{itemize}
-  \item \emph{não} tem preenchimento, degradê, padrão nem contorno (\ui{Thickness} do contorno em zero). A cor do traço
+  \item \emph{não} tem preenchimento, degradê, padrão nem contorno (\ui{Width} do contorno em zero). A cor do traço
   e a opacidade são mantidas: a linha \verb|\psfrag| as escreve;
   \item \emph{não} foi convertido em formas (formas são sempre desenhadas).
 \end{itemize}
@@ -1691,6 +1713,7 @@ Segurar a última tampa e arrastar & Deixar a paleta mais comprida ou mais curta
 Empurrar uma paleta até a borda & Arrastar uma paleta ou painel contra a borda da tela e esperar: ela vira uma aba \\
 Tocar numa aba & Abrir ou fechar a paleta, como uma gaveta \\
 Arrastar o título de uma seção do Styles & Mudar a ordem das seções; solto fora dos painéis, vira uma paleta Styles própria; solto em outra paleta Styles, junta-se a ela \\
+Arrastar o canto inferior direito de uma paleta Styles & Aumentar ou diminuir a paleta, os botões e os popovers (75\%--200\%) \\
 Soltar uma paleta Styles em outra & Arrastá-la pela barra do título: as seções das duas ficam numa paleta só \\
 Segurar uma aba & Transformá-la de novo numa paleta flutuante e arrastá-la para onde quiser \\
 \keys{Shift} ao arrastar & Manter proporções, mover num eixo só, girar em passos de 15° \\

@@ -328,8 +328,8 @@ When a new version of zibzo is published, the next visit with internet picks it 
 \begin{enumerate}[leftmargin=*,label=\textbf{\arabic*.}]
   \item \textbf{Draw a circle.} Tap \btn{Ellipse}{Ellipse} (or press \keys{O}) and drag on the canvas.
         Hold \keys{Shift} to get a circle instead of an ellipse.
-  \item \textbf{Give it a gradient.} With the circle still selected, open \ui{Fill} in the \ui{Styles}
-        panel and tap the radial gradient tile. Pick the two colors with the \ui{Start} and \ui{End} tabs.
+  \item \textbf{Give it a gradient.} With the circle still selected, tap \ui{Type} in the \ui{Fill} card of the
+        \ui{Styles} panel and choose the radial gradient tile. Pick the two colors with the \ui{Start} and \ui{End} buttons.
         Drag the two dots that appear on the circle to move the light spot.
   \item \textbf{Add an arrow.} Tap \btn{Arrow}{Arrow} (\keys{A}) and drag from where it starts to where it points.
         In the \ui{Info} panel choose a curved path, and drag the round handle in the middle of the arrow to bend it.
@@ -708,9 +708,10 @@ closed, so the handles keep its shape; open the padlock to stretch it. Copy and 
 the image too, even into another drawing.
 
 \paragraph{Frame.}\index{image!frame}\index{frame of an image} The \ui{Styles} panel gives an image a \textbf{frame}: its
-\ui{Stroke} color (the crossed-out swatch removes it), \ui{Thickness}, \ui{Line type} and dash spacing. \ui{Opacity} has two
-tabs for an image: \ui{Image} (the image and its frame) and \ui{Frame} (only the frame). The frame is centred on the edge of the
-image, like the outline of a rectangle. Images have no fill, so the \ui{Fill} section is hidden while only images are selected.
+color (the crossed-out swatch removes it), \ui{Width}, \ui{Line} type and dash spacing: the \ui{Stroke} card is then called
+\ui{Frame}. It has two opacity buttons for an image: \ui{Opacity} (only the frame) and \ui{Image} (the image and its frame).
+The frame is centred on the edge of the image, like the outline of a rectangle. Images have no fill, so the \ui{Fill} and
+\ui{Pattern} cards are hidden while only images are selected.
 \btn{Copy_style}{Copy style} copies the frame and both opacities.
 
 \paragraph{Info panel.} With images selected, the \ui{Info} panel shows the size of the stored image in pixels and offers
@@ -898,18 +899,43 @@ and \btn{Ungroup}{Ungroup} work at that level. To go one level further down, sel
 \chapter{Styles}\label{ch:styles}
 
 The \ui{Styles} panel sets the look of what you draw next and, when something is selected, of the selection.
-Its sections are \ui{Colors}, \ui{Thickness}, \ui{Pen} (only with the pen, Section~\ref{sec:pen}), \ui{Fill},
-\ui{Line type} and \ui{Opacity}. A tap on a section title collapses or expands it, and a collapsed section still shows a
-summary of its value (Figure~\ref{fig:styles}). Which sections are collapsed is remembered in the browser.
+It has one section for each part of an object that has a color: \ui{Stroke} (lines and outlines), \ui{Fill} (the
+background of a shape) and \ui{Pattern} (lines, dots or a tiling on top of the background), plus \ui{Pen}, only with
+the pen (Section~\ref{sec:pen}). Each section sits on a card of its own and has the same row of buttons, each with a
+caption above it (Figure~\ref{fig:styles}):
+\begin{description}
+  \item[Color] the current color (for a gradient, two buttons, \ui{Start} and \ui{End});
+  \item[Width] the thickness, in pixels (\ui{Stroke}, and \ui{Pattern} when it has lines or dots);
+  \item[Opacity] from 5\% to 100\%;
+  \item[Type] the kind: the line type for \ui{Stroke} (\ui{Line}), solid or gradient for \ui{Fill}, which pattern or
+        tiling for \ui{Pattern}.
+\end{description}
+A tap on a button opens its choices in a \term{popover} next to the panel (Figure~\ref{fig:stylespopover}): the color
+grid, a slider, or the tiles of the line types, fill types or patterns. Choosing something there closes it; a tap
+anywhere else closes it too. \ui{Fill} and \ui{Pattern} appear only when the selection (or the tool) can have a fill.
+A tap on a section title collapses or expands it; collapsed, it still shows a summary of its values. Which sections are
+collapsed is remembered in the browser. The settings that only make sense for the current choice sit under the buttons:
+the dash spacing of a dashed line, the pattern spacing, the tiling size and the light and shade.
 
 \begin{figure}[!htbp]\centering
-\begin{subfigure}[b]{0.31\linewidth}\centering\framed{width=\linewidth}{styles-gradient}\caption{Radial gradient of the sphere.}\end{subfigure}\hspace{8mm}
-\begin{subfigure}[b]{0.31\linewidth}\centering\framed{width=\linewidth}{styles-pattern}\caption{Hatch pattern on a grey background.}\end{subfigure}
-\caption{The \ui{Styles} panel.}\label{fig:styles}
+\begin{subfigure}[b]{0.31\linewidth}\centering\framed{width=\linewidth}{styles-gradient}\caption{The sphere: a radial gradient.}\end{subfigure}\hspace{8mm}
+\begin{subfigure}[b]{0.31\linewidth}\centering\framed{width=\linewidth}{styles-pattern}\caption{A hatch pattern on a grey background.}\end{subfigure}
+\caption{The \ui{Styles} panel: the \ui{Stroke}, \ui{Fill} and \ui{Pattern} cards.}\label{fig:styles}
 \end{figure}
 
+\begin{figure}[!htbp]\centering
+\framed{width=0.55\linewidth}{styles-popover}
+\caption{A tap on the stroke \ui{Color} button opens the color grid in a popover next to the panel.}\label{fig:stylespopover}
+\end{figure}
+
+\paragraph{Making it bigger.}\index{Styles panel!size}\index{zoom!of the Styles panel} Drag the small grip at the
+\textbf{bottom right corner} of the panel: the whole panel grows or shrinks, from 75\% to 200\%, with its buttons,
+its texts and its popovers, so the buttons are easier to see and to hit (on a tablet, for instance). The top left corner
+stays in place; a panel that grows past the edge of the window comes back in when you let go. The size is remembered
+in the browser, for each Styles palette.
+
 \paragraph{Arranging the sections.}\index{Styles panel!arranging sections}\index{palette!Styles}
-The panel can get tall, so each person can arrange it (Figure~\ref{fig:stylesarrange}):
+Each person can arrange the sections (Figure~\ref{fig:stylesarrange}):
 \begin{itemize}
   \item \textbf{Drag a section title} up or down to change the order of the sections. A blue line shows where it
         will go.
@@ -919,30 +945,23 @@ The panel can get tall, so each person can arrange it (Figure~\ref{fig:stylesarr
   \item \textbf{Drag a Styles palette by its title bar onto another one}: all its sections join the other palette.
 \end{itemize}
 All Styles palettes are equal, and any section can leave any of them. Each is named after its sections, such as
-\ui{Styles: Colors and Thickness} (just \ui{Styles} when it has all of them); a palette left empty disappears, and a
+\ui{Styles: Fill and Pattern} (just \ui{Styles} when it has all of them); a palette left empty disappears, and a
 palette that only has \ui{Pen} appears only with the pen. The arrangement is stored in the browser.
 \ui{Restore the default palettes} (in the \btn{Theme}{Theme} menu or in the menu of a palette cap) puts every section
 back in one \ui{Styles} panel, in the original order.
 
 \begin{figure}[!htbp]\centering
-\framed{width=0.5\linewidth}{styles-arrange}
-\caption{\ui{Line type} and \ui{Opacity} were dropped outside the panel and became a Styles palette of their own;
-\ui{Thickness} is being dragged into it, and the blue line shows where it will go.}\label{fig:stylesarrange}
+\framed{width=0.55\linewidth}{styles-arrange}
+\caption{\ui{Pattern} was dropped outside the panel and became a Styles palette of its own (left).}\label{fig:stylesarrange}
 \end{figure}
 
-\section{Colors and thickness}\index{stroke}\index{thickness}\index{color}
-\ui{Colors} has one color grid --- \emph{none} (the tile with a red bar), black, white, seven colors, and the
-rainbow tile with a \textbf{+} for any other color --- and tabs that choose which color it changes:
-\ui{Stroke}, the color of lines and outlines; \ui{Background}, the fill color of the shape; and \ui{Pattern},
-the color of the pattern on top, when there is one. With a gradient, \ui{Background} becomes two tabs,
-\ui{Start} and \ui{End}, with the swap button between them (Section~\ref{sec:fill}). Each tab shows its current
-color, and the section title shows all of them. When only lines or pen strokes are selected, there is just the
-stroke color, without tabs. \ui{Thickness} is the width of the stroke, with a sample line beside it. When there
-is a pattern of lines or dots, \ui{Thickness} gets two tabs, like \ui{Colors}: \ui{Stroke} and \ui{Pattern}, the width
-of the pattern lines (the dots grow with it)\index{pattern!line thickness}. By default the pattern lines follow the
-pattern spacing; once you move the slider they keep the width you chose, and \ui{Automatic} below the slider brings
-back the default. Copy style carries it with the pattern. For text and formulas, the thickness is the width of the \emph{outline} of the letters
-(Section~\ref{sec:textstyle}).
+\section{Stroke: color, width and line type}\index{stroke}\index{thickness}\index{color}
+\ui{Stroke} is the line of lines, arrows, curves and pen strokes, and the outline of shapes. Its \ui{Color} button
+opens the color grid --- \emph{none} (the tile with a red bar), black, white, seven colors, and the rainbow tile with
+a \textbf{+} for any other color. \ui{Width} opens a slider for the thickness. \ui{Opacity} and \ui{Line} are in
+Section~\ref{sec:linetypes}. For text and formulas, the width is the width of the \emph{outline} of the letters
+(Section~\ref{sec:textstyle}). The \ui{Fill} and \ui{Pattern} cards have the same \ui{Color} button and grid, each
+for its own color, so there is no need to choose first what a color will change.
 
 Above the grid, three large buttons choose which colors it shows\index{color!sets}\index{color!used in the drawing}\index{color!my colors}:
 \ui{Default}, the standard colors; \ui{Drawing}, the eight colors most used in the drawing (the most used first), so the
@@ -953,8 +972,8 @@ empty square saves the current color there; \ui{Save to My colors} and \ui{Remov
 \subsection*{The color picker}\label{sec:colorpicker}\index{color!picker|textbf}\index{color picker|see{color}}
 The rainbow tile with the \textbf{+} opens the \emph{Color} palette (Figure~\ref{fig:colorpicker}). It is a palette like
 the others: drag it by its title, tap the title to collapse it, or push it to an edge to make a tab
-(Section~\ref{sec:palettes}). Its title says which color it changes: the one of the current tab of \ui{Colors} (stroke,
-background, gradient end or pattern); pick another tab or another object and the palette follows it.
+(Section~\ref{sec:palettes}). Its title says which color it changes: the one whose \ui{Color} button opened it (stroke,
+fill, gradient end or pattern); pick another object and the palette follows it.
 Drag in the large square to choose saturation (left--right) and brightness (up--down), and on the bar below it to
 choose the hue: the object changes while you drag, and each drag is a single step for \ui{Undo}. The two squares on the left
 of the code show the color before (tap them to go back to it) and now. Tap the code, the \ui{RGB} fields (0--255) or the
@@ -966,26 +985,30 @@ palette. The background menu (Section~\ref{sec:background}) opens the same palet
 
 \begin{figure}[htbp]\centering
 \includegraphics[width=0.45\linewidth]{img/color-picker.jpg}
-\caption{The Color palette next to Styles; above the color grid, the Default / Drawing / Mine buttons (here, Drawing).}\label{fig:colorpicker}
+\caption{The Color palette, opened by the \textbf{+} of the gradient's \ui{End} color, next to Styles.}\label{fig:colorpicker}
 \end{figure}
 
 \section{Fill: color and gradients}\label{sec:fill}\index{fill|textbf}\index{gradient|textbf}
 Closed shapes --- rectangles, ellipses, polygons, stars, closed curves, thick arrows --- and also text and formulas
 have a fill in two layers: a \emph{background} and, on top of it, a \emph{pattern}.
 
-The background is one of three tiles: a solid color, a \term{linear gradient} or a \term{radial gradient}.
-For a gradient, the tabs \ui{Start} and \ui{End} of \ui{Colors} choose which of the two colors the color grid
-changes, and the button with two arrows between them swaps them. On the selected object, \textbf{two dots} set the gradient: for a linear one,
+The background is set in the \ui{Fill} card. Its \ui{Type} button offers three tiles: a solid color, a
+\term{linear gradient} or a \term{radial gradient}, and, for a gradient, \ui{Swap start and end colors}. With a
+gradient, the card has two color buttons, \ui{Start} and \ui{End}, one for each color. On the selected object, \textbf{two dots} set the gradient: for a linear one,
 where it starts and where it ends; for a radial one, the centre and a point on the edge. Drag them to place the
 light where you want it (Figure~\ref{fig:select}).
 
 \section{Patterns}\label{sec:patterns}\index{pattern|textbf}\index{hatching|see{pattern}}
-\ui{Pattern on top} adds lines or dots over the background: hatching leaning either way, horizontal, vertical,
-cross hatch, grid, checkerboard, dots or zigzag. The pattern has its own color (the \ui{Pattern} tab of \ui{Colors}) and a \ui{Pattern spacing} slider from 3 to 1000\,px (finer at the small end, for thin hatching; wide spacings make wide stripes, and the pattern lines can then be as thick as the spacing). It moves and rotates with the object, and it is exported as
+The \ui{Type} button of the \ui{Pattern} card opens \ui{Pattern on top}, which adds lines or dots over the background: hatching leaning either way, horizontal, vertical,
+cross hatch, grid, checkerboard, dots or zigzag, and, below them, the tilings (Section~\ref{sec:tilings}). Once there is a
+pattern, the card shows its own \ui{Color}, \ui{Opacity} and, for lines and dots, \ui{Width}: the width of the pattern
+lines (the dots grow with it)\index{pattern!line thickness}. By default the pattern lines follow the pattern spacing; once
+you move the \ui{Width} slider they keep the width you chose, and \ui{Automatic} below the slider brings back the default
+(copy style carries it with the pattern). Under the buttons, a \ui{Pattern spacing} slider from 3 to 1000\,px (finer at the small end, for thin hatching; wide spacings make wide stripes, and the pattern lines can then be as thick as the spacing). It moves and rotates with the object, and it is exported as
 a real pattern in SVG and PDF.
 
 \paragraph{Pattern to shapes.}\index{pattern!to shapes} With a shape filled with a pattern selected, \ui{Pattern to shapes}
-(\ui{Styles} $\to$ \ui{Fill}, under \ui{Pattern spacing}) turns the pattern into ordinary shapes: each line, dot or square
+(\ui{Styles} $\to$ \ui{Pattern}, under \ui{Pattern spacing}) turns the pattern into ordinary shapes: each line, dot or square
 of the pattern becomes a shape of its own, in the pattern's color (a dot stays a circle, and a square or a line a
 rectangle, unless the shape's edge cuts it), all in one group with the shape, which keeps its background and its
 outline. Tap the group, then double-tap an element to pick just it, and delete or change it. The light and shade
@@ -1000,7 +1023,7 @@ symmetries make the rest.
 
 \begin{enumerate}
   \item Tap \btn{Tiling}{Tiling} (in \ui{Objects}, after \ui{Image}), or the \ui{+} at the end of the row
-        \ui{Tilings} in \ui{Styles} $\to$ \ui{Fill}. A window shows the 17 groups (Figure~\ref{fig:tilechooser}): each
+        \ui{Tilings} in the popover of \ui{Styles} $\to$ \ui{Pattern} $\to$ \ui{Type}. A window shows the 17 groups (Figure~\ref{fig:tilechooser}): each
         picture tiles a little bird (it has no symmetry of its own, so every copy shows how it was moved), the
         fundamental domain in orange, mirrors as red lines, glides as dashed green lines and the turn centres as small
         purple marks (a lens for a half turn, a triangle, a square or a hexagon for turns of a third, a quarter and a
@@ -1037,11 +1060,11 @@ going up, the copies get paler and lose their color; at 100\% only the motif you
 goes back to the whole drawing.
 
 \paragraph{Using it.}\index{tiling!as a pattern} Any shape that has a fill uses a tiling as its \emph{pattern on
-top}: in \ui{Styles} $\to$ \ui{Fill}, the row \ui{Tilings} shows the tilings of this drawing used last (it stays one line: with many tilings, \ui{\ldots} opens a window
+top}: in \ui{Styles} $\to$ \ui{Pattern}, the \ui{Type} button opens the patterns, and below them the row \ui{Tilings} shows the tilings of this drawing used last (it stays one line: with many tilings, \ui{\ldots} opens a window
 with all of them in big pictures, where a tap uses one and \ui{Edit motif} and \ui{Delete} sit under each); tap one to give it to
 the selection (the row keeps its order, so tapping again hits the same one). Hold a tiling's picture for its menu, which opens its tab (\ui{Edit its motif}) and can also delete the
 tiling (its motif goes with it, and the shapes that used it lose that pattern; \btn{Undo}{Undo} brings it all back). The background stays below it (a color or a gradient), and
-\ui{Opacity} $\to$ \ui{Pattern} makes it lighter. \ui{Tiling size} scales it on that shape only (10\% to 400\%), so
+the \ui{Opacity} of the \ui{Pattern} card makes it lighter (a tiling keeps the colors of its motif, so the card has no \ui{Color} button). \ui{Tiling size} scales it on that shape only (10\% to 400\%), so
 one tiling can be fine on one shape and large on another.
 
 \paragraph{Moving the pattern.}\index{pattern!moving inside the shape} With a shape that has a pattern selected, a small
@@ -1061,11 +1084,12 @@ the center) and a black dot (the dark end, or the edge): drag them to set its di
 gradient, whose blue segment is named \ui{background gradient} (Figure~\ref{fig:tilefill}). A gradient inside a single tile
 is simpler: give the motif's shapes a gradient in the tiling's tab, and every copy repeats it.
 
-\shot{tiling-fill}{A rectangle with a \ui{p4m} tiling and linear light and shade at 45° (its orange \ui{pattern gradient} segment on the drawing), and a circle with a
-\ui{p3} tiling. On the right, the \ui{Fill} section with the row \ui{Tilings}.}{fig:tilefill}
+\shot{tiling-fill}{A rectangle with a \ui{p4m} tiling and linear light and shade from left to right (its orange \ui{pattern gradient} segment on the drawing), and a circle with a
+\ui{p3} tiling. On the right, the \ui{Pattern} card, with \ui{Tiling size}, \ui{Tiling to shapes} and \ui{Light and shade}, and its
+\ui{Type} popover with the row \ui{Tilings}.}{fig:tilefill}
 
 \paragraph{Tiling to shapes.}\index{tiling!to shapes} With a shape filled with a tiling selected, \ui{Tiling to shapes}
-(\ui{Styles} $\to$ \ui{Fill}, under the tiling's size) turns the pattern into ordinary shapes: each copy of the motif becomes a group,
+(\ui{Styles} $\to$ \ui{Pattern}, under the tiling's size) turns the pattern into ordinary shapes: each copy of the motif becomes a group,
 and all of them sit in one group with the shape, which keeps its background and its outline. The copies are cut
 as the pattern showed them (at the motif's domain and at the shape's edge; a text's at its letters), and the light
 and shade stays continuous: each filled piece takes its part of the shape's gradient as a gradient of its own
@@ -1086,22 +1110,22 @@ For now, what crosses the edge of the orange piece is copied as it is (it is not
 spills over overlaps its neighbours. Images are not used in motifs yet.
 \end{note}
 
-\section{Line types and opacity}\index{line type}\index{dashes}\index{opacity}
-\ui{Line type} offers solid; dashed normal, long, short and spaced; dotted normal and spaced; dash-dot;
+\section{Line types and opacity}\label{sec:linetypes}\index{line type}\index{dashes}\index{opacity}
+The \ui{Line} button of the \ui{Stroke} card offers solid; dashed normal, long, short and spaced; dotted normal and spaced; dash-dot;
 dash-dot-dot; and long-short dashes. When the line is not solid, two sliders set its spacing\index{dashes!spacing}:
 \ui{Dash length} stretches or shortens each dash (it is absent for dotted lines, whose dots stay round) and
 \ui{Gap} the empty space between them. Both go from $\times0.2$ to $\times5$ of the line type's own pattern,
 with $\times1$ in the middle of the slider; the section title shows the values that are not $\times1$. The
 pattern is measured in multiples of the thickness, so it keeps its proportions when the line gets thicker, and
-every export (SVG, PNG, PDF, EPS, TikZ, PSfrag) uses the same dashes. \ui{Opacity}\index{opacity!stroke, fill, pattern} has one slider and up to three tabs, like the tabs of
-\ui{Colors}: \ui{Stroke}, \ui{Fill} (the background: solid color or gradient) and \ui{Pattern} (the pattern on top). Each
-part gets its own opacity, from 5\% to 100\%: a fully opaque outline around a see-through fill, or a faint pattern over a
-solid background. The \ui{Fill} and \ui{Pattern} tabs appear only when there is a fill or a pattern; the section title shows
-one value when all are equal (\ui{50\%}) and each one otherwise (\ui{S 100\% · F 40\% · P 70\%}). A line, an arrow, a pen
+every export (SVG, PNG, PDF, EPS, TikZ, PSfrag) uses the same dashes.
+
+\ui{Opacity}\index{opacity!stroke, fill, pattern} is a button on each card: \ui{Stroke}, \ui{Fill} (the background: solid
+color or gradient) and \ui{Pattern} (the pattern on top). Each part gets its own opacity, from 5\% to 100\%: a fully opaque
+outline around a see-through fill, or a faint pattern over a solid background. A line, an arrow, a pen
 stroke or a plain text has only the stroke: its opacity applies to the whole object, so the arrowhead does not darken where it
 meets the line. Where the parts overlap, each one is painted with its own opacity, the stroke on top, as in SVG.
-Drawings made before the tabs had one opacity for the whole object; they look the same, and touching a tab turns that value
-into the three. Every export follows: PDF and TikZ use one transparency group per part; EPS, which has no transparency, mixes
+Drawings made before separate opacities had one opacity for the whole object; they look the same, and changing one of the
+three turns that value into the three. Every export follows: PDF and TikZ use one transparency group per part; EPS, which has no transparency, mixes
 each part with the background color. \btn{Copy_style}{Copy style} and style buttons carry the three opacities together
 (aspect \ui{Opacity}).
 
@@ -1217,7 +1241,7 @@ stays with it. A tall formula, a fraction for example, moves its line down a lit
   letters until you edit them.
   \item A formula with an error stays as its code, between dollar signs, and a message shows the \LaTeX\ error.
   \item The formulas are painted like the letters. A plain text is all in the stroke color. Give the text a fill,
-  gradient or pattern, and a \ui{Thickness} for the outline (Section~\ref{sec:textstyle}), and the whole sentence takes
+  gradient or pattern, and a stroke \ui{Width} for the outline (Section~\ref{sec:textstyle}), and the whole sentence takes
   it, formulas included: the gradient and the pattern run across the words and the formulas, with no need to convert
   the text to shapes.
 \end{itemize}
@@ -1241,7 +1265,7 @@ The full rule is in Section~\ref{sec:psfrag}.
 
 \subsection{Styled text}\label{sec:textstyle}\index{text!styled}\index{outline of letters}
 A text takes the \ui{Styles} panel like a shape. A plain text is painted in the stroke color. Give it a fill, a
-gradient or a pattern and the letters are painted with it; the \ui{Thickness} slider then draws an \emph{outline}
+gradient or a pattern and the letters are painted with it; the stroke \ui{Width} then draws an \emph{outline}
 around the letters, in the stroke color and line type. The outline grows with the text when it is resized. The two
 large words at the bottom of Figure~\ref{fig:fonts} are a linear gradient with an outline, and a hatch pattern.
 
@@ -1589,7 +1613,7 @@ latex figure.tex && dvips figure.dvi && ps2pdf figure.ps    # avoid dvips -E
 A text (\btn{Text}{Text}) or a formula (\btn{Formula}{Formula}) becomes a tag, replaced by \LaTeX\ through
 \verb|\psfrag|, only when both hold:
 \begin{itemize}
-  \item it has \emph{no} fill, gradient, pattern or outline (\ui{Thickness} of the outline at zero). The stroke color
+  \item it has \emph{no} fill, gradient, pattern or outline (stroke \ui{Width} of the outline at zero). The stroke color
   and the opacity are kept: the \verb|\psfrag| line writes them;
   \item it was \emph{not} converted to shapes (shapes are always drawn).
 \end{itemize}
@@ -1680,6 +1704,7 @@ Hold the last cap and drag & Make a palette longer or shorter; its buttons rearr
 Push a palette to an edge & Drag a palette or panel against a screen edge and wait: it becomes a tab \\
 Tap a tab & Open or close its palette, like a drawer \\
 Drag a Styles section title & Change the order of the sections; drop it outside the panels for a Styles palette of its own, or on another Styles palette to join them \\
+Drag the bottom right corner of a Styles palette & Make the palette, its buttons and its popovers bigger or smaller (75\%--200\%) \\
 Drop a Styles palette on another & Drag it by its title bar: their sections join in one palette \\
 Hold a tab & Turn it back into a floating palette and drag it where you want \\
 \keys{Shift} while dragging & Keep proportions, move on one axis, rotate in 15° steps \\

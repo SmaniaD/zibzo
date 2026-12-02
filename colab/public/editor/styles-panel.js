@@ -173,7 +173,7 @@ function openGridPop(anchor, title, build) {
 // (the Default / Drawing / Mine switch): it is drawn again, open
 function refreshGridPop() {
   if (!gridPop) return;
-  if (S.ui.popup !== gridPop.g) { gridPop = null; return; }
+  if (S.ui.popup !== gridPop.g && S.ui.popupUnder !== gridPop.g) { gridPop = null; return; }
   if (JSON.stringify(S.style) !== gridPop.style) { closePopup(); gridPop = null; return; }
   drawGridPop(gridPop);
 }
@@ -664,6 +664,9 @@ function startSecDrag(key, title) {
     src.s.splice(from, 1);
     const g = { id: 'style-' + uid(), s: [key] };
     styleGroups.push(g);
+    // the new palette keeps the size (zoom) of the one the section came from
+    const z = panels[src.id]?.z;
+    if (z && z !== 1) store.set('pal.' + g.id, { z });
     const P = makeStylePanel(g, px, py);
     saveStyleGroups();
     P.clampToView();

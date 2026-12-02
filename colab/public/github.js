@@ -93,6 +93,18 @@ export function github(cfg) {
       const r = await call(`${repoPath}/contents/${enc(path)}`, { method: 'PUT', body });
       return { sha: r.content.sha, commit: r.commit.sha, url: r.commit.html_url || '' };
     },
+    // moves (renames) a file: a commit that writes it under the new name and one that deletes the old one
+    // (the repository keeps the old commits). null if there is nothing at `from`; refuses if `to` exists.
+    async move(from, to, message) {
+      const f = await this.read(from);
+      if (!f) return null;
+      if (await this.read(to)) throw new GitHubError(409, `"${to}" already exists on GitHub`);
+      const w = await this.write(to, f.text, message);
+      const body = { message, sha: f.sha };
+      if (cfg.branch) body.branch = cfg.branch;
+      await call(`${repoPath}/contents/${enc(from)}`, { method: 'DELETE', body });
+      return { sha: w.sha };
+    },
     // the commits that touched the file, newest to oldest
     async history(path, count = 10) {
       let list;
