@@ -1,7 +1,7 @@
 // files.js — files: download (SVG, PDF, EPS, TikZ, PNG, JPG), the .zibzo format and the Open button
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
-import { MAX_OBJECTS, cleanDoc, docBg, drawingBox, imageOf, sortedObjects, tileDefs, toSVG } from '../shared.js';
+import { MAX_OBJECTS, cleanDoc, docBg, drawingBox, imageOf, kitEntries, sortedObjects, tileDefs, toSVG } from '../shared.js';
 import { tileSampleDoc } from './tiling.js';
 import { fontFiles, toEPS, toPDF, toPSfrag, toTikZ, zipStore } from '../export.js';
 import { openLibrary } from './library-ui.js';
@@ -124,7 +124,10 @@ function exportNative() {
 // Everything gets new identifiers, so opening the same file twice gives two copies. The
 // file's level N goes to level N here; missing levels are created at the back.
 // Also accepts the .json the server serves at /api/room/<room>.json.
-export function importDrawing(text) {
+// `keep`: the drawing opens into an empty room (from GitHub, Dropbox or another tab): its objects, groups,
+// levels and buttons keep their identifiers, so saving it back changes only what was edited (the git diff)
+// and its tiling buttons still point at its tilings.
+export function importDrawing(text, { keep = false } = {}) {
   if (focus) return toast('Go back to the whole drawing to open a file');
   let raw;
   try { raw = JSON.parse(text); } catch { raw = null; }
@@ -136,17 +139,18 @@ export function importDrawing(text) {
   const kitSaid = kitN ? ` (and ${kitN} new button${kitN === 1 ? '' : 's'})` : '';
   if (!total) return toast(kitN ? `The file has no objects, only buttons: ${kitN} added` : 'The file has no objects');
   if (Object.keys(S.doc.objects).length + total > MAX_OBJECTS) return toast('Too many objects: the file does not fit in this drawing');
-  const wasEmpty = !Object.keys(S.doc.objects).length;
+  const wasEmpty = !Object.keys(S.doc.objects).length, same = keep && wasEmpty;
   const ops = [], here = S.doc.layers.map((l) => l.id), shift = here.length - doc.layers.length, target = [];
-  doc.layers.forEach((l, i) => { target[i] = i + shift >= 0 ? here[i + shift] : uid(); });
+  doc.layers.forEach((l, i) => { target[i] = i + shift >= 0 ? here[i + shift] : same && !here.includes(l.id) ? l.id : uid(); });
   // new levels go in one by one at the back; starting with the shallowest, the deepest ends up at the bottom
   for (let i = Math.min(doc.layers.length, -shift) - 1; i >= 0; i--) {
     ops.push({ k: 'ladd', l: { id: target[i], name: doc.layers[i].name, visible: doc.layers[i].visible, locked: doc.layers[i].locked }, at: 0 });
   }
   const groups = new Map(), ids = [], newId = new Map();
-  for (const id in doc.objects) newId.set(id, uid());
-  // tilings: new ids too (the motifs and the shapes that use them follow)
-  const newTile = new Map(tileDefs(doc).map((t) => [t.id, uid()]));
+  for (const id in doc.objects) newId.set(id, same ? id : uid());
+  // tilings: one this drawing doesn't have keeps its id (the tiling buttons refer to it by id); one it already
+  // has (the same file added twice) gets a new id, so its motif isn't doubled (the motifs and the shapes follow)
+  const newTile = new Map(tileDefs(doc).map((t) => [t.id, S.doc['t_' + t.id] ? uid() : t.id]));
   for (const [id, nid] of newTile) ops.push({ k: 'dset', p: { ['t_' + nid]: doc['t_' + id] } });
   doc.layers.forEach((l, i) => {
     for (const o of by.get(l.id)) {
@@ -154,9 +158,9 @@ export function importDrawing(text) {
       c.id = newId.get(o.id); c.layer = target[i];
       if (c.tl) c.tl = newTile.get(c.tl) || '';
       if (c.htl) c.htl = newTile.get(c.htl) || c.htl;
-      if (c.cmp) c.cmp = newId.get(c.cmp) || ''; c.z = nextZ(); // in the order they were painted, on top of what already exists in the level
+      if (c.cmp) c.cmp = newId.get(c.cmp) || ''; c.z = same && Number.isFinite(o.z) ? o.z : nextZ(); // in the order they were painted, on top of what already exists in the level
       remapHolds(c, newId); // connectors: attached ends follow the new ids (without this the arrow would lose its magnet)
-      if (c.group) c.group = copyPath(c.group, groups).join('/'); // (nested groups: each level gets a new id)
+      if (c.group && !same) c.group = copyPath(c.group, groups).join('/'); // (nested groups: each level gets a new id)
       ids.push(c.id);
       ops.push({ k: 'add', o: c });
     }
@@ -167,6 +171,9 @@ export function importDrawing(text) {
   ops.unshift(...imgs.map(([id, im]) => ({ k: 'img', id, im })));
   // in an empty drawing, the background chosen in the file comes along
   if (wasEmpty && docBg(doc) && docBg(doc) !== docBg(S.doc)) ops.unshift({ k: 'dset', p: { bg: docBg(doc) } });
+  // the drawing's own buttons (kit) stay in it as they were
+  const kit = same ? kitEntries(doc).filter((k) => !S.doc[k]) : [];
+  if (kit.length) ops.push({ k: 'dset', p: Object.fromEntries(kit.map((k) => [k, doc[k]])) });
   // in chunks, so no message to the server exceeds the limit (each chunk is one undo step)
   let part = [], size = 0;
   const flush = () => { if (part.length) exec(part); part = []; size = 0; };
@@ -178,8 +185,8 @@ export function importDrawing(text) {
   flush();
   const got = ids.filter((id) => S.doc.objects[id]);
   setTool('select');
+  if (wasEmpty) fitView(); // (first: Info then finds a place away from the selection as it will be on screen)
   select(got.filter((id) => usable(layerOf(S.doc.objects[id].layer)) && inFocus(S.doc.objects[id])));
-  if (wasEmpty) fitView();
   if (isNewerFile(raw)) return toast(`This file comes from zibzo ${fileAppVersion(raw)}, newer than this one (${APP_VERSION_LABEL}): what this version does not know was left out`);
   toast((got.length === total ? `${got.length} object${got.length === 1 ? '' : 's'} added from the file` : `${got.length} of ${total} objects added from the file`) + kitSaid);
 }

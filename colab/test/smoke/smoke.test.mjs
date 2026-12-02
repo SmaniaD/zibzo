@@ -1308,6 +1308,33 @@ test('where tabs cannot sync (http outside localhost), a tiling opens in the sam
   await ctx.close();
 });
 
+test('a drawing opened from the cloud keeps its identifiers, so its tiling buttons still point at its tilings', async () => {
+  const p = await page.context().newPage();
+  await p.goto(url + '?room=keepids&mode=local');
+  await p.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
+  const res = await p.evaluate(async () => {
+    const F = await import('./editor/files.js'), S = window.zibzo.S;
+    const doc = {
+      v: 1, layers: [{ id: 'base', name: 'Level', visible: true, locked: false }], t_tk1: { g: 'p4', a: 400, r: 1, ang: 90 },
+      objects: {
+        a1: { id: 'a1', type: 'rect', layer: 'base', x: 0, y: 0, w: 100, h: 80, stroke: '#000000', sw: 2, fill: '#ffffff', hatch: 'tile', htl: 'tk1', z: 3 },
+        m1: { id: 'm1', type: 'ellipse', layer: 'base', tl: 'tk1', x: 10, y: 10, w: 20, h: 20, stroke: '#000000', sw: 1, fill: '#ff0000', z: 4 },
+      },
+    };
+    const text = JSON.stringify({ format: 'zibzo-drawing', version: 1, doc });
+    F.importDrawing(text, { keep: true }); // as GitHub / Dropbox open it, into the empty room
+    const kept = { ids: Object.keys(S.doc.objects).sort(), tiling: !!S.doc.t_tk1, htl: S.doc.objects.a1?.htl, z: S.doc.objects.a1?.z };
+    F.importDrawing(text); // the same file added again: a copy, with a tiling of its own (the motif isn't doubled)
+    const tilings = Object.keys(S.doc).filter((k) => /^t_/.test(k) && S.doc[k]).length;
+    return { kept, tilings, n: Object.keys(S.doc.objects).length, motif: Object.values(S.doc.objects).filter((o) => o.tl === 'tk1').length };
+  });
+  await p.close();
+  assert.deepEqual(res.kept, { ids: ['a1', 'm1'], tiling: true, htl: 'tk1', z: 3 });
+  assert.equal(res.tilings, 2);
+  assert.equal(res.n, 4);
+  assert.equal(res.motif, 1);
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

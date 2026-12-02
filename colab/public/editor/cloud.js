@@ -260,7 +260,7 @@ export function ghPending() {
 }
 function usePending(p) {
   if (Object.keys(S.doc.objects).length) return toast('This room already has a drawing: the saved figure was not loaded');
-  importDrawing(p.text);
+  importDrawing(p.text, { keep: true });
   if (p.path) { ghRemember(p.path, p.sha); gh.lastText = canonical(S.doc); ghSaved(S.rev); }
 }
 
