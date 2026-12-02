@@ -47,12 +47,23 @@ export function tilesTouched(op) {
 // being dragged, such as Thickness or Opacity on the motif, would be rebuilt under the finger and stop):
 // a moment after the changes stop and no finger or button is down.
 let thumbTimer = 0, pointersDown = 0;
-addEventListener('pointerdown', () => { pointersDown++; }, true);
+addEventListener('pointerdown', (e) => { if (e.isTrusted) pointersDown++; }, true);
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { pointersDown = Math.max(0, pointersDown - 1); }, true);
+// a release that went elsewhere (another window, a dialog) must not keep the thumbnails waiting forever
+addEventListener('pointermove', (e) => { if (e.isTrusted && !e.buttons && e.pointerType === 'mouse') pointersDown = 0; }, true);
 addEventListener('blur', () => { pointersDown = 0; });
+// who wants to know, a moment after a tiling changed, which ones did (the style buttons carrying one)
+const changedTiles = new Set(), tileListeners = [];
+export const onTilingsChanged = (f) => tileListeners.push(f);
 function refreshThumbsLater() {
   clearTimeout(thumbTimer);
-  thumbTimer = setTimeout(() => (pointersDown ? refreshThumbsLater() : refreshStyles()), 350);
+  thumbTimer = setTimeout(() => {
+    if (pointersDown) return refreshThumbsLater();
+    refreshStyles();
+    const ids = [...changedTiles];
+    changedTiles.clear();
+    for (const f of tileListeners) f(ids);
+  }, 350);
 }
 export function redrawTiles(ids) {
   if (!ids.length) return;
@@ -65,7 +76,8 @@ export function redrawTiles(ids) {
         const o = S.doc.objects[id], g = nodes.get(id);
         if (g && o.hatch === 'tile' && set.has(o.htl)) drawObject(o, g);
       }
-      if (set.size) refreshThumbsLater(); // the thumbnails in Fill
+      for (const id of set) changedTiles.add(id);
+      if (set.size) refreshThumbsLater(); // the thumbnails in Fill (and the style buttons')
       if (tiling && set.has(tiling.id)) queueTileView();
     });
   }

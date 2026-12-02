@@ -760,12 +760,15 @@ test('tilings: chooser, new tiling as a pattern, the tiling tab draws into the m
   await tt.waitForFunction(() => document.querySelectorAll('#TileView use').length > 20, null, { timeout: 5000 });
   // a rectangle drawn in the tiling's tab goes into the motif, and the shape in the drawing changes
   const before = await tab.evaluate(() => document.querySelector('[data-id="tR"] pattern')?.innerHTML.length || 0);
+  // a style button holding the tiling (it carries a copy of the motif, which must follow the motif's changes)
+  await tab.evaluate(async () => (await import('./editor/style-buttons.js')).copyStyleFrom(window.zibzo.S.doc.objects.tR));
   await tt.evaluate(() => { const T = window.zibzo.S; });
   await tt.keyboard.press('r');
   const c = await tt.evaluate(() => { const [ax, ay] = [0, 0]; const v = window.zibzo.S.view; return { x: v.x + 20 * v.k, y: v.y + 10 * v.k, k: v.k }; });
   await tt.mouse.move(c.x, c.y); await tt.mouse.down(); await tt.mouse.move(c.x + 20 * c.k, c.y + 12 * c.k, { steps: 4 }); await tt.mouse.up();
   await tab.waitForFunction((id) => Object.values(window.zibzo.S.doc.objects).filter((o) => o.tl === id).length === 4, st.htl, { timeout: 10000 });
   await tab.waitForFunction((n) => (document.querySelector('[data-id="tR"] pattern')?.innerHTML.length || 0) > n, before, { timeout: 5000 });
+  await tab.waitForFunction(() => (JSON.parse(localStorage.getItem('zibzo.styles')) || []).some((d) => d.s?.tile?.motif?.length === 4), null, { timeout: 5000 });
   // the motif is not part of the drawing itself
   const svg = await tab.evaluate(() => window.zibzo.toSVG());
   assert.match(svg, /<pattern id="h-tR"/);

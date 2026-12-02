@@ -13,7 +13,7 @@ import { frameCorners, ov, selectionChanged, withGroups } from './selection.js';
 import { fillable, textOutline } from './commands.js';
 import { objectUnder, selFrame } from './actions.js';
 import { toast } from './chips.js';
-import { tileBringOps, tileCarry, tileCarryDoc, tileThumb } from './tiling.js';
+import { onTilingsChanged, tileBringOps, tileCarry, tileCarryDoc, tileThumb } from './tiling.js';
 import { addStrip, closePopup, freeSpot, liftAction, openPopup, removeStrip, saveLayout, stripLen } from './palettes.js';
 import { handOff, refreshCursor, setCursor } from './cursor.js';
 import { setPickLock } from './lock-help.js';
@@ -257,6 +257,22 @@ function redrawStyleButton(name) {
   styleLabel(b);
   b.g.querySelector('title').textContent = styleTitle(d);
 }
+
+// A style button carrying a tiling keeps a copy of its motif: when the motif changes in this drawing,
+// the copy (and the button's picture) follow it
+onTilingsChanged((ids) => {
+  let changed = false;
+  for (const [name, d] of styleDefs) {
+    const t = d.s?.tile;
+    if (!t || !ids.includes(t.id) || !S.doc['t_' + t.id]) continue;
+    const now = tileCarry(t.id);
+    if (JSON.stringify(now) === JSON.stringify(t)) continue;
+    d.s.tile = now;
+    if (buttons[name]) redrawStyleButton(name);
+    changed = true;
+  }
+  if (changed) saveStyles();
+});
 
 // the buttons saved in this browser (checked: storage can hold anything)
 export function loadStyles() {
