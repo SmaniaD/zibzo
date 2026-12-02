@@ -12,6 +12,7 @@ import { PW, panelHomes } from './palettes.js';
 import { setCursor } from './cursor.js';
 import { syncColorPicker } from './color-picker.js';
 import { canExplode, explodeTiling, tilingRow } from './tiling.js';
+import { canExplodePattern, explodePattern } from './pattern-shapes.js';
 import { colorTargets, fillTarget, gapFromT, gradRow, hatchRow, label, swFromTk, swatchRow, tFromGap, tFromSwk } from './object-buttons.js';
 import { LINE_BUTTONS, colorName, dashSum, dspaceAt, dspaceT, fmtX, hasDashes, nameOf, styleSection, textButton } from './info-panel.js';
 
@@ -295,6 +296,12 @@ const styleSecs = {
         s0.render(tFromGap(st.hgap));
         body.appendChild(s0.g);
         y += 54;
+        // the selected shapes' pattern becomes real shapes (a few curves, in a group with the shape)
+        if ([...S.sel].some((id) => canExplodePattern(S.doc.objects[id]))) {
+          textButton(body, pad, y - 6, inner, 'Pattern to shapes', explodePattern,
+            'Turn the pattern of the selected shapes into ordinary shapes: a few curves that make the pattern, in one group with the shape (which keeps its background)');
+          y += 36;
+        }
       }
       if (st.hatch !== 'solid' && !(st.hatch === 'tile' && tiling)) {
         // light and shade over the pattern: off, linear or radial (always at full strength: how strong it

@@ -7,7 +7,7 @@
 // domain, and all around the copies the group makes show live (<use> of the layers, so they follow
 // every stroke). Any shape uses it as the pattern on top of its fill: hatch 'tile', htl = <id>.
 
-import { TILE_G, aabb, bezierNodes, boxCenter, flipPatch, gParts, gPatch, gRots, isTileKey, localBox, lumGeom, lumKind, pathPoints, ptsBox, rotatePoint, setTileDoc, tileDefs, tileMotif, tilePattern, unionBox } from '../shared.js';
+import { TILE_G, aabb, bezierNodes, boxCenter, flipPatch, gParts, gPatch, gRots, isTileKey, localBox, pathPoints, ptsBox, rotatePoint, setTileDoc, tileDefs, tileMotif, tilePattern, unionBox } from '../shared.js';
 import { GROUP, GROUPS, FREE, apply as at, basis, copies, domain, elements, fixDef, mul as wmul, polyBox } from '../wallpaper.js';
 import { clamp, el, setAttrs, slider, store, ui } from '../ui.js';
 import { G, S, fitView, pageUrl, panels, r2, room, tiling, toScreen, toWorld, uid } from './state.js';
@@ -17,13 +17,13 @@ import { buildTree, drawObject, nodes } from './render.js';
 import { select, selected } from './selection.js';
 import { nodesPatch } from './bezier.js';
 import { copyPath } from './groups.js';
-import { hexToRgb, rgbToHex } from './color-math.js';
 import { canCombine, clipPieces, loadPaper, regionItem } from '../boolean.js';
 import { textShapeOps } from './shape-options.js';
 import { refreshStyles } from './styles-panel.js';
 import { mapPatch } from './commands.js';
 import { openPopup } from './palettes.js';
 import { toast } from './chips.js';
+import { lumOf, shadePiece } from './pattern-shapes.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 export const tileDef = (id, doc = S.doc) => (doc && doc['t_' + id] ? fixDef(doc['t_' + id]) : null);
@@ -832,14 +832,8 @@ export function explodeOps(o, P, letters = null) {
   // limit is checked on the shapes really made, below (this one only stops a hopeless amount of work)
   const list = copies(def, box, mb, LOOK_MAX + 1);
   if (list.length > LOOK_MAX) return `Too many copies (more than ${LOOK_MAX}): make the tiling larger on the shape first (Tiling size)`;
-  // light and shade: each copy takes the tint of where its middle falls (as in the PDF export)
-  let tint = null;
-  if (o.hlum > 0) {
-    const g = lumGeom(o), L = o.hlum, radial = lumKind(o) === 'radial';
-    const dx = (g.x2 ?? 0) - (g.x1 ?? 0), dy = (g.y2 ?? 0) - (g.y1 ?? 0), dd = dx * dx + dy * dy || 1;
-    const along = radial ? (x, y) => Math.hypot((x - g.m[4]) / (g.m[0] || 1), (y - g.m[5]) / (g.m[3] || 1)) : (x, y) => ((x - g.x1) * dx + (y - g.y1) * dy) / dd;
-    tint = (x, y) => { const t = Math.min(1, Math.max(0, along(x, y))); return { to: t < 0.5 ? 255 : 0, f: Math.round(40 * L * Math.abs(1 - 2 * t)) / 40 }; };
-  }
+  // light and shade: each piece takes its part of the shape's gradient (pattern-shapes.js)
+  const lum = lumOf(o);
   const gid = uid(), base = gParts(o.group), baseRots = gRots(o);
   const ops = [{ k: 'set', id: o.id, p: { hatch: 'solid', htl: '', hlum: 0, ...gPatch([...base, gid], [...baseRots, o.rot || 0]) } }];
   const ids = [o.id];
@@ -848,8 +842,6 @@ export function explodeOps(o, P, letters = null) {
   for (const m of list) {
     const A = wmul(R, wmul(S0, m)), cid = uid(), map = new Map();
     const th = Math.round((Math.atan2(A[1], A[0]) * 180) / Math.PI * 100) / 100;
-    let tc = null;
-    if (tint) { const q = at(wmul(S0, m), mb.x + mb.w / 2, mb.y + mb.h / 2); tc = tint(q[0], q[1]); }
     let any = false;
     for (const src of sorted) {
       const placed = placeCopy(src, A);
@@ -858,10 +850,7 @@ export function explodeOps(o, P, letters = null) {
         // its groups inside the motif keep their shape, under this copy's group
         const own = copyPath(src.group, map), rots = gRots(src);
         Object.assign(nw, gPatch([...base, gid, cid, ...own], [...baseRots, o.rot || 0, th, ...rots.map((r) => r + th)]));
-        if (tc && tc.f > 0) for (const key of ['stroke', 'fill', 'fill2', 'hcol']) {
-          const rgb = hexToRgb(nw[key]);
-          if (rgb) nw[key] = rgbToHex({ r: rgb.r + (tc.to - rgb.r) * tc.f, g: rgb.g + (tc.to - rgb.g) * tc.f, b: rgb.b + (tc.to - rgb.b) * tc.f });
-        }
+        if (lum) shadePiece(nw, lum);
         ops.push({ k: 'add', o: nw });
         ids.push(nw.id);
         any = true;

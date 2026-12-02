@@ -984,6 +984,13 @@ light where you want it (Figure~\ref{fig:select}).
 cross hatch, grid, checkerboard, dots or zigzag. The pattern has its own color (the \ui{Pattern} tab of \ui{Colors}) and a \ui{Pattern spacing} slider from 3 to 1000\,px (finer at the small end, for thin hatching; wide spacings make wide stripes, and the pattern lines can then be as thick as the spacing). It moves and rotates with the object, and it is exported as
 a real pattern in SVG and PDF.
 
+\paragraph{Pattern to shapes.}\index{pattern!to shapes} With a shape filled with a pattern selected, \ui{Pattern to shapes}
+(\ui{Styles} $\to$ \ui{Fill}, under \ui{Pattern spacing}) turns the pattern into ordinary shapes: the pattern's lines, dots
+or squares inside the shape become a few closed curves in the pattern's color (one shape holds many pieces, so the
+drawing stays light), in one group with the shape, which keeps its background and its outline. A linear light and
+shade stays exactly as it was (each half of it becomes a gradient); a radial one becomes bands of the same tint.
+\btn{Undo}{Undo} brings the pattern back.
+
 \section{Tilings: patterns with symmetry}\label{sec:tilings}\index{tiling|textbf}\index{wallpaper group|see{tiling}}\index{symmetry|see{tiling}}
 A \term{tiling} is a pattern you draw yourself, repeated over the plane by one of the 17 \emph{wallpaper groups}:
 the 17 ways a pattern can repeat on a flat surface, with translations, turns, mirrors and glides
@@ -1060,7 +1067,8 @@ is simpler: give the motif's shapes a gradient in the tiling's tab, and every co
 (\ui{Styles} $\to$ \ui{Fill}, under the tiling's size) turns the pattern into ordinary shapes: each copy of the motif becomes a group,
 and all of them sit in one group with the shape, which keeps its background and its outline. The copies are cut
 as the pattern showed them (at the motif's domain and at the shape's edge; a text's at its letters), and the light
-and shade becomes each copy's own colors. Tap the group, then double-tap a copy to pick just it: delete the copies
+and shade stays continuous: each filled piece takes its part of the shape's gradient as a gradient of its own
+(exact when the light and shade is linear, very close when it is radial), and each line the tint of where it lies. Tap the group, then double-tap a copy to pick just it: delete the copies
 you don't want, or move or recolor one of them. The tiling itself stays in the drawing, and \btn{Undo}{Undo} brings
 the pattern back.
 

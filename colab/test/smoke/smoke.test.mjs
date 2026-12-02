@@ -911,6 +911,18 @@ test('tilings: chooser, new tiling as a pattern, the tiling tab draws into the m
     return { fill: o.fill, fill2: o.fill2, grad: o.grad, hts: o.hts, hcol: o.hcol || '' };
   });
   assert.deepEqual(kept, { fill: '#ffd43b', fill2: '#1971c2', grad: 'linear', hts: 0.2, hcol: '' });
+  // Pattern to shapes: a hatched shape's pattern becomes a few curves (not one shape per line), each one a
+  // shape the drawing accepts; the shape keeps its background; a linear light and shade is two exact gradients
+  const pat = await tab.evaluate(async () => {
+    const z = window.zibzo, PS = await import('./editor/pattern-shapes.js'), Sh = await import('./shared.js'), B = await import('./boolean.js');
+    z.exec([{ k: 'add', o: { id: 'pS', type: 'ellipse', layer: z.S.layer, x: 900, y: 600, w: 300, h: 200, z: 40, rot: 20, stroke: '#1e1e1e', fill: '#ffd43b', sw: 2, dash: 'solid', op: 1, hatch: 'cross', hcol: '#c92a2a', hgap: 8, hlum: 0.8, hlk: 'linear' } }]);
+    const r = PS.patternOps(z.S.doc.objects.pS, await B.loadPaper());
+    const adds = r.ops.filter((op) => op.k === 'add').map((op) => op.o);
+    const ok = z.exec(r.ops), o = z.S.doc.objects.pS;
+    // (all but the outline on top carry a gradient)
+    return { ok, few: adds.length <= 8, refused: adds.filter((q) => !Sh.cleanObject(q)).length, graded: adds.filter((q) => q.grad === 'linear').length === adds.length - 1, fill: o.fill, hatch: o.hatch, together: new Set(adds.map((q) => q.group)).size === 1 && adds[0].group === o.group };
+  });
+  assert.deepEqual(pat, { ok: true, few: true, refused: 0, graded: true, fill: '#ffd43b', hatch: 'solid', together: true });
   await tab.close();
 });
 
