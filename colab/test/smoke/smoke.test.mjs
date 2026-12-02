@@ -1187,6 +1187,22 @@ test('a section dragged out of a zoomed Styles palette keeps its zoom in the new
   await settle();
 });
 
+test('Modify buttons are greyed out when they have nothing to act on', async () => {
+  await closeAll();
+  await page.evaluate(() => window.zibzo.select([]));
+  await page.waitForTimeout(100);
+  const off = () => page.evaluate(() => [...document.querySelectorAll('[data-off] > title')].map((t) => t.textContent.split(' (')[0]));
+  const a = await off();
+  for (const name of ['Delete selection', 'Group selection', 'Flip horizontally', 'Bring to front']) assert.ok(a.includes(name), `${name} greyed with nothing selected`);
+  const r = (await objects()).find((o) => o.type === 'rect');
+  await page.evaluate((id) => window.zibzo.select([id]), r.id);
+  await page.waitForTimeout(100);
+  const b = await off();
+  for (const name of ['Delete selection', 'Flip horizontally', 'Bring to front']) assert.ok(!b.includes(name), `${name} active with a selection`);
+  assert.ok(b.includes('Group selection'), 'Group needs two objects');
+  await page.evaluate(() => window.zibzo.select([]));
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

@@ -10,6 +10,7 @@ import { queueShapesPanel } from './shapes-panel.js';
 import { dataURLBlob } from '../images.js';
 import { linkOps, relinkMoved } from './connectors-ui.js';
 import { net } from './net.js';
+import { queueButtonStates } from './button-state.js';
 import { redrawTiles, tilesTouched } from './tiling.js';
 import { toast } from './chips.js';
 import { clamp } from '../ui.js';
@@ -172,7 +173,10 @@ const opWeight = (op) => { const v = op.o || op.p; return 1 + ((v?.nodes?.length
 const weightOf = (e) => (e.w ??= e.undo.reduce((n, op) => n + opWeight(op), 0) + e.redo.reduce((n, op) => n + opWeight(op), 0));
 let undoWeight = 0; // of what is in undoStack
 
+export const canUndo = () => undoStack.length > 0;
+export const canRedo = () => redoStack.length > 0;
 export function pushUndo(entry) {
+  queueButtonStates();
   undoStack.push(entry);
   undoWeight += weightOf(entry);
   while (undoStack.length > UNDO_STEPS || (undoStack.length > 1 && undoWeight > UNDO_BUDGET)) undoWeight -= weightOf(undoStack.shift());
@@ -219,6 +223,7 @@ function replay(ops) {
 export function undo() {
   const e = undoStack.pop();
   if (!e) return toast('Nothing to undo');
+  queueButtonStates();
   undoWeight -= weightOf(e);
   redoStack.push(e);
   replay(e.undo);
@@ -226,6 +231,7 @@ export function undo() {
 export function redo() {
   const e = redoStack.pop();
   if (!e) return toast('Nothing to redo');
+  queueButtonStates();
   undoStack.push(e);
   undoWeight += weightOf(e);
   replay(e.redo);

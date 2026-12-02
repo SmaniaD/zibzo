@@ -202,7 +202,7 @@ export function button({ icon: iconName, title, tap, dragOut, hold, w = 50, h = 
     if (ic) ic.setAttribute('transform', lab ? `translate(${(w - s * 0.7) / 2} 1) scale(0.7)` : `translate(${(w - s) / 2} ${(h - s) / 2})`);
   };
   const api = {
-    g, w, h, active: false,
+    g, w, h, active: false, enabled: true,
     setIcon(name) {
       if (ic) ic.remove();
       ic = icon(name, { width: small ? 2 : 3 });
@@ -218,6 +218,13 @@ export function button({ icon: iconName, title, tap, dragOut, hold, w = 50, h = 
         if (text.length > 9) setAttrs(lab, { textLength: w - 5, lengthAdjust: 'spacingAndGlyphs' });
       }
       place();
+    },
+    // greyed out: nothing to act on now (it still answers a tap, see editor/button-state.js)
+    setEnabled(on) {
+      if (api.enabled === !!on) return;
+      api.enabled = !!on;
+      g.setAttribute('opacity', on ? 1 : 0.35);
+      g.toggleAttribute('data-off', !on);
     },
     setActive(on) {
       api.active = !!on;

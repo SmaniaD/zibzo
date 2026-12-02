@@ -14,6 +14,7 @@ import { updateGeoFields } from './info-panel.js';
 import { drawBezierMarks } from './bezier.js';
 import { selFrame } from './actions.js';
 import { unitOf } from './groups.js';
+import { queueButtonStates } from './button-state.js';
 import { gIn } from '../shared.js';
 import { magnets } from './connectors-ui.js';
 import { BLUE, G, S, focus, panels, r2, room, toScreen, toWorld } from './state.js';
@@ -64,6 +65,7 @@ export function selectAt(id) {
 
 // when the selection changes, the stroke panel shows its style
 export function selectionChanged(adopt = true) {
+  queueButtonStates(); // the Modify buttons that need a selection
   if (focus?.shape) queueShapesPanel();
   if (adopt && S.sel.size) {
     const o = S.doc.objects[[...S.sel][0]];

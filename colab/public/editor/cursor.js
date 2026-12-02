@@ -1,6 +1,7 @@
 // cursor.js — mouse cursor: shows what the click will do
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
+import { refreshButtonStates } from './button-state.js';
 import { button, findUI } from '../ui.js';
 import { refreshStyles } from './styles-panel.js';
 import { loadStyles, pickDropAction, setPickStyle } from './style-buttons.js';
@@ -205,4 +206,5 @@ export function makeButtons() {
   setTheme(S.theme);
   actionButtons.github.setActive(ghReady() && cloudCfg().auto);
   ghDot();
+  refreshButtonStates(); // nothing selected yet: Delete, Group... start greyed out
 }
