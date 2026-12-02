@@ -75,7 +75,7 @@ function defaultLayout() {
   const two = 65 + 55 * objects.length > floor;
   const x0 = two ? 140 : 75;
   // Modify at the top, horizontal; on a narrow screen, in more than one row
-  const per = Math.max(4, Math.floor((W - x0 - 65) / 55));
+  const per = Math.max(2, Math.floor((W - x0 - 65) / 55)); // (at least 2: on a phone, 4 ran past the right edge)
   const rows = [];
   for (let i = 0; i < modify.length; i += per) rows.push(modify.slice(i, i + per));
   const out = [
@@ -198,7 +198,7 @@ export function buildPalettes() {
 //  - wide but not so tall screen: side by side, so the levels aren't squeezed;
 //  - small screen: Stroke starts collapsed and Levels right below.
 // If the top palettes reach where the panels sit, they start below them.
-export const PW = 212, STYLE_H = 630;
+export const PW = 212, STYLE_H = 685; // (the open Styles panel, with the color sets and the tilings row, plus a gap)
 export function panelHomes() {
   const W = window.innerWidth, H = window.innerHeight;
   const wide = W >= 940;
@@ -210,9 +210,12 @@ export function panelHomes() {
   // phone screen: Info doesn't fit next to the right panels; then Levels also starts
   // collapsed and Info goes right below the two covers
   const narrow = B.left + PW + 10 > W - PW - 10;
+  const styleOpen = W >= 600; // open, except on a phone
+  // (narrow but tall, like a tablet upright: Levels starts collapsed below the open Styles, not on top of it)
+  const under = !stack && !side && styleOpen;
   const h = {
-    style: { x: W - PW - 10, y: top, open: W >= 600 }, // open, except on a phone
-    layers: { x: side ? W - 2 * PW - 20 : W - PW - 10, y: stack ? top + STYLE_H : side ? top : top + 35, open: !narrow },
+    style: { x: W - PW - 10, y: top, open: styleOpen },
+    layers: { x: side ? W - 2 * PW - 20 : W - PW - 10, y: stack || under ? top + STYLE_H : side ? top : top + 35, open: !narrow && !under },
     info: { x: B.left, y: narrow ? top + 80 : Math.max(B.top + 15, B.bottom - 410), open: true },
   };
   if (focus?.shape) {
@@ -227,8 +230,8 @@ export function panelHomes() {
 }
 
 export function layoutPalettes() {
-  for (const s of S.ui.strips) { s.layout(); s.clampToView(); }
-  for (const p of Object.values(panels)) { p.refresh(); p.clampToView(); }
+  for (const s of S.ui.strips) { s.layout(); s.fitToView(); }
+  for (const p of Object.values(panels)) { p.refresh(); p.fitToView(); }
   spreadTabs(); // tabs that would sit on top of each other in a window of this size
 }
 

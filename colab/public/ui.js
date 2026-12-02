@@ -339,6 +339,20 @@ class Movable {
     this.y = clamp(this.y, 0, Math.max(0, window.innerHeight - h));
     this.place();
   }
+  // The window changed size: it comes back into view (a palette with all its buttons, when it fits), and
+  // what had to slide in goes back to its own place once the window grows again (rotating a tablet,
+  // leaving full screen); before, it stayed piled up where the small window had pushed it.
+  fitToView() {
+    if (this.dock) return this.clampToView();
+    const p = this.pushed;
+    if (p && p.cx === this.x && p.cy === this.y) { this.x = p.x; this.y = p.y; } // nobody moved it since
+    const x0 = this.x, y0 = this.y, [w, h] = this.fitSize();
+    this.x = clamp(this.x, 0, Math.max(0, window.innerWidth - w));
+    this.y = clamp(this.y, 0, Math.max(0, window.innerHeight - h));
+    this.pushed = this.x !== x0 || this.y !== y0 ? { x: x0, y: y0, cx: this.x, cy: this.y } : null;
+    this.place();
+  }
+  fitSize() { return this.capSize(); }
   front() {
     const p = this.g.parentNode;
     if (!p) return;
@@ -685,6 +699,7 @@ export class Strip extends Movable {
     return h;
   }
   fullSize() { return [+this.back.getAttribute('width') || this.span || 50, +this.back.getAttribute('height') || 50]; }
+  fitSize() { return this.fullSize(); } // (a palette fits whole: the buttons at its end don't stay off screen)
   label() { return this.name; }
   tabKey() { return this.name || '#' + (this.buttons[0]?.name || ''); }
   // changes the name shown on the tab ('' goes back to the icon)
@@ -807,8 +822,21 @@ export class Panel extends Movable {
     this.clipRect = el('rect', { x: -2, y: 25, width: width + 4, height: 0 }, el('clipPath', { id: this.clipId }, this.g));
     this.wrap = el('g', { 'clip-path': `url(#${this.clipId})` }, this.g);
     this.bg = el('rect', { x: 0, y: 30, width, rx: 8, fill: 'var(--panel)', stroke: 'var(--panel-edge)', 'stroke-width': 1 }, this.wrap);
-    ui(this.bg, {}); // the panel background swallows the tap (doesn't draw underneath)
+    // the panel background swallows the tap (doesn't draw underneath); on a panel taller than the
+    // window, dragging the background (a finger between the buttons) scrolls it
+    let s0 = 0;
+    ui(this.bg, { down: () => { s0 = this.scroll; }, move: (e, dx, dy, moved) => { if (moved) this.scrollTo(s0 - dy); } });
     this.body = el('g', { transform: 'translate(0 30)' }, this.wrap);
+    this.scroll = 0; // how far the body is scrolled up (only when the panel doesn't fit down to the window's bottom)
+    this.viewH = 0; // the height shown of the body
+    this.bar = el('rect', { x: width - 6, width: 4, rx: 2, fill: 'var(--panel-text)', opacity: 0.4, 'pointer-events': 'none', visibility: 'hidden' }, this.wrap);
+    // wheel or two fingers on the trackpad over a panel that doesn't fit: scrolls it (not the drawing)
+    this.g.addEventListener('wheel', (e) => {
+      if (this.viewH >= this.height || this.t < 0.5) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.scrollTo(this.scroll + e.deltaY * (e.deltaMode === 1 ? 16 : 1));
+    }, { passive: false });
     this.a = cap(this.g, `${title}: drag to move, tap to collapse`);
     setAttrs(this.a.r, { x: 0, y: 0, width, height: 25 });
     this.titleText = el('text', {
@@ -822,7 +850,33 @@ export class Panel extends Movable {
     if (this.dock) { this.k = this.dock.o ? 1 : 0; this.t = 1; this.sync(); }
   }
   capSize() { return [this.width, 25]; }
-  fullSize() { return [this.width, this.height + 32]; }
+  fullSize() { return [this.width, (this.viewH || this.height) + 32]; }
+  scrollTo(v) {
+    const s = clamp(v, 0, Math.max(0, this.height - this.viewH));
+    if (s === this.scroll) return;
+    this.scroll = s;
+    this.fitBody();
+  }
+  // A panel taller than the room down to the window's bottom (Styles with a pattern chosen, on a laptop):
+  // the body shows what fits and scrolls; a thin bar on the right shows where it is. The bottom
+  // 50 px stay free for the zoom and the room chips.
+  fitBody() {
+    const room = Math.max(80, window.innerHeight - 50 - Math.max(0, this.y) - 30);
+    this.viewH = Math.min(this.height, room);
+    const over = this.height - this.viewH;
+    this.scroll = clamp(this.scroll, 0, Math.max(0, over));
+    this.bg.setAttribute('height', this.viewH);
+    this.body.setAttribute('transform', `translate(0 ${30 - this.scroll})`);
+    // scrolled: the clip starts at the body's top edge, so nothing shows above the panel background
+    if (over > 0.5) setAttrs(this.clipRect, { y: 30, height: this.t * (this.viewH + 2) });
+    else setAttrs(this.clipRect, { y: 25, height: this.t * (this.viewH + 7) });
+    if (over > 0.5) setAttrs(this.bar, { visibility: 'visible', y: 32 + (this.scroll / this.height) * (this.viewH - 4), height: Math.max(20, ((this.viewH - 4) * this.viewH) / this.height) });
+    else this.bar.setAttribute('visibility', 'hidden');
+  }
+  place() {
+    super.place();
+    if (this.bar) this.fitBody(); // the room below depends on where the panel is
+  }
   // new title (Styles palette: the name comes from the sections it has); the tab follows
   setTitle(t) {
     if (t === this.title) return;
@@ -848,6 +902,7 @@ export class Panel extends Movable {
     this.clipRect.setAttribute('width', w + 4);
     this.bg.setAttribute('width', w);
     this.a.r.setAttribute('width', w);
+    this.bar.setAttribute('x', w - 6);
     this.refresh();
   }
   // context panel: hides when it has nothing to show (the position stays saved)
@@ -870,11 +925,9 @@ export class Panel extends Movable {
   refresh() {
     this.body.textContent = '';
     this.height = this.build(this.body, this.width);
-    this.bg.setAttribute('height', this.height);
     this.layout();
   }
   layout() {
-    this.clipRect.setAttribute('height', this.t * (this.height + 7));
     this.wrap.setAttribute('visibility', this.t > 0.02 ? 'visible' : 'hidden');
     const x = this.width - 16, open = this.t > 0.5;
     this.a.glyph.setAttribute('d', open ? `M${x - 6} 15 L${x} 9 L${x + 6} 15` : `M${x - 6} 10 L${x} 16 L${x + 6} 10`);

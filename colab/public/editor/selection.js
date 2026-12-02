@@ -173,7 +173,14 @@ function frame(cs, rot, { handles, rotate, movable, noNS, lock, wrap }) {
     lockHandle({ x: ne.x + right.x * 28 + up.x * 20, y: ne.y + right.y * 28 + up.y * 20 }, lock);
     pdfSpot = { x: nw.x - right.x * 32 + up.x * 20, y: nw.y - right.y * 32 + up.y * 20 }; // the "PDF" handle, outside the top-left corner (away from the padlock)
   }
-  if (wpx > 44 && !noNS) { handle(ov.sel, mid(nw, ne), 'n', rot); handle(ov.sel, mid(sw, se), 's', rot); }
+  if (wpx > 44 && !noNS) {
+    // a low frame (a one-line text): the handles go a little outside, otherwise their touch areas cover the
+    // whole middle of the object, and dragging or double-clicking it there resized it instead
+    const up = hpx > 0.5 ? { x: (nw.x - sw.x) / hpx, y: (nw.y - sw.y) / hpx } : rotatePoint({ x: 0, y: -1 }, { x: 0, y: 0 }, rot);
+    const out = hpx > 44 ? 0 : 16, N = mid(nw, ne), Sh = mid(sw, se);
+    handle(ov.sel, { x: N.x + up.x * out, y: N.y + up.y * out }, 'n', rot);
+    handle(ov.sel, { x: Sh.x - up.x * out, y: Sh.y - up.y * out }, 's', rot);
+  }
   if (wrap) {
     // a low frame: the bars go a little outside, so they don't cover the corners
     const right = wpx > 0.5 ? { x: (ne.x - nw.x) / wpx, y: (ne.y - nw.y) / wpx } : rotatePoint({ x: 1, y: 0 }, { x: 0, y: 0 }, rot);

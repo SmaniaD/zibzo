@@ -5,7 +5,7 @@ import { Panel, el, setAttrs, slider, store, ui } from '../ui.js';
 import { dashArray, fillLayers, hatchWidth, nibOf, nibOutline, ptsBox, smoothPath } from '../shared.js';
 import { G, S, panels, r2, tiling, uid } from './state.js';
 import { beginTx, exec, transient } from './ops.js';
-import { endStyleDrag, fillable, setStyle, styleTargets } from './commands.js';
+import { endStyleDrag, fillable, setStyle, setStyles, styleTargets } from './commands.js';
 import { toast } from './chips.js';
 import { HL_COLOR, HL_OP, NIB_NAMES, NIB_PRESET, bottomZ, savePen } from './pen.js';
 import { PW, panelHomes } from './palettes.js';
@@ -325,8 +325,10 @@ const styleSecs = {
           ui(g, {
             tap: () => {
               if (kind === 'off') return setStyle('hlum', 0);
-              if ((S.style.hlk || 'linear') !== kind) setStyle('hlk', kind);
-              if (S.style.hlum !== 1) setStyle('hlum', 1);
+              const pairs = [];
+              if ((S.style.hlk || 'linear') !== kind) pairs.push(['hlk', kind]);
+              if (S.style.hlum !== 1) pairs.push(['hlum', 1]);
+              if (pairs.length) setStyles(pairs); // one undo step
             },
           });
         });

@@ -135,6 +135,20 @@ export function setStyle(key, val, phase = 'set') {
   transient(ops);
   if (phase === 'end') endStyleDrag();
 }
+// several style keys at once, as one undo step (a gradient chosen on a shape without a
+// background also sets its start color: two separate setStyle calls needed two undos)
+export function setStyles(pairs) {
+  for (const [k, v] of pairs) S.style[k] = v;
+  store.set('style', S.style);
+  const ops = [];
+  for (const o of styleTargets()) {
+    let p = null;
+    for (const [k, v] of pairs) { const q = stylePatch({ ...o, ...p }, k, v); if (q) p = { ...p, ...q }; }
+    if (p) ops.push({ k: 'set', id: o.id, p });
+  }
+  if (ops.length) exec(ops);
+  refreshStyles();
+}
 export function endStyleDrag() {
   if (!styleTx) return;
   styleTx.commit();

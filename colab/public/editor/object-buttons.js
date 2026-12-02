@@ -13,7 +13,7 @@ import { detach } from './groups.js';
 import { buildTree, embeddedFontCSS, fontsReady } from './render.js';
 import { clone, exec, isLive, seenImages } from './ops.js';
 import { ov, selected, withGroups } from './selection.js';
-import { activeLayerOK, fillable, setStyle } from './commands.js';
+import { activeLayerOK, fillable, setStyle, setStyles } from './commands.js';
 import { toast } from './chips.js';
 import { addStrip, freeSpot, openPopup, removeStrip, saveLayout } from './palettes.js';
 import { handOff, refreshCursor, setCursor } from './cursor.js';
@@ -433,10 +433,11 @@ export let fillTarget = 'stroke';
 
 function setGrad(kind) {
   // a gradient without a start color wouldn't show: use the stroke color
-  if (kind !== 'none' && S.style.fill === 'none') setStyle('fill', S.style.stroke === 'none' || S.style.stroke === S.style.fill2 ? '#1971c2' : S.style.stroke);
+  const pairs = [];
+  if (kind !== 'none' && S.style.fill === 'none') pairs.push(['fill', S.style.stroke === 'none' || S.style.stroke === S.style.fill2 ? '#1971c2' : S.style.stroke]);
   if (kind !== 'none' && S.style.grad === 'none') fillTarget = 'fill2';
   if (kind !== S.style.grad) S.style.gpts = [];
-  setStyle('grad', kind);
+  setStyles([...pairs, ['grad', kind]]); // one undo step
 }
 
 // Swaps the gradient colors (start <-> end) in the style and in the selected objects

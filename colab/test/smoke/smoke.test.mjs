@@ -945,6 +945,111 @@ test('tilings: chooser, new tiling as a pattern, the tiling tab draws into the m
   await tab.close();
 });
 
+// ---- interface bugs found on 2026-12-02 (thread "Procurar bugs na interface")
+test('a gradient on a shape without background is one undo step', async () => {
+  await closeAll();
+  await page.keyboard.press('v');
+  const r = (await objects()).find((o) => o.type === 'rect');
+  await page.evaluate(async (id) => {
+    window.zibzo.select([id]);
+    const c = await import('./editor/commands.js');
+    c.setStyle('fill', 'none');
+  }, r.id);
+  await settle();
+  const before = (await objects()).find((o) => o.id === r.id);
+  const g = page.locator('#everything g').filter({ has: page.locator('title', { hasText: /^Linear gradient$/ }) }).last();
+  const b = await g.boundingBox();
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await settle();
+  const mid = (await objects()).find((o) => o.id === r.id);
+  assert.equal(mid.grad, 'linear');
+  assert.notEqual(mid.fill, 'none', 'the gradient got a start color');
+  await page.keyboard.press('Control+z');
+  await settle();
+  const after = (await objects()).find((o) => o.id === r.id);
+  assert.equal(after.fill, before.fill, 'one undo takes the start color away too');
+  assert.equal(after.grad || 'none', 'none');
+});
+
+test('a selected one-line text moves when dragged by its middle (the handles do not cover it)', async () => {
+  await closeAll();
+  await page.keyboard.press('t');
+  await page.mouse.click(700, 150);
+  await page.keyboard.type('Drag me');
+  await page.keyboard.press('Control+Enter');
+  await settle();
+  await page.keyboard.press('v');
+  const t = (await objects()).find((o) => o.type === 'text' && o.text === 'Drag me');
+  await page.evaluate((id) => window.zibzo.select([id]), t.id);
+  await settle();
+  const box = await page.evaluate((id) => { const b = document.querySelector(`#Layers [data-id="${id}"]`).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }, t.id);
+  await page.mouse.move(box[0], box[1]);
+  await page.mouse.down();
+  await page.mouse.move(box[0] + 60, box[1] + 40, { steps: 6 });
+  await page.mouse.up();
+  await settle();
+  const moved = (await objects()).find((o) => o.id === t.id);
+  assert.equal(moved.size, t.size, 'the letters keep their size');
+  assert.ok(moved.x > t.x + 30 && moved.y > t.y + 20, 'the text moved');
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await settle();
+});
+
+test('palettes pushed in by a smaller window go back to their place when it grows again', async () => {
+  await closeAll();
+  const where = () => page.evaluate(async () => {
+    const { S, panels } = await import('./editor/state.js');
+    return { view: S.ui.strips.find((s) => s.id === 'view').x, style: panels.style.x };
+  });
+  const big = await where();
+  await page.setViewportSize({ width: 900, height: 600 });
+  await page.waitForTimeout(300);
+  const small = await page.evaluate(async () => {
+    const { S } = await import('./editor/state.js');
+    const s = S.ui.strips.find((x) => x.id === 'view');
+    return s.x + s.fullSize()[0];
+  });
+  assert.ok(small <= 900, 'the Config palette fits whole in the small window');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForTimeout(300);
+  assert.deepEqual(await where(), big);
+});
+
+test('a panel taller than the window scrolls (wheel, or dragging its background) and stays above the zoom', async () => {
+  await closeAll();
+  await page.keyboard.press('v');
+  const r = (await objects()).find((o) => o.type === 'rect');
+  await page.evaluate(async (id) => {
+    window.zibzo.select([id]);
+    const c = await import('./editor/commands.js');
+    c.setStyle('hatch', 'cross'); // the pattern rows make Styles taller than 800 px
+  }, r.id);
+  await settle();
+  const st = () => page.evaluate(async () => {
+    const { panels } = await import('./editor/state.js');
+    const p = panels.style, b = p.bg.getBoundingClientRect();
+    return { h: p.height, v: p.viewH, s: p.scroll, bottom: b.bottom, x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  });
+  const a = await st();
+  assert.ok(a.h > a.v, 'the body is taller than what shows');
+  assert.ok(a.bottom <= 800 - 45, 'the panel ends above the zoom chip');
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.wheel(0, 2000);
+  await settle();
+  const b = await st();
+  assert.equal(b.s, b.h - b.v, 'scrolled to the end');
+  // its last section (Opacity) is now on screen and answers the tap
+  const op = page.locator('#everything g').filter({ has: page.locator('title', { hasText: /^Opacity: tap to collapse/ }) }).last();
+  const ob = await op.boundingBox();
+  assert.ok(ob && ob.y + ob.height < b.bottom, 'Opacity shows');
+  await page.mouse.wheel(0, -2000);
+  await settle();
+  assert.equal((await st()).s, 0);
+  await page.keyboard.press('Control+z');
+  await settle();
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });
