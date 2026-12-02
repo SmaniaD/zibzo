@@ -480,6 +480,16 @@ export function cleanKit(k, v) {
     const objs = v.objs.map(cleanObject).filter(Boolean);
     if (!objs.length) return null;
     out = { objs, th: typeof v.th === 'string' && v.th.length < 400000 && TH_RE.test(v.th) ? v.th : '' };
+    // the tilings the objects use, carried with them: { id, def, motif }
+    if (v.tiles !== undefined) {
+      if (!Array.isArray(v.tiles) || v.tiles.length > 20) return null;
+      const tiles = [];
+      for (const t of v.tiles) {
+        if (!t || typeof t !== 'object' || typeof t.id !== 'string' || !isTileKey('t_' + t.id) || !t.def || !isTileDef(t.def) || !Array.isArray(t.motif) || t.motif.length > MAX_OBJECTS) return null;
+        tiles.push({ id: t.id, def: { ...t.def }, motif: t.motif.map(cleanObject).filter(Boolean) });
+      }
+      if (tiles.length) out.tiles = tiles;
+    }
   } else return null;
   return JSON.stringify(out).length <= MAX_KIT_CHARS ? out : null;
 }
@@ -492,7 +502,7 @@ const canon = (v) => (Array.isArray(v) ? `[${v.map(canon).join(',')}]`
 export function kitKey(kind, v) {
   const c = cleanKit(kind, v);
   if (!c) return null;
-  return kind + '_' + textHash(canon(kind === 'sb' ? { s: c.s, a: c.a } : { objs: c.objs }));
+  return kind + '_' + textHash(canon(kind === 'sb' ? { s: c.s, a: c.a } : c.tiles ? { objs: c.objs, tiles: c.tiles } : { objs: c.objs }));
 }
 export const kitEntries = (doc) => Object.keys(doc || {}).filter((k) => isKitKey(k) && doc[k]);
 

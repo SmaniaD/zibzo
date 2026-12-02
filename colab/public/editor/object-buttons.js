@@ -20,6 +20,7 @@ import { handOff, refreshCursor, setCursor } from './cursor.js';
 import { setPickLock } from './lock-help.js';
 import { dragFigure, figureAt, outlineOn, setPickStyle } from './style-buttons.js';
 import { kitChanged, registerKit } from './kit.js';
+import { onTilingsChanged, tileBringOps, tileCarry } from './tiling.js';
 
 // ---- object buttons
 // The "Copy object" button (Modify) keeps a copy of the selection (or of the tapped figure / where it is
@@ -29,7 +30,10 @@ import { kitChanged, registerKit } from './kit.js';
 // palette, remove). They stay in this browser: the objects and the thumbnail in localStorage
 // (`zibzo.objbtns`), the images they use in IndexedDB (zibzo-objects), by hash. They also travel with the
 // open drawing (kit.js), images included, so opening it elsewhere brings them back.
-//   def = { id, objs: [objects, with the shapes kept in combined ones], th: thumbnail (PNG), im?: images (without IndexedDB) }
+//   def = { id, objs: [objects, with the shapes kept in combined ones], th: thumbnail (PNG), im?: images (without IndexedDB),
+//     tiles?: [the tilings the objects use as their pattern, carried like a style button carries its tiling] }
+// A button carrying a tiling follows that tiling's motif while it is edited in this drawing (the copy it
+// keeps and its thumbnail), and a copy placed in a drawing without that tiling brings it along.
 
 export const objDefs = new Map(); // button name ('obj:<id>') -> def
 // (S.ui.pickingObject: see the state, up above)
@@ -70,9 +74,9 @@ function objectsWithMembers(ids) {
 }
 
 // the thumbnail: the objects' drawing in a PNG of up to 96 px (the button shows 40×40)
-async function objectThumb(objs) {
+async function objectThumb(objs, tiles = []) {
   await fontsReady();
-  const doc = selectionDoc(objs), box = drawingBox(doc, 4);
+  const doc = thumbDoc(objs, tiles), box = drawingBox(doc, 4);
   const k = 96 / Math.max(box.w, box.h);
   const url = URL.createObjectURL(new Blob([toSVG(doc, { fontCSS: await embeddedFontCSS(doc) })], { type: 'image/svg+xml' }));
   try {
@@ -87,6 +91,35 @@ async function objectThumb(objs) {
     return c.toDataURL('image/png');
   } finally { URL.revokeObjectURL(url); }
 }
+
+// the tilings objects use (and the tilings their motifs use), carried from this drawing; those this
+// drawing doesn't have stay as `had` carried them
+const TILE_DEPTH = 4;
+export function carryTiles(objs, had = []) {
+  const out = new Map(), old = new Map((had || []).map((t) => [t.id, t]));
+  const visit = (list, depth) => {
+    for (const o of list) {
+      if (o.hatch !== 'tile' || !o.htl || out.has(o.htl)) continue;
+      const t = tileCarry(o.htl) || old.get(o.htl);
+      if (!t) continue;
+      out.set(o.htl, t);
+      if (depth < TILE_DEPTH) visit(t.motif, depth + 1);
+    }
+  };
+  visit(objs, 0);
+  return [...out.values()];
+}
+// the drawing for the thumbnail: the objects, with the carried tilings this drawing doesn't have
+function thumbDoc(objs, tiles = []) {
+  const doc = selectionDoc(objs);
+  for (const t of tiles) {
+    if (doc['t_' + t.id]) continue;
+    doc['t_' + t.id] = t.def;
+    for (const o of t.motif) doc.objects[o.id] = { ...o, tl: t.id };
+  }
+  return doc;
+}
+const goodTiles = (v) => (Array.isArray(v) ? v.filter((t) => t && typeof t.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(t.id) && t.def && typeof t.def === 'object' && Array.isArray(t.motif)).slice(0, 20) : []);
 
 // the button's drawing: the thumbnail in a light 40×40 box
 function objectPreview(parent, d) {
@@ -125,6 +158,25 @@ function redrawObjectButton(name) {
   objectLabel(b);
 }
 
+// An object button carrying a tiling keeps a copy of its motif: when the motif changes in this drawing,
+// the copy and the thumbnail follow it
+onTilingsChanged(async (ids) => {
+  const todo = [];
+  for (const [name, d] of objDefs) {
+    if (!d.tiles?.some((t) => ids.includes(t.id))) continue;
+    const now = carryTiles(d.objs, d.tiles);
+    if (JSON.stringify(now) !== JSON.stringify(d.tiles)) todo.push([name, d, now]);
+  }
+  if (!todo.length) return;
+  for (const [name, d, now] of todo) {
+    d.tiles = now;
+    kitCache.delete(d);
+    try { d.th = await objectThumb(d.objs, now); } catch { /* keeps the old picture */ }
+    if (buttons[name] && objDefs.get(name) === d) redrawObjectButton(name);
+  }
+  saveObjects();
+});
+
 export function loadObjects() {
   const list = store.get('objbtns', []);
   if (!Array.isArray(list)) return;
@@ -132,7 +184,8 @@ export function loadObjects() {
     if (!d || typeof d.id !== 'string' || !/^[a-z0-9]{1,30}$/.test(d.id) || !Array.isArray(d.objs) || !d.objs.length) continue;
     const objs = d.objs.filter((o) => o && typeof o === 'object' && typeof o.id === 'string' && typeof o.type === 'string');
     if (!objs.length) continue;
-    addObjectButton({ id: d.id, objs, th: typeof d.th === 'string' && d.th.startsWith('data:image/') ? d.th : '', ...(d.im && typeof d.im === 'object' ? { im: d.im } : {}) });
+    const tiles = goodTiles(d.tiles);
+    addObjectButton({ id: d.id, objs, th: typeof d.th === 'string' && d.th.startsWith('data:image/') ? d.th : '', ...(d.im && typeof d.im === 'object' ? { im: d.im } : {}), ...(tiles.length ? { tiles } : {}) });
   }
 }
 
@@ -161,9 +214,10 @@ async function storeObject(objs, name = null) {
   const copy = objs.map((o) => detach(clone(o))); // (out of the open group, if any)
   for (const o of copy) delete o.lock; // the copy is born unlocked
   if (JSON.stringify(copy).length > 2e6) return toast('Too big for a button: select fewer objects');
+  const tiles = carryTiles(copy);
   let th = '';
-  try { th = await objectThumb(copy); } catch { th = ''; }
-  const d = { id: name ? objDefs.get(name).id : uid(), objs: copy, th };
+  try { th = await objectThumb(copy, tiles); } catch { th = ''; }
+  const d = { id: name ? objDefs.get(name).id : uid(), objs: copy, th, ...(tiles.length ? { tiles } : {}) };
   const imgs = usedImages(copy).map((id) => [id, imageOf(S.doc, id) || seenImages.get(id)]).filter(([, im]) => im);
   if (imgs.length) {
     try { await objImages('readwrite', (st) => { for (const [id, im] of imgs) st.put({ d: im.d, w: im.w, h: im.h }, id); }); }
@@ -231,6 +285,9 @@ async function dropObjectCopy(name, at) {
   const objs = d.objs.filter((o) => o.type !== 'image' || images[o.img]);
   if (objs.length < d.objs.length) toast(objs.length ? 'Some images of this object were lost in this browser' : 'The image of this object was lost in this browser');
   if (!objs.length) return;
+  // the tilings this drawing doesn't have yet come along (their settings and their motif)
+  const pre = (d.tiles || []).flatMap(tileBringOps);
+  if (pre.length) exec(pre);
   pasteZibzo({ objects: objs, images, room: null }, at || toWorld(window.innerWidth / 2, window.innerHeight / 2));
 }
 
@@ -546,12 +603,12 @@ export function hatchRow(body, y, pad) {
 }
 
 // ---- the object buttons in the drawing's kit (kit.js): same objects, same key
-const kitCache = new WeakMap(); // def -> [key, value] (a def is replaced, never changed, when its objects change)
+const kitCache = new WeakMap(); // def -> [key, value] (a def is replaced when its objects change; its carried tilings changing drop it from here)
 registerKit({
   prefix: 'ob',
   list: () => [...objDefs].map(([name, d]) => {
     if (!kitCache.has(d)) {
-      const v = cleanKit('ob', { objs: d.objs, th: d.th });
+      const v = cleanKit('ob', { objs: d.objs, th: d.th, ...(d.tiles ? { tiles: d.tiles } : {}) });
       kitCache.set(d, [v && kitKey('ob', v), v]);
     }
     return [...kitCache.get(d), name];
@@ -559,7 +616,8 @@ registerKit({
   // an object button that came with a drawing (its images come from that drawing)
   add(v, doc) {
     if (objDefs.size >= 200) return false;
-    const d = { id: uid(), objs: clone(v.objs), th: v.th || '' };
+    const tiles = goodTiles(v.tiles);
+    const d = { id: uid(), objs: clone(v.objs), th: v.th || '', ...(tiles.length ? { tiles: clone(tiles) } : {}) };
     const imgs = usedImages(d.objs).map((id) => [id, imageOf(doc, id) || imageOf(S.doc, id) || seenImages.get(id)]).filter(([, im]) => im);
     for (const [id, im] of imgs) seenImages.set(id, im);
     const strip = objectStrip(), b = addObjectButton(d);
@@ -577,7 +635,7 @@ registerKit({
         .catch(() => { d.im = Object.fromEntries(imgs.map(([id, im]) => [id, { d: im.d, w: im.w, h: im.h }])); saveObjects(); });
     }
     // no thumbnail in the file: draw one here
-    if (!d.th) objectThumb(d.objs).then((th) => { d.th = th; if (buttons[b.name]) { redrawObjectButton(b.name); saveObjects(); } }).catch(() => {});
+    if (!d.th) objectThumb(d.objs, d.tiles).then((th) => { d.th = th; if (buttons[b.name]) { redrawObjectButton(b.name); saveObjects(); } }).catch(() => {});
     return true;
   },
   remove(name) {

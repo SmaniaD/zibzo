@@ -61,3 +61,20 @@ test('an old file without kit still opens the same', () => {
   assert.deepEqual(kitEntries(doc), []);
   assert.ok(doc.objects.r1);
 });
+
+test('an object button carries the tilings its objects use, and they count in its key', () => {
+  const tiled = { ...rect, hatch: 'tile', htl: 'tA' };
+  const motif = [{ id: 'm1', type: 'ellipse', layer: 'base', tl: 'tA', x: 0, y: 0, w: 5, h: 5, fill: '#ff0000' }];
+  const v = cleanKit('ob', { objs: [tiled], th: '', tiles: [{ id: 'tA', def: { g: 'p4', a: 100 }, motif }] });
+  assert.equal(v.tiles.length, 1);
+  assert.equal(v.tiles[0].motif[0].fill, '#ff0000');
+  const k = kitKey('ob', v);
+  assert.equal(kitKey('ob', cleanKit('ob', v)), k);
+  assert.notEqual(kitKey('ob', { ...v, tiles: [{ ...v.tiles[0], motif: [{ ...motif[0], fill: '#00ff00' }] }] }), k); // the motif changed
+  assert.equal(kitKey('ob', { objs: [rect] }), kitKey('ob', { objs: [rect], tiles: [] })); // no tilings: the old key
+  assert.equal(cleanKit('ob', { objs: [tiled], tiles: [{ id: 'bad id', def: { g: 'p4' }, motif: [] }] }), null);
+  assert.equal(cleanKit('ob', { objs: [tiled], tiles: 'x' }), null);
+  const doc = newDoc();
+  assert.equal(applyOp(doc, { k: 'dset', p: { [k]: v } }), 'ok');
+  assert.deepEqual(cleanDoc(doc)[k].tiles, v.tiles);
+});
