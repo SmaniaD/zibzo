@@ -868,6 +868,24 @@ test('tilings: chooser, new tiling as a pattern, the tiling tab draws into the m
   await tab.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
   await tab.waitForTimeout(300);
   assert.ok(await tab.evaluate(() => [...document.querySelectorAll('[data-panel] title')].filter((t) => /^Tiling /.test(t.textContent)).length) >= 1, 'tilings in the Fill row after reload');
+  // the row's tiles: a tap gives the tiling to the selection and the tiles stay where they are, so a
+  // double tap hits the same one twice (and opens no tab)
+  const fillRow = () => tab.evaluate(() => [...document.querySelectorAll('[data-panel] title')].filter((t) => /^Tiling /.test(t.textContent)).map((t) => { const r = t.parentNode.getBoundingClientRect(); return { id: t.parentNode.querySelector('pattern')?.id.split('-')[2], x: r.x + r.width / 2, y: r.y + r.height / 2 }; }));
+  await tab.evaluate(async () => {
+    const z = window.zibzo, T = await import('./editor/tiling.js');
+    T.newTiling('p6');
+    z.exec([{ k: 'add', o: { id: 'tS', type: 'rect', layer: z.S.layer, x: 700, y: 300, w: 200, h: 150, z: 3, stroke: '#1e1e1e', fill: '#ffffff', sw: 2, dash: 'solid', op: 1 } }]);
+    z.select(['tS']);
+  });
+  await tab.waitForTimeout(600);
+  const r0 = await fillRow();
+  assert.ok(r0.length >= 2, JSON.stringify(r0));
+  const last = r0[r0.length - 1], pages = tab.context().pages().length;
+  await tab.mouse.dblclick(last.x, last.y);
+  await tab.waitForTimeout(900);
+  assert.equal(await tab.evaluate(() => window.zibzo.S.doc.objects.tS.htl), last.id, 'the tapped tiling went to the selected shape');
+  assert.deepEqual((await fillRow()).map((t) => t.id), r0.map((t) => t.id), 'the row keeps its order');
+  assert.equal(tab.context().pages().length, pages, 'a double tap opens no tab');
   await tab.close();
 });
 

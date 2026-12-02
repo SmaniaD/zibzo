@@ -252,12 +252,22 @@ export function deleteTiling(id) {
   refreshStyles();
   toast(users.length ? `Tiling deleted (${users.length} shape${users.length > 1 ? 's' : ''} lost the pattern). Undo brings it back` : 'Tiling deleted. Undo brings it back');
 }
-// The Fill section's row of tilings: one row whatever their number. The ones used last (tap = use it,
-// tap again = edit its motif, hold = menu), "…" (all of them, in a window) when they don't fit, and "+" (new).
+// The Fill section's row of tilings: one row whatever their number. The ones used last (tap = use it
+// on the selected shapes, hold = menu: edit its motif, delete), "…" (all of them, in a window) when they don't fit, and "+" (new).
 const ROW_MAX = 5;
+// The row keeps its order while this page is open (the last used first, as it was when the page
+// opened; new tilings go in front): a tap must not move the tiles, or a second tap lands on another one
+let rowOrder = null;
+function rowTilings() {
+  const now = tilingsByUse(), have = new Set(now);
+  if (!rowOrder) rowOrder = now;
+  const known = new Set(rowOrder);
+  rowOrder = [...now.filter((id) => !known.has(id)), ...rowOrder.filter((id) => have.has(id))];
+  return rowOrder;
+}
 export function tilingRow(body, y, pad, width) {
   const SZ = 44, GAP = 6, per = Math.max(2, Math.floor((width - 2 * pad + GAP) / (SZ + GAP)));
-  const all = tilingsByUse();
+  const all = rowTilings();
   // the current one always shows (first, if it isn't among the last used)
   let shown = all.slice(0, Math.min(ROW_MAX, per - 1));
   if (all.length > shown.length) {
@@ -284,9 +294,9 @@ export function tilingRow(body, y, pad, width) {
       ui(g, { tap: () => openTilingList() });
     } else {
       const d = tileDef(id);
-      el('title', null, g).textContent = `Tiling ${groupLabel(GROUP[d.g])}: tap to use it as the pattern; tap again to edit its motif; hold for options (delete)`;
+      el('title', null, g).textContent = `Tiling ${groupLabel(GROUP[d.g])}: tap to use it as the pattern of the selected shapes; hold for options (edit its motif, delete)`;
       tileThumb(el('g', { transform: 'translate(3 3)' }, g), id, SZ - 6, SZ - 6);
-      ui(g, { tap: () => (on ? openTileTab(id) : applyTiling(id)), hold: (e) => tilingMenu(id, e) });
+      ui(g, { tap: () => applyTiling(id), hold: (e) => tilingMenu(id, e) });
     }
   });
   return y + SZ;

@@ -62,7 +62,7 @@
 \contentsline {paragraph}{\nonumberline Moving the pattern.}{33}{paragraph*.53}%
 \contentsline {paragraph}{\nonumberline Light and shade.}{34}{paragraph*.55}%
 \contentsline {paragraph}{\nonumberline Tiling to shapes.}{34}{paragraph*.58}%
-\contentsline {paragraph}{\nonumberline In the files and the exports.}{34}{paragraph*.60}%
+\contentsline {paragraph}{\nonumberline In the files and the exports.}{35}{paragraph*.60}%
 \contentsline {section}{\numberline {6.5}Line types and opacity}{35}{section.6.5}%
 \contentsline {section}{\numberline {6.6}Style buttons (copy style)}{35}{section.6.6}%
 \contentsline {section}{\numberline {6.7}Object buttons (copy object)}{36}{section.6.7}%
