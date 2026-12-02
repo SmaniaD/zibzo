@@ -313,8 +313,12 @@ test('panels: Info shows the position, Styles changes the selection color', asyn
   await settle();
   const texts = () => page.evaluate(() => [...document.querySelectorAll('#everything text')].map((t) => t.textContent.trim()));
   assert.ok((await texts()).includes('Position and size'), 'Info mostra os campos');
-  // a color swatch of the Styles panel: the red one
-  const red = page.locator('#everything rect[fill="#e03131"]').first();
+  // the Stroke color button opens the color grid; the red one in it
+  const sc = page.locator('#everything g').filter({ has: page.locator('title', { hasText: /^Stroke color: .*Tap to change it$/ }) }).last();
+  const sb = await sc.boundingBox();
+  await page.mouse.click(sb.x + sb.width / 2, sb.y + sb.height / 2);
+  await settle();
+  const red = page.locator('[data-gridpop] rect[fill="#e03131"]').first();
   const b = await red.boundingBox();
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
   await settle();
@@ -334,6 +338,8 @@ test('Color palette: "+" opens it, typed and dragged colors apply, a drag is one
   const colorsOf = (o) => [o.stroke, o.fill, o.fill2, o.hcol];
   const byTitle = (re) => page.locator('#everything g').filter({ has: page.locator('title', { hasText: re }) }).last(); // (the last: the panels around it contain the title too)
   const center = async (loc, fx = 0.5, fy = 0.5) => { const b = await loc.boundingBox(); return [b.x + b.width * fx, b.y + b.height * fy]; };
+  await page.mouse.click(...await center(byTitle(/^Stroke color: .*Tap to change it$/))); // the Stroke color button opens the grid, with the "+"
+  await settle();
   await page.mouse.click(...await center(byTitle(/^Pick another color$/)));
   await settle();
   const shown = () => page.evaluate(() => { const g = document.querySelector('[data-panel="color"]'); return !!g && g.style.display !== 'none'; });
@@ -361,13 +367,17 @@ test('Color palette: "+" opens it, typed and dragged colors apply, a drag is one
   // "Save to My colors", then the "Mine" set of the Styles grid shows it; "Drawing" shows the drawing's colors
   await tap('Save to My colors');
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('zibzo.myColors'))), ['#123456']);
-  const gridHas = (c) => page.locator(`#everything rect[fill="${c}"][width="36"]`).count();
+  const gridHas = (c) => page.locator(`[data-gridpop] rect[fill="${c}"][width="36"]`).count();
+  await page.mouse.click(...await center(byTitle(/^Stroke color: .*Tap to change it$/))); // the grid again (the typed color closed it)
+  await settle();
   await tap('Mine');
   assert.ok(await gridHas('#123456'), 'Mine shows the saved color');
   await tap('Drawing');
   assert.ok(await gridHas('#123456'), 'Drawing shows the colors of the drawing');
   await tap('Default');
   assert.equal(await gridHas('#123456'), 0, 'Default shows only the standard colors');
+  await page.mouse.click(...await center(byTitle(/^Stroke color: .*Tap to change it$/))); // a tap outside closes the grid
+  await settle();
   await tap('Remove from My colors');
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('zibzo.myColors'))), []);
   await tap('Close');
@@ -756,10 +766,11 @@ test('tilings: chooser, new tiling as a pattern, the tiling tab draws into the m
     window.zibzo.exec([{ k: 'add', o: { id: 'tR', type: 'rect', layer: L, x: 300, y: 300, w: 300, h: 200, z: 1, stroke: '#1e1e1e', fill: '#ffffff', sw: 2, dash: 'solid', op: 1 } }]);
     window.zibzo.select(['tR']);
   });
-  // Fill > Tilings > "+": the chooser shows the 17 groups; pick p4g
-  const plus = tab.locator('[data-panel] title').filter({ hasText: /^New tiling/ });
-  await tab.evaluate(() => { for (const t of document.querySelectorAll('[data-panel] title')) if (/^New tiling/.test(t.textContent)) t.parentNode.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); });
-  assert.ok(await plus.count() >= 1, 'the Fill section has the New tiling tile');
+  // Pattern > Type opens the patterns and tilings; Tilings > "+": the chooser shows the 17 groups; pick p4g
+  await tab.evaluate(() => { for (const t of document.querySelectorAll('[data-panel] title')) if (/^Pattern: .*Tap to choose/.test(t.textContent)) { const b = t.parentNode.getBoundingClientRect(); window.__pt = [b.x + b.width / 2, b.y + b.height / 2]; } });
+  await tab.mouse.click(...await tab.evaluate(() => window.__pt));
+  const plus = tab.locator('[data-gridpop] title').filter({ hasText: /^New tiling/ });
+  assert.ok(await plus.count() >= 1, 'the pattern popover has the New tiling tile');
   const box = await plus.first().locator('..').boundingBox();
   const popup = tab.context().waitForEvent('page');
   await tab.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -837,9 +848,10 @@ test('tilings: chooser, new tiling as a pattern, the tiling tab draws into the m
   // many tilings: the Fill row keeps one line (the last used, "…" and "+"); "…" lists them all
   await tab.evaluate(async () => { const T = await import('./editor/tiling.js'); for (const g of ['p1', 'p2', 'pm', 'pg', 'cm', 'p4', 'p6']) T.newTiling(g); window.zibzo.select(['tR']); });
   await tab.waitForTimeout(300);
-  const row = await tab.evaluate(() => [...document.querySelectorAll('[data-panel] title')].filter((t) => /^(Tiling |All the tilings|New tiling)/.test(t.textContent)).map((t) => t.parentNode.getBoundingClientRect().top));
+  await tab.mouse.click(...await tab.evaluate(() => { for (const t of document.querySelectorAll('[data-panel] title')) if (/^Pattern: .*Tap to choose/.test(t.textContent)) { const b = t.parentNode.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; } }));
+  const row = await tab.evaluate(() => [...document.querySelectorAll('[data-gridpop] title')].filter((t) => /^(Tiling |All the tilings|New tiling)/.test(t.textContent)).map((t) => t.parentNode.getBoundingClientRect().top));
   assert.ok(row.length <= 7 && new Set(row.map(Math.round)).size === 1, 'one line');
-  await tab.evaluate(() => { for (const t of document.querySelectorAll('[data-panel] title')) if (/^All the tilings/.test(t.textContent)) { const r = t.parentNode.getBoundingClientRect(); t.parentNode.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r.x + 5, clientY: r.y + 5 })); t.parentNode.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: r.x + 5, clientY: r.y + 5 })); } });
+  await tab.evaluate(() => { for (const t of document.querySelectorAll('[data-gridpop] title')) if (/^All the tilings/.test(t.textContent)) { const r = t.parentNode.getBoundingClientRect(); t.parentNode.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r.x + 5, clientY: r.y + 5 })); t.parentNode.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: r.x + 5, clientY: r.y + 5 })); } });
   await tab.waitForSelector('#tileList[open] .card');
   assert.equal(await tab.locator('#tileList .card').count(), 8);
   await tab.locator('#tileList .card', { hasText: 'p6' }).locator('.pic').click();
@@ -867,10 +879,16 @@ test('tilings: chooser, new tiling as a pattern, the tiling tab draws into the m
   await tab.reload();
   await tab.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
   await tab.waitForTimeout(300);
-  assert.ok(await tab.evaluate(() => [...document.querySelectorAll('[data-panel] title')].filter((t) => /^Tiling /.test(t.textContent)).length) >= 1, 'tilings in the Fill row after reload');
-  // the row's tiles: a tap gives the tiling to the selection and the tiles stay where they are, so a
-  // double tap hits the same one twice (and opens no tab)
-  const fillRow = () => tab.evaluate(() => [...document.querySelectorAll('[data-panel] title')].filter((t) => /^Tiling /.test(t.textContent)).map((t) => { const r = t.parentNode.getBoundingClientRect(); return { id: t.parentNode.querySelector('pattern')?.id.split('-')[2], x: r.x + r.width / 2, y: r.y + r.height / 2 }; }));
+  // the Pattern button opens the patterns and tilings
+  const openPat = async () => {
+    await tab.mouse.click(...await tab.evaluate(() => { for (const t of document.querySelectorAll('[data-panel] title')) if (/^Pattern: .*Tap to choose/.test(t.textContent)) { const b = t.parentNode.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; } }));
+    await tab.waitForTimeout(200);
+  };
+  await openPat();
+  assert.ok(await tab.evaluate(() => [...document.querySelectorAll('[data-gridpop] title')].filter((t) => /^Tiling /.test(t.textContent)).length) >= 1, 'tilings in the pattern popover after reload');
+  await tab.keyboard.press('Escape');
+  // a tap on a tiling gives it to the selection and closes the popover; a double tap opens no tab
+  const fillRow = () => tab.evaluate(() => [...document.querySelectorAll('[data-gridpop] title')].filter((t) => /^Tiling /.test(t.textContent)).map((t) => { const r = t.parentNode.getBoundingClientRect(); return { id: t.parentNode.querySelector('pattern')?.id.split('-')[2], x: r.x + r.width / 2, y: r.y + r.height / 2 }; }));
   await tab.evaluate(async () => {
     const z = window.zibzo, T = await import('./editor/tiling.js');
     T.newTiling('p6');
@@ -878,13 +896,16 @@ test('tilings: chooser, new tiling as a pattern, the tiling tab draws into the m
     z.select(['tS']);
   });
   await tab.waitForTimeout(600);
+  await openPat();
   const r0 = await fillRow();
   assert.ok(r0.length >= 2, JSON.stringify(r0));
   const last = r0[r0.length - 1], pages = tab.context().pages().length;
   await tab.mouse.dblclick(last.x, last.y);
   await tab.waitForTimeout(900);
   assert.equal(await tab.evaluate(() => window.zibzo.S.doc.objects.tS.htl), last.id, 'the tapped tiling went to the selected shape');
+  await openPat();
   assert.deepEqual((await fillRow()).map((t) => t.id), r0.map((t) => t.id), 'the row keeps its order');
+  await tab.keyboard.press('Escape');
   assert.equal(tab.context().pages().length, pages, 'a double tap opens no tab');
   // Tiling to shapes with a small tiling and a rotated motif shape with a thin line: every shape made is
   // one the drawing accepts (lines scaled under 0.1 px were refused and that part of the motif vanished)
@@ -957,7 +978,11 @@ test('a gradient on a shape without background is one undo step', async () => {
   }, r.id);
   await settle();
   const before = (await objects()).find((o) => o.id === r.id);
-  const g = page.locator('#everything g').filter({ has: page.locator('title', { hasText: /^Linear gradient$/ }) }).last();
+  const ft = page.locator('#everything g').filter({ has: page.locator('title', { hasText: /^Solid color\. Tap/ }) }).last();
+  const fb = await ft.boundingBox();
+  await page.mouse.click(fb.x + fb.width / 2, fb.y + fb.height / 2); // the fill type opens its popover
+  await settle();
+  const g = page.locator('[data-gridpop] g').filter({ has: page.locator('title', { hasText: /^Linear gradient$/ }) }).last();
   const b = await g.boundingBox();
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
   await settle();
@@ -1018,6 +1043,8 @@ test('palettes pushed in by a smaller window go back to their place when it grow
 
 test('a panel taller than the window scrolls (wheel, or dragging its background) and stays above the zoom', async () => {
   await closeAll();
+  await page.setViewportSize({ width: 1280, height: 440 });
+  await page.waitForTimeout(300);
   await page.keyboard.press('v');
   const r = (await objects()).find((o) => o.type === 'rect');
   await page.evaluate(async (id) => {
@@ -1033,20 +1060,22 @@ test('a panel taller than the window scrolls (wheel, or dragging its background)
   });
   const a = await st();
   assert.ok(a.h > a.v, 'the body is taller than what shows');
-  assert.ok(a.bottom <= 800 - 45, 'the panel ends above the zoom chip');
+  assert.ok(a.bottom <= 440 - 45, 'the panel ends above the zoom chip');
   await page.mouse.move(a.x, a.y);
   await page.mouse.wheel(0, 2000);
   await settle();
   const b = await st();
   assert.equal(b.s, b.h - b.v, 'scrolled to the end');
   // its last section (Opacity) is now on screen and answers the tap
-  const op = page.locator('#everything g').filter({ has: page.locator('title', { hasText: /^Opacity: tap to collapse/ }) }).last();
+  const op = page.locator('#everything g').filter({ has: page.locator('title', { hasText: /^Light and shade from a center/ }) }).last();
   const ob = await op.boundingBox();
-  assert.ok(ob && ob.y + ob.height < b.bottom, 'Opacity shows');
+  assert.ok(ob && ob.y + ob.height < b.bottom, 'the last buttons show');
   await page.mouse.wheel(0, -2000);
   await settle();
   assert.equal((await st()).s, 0);
   await page.keyboard.press('Control+z');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForTimeout(300);
   await settle();
 });
 

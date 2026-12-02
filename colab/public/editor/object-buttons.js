@@ -15,7 +15,7 @@ import { clone, exec, isLive, seenImages } from './ops.js';
 import { ov, selected, withGroups } from './selection.js';
 import { activeLayerOK, fillable, setStyle, setStyles } from './commands.js';
 import { toast } from './chips.js';
-import { addStrip, freeSpot, openPopup, removeStrip, saveLayout } from './palettes.js';
+import { addStrip, closePopup, freeSpot, openPopup, removeStrip, saveLayout } from './palettes.js';
 import { handOff, refreshCursor, setCursor } from './cursor.js';
 import { setPickLock } from './lock-help.js';
 import { dragFigure, figureAt, outlineOn, setPickStyle } from './style-buttons.js';
@@ -397,6 +397,7 @@ export function swatchRow(body, y, key, pad, noNone = false) {
     ui(g, {
       tap() {
         if (c !== 'custom') return setStyle(key, c);
+        closePopup(); // (from the color grid's popover: the Color palette takes its place)
         openColorPicker(key);
       },
     });
@@ -426,7 +427,7 @@ function setHatch(kind) {
 }
 
 // Background type: solid color or gradient (linear, radial)
-const GRAD_BUTTONS = [['none', 'Solid color'], ['linear', 'Linear gradient'], ['radial', 'Radial gradient']];
+export const GRAD_BUTTONS = [['none', 'Solid color'], ['linear', 'Linear gradient'], ['radial', 'Radial gradient']];
 // which color the fill color grid is changing: 'fill' (background or gradient start) or
 // 'fill2' (gradient end) or 'hcol' (pattern)
 export let fillTarget = 'stroke';
@@ -441,7 +442,7 @@ function setGrad(kind) {
 }
 
 // Swaps the gradient colors (start <-> end) in the style and in the selected objects
-function invertGrad() {
+export function invertGrad() {
   const st = S.style;
   if (st.fill !== 'none' && st.fill2 !== 'none') [st.fill, st.fill2] = [st.fill2, st.fill];
   store.set('style', st);
@@ -518,6 +519,15 @@ export function colorTargets(body, y, pad, inner, withFill) {
   return y + rows.length * (26 + GAP) + 4;
 }
 
+// the drawing inside a pattern button (also used by the Fill section's "current pattern" button)
+export function hatchFace(g, kind, SZ = 36) {
+  if (kind === 'solid') el('path', { d: `M8 ${SZ - 8} L${SZ - 8} 8`, stroke: '#e03131', 'stroke-width': 3, 'stroke-linecap': 'round' }, g); // no pattern
+  else {
+    const id = 'ui-h-' + kind;
+    buildTree(hatchTile(kind, 8, '#1b1b1b'), el('pattern', { id, patternUnits: 'userSpaceOnUse', width: 8, height: 8 }, g));
+    el('rect', { x: 5, y: 5, width: SZ - 10, height: SZ - 10, rx: 3, fill: `url(#${id})`, stroke: '#1b1b1b', 'stroke-width': 1 }, g);
+  }
+}
 export function hatchRow(body, y, pad) {
   const SZ = 36, GAP = 4;
   HATCH_BUTTONS.forEach(([kind, title], i) => {
@@ -525,12 +535,7 @@ export function hatchRow(body, y, pad) {
     const on = kind === S.style.hatch;
     el('title', null, g).textContent = title;
     el('rect', { width: SZ, height: SZ, rx: 7, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
-    if (kind === 'solid') el('path', { d: `M8 ${SZ - 8} L${SZ - 8} 8`, stroke: '#e03131', 'stroke-width': 3, 'stroke-linecap': 'round' }, g); // no pattern
-    else {
-      const id = 'ui-h-' + kind;
-      buildTree(hatchTile(kind, 8, '#1b1b1b'), el('pattern', { id, patternUnits: 'userSpaceOnUse', width: 8, height: 8 }, g));
-      el('rect', { x: 5, y: 5, width: SZ - 10, height: SZ - 10, rx: 3, fill: `url(#${id})`, stroke: '#1b1b1b', 'stroke-width': 1 }, g);
-    }
+    hatchFace(g, kind, SZ);
     ui(g, { tap: () => setHatch(kind) });
   });
   return y + 2 * (SZ + GAP);
