@@ -28,15 +28,28 @@ import { kitChanged, registerKit } from './kit.js';
 // travel with the open drawing (kit.js), so opening it elsewhere brings them back.
 //   def = { id, s: { stroke, sw | size, dash, dl, dg, op, fill, grad, fill2, gang, hatch, hgap, hcol, h1, h2, hs }, a: [aspects] }
 
-const STYLE_ASPECTS = [
-  ['stroke', 'Stroke color'], ['sw', 'Thickness (text: letter outline)'], ['dash', 'Line type and dash spacing'], ['op', 'Opacity'],
-  ['fill', 'Fill color'], ['grad', 'Gradient'], ['hatch', 'Pattern and its color'], ['heads', 'Arrowheads'],
-  ['thick', 'Thick arrow body width'], ['rr', 'Rounded corners'], ['font', 'Font, bold and italic'], ['nib', 'Pen tip'],
+// What a style button can change, in sections like the Styles panel's (Stroke, Fill, Pattern), plus the
+// shape's and the text's own settings. Each item can be switched on or off by itself.
+const STYLE_SECTIONS = [
+  ['stroke', 'Stroke', [['stroke', 'Color'], ['sw', 'Thickness'], ['so', 'Opacity'], ['dash', 'Line type and dash spacing'], ['nib', 'Pen tip']]],
+  ['fill', 'Fill', [['fill', 'Color'], ['fa', 'Opacity'], ['grad', 'Gradient']]],
+  ['pattern', 'Pattern', [['hatch', 'Pattern, its color and size'], ['pa', 'Opacity']]],
+  ['image', 'Image', [['op', 'Image opacity']]],
+  ['shape', 'Shape', [['heads', 'Arrowheads'], ['thick', 'Thick arrow body width'], ['rr', 'Rounded corners']]],
+  ['text', 'Text', [['font', 'Font, bold and italic']]],
 ];
+const STYLE_ASPECTS = STYLE_SECTIONS.flatMap(([sec, title, items]) => items.map(([k, t]) => [k, `${title}: ${t}`]));
+const ASPECT_KEYS = STYLE_ASPECTS.map(([k]) => k);
+// A button from before the sections has one 'op' (all the opacities together): it means the stroke, fill and
+// pattern opacities (and, for an image, the image's own one)
+function aspectsOf(d) {
+  const a = d.a.includes('op') && !('fo' in d.s) ? [...d.a.filter((k) => k !== 'op'), 'so', 'fa', 'pa'] : d.a.includes('op') ? [...d.a, 'so'] : d.a;
+  return ASPECT_KEYS.filter((k) => a.includes(k) && styleHas(d.s, k));
+}
 export const styleDefs = new Map(); // button name ('style:<id>') -> def
 const saveStyles = () => { store.set('styles', [...styleDefs.values()]); kitChanged(); };
 // the aspects a style can change (a stroke has no fill; only the arrow has heads)
-const styleHas = (s, k) => (k === 'fill' || k === 'grad' || k === 'hatch' ? 'fill' in s : k === 'heads' ? 'h1' in s : k === 'thick' ? 'thick' in s : k === 'rr' ? 'rr' in s : k === 'font' ? 'font' in s : k === 'nib' ? 'nib' in s : k === 'sw' ? 'sw' in s || 'size' in s : true);
+const styleHas = (s, k) => (k === 'fill' || k === 'grad' || k === 'hatch' || k === 'fa' || k === 'pa' ? 'fill' in s : k === 'op' ? 'fo' in s : k === 'heads' ? 'h1' in s : k === 'thick' ? 'thick' in s : k === 'rr' ? 'rr' in s : k === 'font' ? 'font' in s : k === 'nib' ? 'nib' in s : k === 'sw' ? 'sw' in s || 'size' in s : true);
 
 // (S.ui.pickingStyle: see the state, up above)
 // (S.ui.styleMove: see the state, up above)
@@ -54,12 +67,12 @@ function captureStyle(o) {
   const s = { stroke: o.stroke, dash: o.dash || 'solid', dl: o.dl ?? 1, dg: o.dg ?? 1, op: o.op ?? 1, so: o.so ?? 1, fa: o.fa ?? 1, pa: o.pa ?? 1 };
   if (isTexty(o)) s.size = o.size; else s.sw = o.sw;
   if (isTexty(o)) s.sw = o.ow > 0 ? Math.round(o.ow * o.size * 100) / 100 : 0; // letter outline
-  const a = ['stroke', 'sw', 'dash', 'op'];
+  const a = ['stroke', 'sw', 'so', 'dash'];
   if (fillable(o)) {
     // the fill in two layers (background and pattern), already in the new format
     const fl = fillLayers(o);
     Object.assign(s, { fill: fl.base, grad: fl.grad || 'none', fill2: o.fill2 && o.fill2 !== 'none' ? o.fill2 : '#ffffff', gang: o.gang || 0, gpts: o.gpts || [], hatch: fl.pat || 'solid', hgap: o.hgap || 10, hw: o.hw || 0, hcol: fl.pat ? fl.pcol : '#1e1e1e' });
-    a.push('fill', 'grad', 'hatch');
+    a.push('fill', 'fa', 'grad', 'hatch', 'pa');
     // tiling: the button carries the tiling itself (settings and motif), so it works in other drawings
     if (fl.pat) Object.assign(s, { hlum: o.hlum || 0, hlang: o.hlang || 0, hlk: o.hlk || 'linear', hlpts: o.hlpts || [], hox: o.hox || 0, hoy: o.hoy || 0 });
     if (fl.pat === 'tile') {
@@ -74,7 +87,7 @@ function captureStyle(o) {
   }
   if (o.type === 'rect') { s.rr = o.rr || 0; a.push('rr'); }
   if (o.type === 'path') { s.nib = nibOf(o); s.nang = o.nang ?? 45; a.push('nib'); }
-  if (o.type === 'image') s.fo = o.fo ?? 1; // the frame's opacity goes along with the opacity
+  if (o.type === 'image') { s.fo = o.fo ?? 1; a.push('op'); } // the image's opacity, and its frame's (Stroke opacity)
   if (o.type === 'text') {
     const f = textFont(o);
     Object.assign(s, { font: f.family, bold: f.bold, italic: f.italic, al: o.al || 'l' }); // (the alignment goes with the font)
@@ -107,10 +120,11 @@ function styleOnto(o, s, a) {
     p.stroke = s.stroke;
     // from one text to another, the letter outline goes along with the stroke color
   }
-  if (on('op')) p.op = s.op;
-  if (on('op') && o.type === 'image' && 'fo' in s) p.fo = s.fo;
-  // the opacities of the stroke, background and pattern (a button from before them only has `op`)
-  if (on('op') && o.type !== 'image' && 'so' in s) Object.assign(p, { so: s.so, ...(fillable({ ...o, ...p }) ? { fa: s.fa, pa: s.pa } : {}) });
+  // opacities: the image's own (op), and each layer's one. A layer's opacity as seen on the copied figure
+  // (times its overall `op`, from older drawings) is kept as seen on this one
+  if (on('op') && o.type === 'image') p.op = s.op;
+  const seen = (k) => { const v = (s[k] ?? 1) * ('fo' in s ? 1 : s.op ?? 1), base = o.type === 'image' ? 1 : o.op ?? 1; return Math.round(clamp(base > 0 ? v / base : v, 0, 1) * 1000) / 1000; };
+  if (on('so')) p[o.type === 'image' ? 'fo' : 'so'] = o.type === 'image' ? s.fo ?? s.so ?? 1 : seen('so');
   // line type and dash spacing (in texts and formulas, that of the letter outline)
   if (on('dash')) Object.assign(p, { dash: s.dash, dl: s.dl ?? 1, dg: s.dg ?? 1 });
   // stroke width goes to strokes; font size, to texts
@@ -124,6 +138,10 @@ function styleOnto(o, s, a) {
   if (o.type === 'rect' && on('rr')) p.rr = s.rr;
   if (o.type === 'path' && on('nib')) { p.nib = s.nib; if (s.nib === 'fountain') p.nang = s.nang ?? 45; }
   // (the arrow that becomes thick gets a fill)
+  if (fillable({ ...o, ...p })) {
+    if (on('fa')) p.fa = seen('fa');
+    if (on('pa')) p.pa = seen('pa');
+  }
   if (fillable({ ...o, ...p }) && (on('fill') || on('grad') || on('hatch'))) {
     // old format (hatching in the fill color, no background): converts to the two-layer one
     if (o.hatch && o.hatch !== 'solid' && o.hatch !== 'tile' && !o.hcol) { p.hcol = o.fill; p.fill = 'none'; }
@@ -156,11 +174,11 @@ function applyStyle(name, ids, adopt) {
   if (!d) return false;
   const ops = [];
   // a tiling this drawing doesn't have yet comes along (its settings and its motif)
-  const pre = d.s.hatch === 'tile' && d.a.includes('hatch') ? tileBringOps(d.s.tile) : [];
+  const pre = d.s.hatch === 'tile' && aspectsOf(d).includes('hatch') ? tileBringOps(d.s.tile) : [];
   for (const id of ids) {
     const o = S.doc.objects[id];
     if (!o || !usable(layerOf(o.layer))) continue;
-    const p = styleOnto(o, d.s, d.a);
+    const p = styleOnto(o, d.s, aspectsOf(d));
     if (p) ops.push({ k: 'set', id, p });
   }
   if (!ops.length) { toast('Nothing to change: it already has this style'); return false; }
@@ -171,16 +189,19 @@ function applyStyle(name, ids, adopt) {
 
 // the style thumbnail, in a 50×50 box (the button's drawing)
 function stylePreview(parent, d, key) {
-  const { s, a } = d, on = (k) => a.includes(k) && styleHas(s, k);
+  const s = d.s, a = aspectsOf(d), on = (k) => a.includes(k);
   const g = el('g', { 'pointer-events': 'none' }, parent);
   el('rect', { x: 5, y: 5, width: 40, height: 40, rx: 8, fill: '#ffffff', stroke: 'rgba(0,0,0,0.3)', 'stroke-width': 1 }, g);
-  const art = el('g', { opacity: on('op') ? s.op * ('fill' in s ? 1 : s.so ?? 1) : 1 }, g);
+  const art = el('g', { opacity: on('op') ? s.op : 1 }, g);
+  // each layer's opacity, when the button changes it
+  const al = (k) => { const v = (s[k] ?? 1) * ('fo' in s ? 1 : s.op ?? 1); return on(k) && v < 1 ? v : null; };
   // what the button doesn't change shows as neutral (gray, thin, solid, no fill)
   const stroke = on('stroke') ? s.stroke : '#adb5bd';
   const w = on('sw') && s.sw ? clamp(s.sw, 1, 7) : 2;
   const line = {
     fill: 'none', stroke, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
     'stroke-dasharray': on('dash') && s.dash !== 'solid' ? dashArray({ dash: s.dash, dl: s.dl, dg: s.dg, sw: w }) : null,
+    'stroke-opacity': al('so'),
   };
   if ('fill' in s) {
     const box = { x: 12, y: 12, width: 26, height: 26, rx: 3 };
@@ -192,7 +213,6 @@ function stylePreview(parent, d, key) {
       el('stop', { offset: 1, 'stop-color': s.fill2 === 'none' ? '#ffffff' : s.fill2 }, gr);
       base = `url(#${id})`;
     }
-    const al = (k) => (on('op') && s[k] < 1 ? s[k] : null);
     el('rect', { ...box, fill: base, 'fill-opacity': al('fa') }, art);
     if (on('hatch') && s.hatch === 'tile' && s.tile) {
       // tiling: a picture of it, from the copy the button carries
@@ -220,7 +240,7 @@ function stylePreview(parent, d, key) {
 }
 
 function styleTitle(d) {
-  const what = STYLE_ASPECTS.filter(([k]) => d.a.includes(k) && styleHas(d.s, k)).map(([, t]) => t.toLowerCase()).join(', ');
+  const a = aspectsOf(d), what = STYLE_ASPECTS.filter(([k]) => a.includes(k)).map(([, t]) => t.toLowerCase()).join(', ');
   return `Style (${what}): tap to apply to the selection, drag onto a figure, hold for options`;
 }
 
@@ -405,10 +425,11 @@ function styleValue(s, k) {
     case 'stroke': return { text: colorName(s.stroke), colors: [s.stroke] };
     case 'sw': return { text: s.size ? (s.sw > 0 ? `Letter outline ${s.sw} px` : 'No letter outline') : `${s.sw} px` };
     case 'dash': return { text: nameOf(LINE_BUTTONS, s.dash) + (s.dash !== 'solid' ? spacingText(s) : ''), dash: s.dash, dl: s.dl, dg: s.dg };
-    case 'op': {
-      const v = ['so', 'fa', 'pa'].map((k) => (s[k] ?? 1) * s.op);
-      return { text: 'fill' in s && (v[1] !== v[0] || v[2] !== v[0]) ? `Stroke ${pct(v[0])} · Fill ${pct(v[1])} · Pattern ${pct(v[2])}` : pct(v[0]) };
-    }
+    case 'op': return { text: pct(s.op ?? 1) };
+    case 'so': return { text: pct('fo' in s ? s.fo ?? 1 : (s.so ?? 1) * (s.op ?? 1)) };
+    case 'fa': case 'pa': return { text: pct((s[k] ?? 1) * (s.op ?? 1)) };
+    case 'nib': return { text: s.nib ? s.nib[0].toUpperCase() + s.nib.slice(1) : '' };
+    case 'font': return { text: `${s.font || ''}${s.bold ? ' · bold' : ''}${s.italic ? ' · italic' : ''}` };
     case 'fill': return { text: colorName(s.fill), colors: [s.fill] };
     case 'grad': return s.grad === 'none' ? { text: 'None' } : { text: (s.grad === 'linear' ? (s.gpts?.length === 4 ? 'Linear' : `Linear ${s.gang}°`) : 'Radial') + (s.gpts?.length === 4 ? ' · own dots' : ''), colors: [s.fill, s.fill2] };
     case 'hatch': return s.hatch === 'solid' ? { text: 'None' } : s.hatch === 'tile' ? { text: `Tiling ${s.tile?.def?.g || ''}${s.hlum > 0 ? ' · light and shade' : ''}` } : { text: `${nameOf(HATCH_BUTTONS, s.hatch)} · ${s.hgap} px${s.hw > 0 ? ` · lines ${s.hw} px` : ''}${s.hlum > 0 ? ' · light and shade' : ''}`, colors: [s.hcol] };
@@ -419,52 +440,70 @@ function styleValue(s, k) {
   }
 }
 
+// The editor: the sections of the Styles panel (Stroke, Fill, Pattern) and the shape's and text's own
+// settings, each with its items (color, thickness, opacity...). Highlighted = what the style changes; tap an
+// item to switch it, tap a section's title to switch all its items at once.
 function styleEditor(name, x, y) {
   const d = styleDefs.get(name);
   if (!d) return;
   closePopup();
-  const RW = 340, RH = 40, TOP = 30;
-  const list = STYLE_ASPECTS.filter(([k]) => styleHas(d.s, k));
-  const H = TOP + (list.length + 1) * RH + 10;
+  const RW = 340, RH = 34, HH = 30, TOP = 30;
+  const secs = STYLE_SECTIONS.map(([k, title, items]) => [k, title, items.filter(([a]) => styleHas(d.s, a))]).filter(([, , items]) => items.length);
+  const H = TOP + secs.reduce((h, [, , items]) => h + HH + items.length * RH, 0) + RH + 14;
   S.ui.popup = el('g', null, G.top);
   ui(el('rect', { width: RW, height: H, rx: 10, fill: 'var(--popup)', stroke: 'var(--panel-edge)', 'stroke-width': 1 }, S.ui.popup), {});
   el('text', { x: 14, y: 20, 'font-size': 12, fill: 'var(--popup-text)', opacity: 0.8, 'pointer-events': 'none' }, S.ui.popup).textContent = 'Highlighted = what this style changes (tap to switch)';
-  const toggle = (k) => {
-    if (d.a.includes(k)) {
-      if (d.a.filter((x2) => styleHas(d.s, x2)).length <= 1) return toast('A style must change at least one thing');
-      d.a = d.a.filter((x2) => x2 !== k);
-    } else d.a = STYLE_ASPECTS.map(([x2]) => x2).filter((x2) => x2 === k || d.a.includes(x2));
+  // sets the items `keys` on or off (at least one item must stay on)
+  const setOn = (keys, on) => {
+    const now = aspectsOf(d);
+    const next = on ? [...new Set([...now, ...keys])] : now.filter((k) => !keys.includes(k));
+    if (!next.length) return toast('A style must change at least one thing');
+    d.a = ASPECT_KEYS.filter((k) => next.includes(k)); // (an old 'op' becomes the separate opacities)
     saveStyles();
     redrawStyleButton(name);
     styleEditor(name, x, y);
   };
-  list.forEach(([k, title], i) => {
-    const on = d.a.includes(k), v = styleValue(d.s, k);
-    const row = el('g', { transform: `translate(6 ${TOP + i * RH})`, color: on ? 'var(--ink-on)' : 'var(--row-text)' }, S.ui.popup);
-    el('title', null, row).textContent = `${title}: ${on ? 'changed by this style (tap to leave it alone)' : 'left alone (tap to change it too)'}`;
-    el('rect', { width: RW - 12, height: RH - 4, rx: 7, fill: on ? 'url(#gradOn)' : 'var(--row)', stroke: 'var(--on-edge)', 'stroke-width': on ? 2 : 0 }, row);
-    const fade = on ? 1 : 0.6;
-    el('text', { x: 12, y: 23, 'font-size': 13.5, 'font-weight': on ? 'bold' : 'normal', fill: 'currentColor', opacity: fade, 'pointer-events': 'none' }, row).textContent = title;
-    const val = el('text', { x: RW - 24, y: 23, 'font-size': 13, 'text-anchor': 'end', fill: 'currentColor', opacity: fade, 'pointer-events': 'none' }, row);
-    val.textContent = v.text;
-    let vx = RW - 24 - (val.getComputedTextLength?.() || v.text.length * 7) - 8;
-    if (v.dash) {
-      // line type sample
-      el('line', { x1: vx - 34, y1: 18, x2: vx, y2: 18, stroke: 'currentColor', 'stroke-width': 2.5, 'stroke-linecap': 'round', opacity: fade, 'stroke-dasharray': v.dash === 'solid' ? null : dashArray({ dash: v.dash, dl: v.dl, dg: v.dg, sw: 2.5 }), 'pointer-events': 'none' }, row);
+  const a = aspectsOf(d);
+  let ty = TOP;
+  for (const [, title, items] of secs) {
+    // the section's title: the count of items on, and a tap switches all of them
+    const keys = items.map(([k]) => k), n = keys.filter((k) => a.includes(k)).length, all = n === keys.length;
+    const head = el('g', { transform: `translate(6 ${ty})` }, S.ui.popup);
+    el('title', null, head).textContent = `${title}: tap to ${all ? 'leave all of it alone' : 'change all of it'}`;
+    el('rect', { width: RW - 12, height: HH - 4, rx: 6, fill: 'transparent' }, head);
+    el('text', { x: 6, y: 18, 'font-size': 13, 'font-weight': 'bold', fill: 'var(--popup-text)', 'pointer-events': 'none' }, head).textContent = title;
+    el('text', { x: RW - 24, y: 18, 'font-size': 12, 'text-anchor': 'end', fill: 'var(--popup-text)', opacity: 0.75, 'pointer-events': 'none' }, head).textContent = all ? 'all' : n ? `${n} of ${keys.length}` : 'none';
+    ui(head, { tap: () => setOn(keys, !all) });
+    ty += HH;
+    for (const [k, label] of items) {
+      const on = a.includes(k), v = styleValue(d.s, k);
+      const row = el('g', { transform: `translate(14 ${ty})`, color: on ? 'var(--ink-on)' : 'var(--row-text)' }, S.ui.popup);
+      el('title', null, row).textContent = `${title}: ${label}: ${on ? 'changed by this style (tap to leave it alone)' : 'left alone (tap to change it too)'}`;
+      el('rect', { width: RW - 20, height: RH - 4, rx: 7, fill: on ? 'url(#gradOn)' : 'var(--row)', stroke: 'var(--on-edge)', 'stroke-width': on ? 2 : 0 }, row);
+      const fade = on ? 1 : 0.6;
+      el('text', { x: 10, y: 20, 'font-size': 13, 'font-weight': on ? 'bold' : 'normal', fill: 'currentColor', opacity: fade, 'pointer-events': 'none' }, row).textContent = label;
+      const val = el('text', { x: RW - 32, y: 20, 'font-size': 12.5, 'text-anchor': 'end', fill: 'currentColor', opacity: fade, 'pointer-events': 'none' }, row);
+      val.textContent = v.text;
+      let vx = RW - 32 - (val.getComputedTextLength?.() || v.text.length * 7) - 8;
+      if (v.dash) {
+        // line type sample
+        el('line', { x1: vx - 34, y1: 15, x2: vx, y2: 15, stroke: 'currentColor', 'stroke-width': 2.5, 'stroke-linecap': 'round', opacity: fade, 'stroke-dasharray': v.dash === 'solid' ? null : dashArray({ dash: v.dash, dl: v.dl, dg: v.dg, sw: 2.5 }), 'pointer-events': 'none' }, row);
+      }
+      for (const c of (v.colors || []).slice().reverse()) {
+        vx -= 16;
+        el('rect', { x: vx, y: 7, width: 16, height: 16, rx: 3, fill: c === 'none' ? 'white' : c, stroke: '#868e96', 'stroke-width': 1, opacity: on ? 1 : 0.7, 'pointer-events': 'none' }, row);
+        if (c === 'none') el('path', { d: `M${vx + 2} 21 L${vx + 14} 9`, stroke: '#e03131', 'stroke-width': 1.6, 'pointer-events': 'none' }, row);
+        vx -= 4;
+      }
+      ui(row, { tap: () => setOn([k], !on) });
+      ty += RH;
     }
-    for (const c of (v.colors || []).slice().reverse()) {
-      vx -= 16;
-      el('rect', { x: vx, y: 10, width: 16, height: 16, rx: 3, fill: c === 'none' ? 'white' : c, stroke: '#868e96', 'stroke-width': 1, opacity: on ? 1 : 0.7, 'pointer-events': 'none' }, row);
-      if (c === 'none') el('path', { d: `M${vx + 2} 24 L${vx + 14} 12`, stroke: '#e03131', 'stroke-width': 1.6, 'pointer-events': 'none' }, row);
-      vx -= 4;
-    }
-    ui(row, { tap: () => toggle(k) });
-  });
-  const done = el('g', { transform: `translate(6 ${TOP + list.length * RH})` }, S.ui.popup);
+  }
+  const done = el('g', { transform: `translate(6 ${ty + 6})` }, S.ui.popup);
   el('rect', { width: RW - 12, height: RH - 4, rx: 7, fill: 'url(#gradOff)', 'fill-opacity': 0.9 }, done);
-  el('text', { x: (RW - 12) / 2, y: 23, 'font-size': 14, 'font-weight': 'bold', 'text-anchor': 'middle', fill: 'var(--ink)', 'pointer-events': 'none' }, done).textContent = 'Done';
+  el('text', { x: (RW - 12) / 2, y: 20, 'font-size': 14, 'font-weight': 'bold', 'text-anchor': 'middle', fill: 'var(--ink)', 'pointer-events': 'none' }, done).textContent = 'Done';
   ui(done, { tap: closePopup });
-  const px = clamp(x, 6, window.innerWidth - RW - 6), py = clamp(y, 6, window.innerHeight - H - 6);
+  const px = clamp(x, 6, window.innerWidth - RW - 6), py = clamp(y, 6, Math.max(6, window.innerHeight - H - 6));
   S.ui.popup.setAttribute('transform', `translate(${px} ${py})`);
 }
 

@@ -1176,6 +1176,29 @@ test('holding a tiling in the Pattern popover opens its menu and the popover sta
   await settle();
 });
 
+test('a style button changes only the items chosen in its sections (stroke color and thickness, not the fill)', async () => {
+  await closeAll();
+  const res = await page.evaluate(async () => {
+    const Z = window.zibzo, L = Z.S.doc.layers[0].id, O = await import('./editor/ops.js'), SB = await import('./editor/style-buttons.js');
+    O.exec([{ k: 'add', o: { id: 'sbA', type: 'rect', layer: L, x: 40, y: 500, w: 60, h: 40, stroke: '#c92a2a', sw: 8, so: 0.5, fill: '#ffe066', fa: 0.8, hatch: 'solid', z: 900 } },
+      { k: 'add', o: { id: 'sbB', type: 'ellipse', layer: L, x: 140, y: 500, w: 60, h: 40, stroke: '#1e1e1e', sw: 2, fill: '#d0ebff', hatch: 'solid', z: 901 } }]);
+    SB.copyStyleFrom(Z.S.doc.objects.sbA);
+    const name = [...SB.styleDefs.keys()].pop();
+    SB.styleDefs.get(name).a = ['stroke', 'sw'];
+    return name;
+  });
+  await page.evaluate(() => window.zibzo.select(['sbB']));
+  await page.mouse.click(...await page.evaluate(async (n) => { const r = (await import('./editor/state.js')).buttons[n].g.getBoundingClientRect(); return [r.x + 25, r.y + 25]; }, res));
+  await settle();
+  const o = (await objects()).find((x) => x.id === 'sbB');
+  assert.equal(o.stroke, '#c92a2a');
+  assert.equal(o.sw, 8);
+  assert.equal(o.fill, '#d0ebff', 'the fill is left alone');
+  assert.ok(o.so === undefined || o.so === 1, 'the stroke opacity is left alone');
+  await page.keyboard.press('Control+z');
+  await settle();
+});
+
 test('a tiling button in My Stuff refers to the same tiling: tap gives it to the selection, drag gives it to a figure', async () => {
   await closeAll();
   const tid = await page.evaluate(async () => {
