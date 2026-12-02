@@ -376,6 +376,23 @@ test('Color palette: "+" opens it, typed and dragged colors apply, a drag is one
   await settle();
 });
 
+test('a filled shape without stroke can lose its background too (it becomes invisible, but stays)', async () => {
+  await closeAll();
+  const r = (await objects()).find((o) => o.type === 'rect');
+  await page.evaluate(async (id) => {
+    window.zibzo.select([id]);
+    const c = await import('./editor/commands.js');
+    c.setStyle('fill', '#ffd43b');
+    c.setStyle('stroke', 'none');
+    c.setStyle('fill', 'none');
+  }, r.id);
+  await settle();
+  const o = (await objects()).find((x) => x.id === r.id);
+  assert.deepEqual([o.stroke, o.fill], ['none', 'none']);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Control+z');
+  await settle();
+});
+
 test('Copy style and Copy object create new buttons', async () => {
   const r = (await objects()).find((o) => o.type === 'rect');
   await page.evaluate((id) => window.zibzo.select([id]), r.id);

@@ -82,13 +82,14 @@ function stylePatch(o, key, val) {
     // changing the gradient type resets the ends to automatic (in linear they are start and end; in radial, center and edge)
     if (key === 'grad' && o.gpts?.length && val !== (o.grad || 'none')) p.gpts = [];
     if (key === 'hlk' && o.hlpts?.length && val !== (o.hlk || 'linear')) p.hlpts = []; // the same for the light and shade
-    // don't let the object become invisible (no stroke, no background and no pattern)
+    // (an object may end up with no stroke, no background and no pattern: invisible, but still there;
+    // Daniel's choice, 2026-12-02 — select it with Ctrl+A, a selection box or its level)
     const fl = fillLayers({ ...o, ...p });
     // text with only a pattern (no background): the letters get an outline, otherwise they would only be hatched
     if (isTexty(o) && !(o.ow > 0) && fl.base === 'none' && fl.pat && o.stroke !== 'none') p.ow = textOutline(o, S.style.sw).ow;
-    return o.stroke === 'none' && fl.base === 'none' && !fl.pat ? null : p;
+    return p;
   }
-  if (key === 'stroke' && val === 'none') { if (!fillable(o)) return null; const fl = fillLayers(o); return fl.base !== 'none' || fl.pat ? { stroke: val } : null; }
+  if (key === 'stroke' && val === 'none') return fillable(o) ? { stroke: val } : null; // (a thin line without stroke would be nothing at all)
   // text with a fill: the stroke is the letter outline; picking a color without an outline turns it on
   if (key === 'stroke' && isTexty(o) && !(o.ow > 0)) { const fl = fillLayers(o); if (fl.base !== 'none' || fl.pat) return { stroke: val, ...textOutline(o, S.style.sw) }; }
   return { [key]: val };

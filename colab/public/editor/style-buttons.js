@@ -96,7 +96,6 @@ export function figureAt(ev) {
   return best;
 }
 
-const visible = (o) => isTexty(o) || o.type === 'image' || o.stroke !== 'none' || (fillable(o) && (() => { const fl = fillLayers(o); return fl.base !== 'none' || !!fl.pat; })());
 
 // what changes in object o for it to take the style (only the chosen aspects)
 function styleOnto(o, s, a) {
@@ -145,8 +144,6 @@ function styleOnto(o, s, a) {
   }
   if (o.type === 'line' && on('heads')) Object.assign(p, { h1: s.h1, h2: s.h2, hs: s.hs });
   if (o.type === 'text' && on('font')) Object.assign(p, { font: s.font, bold: !!s.bold, italic: !!s.italic, ...(s.al ? { al: s.al } : {}) });
-  // don't let the object become invisible (no stroke, no background and no pattern): then the stroke stays as it was
-  if (!visible({ ...o, ...p })) { delete p.stroke; if (!visible({ ...o, ...p })) return null; }
   for (const k of Object.keys(p)) if (current(o, k) === p[k]) delete p[k];
   return Object.keys(p).length ? p : null;
 }
