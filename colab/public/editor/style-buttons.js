@@ -124,7 +124,7 @@ function styleOnto(o, s, a) {
   // (the arrow that becomes thick gets a fill)
   if (fillable({ ...o, ...p }) && (on('fill') || on('grad') || on('hatch'))) {
     // old format (hatching in the fill color, no background): converts to the two-layer one
-    if (o.hatch && o.hatch !== 'solid' && !o.hcol) { p.hcol = o.fill; p.fill = 'none'; }
+    if (o.hatch && o.hatch !== 'solid' && o.hatch !== 'tile' && !o.hcol) { p.hcol = o.fill; p.fill = 'none'; }
     if (on('fill')) p.fill = s.fill;
     if (on('grad')) {
       p.grad = s.grad;

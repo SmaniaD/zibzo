@@ -74,8 +74,9 @@ function stylePatch(o, key, val) {
     if (!fillable(o)) return null;
     const p = {};
     // old format (hatching in the fill color, no background): converts to the two-layer one,
-    // with the same design, before changing one of the colors or the type
-    if (key !== 'hgap' && key !== 'gang' && key !== 'hw' && o.hatch && o.hatch !== 'solid' && !o.hcol) { p.hcol = o.fill; p.fill = 'none'; }
+    // with the same design, before changing one of the colors or the type (a tiling's fill is
+    // already its background, so it is never converted)
+    if (key !== 'hgap' && key !== 'gang' && key !== 'hw' && o.hatch && o.hatch !== 'solid' && o.hatch !== 'tile' && !o.hcol) { p.hcol = o.fill; p.fill = 'none'; }
     p[key] = val;
     if (key === 'hatch' && val !== 'solid' && !(p.hcol || o.hcol)) p.hcol = S.style.hcol === 'none' ? '#1e1e1e' : S.style.hcol;
     if (key === 'grad' && val !== 'none' && !o.fill2) p.fill2 = S.style.fill2;

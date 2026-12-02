@@ -901,6 +901,16 @@ test('tilings: chooser, new tiling as a pattern, the tiling tab draws into the m
   assert.equal(small.refused, 0, JSON.stringify(small));
   assert.ok(small.red > 0, JSON.stringify(small));
   assert.equal(small.rotated, 0, 'the pieces carry their rotation in their points');
+  // changing the tiling size (or light/shade) keeps the background and its gradient
+  const kept = await tab.evaluate(async () => {
+    const z = window.zibzo, C = await import('./editor/commands.js');
+    z.exec([{ k: 'set', id: 'tSm', p: { fill: '#ffd43b', fill2: '#1971c2', grad: 'linear' } }]);
+    z.select(['tSm']);
+    C.setStyle('hts', 0.2); C.setStyle('hlum', 0.3);
+    const o = z.S.doc.objects.tSm;
+    return { fill: o.fill, fill2: o.fill2, grad: o.grad, hts: o.hts, hcol: o.hcol || '' };
+  });
+  assert.deepEqual(kept, { fill: '#ffd43b', fill2: '#1971c2', grad: 'linear', hts: 0.2, hcol: '' });
   await tab.close();
 });
 

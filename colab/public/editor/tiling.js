@@ -195,7 +195,7 @@ export function applyTiling(id) {
     const p = { hatch: 'tile', htl: id };
     // a shape getting this tiling now: it starts at a moderate size (the cell drawn large, for editing)
     if (o.htl !== id && hts0 !== 1) p.hts = hts0;
-    if (o.hatch && o.hatch !== 'solid' && !o.hcol) { p.hcol = o.fill; p.fill = 'none'; } // old format first
+    if (o.hatch && o.hatch !== 'solid' && o.hatch !== 'tile' && !o.hcol) { p.hcol = o.fill; p.fill = 'none'; } // old format first
     ops.push({ k: 'set', id: o.id, p });
   }
   if (ops.length) exec(ops);
