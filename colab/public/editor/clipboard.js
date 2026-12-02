@@ -1,6 +1,7 @@
 // clipboard.js — images (paste, drop, Image button), copy and paste with other programs, and the right-click menu
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
+import { dragOutMenu } from './drag-out.js';
 import { drawingBox, imageId, imageOf, toSVG } from '../shared.js';
 import { isImageFile, readImage } from '../images.js';
 import { membersOf } from '../boolean.js';
@@ -306,6 +307,7 @@ function contextMenu(x, y) {
     items.push(['Copy object (make a button)', () => copyObjectFrom([...S.sel])]);
     if (canDragOut()) items.push(['Drag selection as PDF…', () => dragOutPDF(x, y)]);
     items.push(['Save selection as PDF', exportSelectionPDF]);
+    items.push(['Drag-out shortcuts…', () => dragOutMenu(x + 4, y + 4)]);
   } else if (anyLocked()) items.push(['Unlock all  (Ctrl+Shift+L)', lockSelection]);
   openPopup(x + 4, y + 4, items, 250);
 }

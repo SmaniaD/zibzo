@@ -24,6 +24,7 @@ const FILES = [
   'editor/commands.js',
   'editor/connectors-ui.js',
   'editor/cursor.js',
+  'editor/drag-out.js',
   'editor/files.js',
   'editor/groups.js',
   'editor/info-panel.js',

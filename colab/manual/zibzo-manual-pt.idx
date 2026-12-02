@@ -147,9 +147,14 @@
 \indexentry{alça PDF|hyperpage}{25}
 \indexentry{arrastar como PDF|hyperpage}{25}
 \indexentry{PDF!arrastar para outro programa|hyperpage}{25}
-\indexentry{Undo (botao)@\textsf  {Undo} (botão)|hyperpage}{25}
-\indexentry{Redo (botao)@\textsf  {Redo} (botão)|hyperpage}{25}
-\indexentry{desfazer|hyperpage}{25}
+\indexentry{atalhos de arrastar|hyperpage}{25}
+\indexentry{EPS!arrastar para outro programa|hyperpage}{25}
+\indexentry{PNG!arrastar para outro programa|hyperpage}{25}
+\indexentry{PSfrag!arrastar|hyperpage}{25}
+\indexentry{Theme (botao)@\textsf  {Theme} (botão)|hyperpage}{25}
+\indexentry{Undo (botao)@\textsf  {Undo} (botão)|hyperpage}{26}
+\indexentry{Redo (botao)@\textsf  {Redo} (botão)|hyperpage}{26}
+\indexentry{desfazer|hyperpage}{26}
 \indexentry{grupo|hyperindexformat{\textbf}}{26}
 \indexentry{Group (botao)@\textsf  {Group} (botão)|hyperpage}{26}
 \indexentry{Ungroup (botao)@\textsf  {Ungroup} (botão)|hyperpage}{26}
@@ -162,12 +167,12 @@
 \indexentry{To back (botao)@\textsf  {To back} (botão)|hyperpage}{26}
 \indexentry{Flip H (botao)@\textsf  {Flip H} (botão)|hyperpage}{26}
 \indexentry{Flip V (botao)@\textsf  {Flip V} (botão)|hyperpage}{26}
-\indexentry{travar!um objeto|hyperindexformat{\textbf}}{26}
-\indexentry{Lock (botao)@\textsf  {Lock} (botão)|hyperpage}{26}
-\indexentry{Lock (botao)@\textsf  {Lock} (botão)|hyperpage}{26}
-\indexentry{Lock (botao)@\textsf  {Lock} (botão)|hyperpage}{26}
-\indexentry{Lock (botao)@\textsf  {Lock} (botão)|hyperpage}{26}
-\indexentry{Lock (botao)@\textsf  {Lock} (botão)|hyperpage}{26}
+\indexentry{travar!um objeto|hyperindexformat{\textbf}}{27}
+\indexentry{Lock (botao)@\textsf  {Lock} (botão)|hyperpage}{27}
+\indexentry{Lock (botao)@\textsf  {Lock} (botão)|hyperpage}{27}
+\indexentry{Lock (botao)@\textsf  {Lock} (botão)|hyperpage}{27}
+\indexentry{Lock (botao)@\textsf  {Lock} (botão)|hyperpage}{27}
+\indexentry{Lock (botao)@\textsf  {Lock} (botão)|hyperpage}{27}
 \indexentry{abrir sozinho|hyperpage}{27}
 \indexentry{Open alone (botao)@\textsf  {Open alone} (botão)|hyperpage}{27}
 \indexentry{Export (botao)@\textsf  {Export} (botão)|hyperpage}{27}

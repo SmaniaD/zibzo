@@ -20,6 +20,7 @@
   \item \textsf  {Arrow} (botão)\dotfill \hyperpage{5}, \hyperpage{16}, 
 		\hyperpage{57}
   \item árvore de construção\dotfill \hyperpage{44}
+  \item atalhos de arrastar\dotfill \hyperpage{25}
   \item atalhos de teclado\dotfill \hyperindexformat{\textbf}{60}
   \item Avant Garde\dotfill \hyperpage{38}
   \item azulejamento\dotfill \hyperindexformat{\textbf}{32}, 
@@ -96,7 +97,7 @@
 		\hyperpage{58}
   \item desenho vetorial\dotfill \hyperpage{1}
   \item desenhos neste dispositivo\dotfill \hyperpage{48}
-  \item desfazer\dotfill \hyperpage{25}
+  \item desfazer\dotfill \hyperpage{26}
   \item deslocar a tela\dotfill \hyperpage{8}
   \item distribuir\dotfill \hyperpage{23}
   \item domínio fundamental\dotfill \hyperpage{32}
@@ -115,6 +116,7 @@
 		\hyperpage{17}, \hyperpage{57}
   \item encaixe na grade\dotfill \hyperpage{9}
   \item EPS\dotfill \hyperpage{55}
+    \subitem arrastar para outro programa\dotfill \hyperpage{25}
   \item \textsf  {Eraser} (botão)\dotfill \hyperpage{8}, 
 		\hyperpage{15}, \hyperpage{57}
   \item espelhar\dotfill \hyperpage{26}
@@ -215,7 +217,7 @@
   \item licença\dotfill \hyperpage{63}
   \item \textsf  {Line} (botão)\dotfill \hyperpage{16}, \hyperpage{57}
   \item linha\dotfill \hyperpage{16}
-  \item \textsf  {Lock} (botão)\dotfill \hyperpage{9}, \hyperpage{26}, 
+  \item \textsf  {Lock} (botão)\dotfill \hyperpage{9}, \hyperpage{27}, 
 		\hyperpage{58}
   \item LuaLaTeX\dotfill \hyperpage{55}
   \item luz e sombra\dotfill \hyperpage{34}
@@ -288,6 +290,7 @@
 		\hyperpage{57}
   \item pincel\dotfill \hyperpage{14}
   \item PNG\dotfill \hyperpage{56}
+    \subitem arrastar para outro programa\dotfill \hyperpage{25}
     \subitem como imagem\dotfill \hyperpage{19}
     \subitem copiar para outro programa\dotfill \hyperpage{24}
   \item polilinha\dotfill \hyperpage{18}
@@ -305,6 +308,7 @@
   \item posição e tamanho\dotfill \hyperindexformat{\textbf}{23}
   \item preenchimento\dotfill \hyperindexformat{\textbf}{31}
   \item PSfrag\dotfill \hyperindexformat{\textbf}{56}
+    \subitem arrastar\dotfill \hyperpage{25}
     \subitem qual ferramenta\dotfill \hyperpage{41}
   \item publicar\dotfill \hyperpage{62}
   \item PWA\dotfill \hyperpage{5}
@@ -325,7 +329,7 @@
   \item \textsf  {Rectangle} (botão)\dotfill \hyperpage{17}, 
 		\hyperpage{57}
   \item redimensionar\dotfill \hyperpage{22}
-  \item \textsf  {Redo} (botão)\dotfill \hyperpage{25}, \hyperpage{58}
+  \item \textsf  {Redo} (botão)\dotfill \hyperpage{26}, \hyperpage{58}
   \item retângulo\dotfill \hyperpage{17}
 
   \indexspace
@@ -377,7 +381,7 @@
     \subitem fórmulas dentro\dotfill \hyperpage{40}
     \subitem quebra de linha\dotfill \hyperpage{38}
   \item \textsf  {Theme} (botão)\dotfill \hyperpage{6}, \hyperpage{11}, 
-		\hyperpage{30}, \hyperpage{59}
+		\hyperpage{25}, \hyperpage{30}, \hyperpage{59}
   \item TikZ\dotfill \hyperindexformat{\textbf}{55}
   \item \textsf  {Tiling} (botão)\dotfill \hyperpage{32}, 
 		\hyperpage{34}, \hyperpage{58}
@@ -392,7 +396,7 @@
   \item trava de proporções\dotfill \hyperpage{22}
   \item travar
     \subitem um nível\dotfill \hyperpage{45}
-    \subitem um objeto\dotfill \hyperindexformat{\textbf}{26}
+    \subitem um objeto\dotfill \hyperindexformat{\textbf}{27}
   \item traço\dotfill \hyperpage{30}
   \item traço livre\dotfill \hyperpage{14}
 
@@ -400,7 +404,7 @@
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large U}\par\nopagebreak
 
-  \item \textsf  {Undo} (botão)\dotfill \hyperpage{25}, \hyperpage{32}, 
+  \item \textsf  {Undo} (botão)\dotfill \hyperpage{26}, \hyperpage{32}, 
 		\hyperpage{34, 35}, \hyperpage{58}
   \item \textsf  {Ungroup} (botão)\dotfill \hyperpage{26, 27}, 
 		\hyperpage{58}

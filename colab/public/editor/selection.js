@@ -1,4 +1,4 @@
-// selection.js — selection: selecting, the frame with its handles, the PDF handle and the gradient handles
+// selection.js — selection: selecting, the frame with its handles, the drag-out handles and the gradient handles
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { clamp, el, store } from '../ui.js';
@@ -7,8 +7,7 @@ import { showInfo } from './shape-options.js';
 import { fillable, opacities } from './commands.js';
 import { refreshStyles } from './styles-panel.js';
 import { GEO, boxCenter, corners, fillLayers, gradBox, gradPts, lumKind, lumPts, lineCurve, lineFrame, lineHeads, localBox, nibOf, rotatePoint, textFont } from '../shared.js';
-import { selectionDoc, selectionObjects } from './clipboard.js';
-import { fontFiles, toPDF } from '../export.js';
+import { canDragOut, placeDragHandles } from './drag-out.js';
 import { toast, updateFocusChip } from './chips.js';
 import { updateGeoFields } from './info-panel.js';
 import { drawBezierMarks } from './bezier.js';
@@ -17,8 +16,8 @@ import { unitOf } from './groups.js';
 import { queueButtonStates } from './button-state.js';
 import { gIn } from '../shared.js';
 import { magnets } from './connectors-ui.js';
-import { BLUE, G, S, focus, panels, r2, room, toScreen, toWorld } from './state.js';
-import { fontsReady, isTexty, layerOf, loadFonts, usable } from './render.js';
+import { BLUE, G, S, focus, panels, r2, toScreen, toWorld } from './state.js';
+import { isTexty, layerOf, usable } from './render.js';
 import { tileOverlay } from './tiling.js';
 import { beginTx, exec, isPoly, transient } from './ops.js';
 
@@ -173,7 +172,7 @@ function frame(cs, rot, { handles, rotate, movable, noNS, lock, wrap }) {
     const right = wpx > 0.5 ? { x: (ne.x - nw.x) / wpx, y: (ne.y - nw.y) / wpx } : rotatePoint({ x: 1, y: 0 }, { x: 0, y: 0 }, rot);
     const up = hpx > 0.5 ? { x: (nw.x - sw.x) / hpx, y: (nw.y - sw.y) / hpx } : rotatePoint({ x: 0, y: -1 }, { x: 0, y: 0 }, rot);
     lockHandle({ x: ne.x + right.x * 28 + up.x * 20, y: ne.y + right.y * 28 + up.y * 20 }, lock);
-    pdfSpot = { x: nw.x - right.x * 32 + up.x * 20, y: nw.y - right.y * 32 + up.y * 20 }; // the "PDF" handle, outside the top-left corner (away from the padlock)
+    pdfSpot = { x: nw.x, y: nw.y, rx: right.x, ry: right.y, ux: up.x, uy: up.y }; // the drag-out handles, outside the top-left corner (away from the padlock)
   }
   if (wpx > 44 && !noNS) {
     // a low frame (a one-line text): the handles go a little outside, otherwise their touch areas cover the
@@ -196,75 +195,12 @@ function frame(cs, rot, { handles, rotate, movable, noNS, lock, wrap }) {
   handle(ov.sel, sw, 'sw', rot);
 }
 
-// ---- the frame's "PDF" handle: drag the selection as a PDF file into another program (Pages,
-// Keynote, Word, Finder), as in LaTeXiT. It is an HTML element (only that can start a drag
-// out of the browser), placed outside the frame's top-left corner. The PDF is only made when the pointer passes over
-// it and is kept until the selection or the drawing changes; the drag can't wait, so if
-// it isn't ready yet the drag is refused and asks to try again. Chrome and Edge deliver
-// the file (DownloadURL); in Safari and Firefox, clicking the handle downloads the PDF.
-// Dragging out (DownloadURL) works in a Chrome or Edge tab, with the PDF's blob:
-// address. In the installed app window (PWA) Chrome doesn't deliver the file on drop (not with
-// blob:, nor data:, nor https through the service worker): there, and in Safari and Firefox, the label only
-// saves the PDF on click.
-const inAppWindow = () => !!(window.matchMedia?.('(display-mode: standalone)').matches || window.matchMedia?.('(display-mode: window-controls-overlay)').matches);
-// Dragging the file out only exists in desktop Chrome/Edge (DownloadURL), and not in the
-// installed app. navigator.userAgentData only exists in Chromium browsers (Safari and Firefox don't
-// have DownloadURL); `mobile` excludes Android.
-export const canDragOut = () => !!navigator.userAgentData && !navigator.userAgentData.mobile && !inAppWindow();
+// ---- the frame's drag-out handles (PDF, EPS, PNG... as chosen): see drag-out.js
+export { canDragOut };
 export async function dragFileURL() { return ''; }
-let pdfSpot = null, pdfHandle = null, pdfCache = { key: '', url: '', name: '' }, pdfBuilding = '';
-const pdfKey = () => [...S.sel].sort().join(',') + '@' + S.rev;
-async function buildSelectionPDF() {
-  const key = pdfKey();
-  if (pdfCache.key === key || pdfBuilding === key) return;
-  pdfBuilding = key;
-  try {
-    const objs = selectionObjects();
-    if (!objs.length) return;
-    await fontsReady();
-    const doc = selectionDoc(objs);
-    const blob = new Blob([toPDF(doc, { title: room, fonts: await loadFonts(fontFiles(doc, '.otf')) })], { type: 'application/pdf' });
-    if (pdfKey() !== key) return; // changed while it was being made
-    const old = pdfCache.url;
-    const name = ((room || 'drawing').replace(/[^A-Za-z0-9_-]/g, '_') || 'drawing') + '-selection.pdf';
-    const drag = await dragFileURL(blob);
-    if (pdfKey() !== key) return;
-    pdfCache = { key, url: URL.createObjectURL(blob), drag, name };
-    if (old) setTimeout(() => URL.revokeObjectURL(old), 60000);
-    if (pdfHandle) { pdfHandle.href = pdfCache.url; pdfHandle.download = pdfCache.name; pdfHandle.style.opacity = '1'; }
-  } catch (e) { toast('Could not make the PDF: ' + (e && e.message ? e.message : e)); } finally { if (pdfBuilding === key) pdfBuilding = ''; }
-}
+let pdfSpot = null;
 export function placePdfHandle() {
-  if (pdfHandle) pdfHandle.draggable = canDragOut(); // the app may have been reopened as a tab
-  if (!pdfHandle) {
-    const a = (pdfHandle = document.createElement('a'));
-    a.draggable = canDragOut();
-    a.title = !canDragOut() ? 'Save the selection as a PDF' : 'Drag the selection as a PDF into Pages, Keynote, Word, the Finder… (Chrome, Edge). Click: download the PDF';
-    a.style.cssText = 'position:fixed;z-index:5;width:30px;height:22px;margin:-11px 0 0 -15px;display:none;align-items:center;justify-content:center;border-radius:6px;background:#fff;border:1.5px solid #1b1b1b;color:#c00;font:bold 10px system-ui,sans-serif;text-decoration:none;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none';
-    a.textContent = 'PDF';
-    a.href = '#';
-    a.addEventListener('pointerenter', buildSelectionPDF);
-    a.addEventListener('pointerdown', (e) => { e.stopPropagation(); buildSelectionPDF(); });
-    a.addEventListener('dragstart', (e) => {
-      if (pdfCache.key !== pdfKey()) { e.preventDefault(); toast('Preparing the PDF… drag again in a moment'); return; }
-      e.dataTransfer.effectAllowed = 'copy';
-      e.dataTransfer.setData('DownloadURL', `application/pdf:${pdfCache.name}:${pdfCache.drag || pdfCache.url}`);
-    });
-    a.addEventListener('click', (e) => {
-      if (pdfCache.key === pdfKey()) return; // the link already downloads the PDF
-      e.preventDefault();
-      buildSelectionPDF().then(() => { if (pdfCache.key === pdfKey()) pdfHandle.click(); });
-    });
-    document.body.appendChild(a);
-  }
-  const show = pdfSpot && !S.ui.action && !S.ui.editing && !focus?.shape;
-  pdfHandle.style.display = show ? 'flex' : 'none';
-  if (!show) return;
-  pdfHandle.style.left = r2(pdfSpot.x) + 'px';
-  pdfHandle.style.top = r2(pdfSpot.y) + 'px';
-  const ready = pdfCache.key === pdfKey();
-  pdfHandle.style.opacity = ready ? '1' : '0.85';
-  if (!ready) { pdfHandle.href = '#'; pdfHandle.removeAttribute('download'); }
+  placeDragHandles(pdfSpot, !S.ui.action && !S.ui.editing && !focus?.shape);
 }
 
 // The frame's scale padlock. Open: the handles stretch width and height freely.

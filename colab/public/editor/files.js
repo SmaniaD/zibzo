@@ -74,28 +74,36 @@ async function exportPSfrag() {
 // transparent" in the menu removes any background.
 async function exportImage(kind, scale, transparent = false) {
   await fontsReady();
-  let doc = exportDoc();
+  try {
+    const { blob, w, h, reduced } = await imageBlob(exportDoc(), kind, scale, transparent);
+    saveFile([blob], blob.type, kind, ` (${w} × ${h}${reduced ? ', reduced to fit' : ''})`);
+  } catch { toast('Could not create the image'); }
+}
+// paints doc (its SVG) onto a canvas: resolves to { blob, w, h, reduced } (also used by the drag-out handles)
+export async function imageBlob(doc, kind, scale, transparent = false) {
   if (transparent) doc = { ...doc, bg: 'none' };
   else if (docBg(doc) === 'none') transparent = true;
   const box = drawingBox(doc);
   // browser canvases have a size limit (the iPad's is the tightest)
   const k = Math.min(scale, 8192 / box.w, 8192 / box.h, Math.sqrt(16e6 / (box.w * box.h)));
   const url = URL.createObjectURL(new Blob([toSVG(doc, { fontCSS: await embeddedFontCSS(doc) })], { type: 'image/svg+xml' }));
-  const img = new Image();
-  const fail = () => { URL.revokeObjectURL(url); toast('Could not create the image'); };
-  // with images inside the SVG, a pause before painting (Safari may still be opening the images)
-  img.onload = () => setTimeout(() => {
-    const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(box.w * k));
-    c.height = Math.max(1, Math.round(box.h * k));
-    const g = c.getContext('2d');
-    if (!transparent || kind === 'jpg') { g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); }
-    g.drawImage(img, 0, 0, c.width, c.height);
-    URL.revokeObjectURL(url);
-    c.toBlob((b) => (b ? saveFile([b], b.type, kind, ` (${c.width} × ${c.height}${k < scale ? ', reduced to fit' : ''})`) : fail()), kind === 'jpg' ? 'image/jpeg' : 'image/png', 0.95);
-  }, Object.keys(doc.images || {}).length ? 250 : 0);
-  img.onerror = fail;
-  img.src = url;
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const fail = () => { URL.revokeObjectURL(url); reject(new Error('Could not create the image')); };
+    // with images inside the SVG, a pause before painting (Safari may still be opening the images)
+    img.onload = () => setTimeout(() => {
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(box.w * k));
+      c.height = Math.max(1, Math.round(box.h * k));
+      const g = c.getContext('2d');
+      if (!transparent || kind === 'jpg') { g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); }
+      g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob((b) => (b ? resolve({ blob: b, w: c.width, h: c.height, reduced: k < scale }) : fail()), kind === 'jpg' ? 'image/jpeg' : 'image/png', 0.95);
+    }, Object.keys(doc.images || {}).length ? 250 : 0);
+    img.onerror = fail;
+    img.src = url;
+  });
 }
 
 // ---- own format (.zibzo): the document as it is, to open again here or in

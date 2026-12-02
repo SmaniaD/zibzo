@@ -1,6 +1,7 @@
 // theme.js — interface theme and drawing background color
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
+import { dragOutMenu } from './drag-out.js';
 import { clamp, el, store, ui } from '../ui.js';
 import { setLabels } from './lock-help.js';
 import { aabb, bezBox, docBg } from '../shared.js';
@@ -32,6 +33,7 @@ export function themeMenu() {
   const r = actionButtons.theme.g.getBoundingClientRect();
   const items = THEMES.map(([id, name]) => [`${id === S.theme ? '●' : '○'}  ${name}`, () => setTheme(id)]);
   items.push([`${S.labels ? '☑' : '☐'}  Show button names`, () => setLabels(!S.labels)]);
+  items.push(['⇲  Drag-out shortcuts on the selection…', () => dragOutMenu(r.left, r.bottom + 8)]);
   items.push(['↺  Restore the default palettes', restoreLayout]);
   openPopup(r.left, r.bottom + 8, items);
 }

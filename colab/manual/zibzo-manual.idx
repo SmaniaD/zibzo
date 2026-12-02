@@ -146,8 +146,13 @@
 \indexentry{PDF handle|hyperpage}{25}
 \indexentry{drag out as PDF|hyperpage}{25}
 \indexentry{PDF!drag to another program|hyperpage}{25}
-\indexentry{Undo button@\textsf  {Undo} button|hyperpage}{25}
-\indexentry{Redo button@\textsf  {Redo} button|hyperpage}{25}
+\indexentry{drag-out shortcuts|hyperpage}{25}
+\indexentry{EPS!drag to another program|hyperpage}{25}
+\indexentry{PNG!drag to another program|hyperpage}{25}
+\indexentry{PSfrag!drag out|hyperpage}{25}
+\indexentry{Theme button@\textsf  {Theme} button|hyperpage}{25}
+\indexentry{Undo button@\textsf  {Undo} button|hyperpage}{26}
+\indexentry{Redo button@\textsf  {Redo} button|hyperpage}{26}
 \indexentry{group|hyperindexformat{\textbf}}{26}
 \indexentry{Group button@\textsf  {Group} button|hyperpage}{26}
 \indexentry{Ungroup button@\textsf  {Ungroup} button|hyperpage}{26}
@@ -160,12 +165,12 @@
 \indexentry{To back button@\textsf  {To back} button|hyperpage}{26}
 \indexentry{Flip H button@\textsf  {Flip H} button|hyperpage}{26}
 \indexentry{Flip V button@\textsf  {Flip V} button|hyperpage}{26}
-\indexentry{lock!an object|hyperindexformat{\textbf}}{26}
-\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{26}
-\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{26}
-\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{26}
-\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{26}
-\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{26}
+\indexentry{lock!an object|hyperindexformat{\textbf}}{27}
+\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{27}
+\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{27}
+\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{27}
+\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{27}
+\indexentry{Lock button@\textsf  {Lock} button|hyperpage}{27}
 \indexentry{open alone|hyperpage}{27}
 \indexentry{Open alone button@\textsf  {Open alone} button|hyperpage}{27}
 \indexentry{Export button@\textsf  {Export} button|hyperpage}{27}
