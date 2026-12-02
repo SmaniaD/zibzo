@@ -27,6 +27,9 @@ const channelName = (room) => 'zibzo-room:' + room + solo;
 // ------------------------------------------------------------------ the leader
 
 const hubs = new Map(); // room -> promise (only once per tab)
+const saveNow = new Map(); // room -> () => promise: stores the drawing now (this tab's leader)
+// before this tab leaves for another view of the same drawing (no tab sync: see chips.js openSameDrawing)
+export const saveHubNow = (roomName) => saveNow.get(roomName)?.() || Promise.resolve();
 
 export function startHub(roomName) {
   if (hubs.has(roomName)) return hubs.get(roomName);
@@ -57,6 +60,7 @@ export function startHub(roomName) {
         });
     };
     const room = createRoom(roomName, doc, { onChange: save });
+    saveNow.set(roomName, () => saveDoc(roomName, room.doc).catch(() => {}));
     if (!rec) save(); // the drawing now exists in the library
 
     const sendTo = (cid) => (obj) => bc.postMessage({ k: 'h2c', hub: hubId, to: cid, text: JSON.stringify(obj) });

@@ -10,7 +10,7 @@ import { baseGroup, selUnit } from './groups.js';
 import { focusTl, inFocus } from './render.js';
 import { net } from './net.js';
 import { selected } from './selection.js';
-import { canSyncTabs } from '../localhub.js';
+import { canSyncTabs, saveHubNow } from '../localhub.js';
 
 // ------------------------------------------------- indicators and notices
 
@@ -145,10 +145,14 @@ export function toast(text) {
 // save would overwrite the other's). There the view opens in this same tab instead.
 export const soloTabs = () => LOCAL && !canSyncTabs;
 export const syncAddress = () => `http://localhost${location.port ? ':' + location.port : ''}`;
-export function openSameDrawing(url) {
+export async function openSameDrawing(url) {
   net.flush();
   if (soloTabs()) {
     try { sessionStorage.setItem('zibzo.soloNote', '1'); } catch { /* no storage: no note */ }
+    // the last changes reach this tab's copy and are stored before the page changes (the next page reads them)
+    const t0 = Date.now();
+    while (net.unacked.length && Date.now() - t0 < 3000) await new Promise((ok) => setTimeout(ok, 30));
+    await saveHubNow(room);
     location.href = url;
     return;
   }

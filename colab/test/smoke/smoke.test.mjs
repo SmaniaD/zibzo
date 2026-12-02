@@ -784,6 +784,19 @@ test('tilings: chooser, new tiling as a pattern, the tiling tab draws into the m
   assert.equal(st.def.g, 'p4g');
   assert.match(tt.url(), new RegExp(`tile=${st.htl}`));
   await tt.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
+  // one tab per tiling: editing it again doesn't open a second tab; a second tab opened anyway becomes the drawing
+  await tt.waitForFunction(async (id) => (await navigator.locks.query()).held.some((l) => l.name.endsWith(':' + id)), st.htl, { timeout: 5000 });
+  const extra = [];
+  const onPage = (x) => extra.push(x);
+  tab.context().on('page', onPage);
+  await tab.evaluate(async (id) => (await import('./editor/tiling.js')).openTileTab(id), st.htl);
+  await tab.waitForTimeout(800);
+  assert.equal(extra.length, 0, 'no second tab of the same tiling');
+  const dup = await tab.context().newPage();
+  await dup.goto(tt.url());
+  await dup.waitForURL((u) => !u.searchParams.has('tile'), { timeout: 10000 });
+  await dup.close();
+  tab.context().off('page', onPage);
   // the starter motif (the bird: body, wing, eye) shows, with its copies all around
   await tt.waitForFunction(() => document.querySelectorAll('#TileView use').length > 20, null, { timeout: 5000 });
   // a rectangle drawn in the tiling's tab goes into the motif, and the shape in the drawing changes

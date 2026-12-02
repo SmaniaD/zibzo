@@ -160,8 +160,24 @@ function innerSize(P, c) {
   return d;
 }
 
-export function openTileTab(id) {
+// One tab per tiling: its tab holds a lock named after it while open. Opening a tiling that already has its
+// tab doesn't open another one: that tab is asked to come forward (browsers rarely let a tab bring itself to
+// the front, so a message says where it is too). A second tab of the same tiling opened some other way
+// (an old link, the browser restoring tabs) turns into the whole drawing.
+const tileLockName = (id) => `zibzo-tile:${room}:${id}`;
+let tabsChannel;
+const tileTabs = () => (tabsChannel ??= typeof BroadcastChannel === 'function' ? new BroadcastChannel('zibzo-tiletab:' + room) : null); // (made on first use: `room` isn't ready while modules load)
+async function tileTabOpen(id) {
+  if (!navigator.locks?.query) return false;
+  try { return (await navigator.locks.query()).held.some((l) => l.name === tileLockName(id)); } catch { return false; }
+}
+export async function openTileTab(id) {
   touchTiling(id);
+  if (tiling?.id === id) return; // already here
+  if (await tileTabOpen(id)) {
+    tileTabs()?.postMessage({ front: id });
+    return toast('This tiling is already open in another tab: go to that tab to edit it');
+  }
   const url = pageUrl({ room, tile: id });
   // where the tabs can't sync, in this same tab (see openSameDrawing)
   if (soloTabs()) return openSameDrawing(url);
@@ -753,6 +769,7 @@ export function tilingPanel(body, width) {
 // what runs when the page opens (app.js calls this, in the usual order)
 export function initTiling() {
   setTileDoc(() => S.doc); // the tiling patterns read the settings and the motifs from this drawing
+  tileTabNote();
   if (!tiling) return;
   V.g = el('g', { id: 'TileView', class: 'nohit' });
   G.canvas.insertBefore(V.g, G.layers);
@@ -767,6 +784,31 @@ export function initTiling() {
   V.handles = el('g', null, G.overlay);
   buildChip();
   window.addEventListener('resize', () => { updateChip(); queueTileView(); });
+  // this tab is the tiling's only tab (see openTileTab)
+  if (navigator.locks?.request) {
+    navigator.locks.request(tileLockName(tiling.id), { ifAvailable: true }, (lock) => {
+      if (!lock) {
+        tileTabs()?.postMessage({ front: tiling.id });
+        net.flush();
+        location.replace(pageUrl({ room }) + '&tiletab=1');
+        return null;
+      }
+      return new Promise(() => {}); // held while the tab is open
+    }).catch(() => {});
+  }
+  if (tileTabs()) tileTabs().onmessage = (e) => {
+    if (e.data?.front !== tiling.id) return;
+    try { window.focus(); } catch { /* not allowed */ }
+    toast('This is the tab of this tiling');
+  };
+}
+// the note, when a second tab of a tiling turned into the drawing
+function tileTabNote() {
+  if (!new URLSearchParams(location.search).has('tiletab')) return;
+  const q = new URLSearchParams(location.search);
+  q.delete('tiletab');
+  history.replaceState(null, '', '?' + q);
+  setTimeout(() => toast('That tiling is already open in another tab: this tab shows the whole drawing'), 1600);
 }
 // on every overlay redraw (view changed, something moved): the copies, the lines, the chip
 export function tileOverlay() {
