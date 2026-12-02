@@ -22,7 +22,7 @@ import { textShapeOps } from './shape-options.js';
 import { refreshStyles } from './styles-panel.js';
 import { mapPatch } from './commands.js';
 import { openPopup } from './palettes.js';
-import { toast } from './chips.js';
+import { openSameDrawing, soloTabs, toast } from './chips.js';
 import { lumOf, shadePiece } from './pattern-shapes.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -163,6 +163,8 @@ function innerSize(P, c) {
 export function openTileTab(id) {
   touchTiling(id);
   const url = pageUrl({ room, tile: id });
+  // where the tabs can't sync, in this same tab (see openSameDrawing)
+  if (soloTabs()) return openSameDrawing(url);
   net.flush();
   // a link with noopener: a tab opened by window.open shares this tab's event loop, and while it loads
   // this tab's changes (and the tab keeping the drawing, often this one) could stall

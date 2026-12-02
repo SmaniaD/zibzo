@@ -10,6 +10,7 @@ import { baseGroup, selUnit } from './groups.js';
 import { focusTl, inFocus } from './render.js';
 import { net } from './net.js';
 import { selected } from './selection.js';
+import { canSyncTabs } from '../localhub.js';
 
 // ------------------------------------------------- indicators and notices
 
@@ -137,6 +138,30 @@ export function toast(text) {
   toastTimer = setTimeout(() => chips.toast.setAttribute('opacity', 0), 2600);
 }
 
+// Another view of this same drawing (a tiling's tab, an object alone, a combined shape's shapes) opens in a
+// new browser tab. Without a server, over an address the browser doesn't treat as secure (http outside
+// localhost, such as http://[::]:8000 or the computer's network address), the tabs of a drawing can't stay in
+// sync: a second tab would edit its own copy, and its changes would never reach the drawing (and one tab's
+// save would overwrite the other's). There the view opens in this same tab instead.
+export const soloTabs = () => LOCAL && !canSyncTabs;
+export const syncAddress = () => `http://localhost${location.port ? ':' + location.port : ''}`;
+export function openSameDrawing(url) {
+  net.flush();
+  if (soloTabs()) {
+    try { sessionStorage.setItem('zibzo.soloNote', '1'); } catch { /* no storage: no note */ }
+    location.href = url;
+    return;
+  }
+  if (!window.open(url, '_blank')) location.href = url; // the browser blocked the new tab: open in this one
+}
+// the note, once the view opened in the same tab
+export function soloNote() {
+  let had = false;
+  try { had = sessionStorage.getItem('zibzo.soloNote') === '1'; sessionStorage.removeItem('zibzo.soloNote'); } catch { /* no storage */ }
+  if (had) setTimeout(() => toast(`Opened in this tab: on this address the tabs of a drawing do not sync. To use several tabs, open ${syncAddress()}`), 1600);
+  return had;
+}
+
 // opens the selected object (or group) alone in another browser tab
 export function openIsolated() {
   const objs = selected();
@@ -147,7 +172,5 @@ export function openIsolated() {
   }
   // a group opens at its own level (a group inside a group: only it); a lone object, in the open group
   const g = gParts(k || baseGroup()).pop();
-  const url = pageUrl({ room, focus: objs[0].id, ...(g ? { g } : {}) });
-  net.flush();
-  if (!window.open(url, '_blank')) location.href = url; // the browser blocked the new tab: open in this one
+  openSameDrawing(pageUrl({ room, focus: objs[0].id, ...(g ? { g } : {}) }));
 }

@@ -1207,6 +1207,25 @@ test('Modify buttons are greyed out when they have nothing to act on', async () 
   await page.evaluate(() => window.zibzo.select([]));
 });
 
+test('where tabs cannot sync (http outside localhost), a tiling opens in the same tab', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await ctx.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'locks', { get: () => undefined }); });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => problems.push(`JavaScript error (no locks): ${e.message}`));
+  const pages = [];
+  ctx.on('page', (x) => pages.push(x));
+  await p.goto(url + '?room=solo&mode=local');
+  await p.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
+  const id = await p.evaluate(async () => (await import('./editor/tiling.js')).newTiling('p1'));
+  await p.evaluate(async (t) => (await import('./editor/tiling.js')).openTileTab(t), id);
+  await p.waitForURL(new RegExp(`tile=${id}`), { timeout: 10000 });
+  await p.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
+  assert.equal(pages.length, 0, 'no second tab');
+  // the tiling made in the first view is here (same tab, same copy of the drawing)
+  assert.ok(await p.evaluate((t) => !!window.zibzo.S.doc['t_' + t], id));
+  await ctx.close();
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

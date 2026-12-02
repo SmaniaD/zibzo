@@ -1509,7 +1509,10 @@ Dropbox keeps for 30 days or more, depending on the plan.
 \section{Several tabs of the same drawing}\index{tabs}
 In the app, two tabs or windows that show the same drawing edit it together: what you do in one appears at once in the
 other. One tab is the \emph{leader} and keeps the drawing; if it closes, another takes over. This needs an
-\verb|https| or \verb|localhost| address; elsewhere each tab works on its own, and zibzo says so.
+\verb|https| or \verb|localhost| address; elsewhere each tab works on its own, and zibzo says so. There a tiling's tab,
+an object opened alone and a combined shape's shapes open in the same tab instead of a new one, so no second copy of the
+drawing is edited apart. Note that \verb|http://[::]:8000| (the address \verb|python3 -m http.server| prints) is not
+\verb|localhost|: open \verb|http://localhost:8000| instead.
 
 Different drawings can be open in different tabs at the same time, each edited on its own: every drawing has its own
 leader tab, and the tabs of one drawing never touch the others. Open another drawing in a new tab with
@@ -1735,7 +1738,8 @@ Gradient dots & Move the start, end or centre of a gradient (blue: background; o
 
 \section{Running your own copy}\index{publishing}\index{GitHub Pages}
 The app is a set of static files, the folder \file{colab/public}. Any static web server on \verb|https| or \verb|localhost|
-can serve it; for a quick local test, \verb|python3 -m http.server| inside that folder is enough. The repository has a
+can serve it; for a quick local test, \verb|python3 -m http.server| inside that folder is enough (then open
+\verb|http://localhost:8000|, not the \verb|http://[::]:8000| it prints). The repository has a
 GitHub Actions workflow that publishes \file{colab/public} to GitHub Pages on every push that touches it; before
 publishing, it runs \verb|node colab/tools/build-sw.mjs|, which writes the file list and version of the offline copy.
 

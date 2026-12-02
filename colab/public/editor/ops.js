@@ -12,7 +12,7 @@ import { linkOps, relinkMoved } from './connectors-ui.js';
 import { net } from './net.js';
 import { queueButtonStates } from './button-state.js';
 import { redrawTiles, tilesTouched } from './tiling.js';
-import { toast } from './chips.js';
+import { openSameDrawing, toast } from './chips.js';
 import { clamp } from '../ui.js';
 import { nodesPatch } from './bezier.js';
 import { compoundShape, loadPaper, membersOf } from '../boolean.js';
@@ -461,9 +461,7 @@ function refreshOp(rid) {
 
 // opens the shapes tab of a combined shape
 export function openShapeTab(id) {
-  const url = pageUrl({ room, focus: id, shape: '1' });
-  net.flush();
-  if (!window.open(url, '_blank')) location.href = url;
+  openSameDrawing(pageUrl({ room, focus: id, shape: '1' }));
 }
 
 // place in the stack for a new shape in the shapes tab: on top of those already there

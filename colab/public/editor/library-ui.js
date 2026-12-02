@@ -7,7 +7,7 @@ import { zipStore } from '../export.js';
 import { canSyncTabs } from '../localhub.js';
 import { $, LOCAL, S, focus, pageUrl, params, room, roomName } from './state.js';
 import { net } from './net.js';
-import { toast, updateChips } from './chips.js';
+import { soloNote, syncAddress, toast, updateChips } from './chips.js';
 import { FILE_EXT, FILE_FORMAT, isDrawingFile } from './files.js';
 import { APP_VERSION, fileAppVersion, isNewerFile } from '../version.js';
 import { cloudRename } from './cloud.js';
@@ -219,7 +219,7 @@ export function initLibrary() {
     }
     // came back from the browser's page cache (back button): reload so tab syncing starts again
     addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
-    if (!canSyncTabs) setTimeout(() => toast('Here the tabs of the same drawing do not sync (this needs https or localhost)'), 1500);
+    if (!canSyncTabs && !soloNote()) setTimeout(() => toast(`On this address the tabs of the same drawing do not sync, and zibzo does not work offline. Open ${syncAddress()} instead`), 1500);
     // An old server.mjs (started before this version) serves the "no server" mode.js: the page
     // would land here, with the browser's drawings and not the server's. If a server is answering, warn.
     if (!params.has('mode') && location.protocol === 'http:') { // server.mjs is http; GitHub Pages, https
