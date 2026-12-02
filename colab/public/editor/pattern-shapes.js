@@ -1,9 +1,9 @@
 // ---- Pattern -> shapes: the pattern of the selected shapes (hatching, dots, checkerboard...) becomes
-// ordinary shapes, as few as possible: the pattern's pieces inside the shape are merged into a few closed
-// curves (one outline per piece), in one new group with the shape (which keeps its background and loses
-// the pattern) and, on top, its outline. The light and shade of the pattern (hlum) stays as it was:
-// linear, each half of it is an exact gradient; radial, the pieces go in bands of the same tint.
-// Also the light and shade for Tiling to shapes (shadePiece): each piece takes its part of the gradient.
+// ordinary shapes, one per line, dot or square (a dot stays a circle and a square or a line a rectangle,
+// unless the shape's edge cuts it), all in one new group with the shape (which keeps its background and
+// loses the pattern) and, on top, its outline: delete or change any of them. The light and shade of the
+// pattern (hlum) stays as it was: each element takes its part of it as a gradient of its own.
+// Also the light and shade for Tiling to shapes (shadePiece).
 import { HATCHES, aabb, boxCenter, fillLayers, gParts, gPatch, gRots, hatchDot, hatchWidth, localBox, lumGeom, lumKind, rotatePoint } from '../shared.js';
 import { S, uid } from './state.js';
 import { clone, exec } from './ops.js';
@@ -15,8 +15,8 @@ import { textShapeOps } from './shape-options.js';
 import { toast } from './chips.js';
 
 const PRIM_MAX = 60000; // pieces of pattern looked at, at most (a finer pattern: make the spacing larger)
-const NODES_MAX = 1900; // nodes (and outlines) in one shape made (a drawing accepts up to 2000)
-const BATCH = 300; // pieces cut at the shape's edge at once
+const NODES_MAX = 1900; // nodes in one shape made (a drawing accepts up to 2000)
+const EXPLODE_MAX = 10000; // shapes made at once
 
 export const canExplodePattern = (o) => !!o && !!o.hatch && o.hatch !== 'solid' && o.hatch !== 'tile' && HATCHES.includes(o.hatch) && o.type !== 'tex' && (o.type === 'text' || canCombine(o));
 
@@ -77,8 +77,9 @@ export function shadePiece(nw, lum) {
   delete nw.gang;
 }
 
-// ---- the pattern's pieces, in the shape's own space (before its rotation): polygons [[x, y], ...] and
-// circles { cx, cy, r }, each with where its middle is (mx, my); line patterns are long bands
+// ---- the pattern's elements, in the shape's own space (before its rotation): every line, dot and square
+// is one element. Each has its outline (poly: [[x, y], ...], or circle { cx, cy, r }), where its middle is
+// (mx, my) and, when it is a plain box, the box (rect { cx, cy, w, h, ang }: it can stay a rectangle)
 function primitives(o, box, cut) {
   const g = o.hgap || 10, w = hatchWidth(g, o.hw), q = g / 4;
   const ox = (o.x ?? Math.min(o.x1, o.x2)) + (o.hox || 0), oy = (o.y ?? Math.min(o.y1, o.y2)) + (o.hoy || 0);
@@ -86,43 +87,51 @@ function primitives(o, box, cut) {
   const x0 = box.x - g, x1 = box.x + box.w + g, y0 = box.y - g, y1 = box.y + box.h + g;
   const i0 = Math.floor((x0 - ox) / g), i1 = Math.ceil((x1 - ox) / g), j0 = Math.floor((y0 - oy) / g), j1 = Math.ceil((y1 - oy) / g);
   const count = () => { if (out.length > PRIM_MAX) throw new Error('fine'); };
-  // a straight band of width w from a to b (square ends, as the pattern's lines), maybe cut into pieces
-  const band = (ax, ay, bx, by, ext = w / 2) => {
+  // a straight line of width w from a to b (cut where the light and shade needs it: the pieces overlap a hair)
+  const band = (ax, ay, bx, by) => {
     const len = Math.hypot(bx - ax, by - ay);
     if (len < 1e-6) return;
     const ux = (bx - ax) / len, uy = (by - ay) / len, nx = -uy * (w / 2), ny = ux * (w / 2);
-    for (const [s, e, key] of cut(ax, ay, bx, by, len)) {
-      const sx = ax + ux * (s - (s <= 0 ? ext : 0.15)), sy = ay + uy * (s - (s <= 0 ? ext : 0.15));
-      const ex = ax + ux * (e + (e >= len ? ext : 0.15)), ey = ay + uy * (e + (e >= len ? ext : 0.15));
-      out.push({ poly: [[sx + nx, sy + ny], [ex + nx, ey + ny], [ex - nx, ey - ny], [sx - nx, sy - ny]], mx: (sx + ex) / 2, my: (sy + ey) / 2, key });
+    for (const [s, e] of cut(ax, ay, bx, by, len)) {
+      const s1 = s - (s > 0 ? 0.15 : 0), e1 = e + (e < len ? 0.15 : 0);
+      const sx = ax + ux * s1, sy = ay + uy * s1, ex = ax + ux * e1, ey = ay + uy * e1;
+      out.push({ poly: [[sx + nx, sy + ny], [ex + nx, ey + ny], [ex - nx, ey - ny], [sx - nx, sy - ny]], mx: (sx + ex) / 2, my: (sy + ey) / 2,
+        rect: { cx: (sx + ex) / 2, cy: (sy + ey) / 2, w: e1 - s1, h: w, ang: (Math.atan2(uy, ux) * 180) / Math.PI } });
     }
     count();
   };
   const kind = o.hatch;
-  if (kind === 'horiz' || kind === 'grid') for (let j = j0; j <= j1; j++) band(x0, oy + j * g + g / 2, x1, oy + j * g + g / 2, 0);
-  if (kind === 'vert' || kind === 'grid') for (let i = i0; i <= i1; i++) band(ox + i * g + g / 2, y0, ox + i * g + g / 2, y1, 0);
+  if (kind === 'horiz' || kind === 'grid') for (let j = j0; j <= j1; j++) band(x0, oy + j * g + g / 2, x1, oy + j * g + g / 2);
+  if (kind === 'vert' || kind === 'grid') for (let i = i0; i <= i1; i++) band(ox + i * g + g / 2, y0, ox + i * g + g / 2, y1);
   // diagonals: the lines x + y = const (╱) and x - y = const (╲) through the tiles' corners
   if (kind === 'diag1' || kind === 'cross') {
     for (let k = Math.floor((x0 + y0 - ox - oy) / g) - 1; k <= Math.ceil((x1 + y1 - ox - oy) / g) + 1; k++) {
       const s = ox + oy + k * g; // x + y = s, from the left/top edge to the right/bottom one
       const ax = Math.max(x0, s - y1), bx = Math.min(x1, s - y0);
-      if (bx > ax) band(ax, s - ax, bx, s - bx, 0);
+      if (bx > ax) band(ax, s - ax, bx, s - bx);
     }
   }
   if (kind === 'diag2' || kind === 'cross') {
     for (let k = Math.floor((x0 - y1 - ox + oy) / g) - 1; k <= Math.ceil((x1 - y0 - ox + oy) / g) + 1; k++) {
       const s = ox - oy + k * g; // x - y = s
       const ax = Math.max(x0, s + y0), bx = Math.min(x1, s + y1);
-      if (bx > ax) band(ax, ax - s, bx, bx - s, 0);
+      if (bx > ax) band(ax, ax - s, bx, bx - s);
     }
   }
   if (kind === 'zig') {
+    // a whole zigzag row is one line: its outline is the middle line moved up and down (the corners are
+    // square, mitred, as the pattern draws them)
+    const k0 = 2 * i0, k1 = 2 * i1 + 2, d = (w / 2) * Math.SQRT2;
     for (let j = j0; j <= j1; j++) {
-      const y = oy + j * g;
-      for (let i = i0; i <= i1; i++) {
-        const x = ox + i * g;
-        band(x, y + 3 * q, x + g / 2, y + q);
-        band(x + g / 2, y + q, x + g, y + 3 * q);
+      const y = oy + j * g, yAt = (x) => { const u = (x - ox) / (g / 2), k = Math.floor(u), f = u - k, ya = y + (k % 2 === 0 ? 3 * q : q), yb = y + (k % 2 === 0 ? q : 3 * q); return ya + (yb - ya) * f; };
+      const xa = ox + k0 * (g / 2), xb = ox + k1 * (g / 2);
+      for (const [s, e] of cut(xa, y + g / 2, xb, y + g / 2, xb - xa)) {
+        const sa = xa + s - (s > 0 ? 0.15 : 0), sb = xa + e + (e < xb - xa ? 0.15 : 0);
+        const mid = [[sa, yAt(sa)]];
+        for (let k = Math.ceil((sa - ox) / (g / 2)); ox + k * (g / 2) < sb; k++) if (ox + k * (g / 2) > sa) mid.push([ox + k * (g / 2), y + (k % 2 === 0 ? 3 * q : q)]);
+        mid.push([sb, yAt(sb)]);
+        out.push({ poly: [...mid.map(([x, yy]) => [x, yy - d]), ...mid.reverse().map(([x, yy]) => [x, yy + d])], mx: (sa + sb) / 2, my: y + g / 2 });
+        count();
       }
     }
   }
@@ -131,7 +140,7 @@ function primitives(o, box, cut) {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { out.push({ circle: { cx: ox + i * g + g / 2, cy: oy + j * g + g / 2, r }, mx: ox + i * g + g / 2, my: oy + j * g + g / 2 }); count(); }
   }
   if (kind === 'checker') {
-    const sq = (x, y) => out.push({ poly: [[x, y], [x + g / 2, y], [x + g / 2, y + g / 2], [x, y + g / 2]], mx: x + g / 4, my: y + g / 4 });
+    const sq = (x, y) => out.push({ poly: [[x, y], [x + g / 2, y], [x + g / 2, y + g / 2], [x, y + g / 2]], mx: x + g / 4, my: y + g / 4, rect: { cx: x + g / 4, cy: y + g / 4, w: g / 2, h: g / 2, ang: 0 } });
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { sq(ox + i * g, oy + j * g); sq(ox + i * g + g / 2, oy + j * g + g / 2); count(); }
   }
   return out;
@@ -151,89 +160,75 @@ function rings(P, res) {
   return out;
 }
 
-// the ops that turn the pattern of `o` into shapes; a string = why it can't
+const r2 = (v) => Math.round(v * 100) / 100;
+const norm = (a) => Math.round(((((a + 180) % 360) + 360) % 360 - 180) * 100) / 100;
+
+// the ops that turn the pattern of `o` into shapes, one per line, dot or square; a string = why it can't
 export function patternOps(o, P, letters = null) {
   const fl = fillLayers(o);
   if (!fl.pat || fl.pcol === 'none') return 'This shape has no pattern to convert';
   const edge = letters?.length ? letters.map((q) => regionItem(P, q)).reduce((u, it) => u.unite(it, { insert: false })) : regionItem(P, o);
   const lb = localBox(o), c = boxCenter(lb), rot = o.rot || 0;
   const lum = lumOf(o);
-  // how the pieces are split for the light and shade: linear, at its middle (each half is then one exact
-  // gradient); radial, in short pieces that go in bands of the same tint
-  const g = o.hgap || 10;
-  const seg = lum?.radial ? Math.max(g, Math.min(lb.w, lb.h) / 40) : 0;
-  // the color group of a place: none (0), the light's half (-1, 1) or, radial, 40 × its tint (+ white, - black)
-  const keyAt = (x, y) => {
-    if (!lum) return 0;
-    const t = Math.min(1, Math.max(0, lum.local(x, y)));
-    return lum.radial ? Math.round(40 * lum.L * (1 - 2 * t)) : t < 0.5 ? -1 : 1;
-  };
+  // with light and shade, a line is cut where the light passes its middle (t = 0.5: white turns to black),
+  // so that each piece's own gradient follows it exactly (linear) or closely (radial)
+  const seg = Math.max(2 * (o.hgap || 10), Math.min(lb.w, lb.h) / 12);
   const cut = (ax, ay, bx, by, len) => {
     if (!lum) return [[0, len]];
-    if (lum.radial) {
-      // short steps, and the steps in a row with the same tint as one piece (pieces of one line that
-      // touch end to end in the same shape are hard on the cutting)
-      const n = Math.max(1, Math.ceil(len / seg)), out = [];
-      for (let i = 0; i < n; i++) {
-        const s = (len * i) / n, e = (len * (i + 1)) / n, f = (s + e) / 2 / len, key = keyAt(ax + (bx - ax) * f, ay + (by - ay) * f);
-        if (out.length && out[out.length - 1][2] === key) out[out.length - 1][1] = e;
-        else out.push([s, e, key]);
-      }
-      return out;
+    const n = lum.radial ? 64 : 1, tAt = (f) => lum.local(ax + (bx - ax) * f, ay + (by - ay) * f) - 0.5, at = [0];
+    for (let i = 0; i < n; i++) {
+      const fa = i / n, fb = (i + 1) / n, ta = tAt(fa), tb = tAt(fb);
+      if (ta * tb < 0) at.push(len * (fa + ((fb - fa) * ta) / (ta - tb)));
     }
-    const ta = lum.local(ax, ay), tb = lum.local(bx, by);
-    if ((ta - 0.5) * (tb - 0.5) >= 0 || Math.abs(tb - ta) < 1e-9) return [[0, len]];
-    const s = (len * (0.5 - ta)) / (tb - ta);
-    return [[0, s], [s, len]];
+    at.push(len);
+    const out = at.slice(1).map((e, i) => [at[i], e]).filter(([s, e]) => e - s > 0.01);
+    // radial: a piece's own gradient is straight, so long lines also go in short pieces (the light turns
+    // along them)
+    if (!lum.radial) return out;
+    return out.flatMap(([s, e]) => { const k = Math.max(1, Math.ceil((e - s) / seg)); return Array.from({ length: k }, (_, i) => [s + ((e - s) * i) / k, s + ((e - s) * (i + 1)) / k]); });
   };
   let prims;
   try { prims = primitives(o, lb, cut); } catch { return 'This pattern is too fine to convert: make the spacing larger first (Pattern spacing)'; }
-  // the groups of pieces that share a color: none (one group), the two halves (linear) or a tint (radial)
-  const groups = new Map();
-  for (const p of prims) {
-    const key = p.key ?? keyAt(p.mx, p.my);
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(p);
-  }
   const gid = uid(), base = gParts(o.group), baseRots = gRots(o), gp = gPatch([...base, gid], [...baseRots, rot]);
   const old = fl.base === 'none' && !o.hcol; // old format: the pattern was in the fill color, no background
   const ops = [{ k: 'set', id: o.id, p: { hatch: 'solid', hlum: 0, ...(old ? { fill: 'none' } : {}), ...gp } }];
   const ids = [o.id];
-  const made = [];
-  for (const [key, list] of [...groups.entries()].sort((a, b) => a[0] - b[0])) {
-    let cur = [], nodesN = 0;
-    const flush = () => {
-      if (!cur.length) return;
-      const parts = cur.map((n) => n.length / 6);
-      made.push({ key, o: { type: 'bezier', closed: true, ...nodesPatch(cur.flat(), true, parts.length > 1 ? parts : undefined) } });
-      cur = []; nodesN = 0;
-    };
-    for (let i = 0; i < list.length; i += BATCH) {
-      const kids = list.slice(i, i + BATCH).map((p) => (p.circle ? new P.Path.Circle({ center: new P.Point(p.circle.cx, p.circle.cy), radius: p.circle.r, insert: false }) : new P.Path({ segments: p.poly.map(([x, y]) => new P.Point(x, y)), closed: true, insert: false })));
-      const item = new P.CompoundPath({ children: kids, insert: false });
-      if (rot) item.rotate(rot, new P.Point(c.x, c.y));
-      if (!item.bounds.intersects(edge.bounds)) continue;
-      for (const r of rings(P, item.intersect(edge, { insert: false }))) {
-        if (cur.length && (nodesN + r.length / 6 > NODES_MAX || cur.length >= NODES_MAX)) flush();
-        if (r.length / 6 > NODES_MAX) continue; // (one piece that big can't be: the pattern's pieces are small)
-        cur.push(r); nodesN += r.length / 6;
-      }
-    }
-    flush();
-  }
-  if (!made.length) return 'Nothing of the pattern is inside this shape';
   const pa = o.pa ?? 1;
-  for (const { key, o: q } of made) {
-    const nw = Object.assign(q, { id: uid(), layer: o.layer, stroke: 'none', sw: 1, fill: fl.pcol, dash: 'solid', op: o.op ?? 1, hatch: 'solid', ...gp });
-    if (pa < 1) nw.fa = pa;
-    if (lum) {
-      if (lum.radial) {
-        nw.fill = lum.color(fl.pcol, 0.5 - key / (80 * lum.L)); // the band's tint (key = 40 × its strength, + white, - black)
-      } else linearHalf(nw, lum, fl.pcol, key < 0);
-    }
+  const paint = { stroke: 'none', sw: 1, fill: fl.pcol, dash: 'solid', op: o.op ?? 1, hatch: 'solid', ...(pa < 1 ? { fa: pa } : {}) };
+  const turn = (x, y) => (rot ? rotatePoint({ x, y }, c, rot) : { x, y });
+  let n = 0;
+  const add = (nw) => {
+    Object.assign(nw, { id: uid(), layer: o.layer, ...paint, ...gp });
+    if (lum) shadePiece(nw, lum);
     ops.push({ k: 'add', o: nw });
     ids.push(nw.id);
+    n++;
+  };
+  for (const p of prims) {
+    const item = p.circle ? new P.Path.Circle({ center: new P.Point(p.circle.cx, p.circle.cy), radius: p.circle.r, insert: false }) : new P.Path({ segments: p.poly.map(([x, y]) => new P.Point(x, y)), closed: true, insert: false });
+    if (rot) item.rotate(rot, new P.Point(c.x, c.y));
+    if (!item.bounds.intersects(edge.bounds)) continue;
+    const crosses = item.getIntersections(edge).length > 0;
+    if (!crosses) {
+      if (!edge.contains(item.firstSegment.point)) continue; // all outside
+      // all inside: it stays a plain dot (ellipse) or box (rectangle) when it is one
+      if (p.circle) {
+        const q = turn(p.circle.cx, p.circle.cy), r = p.circle.r;
+        add({ type: 'ellipse', x: r2(q.x - r), y: r2(q.y - r), w: r2(2 * r), h: r2(2 * r) });
+        continue;
+      }
+      if (p.rect && p.rect.w >= 1 && p.rect.h >= 1) {
+        const q = turn(p.rect.cx, p.rect.cy), { w, h } = p.rect, a = norm(p.rect.ang + rot);
+        add({ type: 'rect', x: r2(q.x - w / 2), y: r2(q.y - h / 2), w: r2(w), h: r2(h), ...(a ? { rot: a } : {}) });
+        continue;
+      }
+    }
+    const rs = crosses ? rings(P, item.intersect(edge, { insert: false })) : rings(P, item);
+    if (!rs.length || rs.some((r) => r.length / 6 > NODES_MAX)) continue;
+    add({ type: 'bezier', closed: true, ...nodesPatch(rs.flat(), true, rs.length > 1 ? rs.map((r) => r.length / 6) : undefined) });
   }
+  if (!n) return 'Nothing of the pattern is inside this shape';
+  if (n > EXPLODE_MAX) return `Too many shapes: the pattern would make ${n} (at most ${EXPLODE_MAX}). Make the spacing larger first (Pattern spacing)`;
   // the shape's outline goes back on top of the pattern (the pattern was drawn under it)
   const lined = o.stroke !== 'none' && (o.type === 'text' ? o.ow > 0 : o.sw > 0 && o.type !== 'line');
   if (lined) {
@@ -245,21 +240,7 @@ export function patternOps(o, P, letters = null) {
   // in the stack, all of it sits between the shape and what was above it
   const adds = ops.filter((op) => op.k === 'add');
   adds.forEach((op, i) => { op.o.z = o.z + ((i + 1) * 0.9) / (adds.length + 1); });
-  return { ops, ids, n: made.length };
-}
-// a half of a linear light and shade on a piece: a gradient between the places where the light is at its
-// end (t = 0 or 1) and in the middle (t = 0.5), held at its end colors past them (exact)
-function linearHalf(nw, lum, col, first) {
-  const { g, c, rot } = lum, at = (t) => { const p = rotatePoint({ x: g.x1 + (g.x2 - g.x1) * t, y: g.y1 + (g.y2 - g.y1) * t }, c, rot); return [p.x, p.y]; };
-  const [ta, tb] = first ? [0, 0.5] : [0.5, 1];
-  const lb = localBox(nw), u = ([x, y]) => [(x - lb.x) / Math.max(lb.w, 1e-6), (y - lb.y) / Math.max(lb.h, 1e-6)];
-  const gp = [...u(at(ta)), ...u(at(tb))].map((v) => Math.round(v * 1e4) / 1e4);
-  if (gp.some((v) => !Number.isFinite(v) || Math.abs(v) > 50)) {
-    // (a piece far smaller than the light: the gradient's ends would be too far away) its own part of it
-    nw.fill = col;
-    return shadePiece(nw, lum);
-  }
-  Object.assign(nw, { fill: lum.color(col, ta), fill2: lum.color(col, tb), grad: 'linear', gpts: gp });
+  return { ops, ids, n };
 }
 
 let busy = false;
@@ -284,6 +265,6 @@ export async function explodePattern() {
     }
     if (!ops.length || !exec(ops)) return;
     select(ids);
-    toast('The pattern is now shapes, in a group with the shape: double-click to pick them');
+    toast('Each line, dot or square of the pattern is now a shape, in a group with the shape: double-click to pick one');
   } finally { busy = false; }
 }

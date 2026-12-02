@@ -296,10 +296,10 @@ const styleSecs = {
         s0.render(tFromGap(st.hgap));
         body.appendChild(s0.g);
         y += 54;
-        // the selected shapes' pattern becomes real shapes (a few curves, in a group with the shape)
+        // the selected shapes' pattern becomes real shapes (one per line, dot or square, in a group with the shape)
         if ([...S.sel].some((id) => canExplodePattern(S.doc.objects[id]))) {
           textButton(body, pad, y - 6, inner, 'Pattern to shapes', explodePattern,
-            'Turn the pattern of the selected shapes into ordinary shapes: a few curves that make the pattern, in one group with the shape (which keeps its background)');
+            'Turn the pattern of the selected shapes into ordinary shapes: each line, dot or square becomes a shape, all in one group with the shape (which keeps its background)');
           y += 36;
         }
       }

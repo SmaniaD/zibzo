@@ -985,11 +985,12 @@ cross hatch, grid, checkerboard, dots or zigzag. The pattern has its own color (
 a real pattern in SVG and PDF.
 
 \paragraph{Pattern to shapes.}\index{pattern!to shapes} With a shape filled with a pattern selected, \ui{Pattern to shapes}
-(\ui{Styles} $\to$ \ui{Fill}, under \ui{Pattern spacing}) turns the pattern into ordinary shapes: the pattern's lines, dots
-or squares inside the shape become a few closed curves in the pattern's color (one shape holds many pieces, so the
-drawing stays light), in one group with the shape, which keeps its background and its outline. A linear light and
-shade stays exactly as it was (each half of it becomes a gradient); a radial one becomes bands of the same tint.
-\btn{Undo}{Undo} brings the pattern back.
+(\ui{Styles} $\to$ \ui{Fill}, under \ui{Pattern spacing}) turns the pattern into ordinary shapes: each line, dot or square
+of the pattern becomes a shape of its own, in the pattern's color (a dot stays a circle, and a square or a line a
+rectangle, unless the shape's edge cuts it), all in one group with the shape, which keeps its background and its
+outline. Tap the group, then double-tap an element to pick just it, and delete or change it. The light and shade
+stays: each element takes its part of it as its own gradient (to follow it, a line is cut where the light passes
+its middle and, with a radial one, into short pieces). \btn{Undo}{Undo} brings the pattern back.
 
 \section{Tilings: patterns with symmetry}\label{sec:tilings}\index{tiling|textbf}\index{wallpaper group|see{tiling}}\index{symmetry|see{tiling}}
 A \term{tiling} is a pattern you draw yourself, repeated over the plane by one of the 17 \emph{wallpaper groups}:
