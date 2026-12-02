@@ -420,6 +420,9 @@ test('Copy style and Copy object create new buttons', async () => {
   await tap('Copy object');
   await page.waitForTimeout(300);
   assert.ok((await labels()).filter((t) => t === 'Object').length > nObj, 'an Object button appeared');
+  // both went into the "My Stuff" palette
+  const mine = await page.evaluate(() => window.zibzo.S.ui.strips.find((s) => s.id === 'mystuff')?.buttons.map((b) => b.name) || []);
+  assert.ok(mine.some((n) => n.startsWith('style:')) && mine.some((n) => n.startsWith('obj:')), 'style and object buttons in My Stuff');
   await closeAll();
 });
 
@@ -1169,6 +1172,49 @@ test('holding a tiling in the Pattern popover opens its menu and the popover sta
   assert.equal(await item.count(), 0, 'the menu closed');
   assert.equal(await page.locator('[data-gridpop]').count(), 1, 'the popover stays');
   await page.evaluate(async () => (await import('./editor/palettes.js')).closePopup());
+  await page.keyboard.press('Control+z');
+  await settle();
+});
+
+test('a tiling button in My Stuff refers to the same tiling: tap gives it to the selection, drag gives it to a figure', async () => {
+  await closeAll();
+  const tid = await page.evaluate(async () => {
+    const T = await import('./editor/tiling.js'), B = await import('./editor/tile-buttons.js');
+    window.zibzo.select([]);
+    const id = T.newTiling('p4');
+    B.makeTileButton(id);
+    B.makeTileButton(id); // a second time: still one button
+    return id;
+  });
+  await settle();
+  const info = () => page.evaluate((id) => ({
+    strip: window.zibzo.S.ui.strips.find((s) => s.buttons.some((b) => b.name === 'tile:' + id))?.id,
+    count: window.zibzo.S.ui.strips.flatMap((s) => s.buttons).filter((b) => b.name === 'tile:' + id).length,
+    tilings: Object.keys(window.zibzo.S.doc).filter((k) => /^t_/.test(k) && window.zibzo.S.doc[k]).length,
+  }), tid);
+  const before = await info();
+  assert.equal(before.strip, 'mystuff');
+  assert.equal(before.count, 1);
+  const center = () => page.evaluate(async (id) => { const r = (await import('./editor/state.js')).buttons['tile:' + id].g.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, tid);
+  // tap with an ellipse selected
+  const el = (await objects()).find((o) => o.type === 'ellipse');
+  await page.evaluate((id) => window.zibzo.select([id]), el.id);
+  await page.mouse.click(...await center());
+  await settle();
+  assert.equal((await objects()).find((o) => o.id === el.id).htl, tid, 'the selected ellipse got the tiling');
+  // drag onto the rectangle (not selected)
+  await page.evaluate(() => window.zibzo.select([]));
+  const r = (await objects()).find((o) => o.type === 'rect' && o.htl !== tid);
+  const to = await page.evaluate(({ x, y, w, h }) => { const v = window.zibzo.S.view; return [(x + w / 2) * v.k + v.x, (y + 2) * v.k + v.y]; }, r);
+  const from = await center();
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(to[0], to[1], { steps: 12 });
+  await page.mouse.up();
+  await settle();
+  assert.equal((await objects()).find((o) => o.id === r.id).htl, tid, 'the rectangle got the tiling');
+  assert.equal((await info()).tilings, before.tilings, 'no tiling was duplicated');
+  await page.keyboard.press('Control+z');
   await page.keyboard.press('Control+z');
   await settle();
 });

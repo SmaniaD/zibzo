@@ -1151,7 +1151,7 @@ três opacidades juntas (aspecto \ui{Opacity}).
 
 \section{Botões de estilo (copiar estilo)}\label{sec:copystyle}\index{copiar estilo|textbf}\index{botões de estilo}
 \btn{Copy_style}{Copy style} transforma a aparência de um objeto num botão. Toque nele e depois numa figura (ou arraste o
-conta-gotas até a figura): um novo botão aparece ao lado, pintado com aquele estilo (Figura~\ref{fig:copystyle}).
+conta-gotas até a figura): um novo botão aparece na paleta \ui{My Stuff}, pintado com aquele estilo (Figura~\ref{fig:copystyle}).
 \begin{itemize}
   \item \textbf{toque} num botão de estilo para aplicar o estilo à seleção;
   \item \textbf{arraste-o} até uma figura para aplicar o estilo a ela (ao grupo inteiro);
@@ -1167,7 +1167,7 @@ são salvos dentro dos desenhos, e abrir um desenho em outro navegador os traz j
 \section{Botões de objeto (copiar objeto)}\label{sec:copyobject}\index{copiar objeto|textbf}\index{botões de objeto}
 \btn{Copy_object}{Copy object} guarda uma cópia de objetos num botão, para carimbá-la de novo depois. Selecione um ou
 mais objetos e toque nele; ou, sem nada selecionado, toque nele e depois numa figura, ou arraste-o até uma figura (uma
-figura num grupo leva o grupo inteiro). Um novo botão chamado \ui{Object} aparece numa paleta própria, com a miniatura
+figura num grupo leva o grupo inteiro). Um novo botão chamado \ui{Object} aparece na paleta \ui{My Stuff}, com a miniatura
 dos objetos (Figura~\ref{fig:copyobject}).
 \begin{itemize}
   \item \textbf{toque} num botão de objeto para pôr uma cópia idêntica no meio da tela;
@@ -1185,6 +1185,31 @@ tem o azulejamento o traz junto.
 \begin{figure}[!htbp]\centering\framed{width=0.6\linewidth}{copyobject}
 \caption{Dois botões de objeto, tirados da caixa agrupada e do círculo verde, embaixo do \ui{Copy object}; o botão do
 círculo está sendo arrastado até o desenho.}\label{fig:copyobject}\end{figure}
+
+\section{My Stuff: seus botões, e botões de azulejamento}\label{sec:mystuff}\index{paleta My Stuff|textbf}\index{botão de azulejamento}\index{azulejamento!botão}
+Todo botão que você cria --- com \btn{Copy_style}{Copy style}, com \btn{Copy_object}{Copy object} ou para um azulejamento ---
+vai para uma paleta chamada \ui{My Stuff}, embaixo da \ui{Modify} (Figura~\ref{fig:mystuff}). Ela é criada quando aparece o
+primeiro botão; se você a apagar, o próximo botão a cria de novo. Como qualquer botão, os seus podem depois ir para outro
+lugar: segure um e arraste-o para outra paleta (ou para um espaço vazio, para uma paleta nova), ou use \ui{Move to another palette}
+no menu dele. Se as suas paletas vêm de uma versão anterior, a paleta que já tinha só os seus botões de estilo e de objeto
+vira a \ui{My Stuff}.
+
+Um \textbf{botão de azulejamento} é um atalho para um azulejamento do desenho (Seção~\ref{sec:tilings}), não uma cópia dele.
+Para criar um, segure a miniatura do azulejamento em \ui{Styles} $\to$ \ui{Pattern} $\to$ \ui{Tilings} e escolha
+\ui{Make a button (My Stuff)}, ou toque em \ui{Button} embaixo dela na janela com todos os azulejamentos. Cada
+azulejamento tem no máximo um botão.
+\begin{itemize}
+  \item \textbf{toque} nele para pôr o azulejamento como padrão das formas selecionadas (sem nada selecionado, das próximas que você desenhar);
+  \item \textbf{arraste-o} até uma figura para dar o azulejamento a ela (e ao grupo dela);
+  \item \textbf{segure-o} sem mexer para ver o menu: usar na seleção, \ui{Edit its motif}, mover para outra paleta ou remover o botão (o azulejamento continua no desenho).
+\end{itemize}
+\ui{Edit its motif} abre a aba do próprio azulejamento, a mesma que a linha \ui{Tilings} abre: você está editando o
+azulejamento do desenho, então todas as formas que o usam --- e a figura do botão --- mudam junto. Cada uso é um passo só
+no \ui{Undo}. Em outro desenho o botão continua funcionando: ele guarda uma cópia do azulejamento só para isso, e usá-lo
+lá traz o azulejamento para aquele desenho.
+
+\begin{figure}[!htbp]\centering\framed{width=0.45\linewidth}{mystuff}
+\caption{A paleta \ui{My Stuff} com um botão de estilo, um botão de azulejamento e um botão de objeto.}\label{fig:mystuff}\end{figure}
 
 
 % ================================================================ 7
@@ -1412,7 +1437,8 @@ Os botões de estilo e de objeto que você cria ficam no seu navegador, e o zibz
 está aberto. Assim, tudo o que salva o desenho --- a biblioteca deste aparelho, o arquivo \file{.zibzo}, o GitHub ou o
 Dropbox, o servidor --- salva os botões junto, e abrir esse desenho em outro navegador (ou em outro computador, ou depois
 de limpar o navegador) os traz de volta para as paletas. Os azulejamentos já fazem parte do desenho, e um botão de estilo
-que usa um azulejamento leva o azulejamento dentro dele.
+que usa um azulejamento leva o azulejamento dentro dele. Um botão de azulejamento (Seção~\ref{sec:mystuff}) vai para o desenho só como uma referência ao
+azulejamento do próprio desenho.
 
 Não há duplicatas: cada botão é reconhecido pelo conteúdo, então um botão que já está nas paletas não é acrescentado de
 novo, não importa quantas vezes você abra o desenho ou o acrescente a outro com \ui{Add a file into this drawing}.

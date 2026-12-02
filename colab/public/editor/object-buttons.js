@@ -15,7 +15,7 @@ import { clone, exec, isLive, seenImages } from './ops.js';
 import { ov, selected, withGroups } from './selection.js';
 import { activeLayerOK, fillable, setStyle, setStyles } from './commands.js';
 import { toast } from './chips.js';
-import { addStrip, closePopup, freeSpot, openPopup, removeStrip, saveLayout } from './palettes.js';
+import { closePopup, myStuffStrip, openPopup, removeStrip, saveLayout } from './palettes.js';
 import { handOff, refreshCursor, setCursor } from './cursor.js';
 import { setPickLock } from './lock-help.js';
 import { dragFigure, figureAt, outlineOn, setPickStyle } from './style-buttons.js';
@@ -198,15 +198,8 @@ export function setPickObject(on) {
   if (on) toast('Tap a figure to keep a copy of it in a button (or select objects first)');
 }
 
-// the palette for object buttons: that of the most recent one; if none, a new one near "Copy object"
-function objectStrip() {
-  for (const name of [...objDefs.keys()].reverse()) if (buttons[name]?.strip) return buttons[name].strip;
-  const c = actionButtons.copyobject, r = c.g.getBoundingClientRect(), H = c.strip ? c.strip.horizontal : true;
-  const spot = c.strip
-    ? freeSpot(Math.round(c.strip.x + (H ? 0 : c.strip.span + 15)), Math.round(c.strip.y + (H ? c.strip.span + 15 : 0)), H ? 110 : 50, H ? 50 : 110)
-    : freeSpot(Math.round(r.left), Math.round(r.bottom + 15), H ? 110 : 50, H ? 50 : 110);
-  return addStrip({ id: 'p' + uid(), ...spot, h: H, o: true, b: [] });
-}
+// a new object button goes into the "My Stuff" palette (palettes.js); from there it can be moved like any other
+const objectStrip = () => myStuffStrip();
 
 // stores the objects (and their images) in button `name` (new, if it doesn't exist)
 async function storeObject(objs, name = null) {

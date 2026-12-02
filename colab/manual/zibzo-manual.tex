@@ -1142,7 +1142,7 @@ each part with the background color. \btn{Copy_style}{Copy style} and style butt
 
 \section{Style buttons (copy style)}\label{sec:copystyle}\index{copy style|textbf}\index{style buttons}
 \btn{Copy_style}{Copy style} turns the look of an object into a button. Tap it, then tap a figure (or drag the
-eyedropper onto the figure): a new button appears next to it, painted with that style (Figure~\ref{fig:copystyle}).
+eyedropper onto the figure): a new button appears in the \ui{My Stuff} palette, painted with that style (Figure~\ref{fig:copystyle}).
 \begin{itemize}
   \item \textbf{tap} a style button to apply the style to the selection;
   \item \textbf{drag} it onto a figure to apply it to that figure (to the whole group);
@@ -1158,7 +1158,7 @@ inside the drawings, so opening a drawing in another browser brings them along (
 \section{Object buttons (copy object)}\label{sec:copyobject}\index{copy object|textbf}\index{object buttons}
 \btn{Copy_object}{Copy object} keeps a copy of objects in a button, to stamp it again later. Select one or more objects
 and tap it; or, with nothing selected, tap it and then a figure, or drag it onto a figure (a figure in a group brings the
-whole group). A new button named \ui{Object} appears in a palette of its own, showing the objects in miniature
+whole group). A new button named \ui{Object} appears in the \ui{My Stuff} palette, showing the objects in miniature
 (Figure~\ref{fig:copyobject}).
 \begin{itemize}
   \item \textbf{tap} an object button to add an identical copy in the middle of the screen;
@@ -1175,6 +1175,30 @@ copy placed in a drawing that doesn't have the tiling brings it along.
 \begin{figure}[!htbp]\centering\framed{width=0.6\linewidth}{copyobject}
 \caption{Two object buttons, taken from the grouped box and from the green circle, under \ui{Copy object}; the circle's
 button is being dragged onto the drawing.}\label{fig:copyobject}\end{figure}
+
+\section{My Stuff: your own buttons, and tiling buttons}\label{sec:mystuff}\index{My Stuff palette|textbf}\index{tiling button}\index{tiling!button}
+Every button you make --- with \btn{Copy_style}{Copy style}, with \btn{Copy_object}{Copy object}, or for a tiling --- goes
+into a palette named \ui{My Stuff}, below \ui{Modify} (Figure~\ref{fig:mystuff}). It is made when the first button
+appears; if you delete it, the next button makes it again. Like any button, yours can then be moved elsewhere: hold one
+and drag it to another palette (or to an empty spot, for a new palette), or use \ui{Move to another palette} in its menu.
+If your palettes come from an older version, the palette that already held only your style and object buttons becomes
+\ui{My Stuff}.
+
+A \textbf{tiling button} is a shortcut to a tiling of the drawing (Section~\ref{sec:tilings}), not a copy of it. To make
+one, hold the tiling's thumbnail in \ui{Styles} $\to$ \ui{Pattern} $\to$ \ui{Tilings} and choose \ui{Make a button (My Stuff)},
+or tap \ui{Button} under it in the window with all the tilings. Each tiling has at most one button.
+\begin{itemize}
+  \item \textbf{tap} it to make the tiling the pattern of the selected shapes (with nothing selected, of the next shapes you draw);
+  \item \textbf{drag} it onto a figure to give that figure (and its group) the tiling;
+  \item \textbf{hold} it without moving for a menu: use it on the selection, \ui{Edit its motif}, move it to another palette, or remove the button (the tiling stays in the drawing).
+\end{itemize}
+\ui{Edit its motif} opens the tiling's own tab, the same one the \ui{Tilings} row opens: you are editing the drawing's
+tiling, so every shape using it --- and the button's picture --- changes with it. Each use is one step for \ui{Undo}.
+In another drawing, the button still works: it keeps a copy of the tiling only for that, and using it there brings the
+tiling into that drawing.
+
+\begin{figure}[!htbp]\centering\framed{width=0.45\linewidth}{mystuff}
+\caption{The \ui{My Stuff} palette with a style button, a tiling button and an object button.}\label{fig:mystuff}\end{figure}
 
 % ================================================================ 7
 \chapter{Text and formulas}\label{ch:text}
@@ -1401,7 +1425,8 @@ The style buttons and object buttons you make live in your browser, and zibzo al
 that is open. So whatever saves the drawing --- the library on this device, the \file{.zibzo} file, GitHub or Dropbox,
 the server --- saves the buttons with it, and opening that drawing in another browser (or on another computer, or after
 clearing the browser) brings them back into the palettes. Tilings are part of the drawing already, and a style button
-that uses a tiling carries the tiling inside it.
+that uses a tiling carries the tiling inside it. A tiling button (Section~\ref{sec:mystuff}) goes into the drawing only as a
+reference to the drawing's own tiling.
 
 There are no duplicates: each button is recognized by its content, so a button that is already in the palettes is not
 added again, however many times you open the drawing or add it into another one with \ui{Add a file into this drawing}.

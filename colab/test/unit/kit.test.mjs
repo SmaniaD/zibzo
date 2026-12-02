@@ -78,3 +78,16 @@ test('an object button carries the tilings its objects use, and they count in it
   assert.equal(applyOp(doc, { k: 'dset', p: { [k]: v } }), 'ok');
   assert.deepEqual(cleanDoc(doc)[k].tiles, v.tiles);
 });
+
+test('a tiling button in the kit is only a reference to the tiling id', () => {
+  const v = cleanKit('tb', { id: 'tA', def: { g: 'p4' }, motif: [] });
+  assert.deepEqual(v, { id: 'tA' }); // nothing of the tiling itself
+  const k = kitKey('tb', v);
+  assert.ok(isKitKey(k) && k.startsWith('tb_'));
+  assert.equal(kitKey('tb', { id: 'tA' }), k);
+  assert.notEqual(kitKey('tb', { id: 'tB' }), k);
+  assert.equal(cleanKit('tb', { id: 'bad id' }), null);
+  const doc = newDoc();
+  assert.equal(applyOp(doc, { k: 'dset', p: { [k]: v } }), 'ok');
+  assert.deepEqual(cleanDoc(doc)[k], { id: 'tA' });
+});

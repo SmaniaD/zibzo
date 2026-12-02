@@ -8,6 +8,7 @@
 //     into the drawing (all of them: a saved drawing carries every button made so far)
 //   - making, changing or removing a button here: the open drawing follows
 //   - another tab or person adds or removes one in the same drawing: this browser follows
+// The tiling buttons (tile-buttons.js) are only a reference to one of the drawing's tilings ('tb_…' = { id }).
 // The style buttons carry their tiling (settings and motif) inside the style; the tilings themselves
 // (doc['t_…']) were already part of the document.
 // None of this goes into undo.
@@ -16,8 +17,9 @@ import { imageOf, isKitKey, kitEntries } from '../shared.js';
 import { S } from './state.js';
 import { exec } from './ops.js';
 
-// each kind of button: { prefix: 'sb' | 'ob', list(): [[key, value, name]] (this browser's buttons),
-//   add(value, doc): true if a button was made, remove(name), images?(value): Promise<{ id: image }> }
+// each kind of button: { prefix: 'sb' | 'ob' | 'tb', list(): [[key, value, name]] (this browser's buttons),
+//   add(value, doc): true if a button was made, remove(name), images?(value): Promise<{ id: image }>,
+//   adopt?(): the document arrived }
 const kinds = [];
 export const registerKit = (kind) => kinds.push(kind);
 
@@ -84,6 +86,7 @@ export async function syncKit() {
 // the document arrived (opening, reconnecting): its buttons come in, then ours go out
 export function kitAdopt() {
   ready = true;
+  for (const k of kinds) k.adopt?.(); // (tiling buttons: their pictures show this drawing's tilings)
   pull(S.doc);
   known = new Set(localKit().keys());
   syncKit();

@@ -24,6 +24,8 @@ import { mapPatch } from './commands.js';
 import { openPopup } from './palettes.js';
 import { openSameDrawing, soloTabs, toast } from './chips.js';
 import { lumOf, shadePiece } from './pattern-shapes.js';
+// (tile-buttons.js uses this module while it loads: it is imported only when a button is made)
+const makeTileButton = (id) => import('./tile-buttons.js').then((m) => m.makeTileButton(id));
 
 const NS = 'http://www.w3.org/2000/svg';
 export const tileDef = (id, doc = S.doc) => (doc && doc['t_' + id] ? fixDef(doc['t_' + id]) : null);
@@ -202,13 +204,22 @@ export function tilingsByUse(doc = S.doc) {
   const ids = tileDefs(doc).map((d) => d.id), r = store.get('tileRecent', []), rank = new Map((Array.isArray(r) ? r : []).map((x, i) => [x, i]));
   return ids.map((id, i) => [id, rank.has(id) ? rank.get(id) : RECENT_MAX + ids.length - i]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
 }
-export function applyTiling(id) {
+// `pre`: ops that go first in the same undo step (a tiling button bringing its tiling into this drawing)
+export function applyTiling(id, pre = []) {
   touchTiling(id);
-  const def = tileDef(id), hts0 = def && def.a > SHAPE_CELL ? clamp(Math.round((SHAPE_CELL / def.a) * 100) / 100, 0.05, 20) : 1;
+  const def = tileDef(id) || pre.find((op) => op.k === 'dset' && op.p['t_' + id])?.p['t_' + id], hts0 = tileSize(def);
   Object.assign(S.style, { hatch: 'tile', htl: id, ...(S.style.htl !== id ? { hts: hts0 } : {}) });
   store.set('style', S.style);
-  const ops = [];
-  for (const o of selected()) {
+  const ops = tileOps(id, selected(), def);
+  if (ops.length || pre.length) exec([...pre, ...ops]);
+  refreshStyles();
+}
+// the size factor a shape starts with when it gets tiling `def` (the cell drawn large, for editing, comes out moderate)
+const tileSize = (def) => (def && def.a > SHAPE_CELL ? clamp(Math.round((SHAPE_CELL / def.a) * 100) / 100, 0.05, 20) : 1);
+// the ops that put tiling `id` (settings `def`) as the pattern of objects `objs` (those that can take a pattern)
+export function tileOps(id, objs, def = tileDef(id)) {
+  const hts0 = tileSize(def), ops = [];
+  for (const o of objs) {
     if (!canFillObj(o)) continue;
     const p = { hatch: 'tile', htl: id };
     // a shape getting this tiling now: it starts at a moderate size (the cell drawn large, for editing)
@@ -216,8 +227,7 @@ export function applyTiling(id) {
     if (o.hatch && o.hatch !== 'solid' && o.hatch !== 'tile' && !o.hcol) { p.hcol = o.fill; p.fill = 'none'; } // old format first
     ops.push({ k: 'set', id: o.id, p });
   }
-  if (ops.length) exec(ops);
-  refreshStyles();
+  return ops;
 }
 const canFillObj = (o) => o.type === 'text' || o.type === 'tex' || o.type === 'rect' || o.type === 'ellipse' || (o.type === 'bezier' && o.closed) || (o.type === 'line' && o.thick > 0);
 
@@ -253,6 +263,7 @@ function tilingMenu(id, e) {
   openPopup(e.clientX + 14, e.clientY + 14, [
     ['Use it as the pattern', () => applyTiling(id)],
     ['Edit its motif', () => openTileTab(id)],
+    ['Make a button (My Stuff)', () => makeTileButton(id)],
     ['Delete this tiling', () => deleteTiling(id)],
   ]);
 }
@@ -312,7 +323,7 @@ export function tilingRow(body, y, pad, width) {
       ui(g, { tap: () => openTilingList() });
     } else {
       const d = tileDef(id);
-      el('title', null, g).textContent = `Tiling ${groupLabel(GROUP[d.g])}: tap to use it as the pattern of the selected shapes; hold for options (edit its motif, delete)`;
+      el('title', null, g).textContent = `Tiling ${groupLabel(GROUP[d.g])}: tap to use it as the pattern of the selected shapes; hold for options (edit its motif, make a button, delete)`;
       tileThumb(el('g', { transform: 'translate(3 3)' }, g), id, SZ - 6, SZ - 6);
       ui(g, { tap: () => applyTiling(id), hold: (e) => tilingMenu(id, e) });
     }
@@ -367,6 +378,7 @@ export function openTilingList() {
     acts.className = 'acts';
     const btn = (t, run) => { const b = document.createElement('button'); b.textContent = t; b.addEventListener('click', run); acts.appendChild(b); };
     btn('Edit motif', () => { listDialog.close(); openTileTab(id); });
+    btn('Button', () => { listDialog.close(); makeTileButton(id); });
     btn('Delete', () => { deleteTiling(id); if (tileDefs(S.doc).length) openTilingList(); else listDialog.close(); });
     card.append(pic, name, acts);
     grid.appendChild(card);

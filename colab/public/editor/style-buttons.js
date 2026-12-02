@@ -14,7 +14,7 @@ import { fillable, textOutline } from './commands.js';
 import { objectUnder, selFrame } from './actions.js';
 import { toast } from './chips.js';
 import { onTilingsChanged, tileBringOps, tileCarry, tileCarryDoc, tileThumb } from './tiling.js';
-import { addStrip, closePopup, freeSpot, liftAction, openPopup, removeStrip, saveLayout, stripLen } from './palettes.js';
+import { addStrip, closePopup, liftAction, myStuffStrip, openPopup, removeStrip, saveLayout } from './palettes.js';
 import { handOff, refreshCursor, setCursor } from './cursor.js';
 import { setPickLock } from './lock-help.js';
 import { kitChanged, registerKit } from './kit.js';
@@ -283,16 +283,8 @@ export function loadStyles() {
   }
 }
 
-// the styles palette: that of the most recent style button; if none, a new one near the eyedropper
-function styleStrip() {
-  for (const name of [...styleDefs.keys()].reverse()) if (buttons[name]?.strip) return buttons[name].strip;
-  const c = actionButtons.copystyle, r = c.g.getBoundingClientRect(), H = c.strip ? c.strip.horizontal : true;
-  // right after the eyedropper's palette (in the same row); if it doesn't fit, look below
-  const spot = c.strip
-    ? freeSpot(Math.round(c.strip.x + (H ? stripLen(c.strip) + 15 : 0)), Math.round(c.strip.y + (H ? 0 : stripLen(c.strip) + 15)), H ? 110 : 50, H ? 50 : 110)
-    : freeSpot(Math.round(r.left), Math.round(r.bottom + 15), H ? 110 : 50, H ? 50 : 110);
-  return addStrip({ id: 'p' + uid(), ...spot, h: H, o: true, b: [] });
-}
+// a new style button goes into the "My Stuff" palette (palettes.js); from there it can be moved like any other
+const styleStrip = () => myStuffStrip();
 
 export function copyStyleFrom(o) {
   const strip = styleStrip();

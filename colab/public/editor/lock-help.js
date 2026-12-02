@@ -15,6 +15,7 @@ import { APP_VERSION_LABEL } from '../version.js';
 import { CURSORS, refreshCursor, setCursor, setTool } from './cursor.js';
 import { dragFigure, figureAt, outlineOn, setPickStyle, styleDefs, styleLabel } from './style-buttons.js';
 import { objDefs, objectLabel, setPickObject } from './object-buttons.js';
+import { tileBtnDefs, tileLabel } from './tile-buttons.js';
 
 // ------------------------------------------------------- travar objetos
 // Locked (`lock`), the object stays in the drawing and in the exports, but it can't be
@@ -184,6 +185,7 @@ export function setLabels(on) {
   for (const [name, b] of Object.entries(buttons)) {
     if (styleDefs.has(name)) styleLabel(b); // buttons created with Copy style
     else if (objDefs.has(name)) objectLabel(b); // and with Copy object
+    else if (tileBtnDefs.has(name)) tileLabel(b); // and tiling buttons
     else b.setLabel?.(S.labels ? SHORT[name] || '' : '');
   }
   const box = document.getElementById('helpLabels');

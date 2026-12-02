@@ -238,147 +238,152 @@
 \indexentry{copiar objeto|hyperindexformat{\textbf}}{37}
 \indexentry{botões de objeto|hyperpage}{37}
 \indexentry{Copy object (botao)@\textsf  {Copy object} (botão)|hyperpage}{37}
-\indexentry{texto|hyperindexformat{\textbf}}{38}
-\indexentry{Text (botao)@\textsf  {Text} (botão)|hyperpage}{38}
-\indexentry{Select (botao)@\textsf  {Select} (botão)|hyperpage}{38}
-\indexentry{fonte|hyperindexformat{\textbf}}{38}
-\indexentry{Helvetica|hyperpage}{38}
-\indexentry{Times|hyperpage}{38}
-\indexentry{Courier|hyperpage}{38}
-\indexentry{Palatino|hyperpage}{38}
-\indexentry{Bookman|hyperpage}{38}
-\indexentry{New Century Schoolbook|hyperpage}{38}
-\indexentry{Avant Garde|hyperpage}{38}
-\indexentry{Zapf Chancery|hyperpage}{38}
-\indexentry{Latin Modern|hyperpage}{38}
-\indexentry{Symbol (fonte)|hyperpage}{38}
-\indexentry{Zapf Dingbats|hyperpage}{38}
-\indexentry{texto!alinhamento|hyperpage}{38}
-\indexentry{texto!quebra de linha|hyperpage}{38}
-\indexentry{quebra de linha|hyperpage}{38}
-\indexentry{texto!fórmulas dentro|hyperpage}{40}
-\indexentry{fórmula!dentro do texto|hyperpage}{40}
-\indexentry{Formula (botao)@\textsf  {Formula} (botão)|hyperpage}{41}
-\indexentry{PSfrag!qual ferramenta|hyperpage}{41}
-\indexentry{Formula (botao)@\textsf  {Formula} (botão)|hyperpage}{41}
-\indexentry{Text (botao)@\textsf  {Text} (botão)|hyperpage}{41}
-\indexentry{Formula (botao)@\textsf  {Formula} (botão)|hyperpage}{41}
-\indexentry{Text (botao)@\textsf  {Text} (botão)|hyperpage}{41}
-\indexentry{texto!estilizado|hyperpage}{41}
-\indexentry{contorno das letras|hyperpage}{41}
-\indexentry{converter em formas|hyperpage}{41}
-\indexentry{formula@fórmula|hyperindexformat{\textbf}}{41}
-\indexentry{LaTeX@\LaTeX!fórmulas|hyperpage}{41}
-\indexentry{MathJax|hyperpage}{41}
-\indexentry{Formula (botao)@\textsf  {Formula} (botão)|hyperpage}{41}
-\indexentry{operações booleanas|hyperindexformat{\textbf}}{43}
-\indexentry{Unite (botao)@\textsf  {Unite} (botão)|hyperpage}{43}
-\indexentry{unir|hyperpage}{43}
-\indexentry{Intersect (botao)@\textsf  {Intersect} (botão)|hyperpage}{43}
-\indexentry{intersectar|hyperpage}{43}
-\indexentry{Subtract (botao)@\textsf  {Subtract} (botão)|hyperpage}{43}
-\indexentry{subtrair|hyperpage}{43}
-\indexentry{forma combinada|hyperpage}{43}
-\indexentry{Shapes (painel)|hyperpage}{44}
-\indexentry{arvore de construcao@árvore de construção|hyperpage}{44}
-\indexentry{nivel@nível|hyperindexformat{\textbf}}{45}
-\indexentry{camada|hyperindexformat{\see{nível}}}{45}
-\indexentry{travar!um nível|hyperpage}{45}
-\indexentry{nivel@nível!destacar|hyperpage}{45}
-\indexentry{salvar|hyperpage}{47}
-\indexentry{botões de estilo!salvos com o desenho|hyperpage}{47}
-\indexentry{botões de objeto!salvos com o desenho|hyperpage}{47}
-\indexentry{zibzo file@arquivo \file{.zibzo}|hyperindexformat{\textbf}}{47}
-\indexentry{Export (botao)@\textsf  {Export} (botão)|hyperpage}{47}
-\indexentry{Open (botao)@\textsf  {Open} (botão)|hyperpage}{47}
-\indexentry{abrir um desenho|hyperpage}{47}
-\indexentry{Library (botao)@\textsf  {Library} (botão)|hyperpage}{47}
-\indexentry{versão do zibzo|hyperpage}{48}
-\indexentry{biblioteca|hyperindexformat{\textbf}}{48}
-\indexentry{desenhos neste dispositivo|hyperpage}{48}
-\indexentry{Library (botao)@\textsf  {Library} (botão)|hyperpage}{48}
-\indexentry{armazenamento|hyperpage}{48}
-\indexentry{cópia de segurança|hyperpage}{48}
-\indexentry{GitHub|hyperindexformat{\textbf}}{49}
-\indexentry{nuvem|hyperpage}{49}
-\indexentry{Cloud (botao)@\textsf  {Cloud} (botão)|hyperpage}{49}
-\indexentry{Cloud (botao)@\textsf  {Cloud} (botão)|hyperpage}{49}
-\indexentry{Cloud (botao)@\textsf  {Cloud} (botão)|hyperpage}{49}
-\indexentry{salvamento automático|hyperpage}{49}
-\indexentry{versões|hyperpage}{49}
-\indexentry{Dropbox|hyperindexformat{\textbf}}{50}
-\indexentry{Cloud (botao)@\textsf  {Cloud} (botão)|hyperpage}{51}
-\indexentry{colaboração|hyperindexformat{\textbf}}{52}
-\indexentry{abas do navegador|hyperpage}{52}
-\indexentry{Open (botao)@\textsf  {Open} (botão)|hyperpage}{52}
-\indexentry{servidor|hyperpage}{52}
-\indexentry{sala|hyperpage}{52}
-\indexentry{exportar|hyperindexformat{\textbf}}{54}
-\indexentry{Export (botao)@\textsf  {Export} (botão)|hyperpage}{54}
-\indexentry{SVG|hyperpage}{54}
-\indexentry{PDF|hyperpage}{55}
-\indexentry{EPS|hyperpage}{55}
-\indexentry{TikZ|hyperindexformat{\textbf}}{55}
-\indexentry{LaTeX@\LaTeX!independente|hyperpage}{55}
-\indexentry{imagem!no TikZ|hyperpage}{55}
-\indexentry{LuaLaTeX|hyperpage}{55}
-\indexentry{PSfrag|hyperindexformat{\textbf}}{56}
-\indexentry{Text (botao)@\textsf  {Text} (botão)|hyperpage}{56}
-\indexentry{Formula (botao)@\textsf  {Formula} (botão)|hyperpage}{56}
-\indexentry{Formula (botao)@\textsf  {Formula} (botão)|hyperpage}{56}
-\indexentry{PNG|hyperpage}{56}
-\indexentry{JPG|hyperpage}{56}
-\indexentry{cor de fundo!nas exportações|hyperpage}{56}
-\indexentry{fundo transparente|hyperpage}{56}
-\indexentry{Select (botao)@\textsf  {Select} (botão)|hyperpage}{57}
-\indexentry{Pan (botao)@\textsf  {Pan} (botão)|hyperpage}{57}
-\indexentry{Eraser (botao)@\textsf  {Eraser} (botão)|hyperpage}{57}
-\indexentry{Pen (botao)@\textsf  {Pen} (botão)|hyperpage}{57}
-\indexentry{Ellipse (botao)@\textsf  {Ellipse} (botão)|hyperpage}{57}
-\indexentry{Line (botao)@\textsf  {Line} (botão)|hyperpage}{57}
-\indexentry{Arrow (botao)@\textsf  {Arrow} (botão)|hyperpage}{57}
-\indexentry{Rectangle (botao)@\textsf  {Rectangle} (botão)|hyperpage}{57}
-\indexentry{Polygon (botao)@\textsf  {Polygon} (botão)|hyperpage}{57}
-\indexentry{Star (botao)@\textsf  {Star} (botão)|hyperpage}{57}
-\indexentry{Polyline (botao)@\textsf  {Polyline} (botão)|hyperpage}{57}
-\indexentry{Curve (botao)@\textsf  {Curve} (botão)|hyperpage}{57}
+\indexentry{paleta My Stuff|hyperindexformat{\textbf}}{37}
+\indexentry{botão de azulejamento|hyperpage}{37}
+\indexentry{azulejamento!botão|hyperpage}{37}
+\indexentry{Copy style (botao)@\textsf  {Copy style} (botão)|hyperpage}{37}
+\indexentry{Copy object (botao)@\textsf  {Copy object} (botão)|hyperpage}{37}
+\indexentry{texto|hyperindexformat{\textbf}}{39}
+\indexentry{Text (botao)@\textsf  {Text} (botão)|hyperpage}{39}
+\indexentry{Select (botao)@\textsf  {Select} (botão)|hyperpage}{39}
+\indexentry{fonte|hyperindexformat{\textbf}}{39}
+\indexentry{Helvetica|hyperpage}{39}
+\indexentry{Times|hyperpage}{39}
+\indexentry{Courier|hyperpage}{39}
+\indexentry{Palatino|hyperpage}{39}
+\indexentry{Bookman|hyperpage}{39}
+\indexentry{New Century Schoolbook|hyperpage}{39}
+\indexentry{Avant Garde|hyperpage}{39}
+\indexentry{Zapf Chancery|hyperpage}{39}
+\indexentry{Latin Modern|hyperpage}{39}
+\indexentry{Symbol (fonte)|hyperpage}{39}
+\indexentry{Zapf Dingbats|hyperpage}{39}
+\indexentry{texto!alinhamento|hyperpage}{39}
+\indexentry{texto!quebra de linha|hyperpage}{39}
+\indexentry{quebra de linha|hyperpage}{39}
+\indexentry{texto!fórmulas dentro|hyperpage}{41}
+\indexentry{fórmula!dentro do texto|hyperpage}{41}
+\indexentry{Formula (botao)@\textsf  {Formula} (botão)|hyperpage}{42}
+\indexentry{PSfrag!qual ferramenta|hyperpage}{42}
+\indexentry{Formula (botao)@\textsf  {Formula} (botão)|hyperpage}{42}
+\indexentry{Text (botao)@\textsf  {Text} (botão)|hyperpage}{42}
+\indexentry{Formula (botao)@\textsf  {Formula} (botão)|hyperpage}{42}
+\indexentry{Text (botao)@\textsf  {Text} (botão)|hyperpage}{42}
+\indexentry{texto!estilizado|hyperpage}{42}
+\indexentry{contorno das letras|hyperpage}{42}
+\indexentry{converter em formas|hyperpage}{42}
+\indexentry{formula@fórmula|hyperindexformat{\textbf}}{42}
+\indexentry{LaTeX@\LaTeX!fórmulas|hyperpage}{42}
+\indexentry{MathJax|hyperpage}{42}
+\indexentry{Formula (botao)@\textsf  {Formula} (botão)|hyperpage}{42}
+\indexentry{operações booleanas|hyperindexformat{\textbf}}{44}
+\indexentry{Unite (botao)@\textsf  {Unite} (botão)|hyperpage}{44}
+\indexentry{unir|hyperpage}{44}
+\indexentry{Intersect (botao)@\textsf  {Intersect} (botão)|hyperpage}{44}
+\indexentry{intersectar|hyperpage}{44}
+\indexentry{Subtract (botao)@\textsf  {Subtract} (botão)|hyperpage}{44}
+\indexentry{subtrair|hyperpage}{44}
+\indexentry{forma combinada|hyperpage}{44}
+\indexentry{Shapes (painel)|hyperpage}{45}
+\indexentry{arvore de construcao@árvore de construção|hyperpage}{45}
+\indexentry{nivel@nível|hyperindexformat{\textbf}}{46}
+\indexentry{camada|hyperindexformat{\see{nível}}}{46}
+\indexentry{travar!um nível|hyperpage}{46}
+\indexentry{nivel@nível!destacar|hyperpage}{46}
+\indexentry{salvar|hyperpage}{48}
+\indexentry{botões de estilo!salvos com o desenho|hyperpage}{48}
+\indexentry{botões de objeto!salvos com o desenho|hyperpage}{48}
+\indexentry{zibzo file@arquivo \file{.zibzo}|hyperindexformat{\textbf}}{48}
+\indexentry{Export (botao)@\textsf  {Export} (botão)|hyperpage}{48}
+\indexentry{Open (botao)@\textsf  {Open} (botão)|hyperpage}{48}
+\indexentry{abrir um desenho|hyperpage}{48}
+\indexentry{Library (botao)@\textsf  {Library} (botão)|hyperpage}{49}
+\indexentry{versão do zibzo|hyperpage}{49}
+\indexentry{biblioteca|hyperindexformat{\textbf}}{49}
+\indexentry{desenhos neste dispositivo|hyperpage}{49}
+\indexentry{Library (botao)@\textsf  {Library} (botão)|hyperpage}{49}
+\indexentry{armazenamento|hyperpage}{50}
+\indexentry{cópia de segurança|hyperpage}{50}
+\indexentry{GitHub|hyperindexformat{\textbf}}{50}
+\indexentry{nuvem|hyperpage}{50}
+\indexentry{Cloud (botao)@\textsf  {Cloud} (botão)|hyperpage}{50}
+\indexentry{Cloud (botao)@\textsf  {Cloud} (botão)|hyperpage}{50}
+\indexentry{Cloud (botao)@\textsf  {Cloud} (botão)|hyperpage}{50}
+\indexentry{salvamento automático|hyperpage}{51}
+\indexentry{versões|hyperpage}{51}
+\indexentry{Dropbox|hyperindexformat{\textbf}}{52}
+\indexentry{Cloud (botao)@\textsf  {Cloud} (botão)|hyperpage}{52}
+\indexentry{colaboração|hyperindexformat{\textbf}}{53}
+\indexentry{abas do navegador|hyperpage}{53}
+\indexentry{Open (botao)@\textsf  {Open} (botão)|hyperpage}{53}
+\indexentry{servidor|hyperpage}{53}
+\indexentry{sala|hyperpage}{53}
+\indexentry{exportar|hyperindexformat{\textbf}}{55}
+\indexentry{Export (botao)@\textsf  {Export} (botão)|hyperpage}{55}
+\indexentry{SVG|hyperpage}{55}
+\indexentry{PDF|hyperpage}{56}
+\indexentry{EPS|hyperpage}{56}
+\indexentry{TikZ|hyperindexformat{\textbf}}{56}
+\indexentry{LaTeX@\LaTeX!independente|hyperpage}{56}
+\indexentry{imagem!no TikZ|hyperpage}{56}
+\indexentry{LuaLaTeX|hyperpage}{56}
+\indexentry{PSfrag|hyperindexformat{\textbf}}{57}
 \indexentry{Text (botao)@\textsf  {Text} (botão)|hyperpage}{57}
 \indexentry{Formula (botao)@\textsf  {Formula} (botão)|hyperpage}{57}
-\indexentry{Image (botao)@\textsf  {Image} (botão)|hyperpage}{58}
-\indexentry{Tiling (botao)@\textsf  {Tiling} (botão)|hyperpage}{58}
-\indexentry{Undo (botao)@\textsf  {Undo} (botão)|hyperpage}{58}
-\indexentry{Redo (botao)@\textsf  {Redo} (botão)|hyperpage}{58}
-\indexentry{Delete (botao)@\textsf  {Delete} (botão)|hyperpage}{58}
-\indexentry{Duplicate (botao)@\textsf  {Duplicate} (botão)|hyperpage}{58}
-\indexentry{Group (botao)@\textsf  {Group} (botão)|hyperpage}{58}
-\indexentry{Ungroup (botao)@\textsf  {Ungroup} (botão)|hyperpage}{58}
-\indexentry{Flip H (botao)@\textsf  {Flip H} (botão)|hyperpage}{58}
-\indexentry{Flip V (botao)@\textsf  {Flip V} (botão)|hyperpage}{58}
-\indexentry{Unite (botao)@\textsf  {Unite} (botão)|hyperpage}{58}
-\indexentry{Subtract (botao)@\textsf  {Subtract} (botão)|hyperpage}{58}
-\indexentry{Intersect (botao)@\textsf  {Intersect} (botão)|hyperpage}{58}
-\indexentry{To front (botao)@\textsf  {To front} (botão)|hyperpage}{58}
-\indexentry{To back (botao)@\textsf  {To back} (botão)|hyperpage}{58}
-\indexentry{Open alone (botao)@\textsf  {Open alone} (botão)|hyperpage}{58}
-\indexentry{Lock (botao)@\textsf  {Lock} (botão)|hyperpage}{58}
-\indexentry{Copy style (botao)@\textsf  {Copy style} (botão)|hyperpage}{58}
-\indexentry{Copy object (botao)@\textsf  {Copy object} (botão)|hyperpage}{58}
-\indexentry{Fit (botao)@\textsf  {Fit} (botão)|hyperpage}{59}
-\indexentry{Grid (botao)@\textsf  {Grid} (botão)|hyperpage}{59}
-\indexentry{Snap (botao)@\textsf  {Snap} (botão)|hyperpage}{59}
-\indexentry{Guides (botao)@\textsf  {Guides} (botão)|hyperpage}{59}
-\indexentry{Background (botao)@\textsf  {Background} (botão)|hyperpage}{59}
-\indexentry{Finger (botao)@\textsf  {Finger} (botão)|hyperpage}{59}
-\indexentry{Library (botao)@\textsf  {Library} (botão)|hyperpage}{59}
-\indexentry{Cloud (botao)@\textsf  {Cloud} (botão)|hyperpage}{59}
-\indexentry{Open (botao)@\textsf  {Open} (botão)|hyperpage}{59}
-\indexentry{Export (botao)@\textsf  {Export} (botão)|hyperpage}{59}
-\indexentry{Help (botao)@\textsf  {Help} (botão)|hyperpage}{59}
-\indexentry{Theme (botao)@\textsf  {Theme} (botão)|hyperpage}{59}
-\indexentry{atalhos de teclado|hyperindexformat{\textbf}}{60}
-\indexentry{gestos|hyperindexformat{\textbf}}{60}
-\indexentry{Finger (botao)@\textsf  {Finger} (botão)|hyperpage}{61}
-\indexentry{publicar|hyperpage}{62}
-\indexentry{GitHub Pages|hyperpage}{62}
-\indexentry{modo!forçar|hyperpage}{62}
-\indexentry{licença|hyperpage}{63}
+\indexentry{Formula (botao)@\textsf  {Formula} (botão)|hyperpage}{57}
+\indexentry{PNG|hyperpage}{57}
+\indexentry{JPG|hyperpage}{57}
+\indexentry{cor de fundo!nas exportações|hyperpage}{57}
+\indexentry{fundo transparente|hyperpage}{57}
+\indexentry{Select (botao)@\textsf  {Select} (botão)|hyperpage}{58}
+\indexentry{Pan (botao)@\textsf  {Pan} (botão)|hyperpage}{58}
+\indexentry{Eraser (botao)@\textsf  {Eraser} (botão)|hyperpage}{58}
+\indexentry{Pen (botao)@\textsf  {Pen} (botão)|hyperpage}{58}
+\indexentry{Ellipse (botao)@\textsf  {Ellipse} (botão)|hyperpage}{58}
+\indexentry{Line (botao)@\textsf  {Line} (botão)|hyperpage}{58}
+\indexentry{Arrow (botao)@\textsf  {Arrow} (botão)|hyperpage}{58}
+\indexentry{Rectangle (botao)@\textsf  {Rectangle} (botão)|hyperpage}{58}
+\indexentry{Polygon (botao)@\textsf  {Polygon} (botão)|hyperpage}{58}
+\indexentry{Star (botao)@\textsf  {Star} (botão)|hyperpage}{58}
+\indexentry{Polyline (botao)@\textsf  {Polyline} (botão)|hyperpage}{58}
+\indexentry{Curve (botao)@\textsf  {Curve} (botão)|hyperpage}{58}
+\indexentry{Text (botao)@\textsf  {Text} (botão)|hyperpage}{58}
+\indexentry{Formula (botao)@\textsf  {Formula} (botão)|hyperpage}{58}
+\indexentry{Image (botao)@\textsf  {Image} (botão)|hyperpage}{59}
+\indexentry{Tiling (botao)@\textsf  {Tiling} (botão)|hyperpage}{59}
+\indexentry{Undo (botao)@\textsf  {Undo} (botão)|hyperpage}{59}
+\indexentry{Redo (botao)@\textsf  {Redo} (botão)|hyperpage}{59}
+\indexentry{Delete (botao)@\textsf  {Delete} (botão)|hyperpage}{59}
+\indexentry{Duplicate (botao)@\textsf  {Duplicate} (botão)|hyperpage}{59}
+\indexentry{Group (botao)@\textsf  {Group} (botão)|hyperpage}{59}
+\indexentry{Ungroup (botao)@\textsf  {Ungroup} (botão)|hyperpage}{59}
+\indexentry{Flip H (botao)@\textsf  {Flip H} (botão)|hyperpage}{59}
+\indexentry{Flip V (botao)@\textsf  {Flip V} (botão)|hyperpage}{59}
+\indexentry{Unite (botao)@\textsf  {Unite} (botão)|hyperpage}{59}
+\indexentry{Subtract (botao)@\textsf  {Subtract} (botão)|hyperpage}{59}
+\indexentry{Intersect (botao)@\textsf  {Intersect} (botão)|hyperpage}{59}
+\indexentry{To front (botao)@\textsf  {To front} (botão)|hyperpage}{59}
+\indexentry{To back (botao)@\textsf  {To back} (botão)|hyperpage}{59}
+\indexentry{Open alone (botao)@\textsf  {Open alone} (botão)|hyperpage}{59}
+\indexentry{Lock (botao)@\textsf  {Lock} (botão)|hyperpage}{59}
+\indexentry{Copy style (botao)@\textsf  {Copy style} (botão)|hyperpage}{59}
+\indexentry{Copy object (botao)@\textsf  {Copy object} (botão)|hyperpage}{59}
+\indexentry{Fit (botao)@\textsf  {Fit} (botão)|hyperpage}{60}
+\indexentry{Grid (botao)@\textsf  {Grid} (botão)|hyperpage}{60}
+\indexentry{Snap (botao)@\textsf  {Snap} (botão)|hyperpage}{60}
+\indexentry{Guides (botao)@\textsf  {Guides} (botão)|hyperpage}{60}
+\indexentry{Background (botao)@\textsf  {Background} (botão)|hyperpage}{60}
+\indexentry{Finger (botao)@\textsf  {Finger} (botão)|hyperpage}{60}
+\indexentry{Library (botao)@\textsf  {Library} (botão)|hyperpage}{60}
+\indexentry{Cloud (botao)@\textsf  {Cloud} (botão)|hyperpage}{60}
+\indexentry{Open (botao)@\textsf  {Open} (botão)|hyperpage}{60}
+\indexentry{Export (botao)@\textsf  {Export} (botão)|hyperpage}{60}
+\indexentry{Help (botao)@\textsf  {Help} (botão)|hyperpage}{60}
+\indexentry{Theme (botao)@\textsf  {Theme} (botão)|hyperpage}{60}
+\indexentry{atalhos de teclado|hyperindexformat{\textbf}}{61}
+\indexentry{gestos|hyperindexformat{\textbf}}{61}
+\indexentry{Finger (botao)@\textsf  {Finger} (botão)|hyperpage}{62}
+\indexentry{publicar|hyperpage}{63}
+\indexentry{GitHub Pages|hyperpage}{63}
+\indexentry{modo!forçar|hyperpage}{63}
+\indexentry{licença|hyperpage}{64}

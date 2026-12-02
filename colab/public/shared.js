@@ -456,7 +456,9 @@ export const docBg = (doc) => (doc && isBg(doc.bg) ? doc.bg : '');
 // opened. doc['sb_' + hash] = style button { s, a } (see style-buttons.js); doc['ob_' + hash] = object
 // button { objs, th } (see object-buttons.js). The hash comes from the content (kitKey), so the same button
 // has the same key in any browser or drawing: opening or merging never makes copies.
-export const isKitKey = (k) => /^(?:sb|ob)_[a-z0-9]{1,40}$/.test(k);
+// doc['tb_' + hash] = tiling button { id } (see tile-buttons.js): only a reference to the drawing's own
+// tiling doc['t_' + id], never a copy of it; its key comes from the tiling id alone.
+export const isKitKey = (k) => /^(?:sb|ob|tb)_[a-z0-9]{1,40}$/.test(k);
 export const MAX_KIT = 400; // entries in one drawing
 export const MAX_KIT_CHARS = 1e6; // one entry (an object button with many objects stays out)
 const plainJSON = (v, depth = 0) => depth < 40 && (v === null || typeof v === 'string' || typeof v === 'boolean'
@@ -490,6 +492,9 @@ export function cleanKit(k, v) {
       }
       if (tiles.length) out.tiles = tiles;
     }
+  } else if (k.startsWith('tb')) {
+    if (typeof v.id !== 'string' || !isTileKey('t_' + v.id)) return null;
+    out = { id: v.id };
   } else return null;
   return JSON.stringify(out).length <= MAX_KIT_CHARS ? out : null;
 }
@@ -502,7 +507,7 @@ const canon = (v) => (Array.isArray(v) ? `[${v.map(canon).join(',')}]`
 export function kitKey(kind, v) {
   const c = cleanKit(kind, v);
   if (!c) return null;
-  return kind + '_' + textHash(canon(kind === 'sb' ? { s: c.s, a: c.a } : c.tiles ? { objs: c.objs, tiles: c.tiles } : { objs: c.objs }));
+  return kind + '_' + textHash(canon(kind === 'sb' ? { s: c.s, a: c.a } : kind === 'tb' ? { id: c.id } : c.tiles ? { objs: c.objs, tiles: c.tiles } : { objs: c.objs }));
 }
 export const kitEntries = (doc) => Object.keys(doc || {}).filter((k) => isKitKey(k) && doc[k]);
 

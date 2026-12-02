@@ -34,9 +34,11 @@ export function saveLayout() {
 // (shown when it becomes a tab or is collapsed): Objects vertical on the left, Modify
 // horizontal at the top and Config horizontal at the bottom; the Styles panel starts open on the right.
 //  - Objects: select, pan the view, eraser and whatever creates figures;
-//  - Modify: undo and what acts on the selection, ending with the style eyedropper (copied styles go in a palette next to it);
+//  - Modify: undo and what acts on the selection, ending with the style eyedropper and Copy object;
 //  - Config: what configures the drawing and the screen (grid, background, save, open, download, help, theme).
 // A new button that isn't in these lists goes to Modify (before the eyedropper).
+// The buttons the person makes (style, object and tiling buttons) go into a fourth palette, "My Stuff"
+// (myStuffStrip), made below Modify when the first one appears.
 const DEFAULT_OBJECTS = ['select', 'pan', 'eraser', 'pen', 'ellipse', 'line', 'arrow', 'rect', 'polygon', 'star', 'polyline', 'bezier', 'text', 'tex', 'image', 'tiling'];
 const DEFAULT_TOP = ['undo', 'redo', 'trash', 'duplicate', 'group', 'ungroup', 'flipH', 'flipV', 'unite', 'subtract', 'intersect', 'front', 'back', 'isolate', 'lockobj', 'copystyle', 'copyobject'];
 const DEFAULT_BOTTOM = ['fit', 'grid', 'snap', 'align', 'background', 'finger', 'library', 'github', 'import', 'export', 'help', 'theme'];
@@ -58,7 +60,7 @@ function defaultLayout() {
   const modify = DEFAULT_TOP.filter((n) => all.includes(n));
   // buttons not in the lists (from a newer version): tools go to Objects,
   // actions to Modify, before the eyedropper
-  const extra = all.filter((n) => !listed.has(n) && !n.startsWith('style:') && Object.hasOwn(buttons, n) && !styleDefs.has(n) && !objDefs.has(n));
+  const extra = all.filter((n) => !listed.has(n) && !isMine(n) && Object.hasOwn(buttons, n) && !styleDefs.has(n) && !objDefs.has(n));
   for (const n of extra) {
     if (acts.includes(n)) modify.splice(modify.includes('copystyle') ? modify.indexOf('copystyle') : modify.length, 0, n);
     else objects.push(n);
@@ -82,20 +84,27 @@ function defaultLayout() {
     { id: 'tools', x: 10, y: 10, h: false, o: true, b: objects, n: 'Objects', c: two ? 2 : 1 },
     ...rows.map((b, i) => ({ id: i ? 'actions' + (i + 1) : 'actions', x: x0, y: 10 + 65 * i, h: true, o: true, b, n: i ? 'Modify ' + (i + 1) : 'Modify' })),
   ];
-  // the copied styles: next to the eyedropper, if it fits before the panels; otherwise, below
-  if (styleDefs.size) {
-    const st = [...styleDefs.keys()], [sLen] = stripSize(st.length, true);
-    const last = rows.length - 1, end = x0 + stripSize(rows[last].length, true)[0] + 15;
-    const room = end + sLen <= W - 232;
-    out.push({ id: 'styles', x: room ? end : x0, y: 10 + 65 * (room ? last : rows.length), h: true, o: true, b: st });
-  }
-  // the object buttons: in a palette below Modify (and below the styles one, if that also ended up below)
-  if (objDefs.size) {
-    const below = out.filter((p) => p.h && p.x === x0).length;
-    out.push({ id: 'objbtns', x: x0, y: 10 + 65 * below, h: true, o: true, b: [...objDefs.keys()] });
-  }
+  // the buttons the person made (styles, objects, tilings): "My Stuff", below Modify
+  const mine = all.filter(isMine);
+  if (mine.length) out.push({ id: MY_STUFF, x: x0, y: 10 + 65 * rows.length, h: true, o: true, b: mine, n: 'My Stuff' });
   out.push({ id: 'view', x: bx, y: by, h: true, o: true, b: config, n: 'Config' });
   return out;
+}
+
+// The person's own buttons: 'style:…' (Copy style), 'obj:…' (Copy object), 'tile:…' (a tiling's button)
+const isMine = (n) => /^(?:style|obj|tile):/.test(n);
+const MY_STUFF = 'mystuff';
+// The "My Stuff" palette, where every new style, object or tiling button goes; if there is none (never
+// made, or deleted), a new one below Modify (below Copy object's palette, wherever it is)
+export function myStuffStrip() {
+  const have = S.ui.strips.find((s) => s.id === MY_STUFF) || S.ui.strips.find((s) => s.name === 'My Stuff');
+  if (have) return have;
+  const c = actionButtons.copyobject || actionButtons.copystyle, H = c?.strip ? c.strip.horizontal : true;
+  const r = c?.g.getBoundingClientRect() || { left: 75, bottom: 60 };
+  const spot = c?.strip
+    ? freeSpot(Math.round(c.strip.x + (H ? 0 : c.strip.span + 15)), Math.round(c.strip.y + (H ? c.strip.span + 15 : 0)), H ? 110 : 50, H ? 50 : 110)
+    : freeSpot(Math.round(r.left), Math.round(r.bottom + 15), H ? 110 : 50, H ? 50 : 110);
+  return addStrip({ id: MY_STUFF, ...spot, h: H, o: true, b: [], n: 'My Stuff' });
 }
 
 // where, in the current arrangement, the top and bottom palettes are (so the panels don't sit on top)
@@ -125,6 +134,12 @@ function loadLayout() {
     out.push({ id: st.id.slice(0, 40), x: st.x, y: st.y, h: !!st.h, o: st.o !== false, b, d: st.d, n: typeof st.n === 'string' ? st.n : '', c: st.c });
   }
   if (!out.length) return defaultLayout();
+  // an arrangement from before "My Stuff": the first palette holding only the person's own buttons
+  // (the one Copy style or Copy object made) becomes it, so the new buttons join them
+  if (!out.some((st) => st.id === MY_STUFF || st.n === 'My Stuff')) {
+    const st = out.find((x) => x.b.length && x.b.every(isMine));
+    if (st) Object.assign(st, { id: MY_STUFF, n: st.n || 'My Stuff' });
+  }
   // Buttons the stored arrangement doesn't know (created in a newer version): each one goes
   // right after the neighbor it has in the default order (the polyline after the ellipse, for
   // example); with no neighbor in sight, it goes to the first palette.

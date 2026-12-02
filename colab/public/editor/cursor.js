@@ -6,6 +6,7 @@ import { button, findUI } from '../ui.js';
 import { refreshStyles } from './styles-panel.js';
 import { loadStyles, pickDropAction, setPickStyle } from './style-buttons.js';
 import { copyObjectFrom, loadObjects, objectPickDropAction, setGrid, setPickObject } from './object-buttons.js';
+import { loadTileButtons } from './tile-buttons.js';
 import { bgMenu, setSnap, setTheme, themeMenu } from './theme.js';
 import { lockButton, lockDropAction, lockHover, openHelp, setLabels, setPickLock } from './lock-help.js';
 import { openLibrary } from './library-ui.js';
@@ -199,6 +200,7 @@ export function makeButtons() {
   act('help', 'Help: what each button does, keyboard shortcuts and gestures (?)', openHelp);
   loadStyles(); // the style buttons come after the others
   loadObjects(); // and the object ones, after them
+  loadTileButtons(); // and the tiling buttons
   setLabels(S.labels);
   actionButtons.finger.setActive(S.fingerDraws);
   setSnap(S.snap);
