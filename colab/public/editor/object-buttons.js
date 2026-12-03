@@ -15,7 +15,7 @@ import { clone, exec, isLive, seenImages } from './ops.js';
 import { ov, selected, withGroups } from './selection.js';
 import { activeLayerOK, fillable, setStyle, setStyles } from './commands.js';
 import { toast } from './chips.js';
-import { closePopup, myStuffStrip, openPopup, removeStrip, saveLayout } from './palettes.js';
+import { closePopup, liftAction, myStuffStrip, openPopup, removeStrip, saveLayout } from './palettes.js';
 import { handOff, refreshCursor, setCursor } from './cursor.js';
 import { setPickLock } from './lock-help.js';
 import { dragFigure, figureAt, outlineOn, setPickStyle } from './style-buttons.js';
@@ -27,7 +27,7 @@ import { onTilingsChanged, tileBringOps, tileCarry } from './tiling.js';
 // dropped, with its group) in a new button, called "Object", whose drawing is its thumbnail.
 // Tapping the button places an identical copy in the middle of the screen; dragging it onto the drawing places the copy
 // where it is dropped; holding it opens the menu (place in the middle, replace with the selection, move to another
-// palette, remove). They stay in this browser: the objects and the thumbnail in localStorage
+// palette, remove), and hold and drag moves the button, as with the style and tiling buttons. They stay in this browser: the objects and the thumbnail in localStorage
 // (`zibzo.objbtns`), the images they use in IndexedDB (zibzo-objects), by hash. They also travel with the
 // open drawing (kit.js), images included, so opening it elsewhere brings them back.
 //   def = { id, objs: [objects, with the shapes kept in combined ones], th: thumbnail (PNG), im?: images (without IndexedDB),
@@ -132,7 +132,7 @@ export function objectLabel(b) {
   b.setLabel(S.labels ? 'Object' : '');
   b.preview.setAttribute('transform', S.labels ? `translate(${(b.w - 35) / 2} 1) scale(0.7)` : '');
 }
-const OBJ_TITLE = 'Object: tap to add a copy in the middle of the screen; drag it (or hold and drag it) onto the drawing to put the copy there; hold without moving for options';
+const OBJ_TITLE = 'Object: tap to add a copy in the middle of the screen; drag it onto the drawing to put the copy there; hold for options (hold and drag moves the button)';
 
 function addObjectButton(d) {
   const name = 'obj:' + d.id;
@@ -141,8 +141,9 @@ function addObjectButton(d) {
     title: OBJ_TITLE,
     tap: () => dropObjectCopy(name, null),
     dragOut: (e) => handOff(e, () => objectDropAction(name, e)),
-    // hold and drag also places the copy where dropped; hold and release without moving opens the menu
-    hold: (e) => handOff(e, () => objectDropAction(name, e, true)),
+    // hold: the button comes loose (it can go to another palette), like the style and tiling buttons;
+    // released in the same place, the menu
+    hold: (e) => handOff(e, () => liftAction(b, e, (ev) => objectMenu(name, ev))),
   });
   b.name = name;
   b.preview = objectPreview(b.g, d);
@@ -285,7 +286,7 @@ async function dropObjectCopy(name, at) {
 }
 
 // drag the object button onto the drawing: the copy goes where it is dropped
-function objectDropAction(name, e, held = false) {
+function objectDropAction(name, e) {
   const d = objDefs.get(name);
   if (!d) return null;
   const ghost = el('g', { class: 'nohit' }, G.top);
@@ -305,9 +306,8 @@ function objectDropAction(name, e, held = false) {
     up(ev) {
       track(ev);
       done();
-      if (held && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 12) return objectMenu(name, ev);
       if (at) dropObjectCopy(name, at);
-      else if (!held) toast('Drop the object on the drawing');
+      else toast('Drop the object on the drawing');
     },
     cancel: done,
   };
