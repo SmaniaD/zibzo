@@ -620,8 +620,18 @@ function lumTiles(n) {
   // end (a half-plane for a linear gradient, an ellipse for a radial one), the later ones on top.
   if (p.bent) {
     const pieces = [];
-    const collect = (list, m) => { for (const k of list) { const mm = k.m ? mul(m, k.m) : m; if (k.kids) collect(k.kids, mm); else if (k.segs) pieces.push({ k, m: mm }); } };
-    collect(p.kids, M);
+    // (a piece inside a tiling copy's clip keeps it: the clip's outline, in the page's space, goes around what is made of it)
+    const onM = (g, m) => g.map((q) => (q.length < 3 ? q : [q[0], ...q.slice(1).flatMap((v, i, a) => (i % 2 ? [] : [m[0] * v + m[2] * a[i + 1] + m[4], m[1] * v + m[3] * a[i + 1] + m[5]]))]));
+    const collect = (list, m, clips) => {
+      for (const k of list) {
+        const mm = k.m ? mul(m, k.m) : m;
+        if (k.t === 'clip' && k.kids) collect(k.kids, mm, [...clips, onM(k.segs, mm)]);
+        else if (k.kids) collect(k.kids, mm, clips);
+        else if (k.segs) pieces.push({ k, m: mm, clips });
+      }
+    };
+    collect(p.kids, M, []);
+    const within = (clips, node) => clips.reduceRight((kid, segs) => ({ t: 'clip', segs, kids: [kid] }), node);
     const KAP = 0.5522847498;
     const disk = (r) => {
       const cx = R[4], cy = R[5], a = (R[0] || 1) * r, b = (R[3] || 1) * r, ka = a * KAP, kb = b * KAP;
@@ -635,7 +645,7 @@ function lumTiles(n) {
     };
     let budget = 20000;
     const out = [];
-    for (const { k, m } of pieces) {
+    for (const { k, m, clips } of pieces) {
       let x0 = Infinity, y0 = Infinity, x9 = -Infinity, y9 = -Infinity, t0 = Infinity, t9 = -Infinity;
       for (const g of k.segs) for (let i = 1; i + 1 < g.length; i += 2) {
         const X = m[0] * g[i] + m[2] * g[i + 1] + m[4], Y = m[1] * g[i] + m[3] * g[i + 1] + m[5];
@@ -646,7 +656,7 @@ function lumTiles(n) {
       // (the middle of a radial gradient inside the piece: it starts at 0)
       if (kind === 'radial' && R[4] >= x0 && R[4] <= x9 && R[5] >= y0 && R[5] <= y9) t0 = 0;
       t0 = Math.max(0, t0); t9 = Math.min(1, t9);
-      const place = (kids) => ({ t: 'q', m, kids });
+      const place = (kids) => within(clips, { t: 'q', m, kids });
       const steps = t9 > t0 ? Math.min(40, Math.ceil((t9 - t0) * 40)) : 1;
       if (steps <= 1 || budget < steps) { out.push(place(tintNodes([k], tintAt(along((x0 + x9) / 2, (y0 + y9) / 2))))); continue; }
       budget -= steps;

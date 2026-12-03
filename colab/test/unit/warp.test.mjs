@@ -156,3 +156,26 @@ test('light and shade on a bent pattern: the EPS (like PDF and TikZ) shades each
   const tints = new Set(txt.match(/[\d.]+ [\d.]+ [\d.]+ (?:setrgbcolor|rg)\b/g) || []);
   assert.ok(tints.size >= 8, `only ${tints.size} tints`);
 });
+
+test('a small tiling bends too (thousands of copies), each copy still cut to its domain', async () => {
+  const { withTileDoc } = await import('../../public/shared.js');
+  const L = [{ id: 'L', name: 'L', visible: true }], base = { layer: 'L', z: 1, stroke: '#1e1e1e', sw: 2, dash: 'solid', op: 1 };
+  const doc = { layers: L, t_t1: { g: 'p4m', a: 200 }, objects: {
+    m1: { ...base, id: 'm1', type: 'rect', tl: 't1', x: 10, y: 10, w: 40, h: 30, fill: '#ffd43b' },
+    r1: { ...base, id: 'r1', type: 'rect', z: 2, x: 0, y: 0, w: 600, h: 400, fill: '#ffffff', hatch: 'tile', htl: 't1', hts: 0.05, wp: presetWarp('bulge') } } };
+  const pat = withTileDoc(doc, () => spec(doc.objects.r1)).els.find((e) => e.tag === 'pattern');
+  assert.ok(pat.bent, 'bent (it used to stay straight past 20000 pieces × cells)');
+  const json = JSON.stringify(pat.tree);
+  assert.ok((json.match(/"path"/g) || []).length > 10000);
+  assert.ok((json.match(/"data-clip"/g) || []).length > 1000, 'the copies keep their clip to the domain');
+  const pdf = toPDF(doc, { compress: false });
+  assert.ok(pdf.length > 100000);
+});
+
+test('a fine hatching through a lens becomes a few merged paths, not one per line', () => {
+  const o = cleanObject({ id: 'p', type: 'rect', layer: 'L', x: 0, y: 0, w: 600, h: 400, fill: '#ffffff', hatch: 'diag1', hcol: '#000000', hgap: 3, wp: presetWarp('wave') });
+  const pat = spec(o).els.find((e) => e.tag === 'pattern');
+  assert.ok(pat.bent);
+  const n = (JSON.stringify(pat.tree).match(/"path"/g) || []).length;
+  assert.ok(n > 0 && n < 200, `${n} paths`);
+});

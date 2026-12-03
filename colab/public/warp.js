@@ -288,8 +288,79 @@ export function flipGWarp(gw, k) {
 // a: the <pattern>'s attributes (width/height: the tile; patternTransform: tile space -> the object's space);
 // tree: its content; map/b/n: the lens (see warpEls); lb: where the object is (its box, unrotated).
 // Returns {a, tree} for the new pattern, or null when there would be too many pieces (it stays straight).
-const PAT_CELLS = 5000, PAT_PIECES = 20000;
+// Limits: cells looked at × pieces per tile (each a quick box test), and pieces actually bent (each one cut
+// into short curves and written). Far above what a tiling or hatching needs (a tiny tiling over a big shape
+// makes tens of thousands of pieces); past them the pattern stays straight.
+const PAT_TESTS = 4e6, PAT_PIECES = 150000;
 const PAINT = ['fill', 'stroke', 'stroke-width', 'opacity', 'fill-opacity', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin', 'stroke-dasharray', 'fill-rule'];
+const MERGE_MAX = 3000; // pieces per merged path
+
+// Pieces painted the same can be one path (a hatching becomes a handful of paths instead of thousands),
+// when that can't change the picture: opaque, a plain color, nonzero, and fill or stroke but not both
+// (with both, one piece's stroke would come out over its neighbor's fill).
+const paintOn = (v) => v !== undefined && v !== null && v !== 'none';
+const plainColor = (v) => !paintOn(v) || (typeof v === 'string' && !/^url\(|rgba|hsla|transparent|^#([0-9a-f]{4}|[0-9a-f]{8})$/i.test(v.trim()));
+function mergeKey(p) {
+  for (const k of ['opacity', 'fill-opacity', 'stroke-opacity']) if (p[k] !== undefined && p[k] !== null && +p[k] !== 1) return null;
+  if (p['fill-rule'] === 'evenodd' || !plainColor(p.fill) || !plainColor(p.stroke)) return null;
+  const fill = p.fill === undefined || p.fill === null || p.fill !== 'none'; // (no fill attribute: black)
+  const stroke = paintOn(p.stroke) && +(p['stroke-width'] ?? 1) > 0;
+  if (fill && stroke) return null;
+  return JSON.stringify(PAINT.map((k) => p[k] ?? null));
+}
+// signed area of the outline through its end points (enough for its turning direction)
+function segsArea(segs) {
+  let a = 0, x0 = 0, y0 = 0, px = 0, py = 0;
+  for (const s of segs) {
+    if (s[0] === 'M') { a += px * y0 - x0 * py; x0 = px = s[1]; y0 = py = s[2]; continue; }
+    if (s[0] === 'Z') { a += px * y0 - x0 * py; px = x0; py = y0; continue; }
+    const x = s[s.length - 2], y = s[s.length - 1];
+    a += px * y - x * py; px = x; py = y;
+  }
+  return (a + px * y0 - x0 * py) / 2;
+}
+// the same outline drawn the other way round (subpaths in order, each one reversed)
+function reverseSegs(segs) {
+  const out = [];
+  let sub = null;
+  const flush = () => {
+    if (!sub || (sub.pts.length < 2 && !sub.closed)) { sub = null; return; }
+    const { pts, cs, closed } = sub;
+    if (closed && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) > 1e-9) { pts.push(pts[0]); cs.push(null); }
+    const n = pts.length - 1;
+    out.push(['M', ...pts[n]]);
+    for (let k = n; k > 0; k--) out.push(cs[k - 1] ? ['C', ...cs[k - 1][1], ...cs[k - 1][0], ...pts[k - 1]] : ['L', ...pts[k - 1]]);
+    if (closed) out.push(['Z']);
+    sub = null;
+  };
+  for (const s of segs) {
+    if (s[0] === 'M') { flush(); sub = { pts: [[s[1], s[2]]], cs: [], closed: false }; continue; }
+    if (!sub) continue;
+    if (s[0] === 'Z') { sub.closed = true; const st = sub.pts[0]; flush(); sub = { pts: [st], cs: [], closed: false }; continue; }
+    if (s[0] === 'C') { sub.pts.push([s[5], s[6]]); sub.cs.push([[s[1], s[2]], [s[3], s[4]]]); } else { sub.pts.push([s[1], s[2]]); sub.cs.push(null); }
+  }
+  if (sub && sub.pts.length > 1) flush();
+  return out;
+}
+// is every point at least `m` inside the convex polygon P (either turning direction)? null: P isn't convex
+function insideConvex(P, pts, m) {
+  let sgn = 0;
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length], c = P[(i + 2) % P.length];
+    const z = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+    if (Math.abs(z) < 1e-12) continue;
+    if (sgn && Math.sign(z) !== sgn) return null;
+    sgn = Math.sign(z);
+  }
+  if (!sgn) return null;
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (!(L > 0)) continue;
+    for (const p of pts) if ((sgn * ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]))) / L < m) return false;
+  }
+  return true;
+}
+
 export function bendPattern(a, tree, map, b, n, lb) {
   const TW = +a.width, TH = +a.height || TW, M = parseMatrix(a.patternTransform);
   if (!(TW > 0) || !(TH > 0)) return null;
@@ -304,44 +375,121 @@ export function bendPattern(a, tree, map, b, n, lb) {
     u1 = Math.min(u1, u); u2 = Math.max(u2, u); v1 = Math.min(v1, v); v2 = Math.max(v2, v);
   }
   const i1 = Math.floor(u1 / TW) - 1, i2 = Math.ceil(u2 / TW), j1 = Math.floor(v1 / TH) - 1, j2 = Math.ceil(v2 / TH);
-  if ((i2 - i1) * (j2 - j1) > PAT_CELLS) return null;
-  // the tile's pieces, flattened (with the paint they inherit and their own transform); defs (gradients) stay as they are
-  const pieces = [], keep = [];
-  const walk = (node, m, paint) => {
+  const cells = (i2 - i1) * (j2 - j1);
+  // the tile's pieces, flattened (with the paint they inherit, already in tile space, and the clip of a tiling's
+  // copy, the fundamental domain); defs (gradients) stay as they are, the copies' clipPaths are made again bent
+  const pieces = [], keep = [], clips = [];
+  const T = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  const walk = (node, m, paint, clip) => {
     const [tag, at, kids] = node;
-    if (/gradient|pattern|mask|clippath|defs/i.test(tag)) { keep.push(node); return; }
+    if (/^clippath$/i.test(tag)) return;
+    if (/gradient|pattern|mask|defs/i.test(tag)) { keep.push(node); return; }
     const p = { ...paint };
     for (const k of PAINT) if (at[k] !== undefined && at[k] !== null) p[k] = at[k];
     const mm = at.transform ? mul(m, parseMatrix(at.transform)) : m;
-    if (tag === 'g') { if (Array.isArray(kids)) for (const c of kids) walk(c, mm, p); return; }
-    if (SHAPES.has(tag)) pieces.push({ tag, at, m: mm, paint: p });
+    if (tag === 'g') {
+      let c = clip;
+      if (at['data-clip']) {
+        const P = String(at['data-clip']).trim().split(/\s+/).map((q) => q.split(',').map(Number));
+        if (P.length > 2 && P.every((q) => q.length === 2 && q.every(Number.isFinite))) { c = clips.length; clips.push(P.map(([x, y]) => T(mm, x, y))); }
+      }
+      if (Array.isArray(kids)) for (const k of kids) walk(k, mm, p, c);
+      return;
+    }
+    if (!SHAPES.has(tag)) return;
+    let segs = shapeSegs(tag, at).map((s) => (s[0] === 'Z' ? s : s[0] === 'C' ? ['C', ...T(mm, s[1], s[2]), ...T(mm, s[3], s[4]), ...T(mm, s[5], s[6])] : [s[0], ...T(mm, s[1], s[2])]));
+    if (!segs.length) return;
+    if (tag === 'line' || tag === 'polyline') p.fill = 'none';
+    // a line's width follows the tile's scale (the hatching's lines keep their look)
+    const scale = Math.sqrt(Math.abs(det * (mm[0] * mm[3] - mm[1] * mm[2])));
+    const half = paintOn(p.stroke) ? (+(p['stroke-width'] ?? 1) * Math.sqrt(Math.abs(mm[0] * mm[3] - mm[1] * mm[2]))) / 2 : 0;
+    if (p['stroke-width'] !== undefined) p['stroke-width'] = +(+p['stroke-width'] * scale).toFixed(3);
+    const key = mergeKey(p);
+    // merged fills all turn the same way (nonzero: a piece turning the other way would cut a hole in its neighbor)
+    if (key && p.fill !== 'none' && segsArea(segs) * det < 0) segs = reverseSegs(segs);
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+    const pts = [];
+    for (const s of segs) for (let k = 1; k < s.length; k += 2) { pts.push([s[k], s[k + 1]]); x1 = Math.min(x1, s[k]); x2 = Math.max(x2, s[k]); y1 = Math.min(y1, s[k + 1]); y2 = Math.max(y2, s[k + 1]); }
+    // inside its domain by half its line or more: the clip can't cut it
+    const cut = clip !== undefined && insideConvex(clips[clip], pts, half) !== true;
+    pieces.push({ segs, box: [x1, y1, x2, y2], paint: p, key, clip: cut ? clip : undefined });
   };
-  for (const node of tree) walk(node, [1, 0, 0, 1, 0, 0], {});
-  if (!pieces.length || pieces.length * (i2 - i1) * (j2 - j1) > PAT_PIECES) return null;
+  for (const node of tree) walk(node, [1, 0, 0, 1, 0, 0], {}, undefined);
+  if (!pieces.length || pieces.length * cells > PAT_TESTS) return null;
   const out = [];
-  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity, made = 0, nclip = 0, run = null;
   const pad = Math.max(lb.w, lb.h) * 0.02;
-  for (let i = i1; i < i2; i++) {
-    for (let j = j1; j < j2; j++) {
-      const C = mul(M, [1, 0, 0, 1, i * TW, j * TH]);
+  const off = (X1, Y1, X2, Y2) => X2 < lb.x - pad || X1 > lb.x + lb.w + pad || Y2 < lb.y - pad || Y1 > lb.y + lb.h + pad;
+  // where each piece lands in a cell (its box's corners), and whether that is wholly outside the object
+  const offIn = (pc, P) => {
+    const [bx1, by1, bx2, by2] = pc.box, cs = [P(bx1, by1), P(bx2, by1), P(bx1, by2), P(bx2, by2)];
+    return off(Math.min(cs[0][0], cs[1][0], cs[2][0], cs[3][0]), Math.min(cs[0][1], cs[1][1], cs[2][1], cs[3][1]), Math.max(cs[0][0], cs[1][0], cs[2][0], cs[3][0]), Math.max(cs[0][1], cs[1][1], cs[2][1], cs[3][1]));
+  };
+  const cellMap = (i, j) => { const C = mul(M, [1, 0, 0, 1, i * TW, j * TH]); return (x, y) => [C[0] * x + C[2] * y + C[4], C[1] * x + C[3] * y + C[5]]; };
+  // too many pieces: found out by counting first (bending them is what takes time)
+  let count = 0;
+  for (let i = i1; i < i2; i++) for (let j = j1; j < j2; j++) {
+    const P = cellMap(i, j);
+    for (const pc of pieces) if (!offIn(pc, P) && ++count > PAT_PIECES) return null;
+  }
+  const grow = (ws) => { for (const s of ws) for (let k = 1; k < s.length; k += 2) { x1 = Math.min(x1, s[k]); x2 = Math.max(x2, s[k]); y1 = Math.min(y1, s[k + 1]); y2 = Math.max(y2, s[k + 1]); } };
+  const end = () => { if (run) { run.into.push(['path', { ...run.paint, d: run.d.join('') }, []]); run = null; } };
+  // the cells go block by block (about an eighth of the object across), and a merged path stays inside its
+  // block: compact paths (light and shade in the exports paints each one in steps across its own extent)
+  const K = Math.max(1, Math.floor(Math.max(lb.w, lb.h) / 8 / (Math.sqrt(Math.abs(det)) * Math.max(TW, TH))));
+  for (let bi = i1; bi < i2; bi += K) for (let bj = j1; bj < j2; bj += K) {
+    end();
+    for (let i = bi; i < Math.min(bi + K, i2); i++) for (let j = bj; j < Math.min(bj + K, j2); j++) {
+      const P = cellMap(i, j);
+      // this cell's clipped copies: their domain, bent (null: wholly off the object)
+      const cellClips = new Map();
+      const clipOf = (c) => {
+        if (cellClips.has(c)) return cellClips.get(c);
+        const poly = clips[c].map(([x, y]) => P(x, y));
+        let r = null;
+        if (!off(Math.min(...poly.map((q) => q[0])), Math.min(...poly.map((q) => q[1])), Math.max(...poly.map((q) => q[0])), Math.max(...poly.map((q) => q[1])))) {
+          // the domain's edges, bent, as a polygon fine enough to follow the curve
+          const bent = [];
+          poly.forEach(([xa, ya], k) => {
+            const [xb, yb] = poly[(k + 1) % poly.length];
+            const k8 = Math.max(1, Math.min(8, Math.ceil(Math.hypot((xb - xa) / b.w, (yb - ya) / b.h) * 6 * n)));
+            for (let s = 0; s < k8; s++) bent.push(map(xa + ((xb - xa) * s) / k8, ya + ((yb - ya) * s) / k8));
+          });
+          const r2 = (v) => Math.round(v * 100) / 100, pts = bent.map((q) => `${r2(q[0])},${r2(q[1])}`).join(' '), id = `${a.id}-k${nclip++}`;
+          end();
+          out.push(['clipPath', { id, clipPathUnits: 'userSpaceOnUse' }, [['polygon', { points: pts }, []]]]);
+          r = { 'clip-path': `url(#${id})`, 'data-clip': pts };
+        }
+        cellClips.set(c, r);
+        return r;
+      };
       for (const pc of pieces) {
-        const T = mul(C, pc.m), P = (x, y) => [T[0] * x + T[2] * y + T[4], T[1] * x + T[3] * y + T[5]];
-        const segs = shapeSegs(pc.tag, pc.at).map((s) => (s[0] === 'Z' ? s : s[0] === 'C' ? ['C', ...P(s[1], s[2]), ...P(s[3], s[4]), ...P(s[5], s[6])] : [s[0], ...P(s[1], s[2])]));
         // pieces wholly outside the object are left out
-        let px1 = Infinity, py1 = Infinity, px2 = -Infinity, py2 = -Infinity;
-        for (const s of segs) for (let k = 1; k < s.length; k += 2) { px1 = Math.min(px1, s[k]); px2 = Math.max(px2, s[k]); py1 = Math.min(py1, s[k + 1]); py2 = Math.max(py2, s[k + 1]); }
-        if (!segs.length || px2 < lb.x - pad || px1 > lb.x + lb.w + pad || py2 < lb.y - pad || py1 > lb.y + lb.h + pad) continue;
+        if (offIn(pc, P)) continue;
+        // a clipped piece goes in its copy's group: the last one written, or a new one with the same clip (so
+        // the pieces keep their order)
+        let into = out;
+        if (pc.clip !== undefined) {
+          const ca = clipOf(pc.clip);
+          if (!ca) continue;
+          const last = out[out.length - 1];
+          if (last && last[1] === ca) into = last[2];
+          else { end(); into = []; out.push(['g', ca, into]); }
+        }
+        made++;
+        const segs = pc.segs.map((s) => (s[0] === 'Z' ? s : s[0] === 'C' ? ['C', ...P(s[1], s[2]), ...P(s[3], s[4]), ...P(s[5], s[6])] : [s[0], ...P(s[1], s[2])]));
         const ws = warpSegs(segs, map, b, n, n);
-        for (const s of ws) for (let k = 1; k < s.length; k += 2) { x1 = Math.min(x1, s[k]); x2 = Math.max(x2, s[k]); y1 = Math.min(y1, s[k + 1]); y2 = Math.max(y2, s[k + 1]); }
-        const pa = { ...pc.paint };
-        // a line's width follows the tile's scale (the hatching's lines keep their look)
-        if (pa['stroke-width'] !== undefined) pa['stroke-width'] = +(+pa['stroke-width'] * Math.sqrt(Math.abs(T[0] * T[3] - T[1] * T[2]))).toFixed(3);
-        if (pc.tag === 'line' || pc.tag === 'polyline') pa.fill = 'none';
-        out.push(['path', { ...pa, d: segsPath(ws) }, []]);
+        grow(ws);
+        const d = segsPath(ws);
+        if (pc.key && run && run.key === pc.key && run.into === into && run.d.length < MERGE_MAX) { run.d.push(d); continue; }
+        end();
+        if (pc.key) run = { key: pc.key, into, paint: pc.paint, d: [d] };
+        else into.push(['path', { ...pc.paint, d }, []]);
       }
     }
   }
-  if (!out.length) return null;
+  end();
+  if (!made) return null;
   // one tile, square (the exports read the side from `width`), from the corner of what was made
   const S = Math.ceil(Math.max(x2 - x1, y2 - y1) + 2), ox = Math.floor(x1) - 1, oy = Math.floor(y1) - 1;
   return {
