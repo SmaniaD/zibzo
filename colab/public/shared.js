@@ -293,8 +293,8 @@ const COMMON = {
   // space, inner first (see warp.js, isGWarp). [] or absent = none. Applied after the object's own lens.
   gw: isGWarp,
 };
-// the types the lens bends (an image would need its pixels warped; a text bends as outlines, see setTextOutliner)
-export const WARPABLE = new Set(['rect', 'ellipse', 'path', 'bezier', 'line', 'tex', 'text']);
+// the types the lens bends (a text bends as outlines, see setTextOutliner; an image as a mesh, see imageMesh)
+export const WARPABLE = new Set(['rect', 'ellipse', 'path', 'bezier', 'line', 'tex', 'text', 'image']);
 export const warped = (o) => hasWarp(o) && WARPABLE.has(o.type) && !isFlat(o.wp); // (a flat lens changes nothing)
 // A text's letters as one path (d, in the text's own space), for the lens; null = not ready yet. Set by the
 // editor (it reads the font files with opentype.js); exports made in the browser use it too.
@@ -322,6 +322,58 @@ export function lensOf(o) {
   const map = maps.length === 1 ? maps[0] : (x, y) => { let p = [x, y]; for (const m of maps) p = m(p[0], p[1]); return p; };
   return { map, b, n: Math.min(4, n) + maps.length - 1 }; // (more lenses: cut a little finer)
 }
+// ---- an image under a lens: no format can bend pixels, so the image is cut into a mesh of small triangles,
+// each one painted as the whole image taken by the affine map that carries that triangle where the lens puts
+// it, and clipped to it (fine enough that the straight pieces read as a smooth bend). In the object's own space
+// (before its rotation): [{ tri: [[x, y] × 3] bent, a hair larger so that neighbors overlap (no seams in the
+// viewers), m: [a, b, c, d, e, f] (x' = a x + c y + e, y' = b x + d y + f) }]; null: not bent.
+const meshCache = new Map();
+export function imageMesh(o) {
+  if (o.type !== 'image') return null;
+  const lens = lensOf(o);
+  if (!lens) return null;
+  const key = JSON.stringify([o.x, o.y, o.w, o.h, o.wp, o.gw]);
+  if (meshCache.has(key)) return meshCache.get(key);
+  const N = 4 * lens.n + 4, P = [];
+  for (let j = 0; j <= N; j++) {
+    const row = [];
+    for (let i = 0; i <= N; i++) { const x = o.x + (i / N) * o.w, y = o.y + (j / N) * o.h; row.push({ s: [x, y], d: lens.map(x, y) }); }
+    P.push(row);
+  }
+  const out = [], GROW = 0.6; // px each side
+  const tri = (A, B, C) => {
+    const sx1 = B.s[0] - A.s[0], sy1 = B.s[1] - A.s[1], sx2 = C.s[0] - A.s[0], sy2 = C.s[1] - A.s[1], det = sx1 * sy2 - sx2 * sy1;
+    if (!det) return;
+    const dx1 = B.d[0] - A.d[0], dy1 = B.d[1] - A.d[1], dx2 = C.d[0] - A.d[0], dy2 = C.d[1] - A.d[1];
+    // D = M S: M = D S^-1
+    const a = (dx1 * sy2 - dx2 * sy1) / det, c = (dx2 * sx1 - dx1 * sx2) / det, b = (dy1 * sy2 - dy2 * sy1) / det, d = (dy2 * sx1 - dy1 * sx2) / det;
+    const m = [a, b, c, d, A.d[0] - a * A.s[0] - c * A.s[1], A.d[1] - b * A.s[0] - d * A.s[1]];
+    const cx = (A.d[0] + B.d[0] + C.d[0]) / 3, cy = (A.d[1] + B.d[1] + C.d[1]) / 3;
+    const grow = (q) => { const L = Math.hypot(q[0] - cx, q[1] - cy) || 1; return [q[0] + ((q[0] - cx) / L) * GROW * 2, q[1] + ((q[1] - cy) / L) * GROW * 2]; };
+    out.push({ tri: [grow(A.d), grow(B.d), grow(C.d)], m });
+  };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { tri(P[j][i], P[j][i + 1], P[j + 1][i + 1]); tri(P[j][i], P[j + 1][i + 1], P[j + 1][i]); }
+  if (meshCache.size > 200) meshCache.clear();
+  meshCache.set(key, out);
+  return out;
+}
+// the SVG of a bent image (screen and SVG file): the image in defs, used once per triangle
+const meshTrees = new WeakMap(); // (the same mesh and image: the same tree, so the screen doesn't rebuild it)
+function meshTree(o, mesh, href) {
+  const had = meshTrees.get(mesh);
+  if (had && had.href === href && had.id === o.id && had.flip === !!o.flip) return had.tree;
+  const tree = meshTree0(o, mesh, href);
+  meshTrees.set(mesh, { href, id: o.id, flip: !!o.flip, tree });
+  return tree;
+}
+function meshTree0(o, mesh, href) {
+  const id = `wi-${o.id}`, f = (v) => +v.toFixed(4), x = r2(o.x), y = r2(o.y), w = r2(o.w), h = r2(o.h);
+  const tree = [['defs', {}, [['image', { id, x, y, width: w, height: h, href, preserveAspectRatio: 'none', transform: o.flip ? `matrix(-1 0 0 1 ${r2(2 * o.x + o.w)} 0)` : null }, []],
+    ...mesh.map((t, k) => ['clipPath', { id: `${id}-${k}`, clipPathUnits: 'userSpaceOnUse' }, [['polygon', { points: t.tri.map((q) => `${r2(q[0])},${r2(q[1])}`).join(' ') }, []]]])]]];
+  mesh.forEach((t, k) => tree.push(['g', { 'clip-path': `url(#${id}-${k})` }, [['use', { href: `#${id}`, transform: `matrix(${t.m.map(f).join(' ')})` }, []]]]));
+  return tree;
+}
+
 // ---- the lens of a shape that becomes other shapes (Pattern to shapes, Tiling to shapes, Text to shapes): what it showed was bent, so
 // the new shapes must bend the same way. Each one gets the shape's lenses as pieces of lenses
 // over several objects (`gw`, see warp.js): its own lens first (a new key), then its groups' lenses (their
@@ -1392,8 +1444,10 @@ export function flipPatch(o, axis, c, g = 0, base = 0) {
   if (o.grad === 'linear') { const ga = o.gang || 0; p.gang = rd(((((axis === 'x' ? 180 - ga : -ga) + 180) % 360) + 360) % 360 - 180); }
   if (o.gpts?.length === 4) p.gpts = o.gpts.map((v, i) => (i % 2 === k ? Math.round((1 - v) * 1e4) / 1e4 : v));
   // the lens mirrors with the drawing (a formula's letters don't mirror, so neither does its lens)
-  if (hasWarp(o) && o.type !== 'tex') p.wp = flipWarp(o.wp, k);
-  if (hasGWarp(o)) p.gw = o.gw.map((e) => [e[0], ...flipGWarp(e.slice(1), k)]);
+  // (an image's vertical mirror is a horizontal one plus a half turn: in its own space, its lens mirrors left-right)
+  const kl = o.type === 'image' ? 0 : k;
+  if (hasWarp(o) && o.type !== 'tex') p.wp = flipWarp(o.wp, kl);
+  if (hasGWarp(o)) p.gw = o.gw.map((e) => [e[0], ...flipGWarp(e.slice(1), kl)]);
   return Object.assign(p, lumFlip(o, k));
 }
 // the light and shade of the pattern mirrors like the gradient (k: 0 = across x, 1 = across y)
@@ -2045,6 +2099,19 @@ export function spec(o, img = null) {
       // goes on each part (and not on a group): the translucent frame paints over the image of the
       // the same way in SVG, PDF and EPS
       const im = img && img(o.img), x = r2(o.x), y = r2(o.y), w = r2(o.w), h = r2(o.h), op = o.op < 1 ? o.op : 1;
+      const mesh = imageMesh(o);
+      if (mesh) {
+        // bent by a lens: the image once (in defs), then each triangle of the mesh shows it taken by that
+        // triangle's map and cut to it (see imageMesh). One group carries the opacity (the triangles overlap
+        // a hair, so they must not each be translucent).
+        els.push({ tag: 'g', geo: [], a: { opacity: op < 1 ? op : null }, tree: meshTree(o, mesh, im ? im.href : null) });
+        if (o.stroke !== 'none' && o.sw > 0) {
+          const fo = (o.fo ?? 1) * op, lens = lensOf(o);
+          els.push({ tag: 'rect', a: { x, y, width: w, height: h, ...paintA, fill: 'none', 'stroke-opacity': fo < 1 ? +fo.toFixed(4) : null }, geo: ['x', 'y', 'width', 'height'] });
+          warpEls(els, lens.map, lens.b, lens.n);
+        }
+        return { opacity: undefined, transform: o.rot ? `rotate(${r2(o.rot)} ${r2(o.x + o.w / 2)} ${r2(o.y + o.h / 2)})` : undefined, els };
+      }
       els.push({
         tag: 'image', box: true, geo: [],
         a: {

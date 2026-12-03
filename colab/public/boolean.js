@@ -2,7 +2,7 @@
 // loaded only when someone uses it: it cuts the curves where they cross and returns curves,
 // without flattening anything into a polygon. The result becomes a closed Bézier curve, with one outline
 // for each piece and for each hole (`parts`).
-import { bezierNodes, bezierRings, boxCenter, localBox, rectRadius, spec } from './shared.js';
+import { bentByLens, bezierNodes, bezierRings, boxCenter, localBox, rectRadius, spec } from './shared.js';
 
 let loading = null;
 export function loadPaper() {
@@ -25,10 +25,15 @@ export function loadPaper() {
 export const canCombine = (o) =>
   o.type === 'rect' || o.type === 'ellipse' || (o.type === 'bezier' && !!o.closed) || (o.type === 'line' && o.thick > 0);
 
-// the object as a Paper path, in drawing coordinates (with the rotation applied)
-function toItem(P, o, open = false) {
+// the object as a Paper path, in drawing coordinates (with the rotation applied). bent: a shape under a lens
+// as it is seen (its bent outline); otherwise straight, in its own space (cutting a pattern that bends later)
+function toItem(P, o, open = false, bent = false) {
   let item;
-  if (o.type === 'rect') {
+  if (bent && bentByLens(o)) {
+    // the outline the drawing itself uses, bent (the main path: not the copies under or over it for background or light and shade)
+    const d = spec(o).els.filter((e) => e.tag === 'path' && !e.defs && !e.under && !e.lum).map((e) => e.a.d).join(' ');
+    item = new P.CompoundPath({ pathData: d, insert: false });
+  } else if (o.type === 'rect') {
     item = new P.Path.Rectangle({ rectangle: new P.Rectangle(o.x, o.y, o.w, o.h), radius: rectRadius(o), insert: false });
   } else if (o.type === 'ellipse') {
     item = new P.Path.Ellipse({ rectangle: new P.Rectangle(o.x, o.y, o.w, o.h), insert: false });
@@ -61,7 +66,7 @@ function toItem(P, o, open = false) {
 // has accumulated so far. Returns { nodes, parts } in drawing coordinates, or null if nothing is left.
 export function combineSeq(P, objs, ops) {
   if (!objs.length) return null;
-  const items = objs.map((o) => toItem(P, o));
+  const items = objs.map((o) => toItem(P, o, false, true)); // (a bent shape counts as it is seen)
   try {
     let res = items[0];
     for (let i = 1; i < items.length; i++) res = res[ops[i]](items[i], { insert: false });

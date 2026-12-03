@@ -1536,6 +1536,67 @@ test('a bent shape turned into shapes (Pattern / Tiling / Text to shapes) stays 
   await settle();
 });
 
+test('lens on an image (button and handle), Copy style carries the lens, Unite uses the bent outlines', async () => {
+  await closeAll();
+  await page.keyboard.press('v');
+  await page.evaluate(async () => {
+    const z = window.zibzo, layer = z.S.doc.layers[z.S.doc.layers.length - 1].id;
+    const c = document.createElement('canvas'); c.width = 120; c.height = 80;
+    const g = c.getContext('2d'); g.fillStyle = '#1971c2'; g.fillRect(0, 0, 120, 80); g.fillStyle = '#ffffff'; g.fillRect(30, 20, 60, 40);
+    z.exec([{ k: 'img', id: 'lensimg1', im: { d: c.toDataURL('image/png'), w: 120, h: 80 } },
+      { k: 'add', o: { id: 'lensI', type: 'image', layer, img: 'lensimg1', x: -900, y: -500, w: 240, h: 160, stroke: 'none', sw: 2, z: 4e6 } }]);
+    z.select([]); z.select(['lensI']);
+    const st = await import('/editor/state.js'); st.fitView();
+  });
+  await settle();
+  await tap('Lens');
+  const item = page.locator('text=/Bulge/').last();
+  const ib = await item.boundingBox();
+  await page.mouse.click(ib.x + ib.width / 2, ib.y + ib.height / 2);
+  await settle();
+  const wp0 = await page.evaluate(() => window.zibzo.S.doc.objects.lensI.wp);
+  assert.ok(wp0?.length === 34 && wp0.slice(2).some((v) => v), 'the image has a bulge lens');
+  // a lens point dragged: one undo step
+  const h = await page.locator('#everything g[data-h="wp5"]').last().boundingBox();
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(h.x + h.width / 2 + 40, h.y + h.height / 2 - 30, { steps: 6 });
+  await page.mouse.up();
+  await settle();
+  const r = await page.evaluate((wp0) => {
+    const g = document.querySelector('[data-id="lensI"]');
+    return { moved: JSON.stringify(window.zibzo.S.doc.objects.lensI.wp) !== JSON.stringify(wp0), uses: g ? g.querySelectorAll('use').length : -1 };
+  }, wp0);
+  assert.ok(r.moved, 'the lens point moved');
+  assert.ok(r.uses > 100, `drawn as a mesh: ${r.uses}`);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+z');
+  await settle();
+  assert.deepEqual(await page.evaluate(() => window.zibzo.S.doc.objects.lensI.wp), wp0, 'one undo brings the bulge back');
+  const out = await page.evaluate(async () => {
+    const z = window.zibzo, W = await import('/warp.js'), SB = await import('/editor/style-buttons.js'), C = await import('/editor/commands.js');
+    const layer = z.S.doc.layers[z.S.doc.layers.length - 1].id, base = { layer, stroke: '#000000', sw: 2, dash: 'solid', op: 1, fill: '#a5d8ff', z: 4e6 };
+    z.exec([{ k: 'add', o: { ...base, id: 'lensA', type: 'rect', x: -900, y: -200, w: 200, h: 120, wp: W.presetWarp('arc', 4, 4, 0.8) } },
+      { k: 'add', o: { ...base, id: 'lensB', type: 'ellipse', x: -760, y: -160, w: 160, h: 120 } }]);
+    // copy style from the bent rectangle onto the ellipse (the button's own apply path)
+    SB.copyStyleFrom(z.S.doc.objects.lensA);
+    const name = [...SB.styleDefs.keys()].pop(), def = SB.styleDefs.get(name);
+    const got = { aspects: def.a.includes('wp') };
+    // Unite: the result follows the bent rectangle (its top rises above the straight box, y = -200)
+    z.select(['lensA', 'lensB']);
+    await C.combineSelection('unite');
+    const res = [...z.S.sel].map((id) => z.S.doc.objects[id])[0];
+    got.top = Math.min(...res.nodes.filter((v, i) => i % 6 === 1));
+    z.undo();
+    z.exec(['lensA', 'lensB', 'lensI'].filter((id) => z.S.doc.objects[id]).map((id) => ({ k: 'del', id })));
+    z.select([]);
+    return got;
+  });
+  assert.ok(out.aspects, 'the style button carries the lens');
+  assert.ok(out.top < -220, `the united shape is bent like the rectangle (top ${out.top})`);
+  await settle();
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

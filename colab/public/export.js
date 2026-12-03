@@ -20,7 +20,7 @@
 //
 // Used by the server (/api/room/<name>.pdf, .eps, .tikz and .tex) and by the browser (download button).
 
-import { FONTS, UNI2SYM, bentByLens, charWidth, docBg, drawingBox, faceId, fillLayers, hatchDot, hatchWidth, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textLayout, textLines, textPaint, textWidth, hasMath, withTileDoc } from './shared.js';
+import { FONTS, UNI2SYM, bentByLens, charWidth, imageMesh, docBg, drawingBox, faceId, fillLayers, hatchDot, hatchWidth, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textLayout, textLines, textPaint, textWidth, hasMath, withTileDoc } from './shared.js';
 import { unzlibSync, zlibSync } from './vendor/fflate/fflate.js';
 import { parsePath, shapeSegs } from './pathsegs.js';
 
@@ -570,9 +570,17 @@ function imageNodes(o, img) {
   const s = spec(o, img), m = parseTransform(s.transform), out = [];
   const wrap = (kid, op) => { const q = { t: 'q', m, kids: [kid] }; return op < 1 ? { t: 'alpha', op, kids: [q] } : q; };
   const op = o.op < 1 ? o.op : 1;
-  if (imageOf(img.doc, o.img)) out.push(wrap({ t: 'img', id: o.img, x: o.x, y: o.y, w: o.w, h: o.h, flip: !!o.flip }, op));
-  const fr = s.els.find((e) => e.tag === 'rect');
-  const p = fr && pathNode('rect', fr.a, styleOf(fr.a, SVG_DEFAULT, {}));
+  const pic = { t: 'img', id: o.img, x: o.x, y: o.y, w: o.w, h: o.h, flip: !!o.flip };
+  const mesh = imageMesh(o);
+  // bent by a lens: each triangle of the mesh, clipped, holds the image taken by its map (see imageMesh)
+  if (imageOf(img.doc, o.img)) {
+    if (mesh) {
+      const tris = mesh.map((t) => ({ t: 'clip', segs: [['M', ...t.tri[0]], ['L', ...t.tri[1]], ['L', ...t.tri[2]], ['Z']], kids: [{ t: 'q', m: t.m, kids: [pic] }] }));
+      out.push(op < 1 ? { t: 'alpha', op, kids: [{ t: 'q', m, kids: tris }] } : { t: 'q', m, kids: tris });
+    } else out.push(wrap(pic, op));
+  }
+  const fr = s.els.find((e) => e.tag === 'rect' || (mesh && e.tag === 'path'));
+  const p = fr && pathNode(fr.tag, fr.a, styleOf(fr.a, SVG_DEFAULT, {}));
   if (p) out.push(wrap(p, (o.fo ?? 1) * op));
   return out;
 }
@@ -1230,6 +1238,7 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
     return name;
   };
   const n2 = (v) => String(+(+v).toFixed(2));
+  const n2r = (v) => String(+(+v).toFixed(5)); // (matrix entries: finer)
   const at = (m, x, y) => `(${n2(m[0] * x + m[2] * y + m[4])},${n2(m[1] * x + m[3] * y + m[5])})`;
   const scaleOf = (m) => Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
   const bp = (v) => `${n2(v * PT)}bp`;
@@ -1364,6 +1373,14 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
         // the image in a node by its center, rotated like the object's frame
         const name = imageFileName(n.id);
         if (!name) continue;
+        if (Math.abs(ctm[0] - ctm[3]) > 1e-6 || Math.abs(ctm[1] + ctm[2]) > 1e-6) {
+          // stretched or slanted (a piece of an image under a lens, see imageMesh): the node takes the whole map
+          // (in TikZ's y-up canvas the matrix is mirrored: b and c change sign; the shift is a point of the picture)
+          const g = `\\includegraphics[width=${bp(n.w)}, height=${bp(n.h)}]{${name}}`;
+          s += `${pad}\\begin{scope}[cm={${n2r(ctm[0])},${n2r(-ctm[1])},${n2r(-ctm[2])},${n2r(ctm[3])},(${n2(ctm[4])},${n2(ctm[5])})}]`
+            + `\\node[inner sep=0pt, outer sep=0pt, anchor=north west, transform shape] at (${n2(n.x)},${n2(n.y)}) {${n.flip ? `\\reflectbox{${g}}` : g}};\\end{scope}\n`;
+          continue;
+        }
         const k = scaleOf(ctm), rot = (-Math.atan2(ctm[1], ctm[0]) * 180) / Math.PI, opts = ['inner sep=0pt', 'outer sep=0pt'];
         if (Math.abs(rot) > 0.005) opts.push(`rotate=${n2(rot)}`);
         const g = `\\includegraphics[width=${bp(n.w * k)}, height=${bp(n.h * k)}]{${name}}`;

@@ -3,7 +3,7 @@
 
 import { button, clamp, el, icon, setAttrs, store, ui } from '../ui.js';
 import { HATCH_BUTTONS, setPickObject } from './object-buttons.js';
-import { FONT_FAMILIES, cleanKit, kitKey, aabb, dashArray, fillLayers, hatchTile, lineHeads, nibOf, textFont } from '../shared.js';
+import { FONT_FAMILIES, WARPABLE, cleanKit, kitKey, aabb, dashArray, fillLayers, hatchTile, lineHeads, nibOf, textFont } from '../shared.js';
 import { nibSample } from './styles-panel.js';
 import { LINE_BUTTONS, colorName, nameOf, spacingText } from './info-panel.js';
 import { BLUE, G, S, actionButtons, buttons, panels, r2, toScreen, toWorld, uid } from './state.js';
@@ -18,6 +18,7 @@ import { addStrip, closePopup, liftAction, myStuffStrip, openPopup, removeStrip,
 import { handOff, refreshCursor, setCursor } from './cursor.js';
 import { setPickLock } from './lock-help.js';
 import { kitChanged, registerKit } from './kit.js';
+import { hasWarp, isFlat } from '../warp.js';
 
 // ---- style buttons
 // The style eyedropper ("copystyle" button) copies a figure's style into a new button,
@@ -37,6 +38,7 @@ const STYLE_SECTIONS = [
   ['image', 'Image', [['op', 'Image opacity']]],
   ['shape', 'Shape', [['heads', 'Arrowheads'], ['thick', 'Thick arrow body width'], ['rr', 'Rounded corners']]],
   ['text', 'Text', [['font', 'Font, bold and italic']]],
+  ['lens', 'Lens', [['wp', 'Deformation lens']]],
 ];
 const STYLE_ASPECTS = STYLE_SECTIONS.flatMap(([sec, title, items]) => items.map(([k, t]) => [k, `${title}: ${t}`]));
 const ASPECT_KEYS = STYLE_ASPECTS.map(([k]) => k);
@@ -49,7 +51,7 @@ function aspectsOf(d) {
 export const styleDefs = new Map(); // button name ('style:<id>') -> def
 const saveStyles = () => { store.set('styles', [...styleDefs.values()]); kitChanged(); };
 // the aspects a style can change (a stroke has no fill; only the arrow has heads)
-const styleHas = (s, k) => (k === 'fill' || k === 'grad' || k === 'hatch' || k === 'fa' || k === 'pa' ? 'fill' in s : k === 'op' ? 'fo' in s : k === 'heads' ? 'h1' in s : k === 'thick' ? 'thick' in s : k === 'rr' ? 'rr' in s : k === 'font' ? 'font' in s : k === 'nib' ? 'nib' in s : k === 'sw' ? 'sw' in s || 'size' in s : true);
+const styleHas = (s, k) => (k === 'fill' || k === 'grad' || k === 'hatch' || k === 'fa' || k === 'pa' ? 'fill' in s : k === 'op' ? 'fo' in s : k === 'heads' ? 'h1' in s : k === 'thick' ? 'thick' in s : k === 'rr' ? 'rr' in s : k === 'font' ? 'font' in s : k === 'nib' ? 'nib' in s : k === 'wp' ? 'wp' in s : k === 'sw' ? 'sw' in s || 'size' in s : true);
 
 // (S.ui.pickingStyle: see the state, up above)
 // (S.ui.styleMove: see the state, up above)
@@ -88,6 +90,8 @@ function captureStyle(o) {
   if (o.type === 'rect') { s.rr = o.rr || 0; a.push('rr'); }
   if (o.type === 'path') { s.nib = nibOf(o); s.nang = o.nang ?? 45; a.push('nib'); }
   if (o.type === 'image') { s.fo = o.fo ?? 1; a.push('op'); } // the image's opacity, and its frame's (Stroke opacity)
+  // the object's own lens (a group's lens belongs to the group: it stays)
+  if (WARPABLE.has(o.type) && hasWarp(o) && !isFlat(o.wp)) { s.wp = o.wp.slice(); a.push('wp'); }
   if (o.type === 'text') {
     const f = textFont(o);
     Object.assign(s, { font: f.family, bold: f.bold, italic: f.italic, al: o.al || 'l' }); // (the alignment goes with the font)
@@ -164,6 +168,7 @@ function styleOnto(o, s, a) {
   }
   if (o.type === 'line' && on('heads')) Object.assign(p, { h1: s.h1, h2: s.h2, hs: s.hs });
   if (o.type === 'text' && on('font')) Object.assign(p, { font: s.font, bold: !!s.bold, italic: !!s.italic, ...(s.al ? { al: s.al } : {}) });
+  if (on('wp') && WARPABLE.has(o.type) && JSON.stringify(o.wp || []) !== JSON.stringify(s.wp)) p.wp = s.wp.slice();
   for (const k of Object.keys(p)) if (current(o, k) === p[k]) delete p[k];
   return Object.keys(p).length ? p : null;
 }

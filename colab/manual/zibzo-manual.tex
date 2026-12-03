@@ -910,7 +910,7 @@ Behind the scenes, everything under a lens becomes shapes before it bends: the o
 text or formula, and the lines, dots or motifs of its pattern or tiling. On the screen and in every export (SVG, PDF, EPS,
 TikZ, PNG) it comes out as ordinary paths, so nothing special is needed to open it elsewhere; your object stays a text,
 a rectangle with a pattern, and so on, and can still be edited. A gradient goes on after the lens: it stays straight and
-spans the bent shape, so its ends sit where you see the shape (drag them as usual). Images cannot take a lens yet. A text or formula with a lens is drawn as outlines, so neither
+spans the bent shape, so its ends sit where you see the shape (drag them as usual). An image bends too: it is cut into a fine mesh of small triangles, each one drawn as a straight piece of the image, so the pixels follow the lens in every export. \ui{Unite}, \ui{Subtract} and \ui{Intersect} use the bent outline of a shape with a lens (what you see), and \ui{Pattern to shapes}, \ui{Tiling to shapes} and \ui{Text to shapes} keep the lens: the new shapes share it with the original shape, as one lens you can still edit. \btn{Copy_style}{Copy style} also copies an object's own lens (section \ui{Lens} of the style button). A text or formula with a lens is drawn as outlines, so neither
 TikZ nor PSfrag sets it again in \LaTeX. A very fine pattern on a large object (more than about 20\,000 pieces) stays straight.
 
 \section{Locking objects}\label{sec:lock}\index{lock!an object|textbf}

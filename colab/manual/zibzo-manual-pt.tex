@@ -916,7 +916,7 @@ Por dentro, tudo o que está sob uma lente vira forma antes de entortar: o conto
 fórmula, e as linhas, pontos ou motivos do seu padrão ou tiling. Na tela e em todas as exportações (SVG, PDF, EPS, TikZ, PNG)
 sai como caminhos comuns, então não é preciso nada de especial para abrir em outro programa; o seu objeto continua sendo
 um texto, um retângulo com padrão etc., e pode ser editado. O gradiente entra depois da lente: fica reto e cobre a forma
-entortada, então as pontas dele ficam onde você vê a forma (arraste-as como sempre). Imagens ainda não aceitam lente. Um texto ou fórmula com lente é desenhado como contornos, então nem o TikZ
+entortada, então as pontas dele ficam onde você vê a forma (arraste-as como sempre). Uma imagem também entorta: ela é cortada numa malha fina de triângulos pequenos, cada um desenhado como um pedaço reto da imagem, então os pixels acompanham a lente em todas as exportações. \ui{Unite}, \ui{Subtract} e \ui{Intersect} usam o contorno entortado de uma forma com lente (o que você vê), e \ui{Pattern to shapes}, \ui{Tiling to shapes} e \ui{Text to shapes} mantêm a lente: as formas novas a dividem com a forma original, como uma lente só, que continua editável. \btn{Copy_style}{Copy style} também copia a lente própria do objeto (seção \ui{Lens} do botão de estilo). Um texto ou fórmula com lente é desenhado como contornos, então nem o TikZ
 nem o PSfrag o compõem de novo em \LaTeX. Um padrão muito fino num objeto grande (mais de umas 20\,000 peças) fica reto.
 
 \section{Travar objetos}\label{sec:lock}\index{travar!um objeto|textbf}

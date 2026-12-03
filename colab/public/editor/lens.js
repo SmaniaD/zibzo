@@ -15,7 +15,7 @@ import { toast } from './chips.js';
 const LENS = '#7048e8'; // the lens grid's color (apart from the frame's blue and the gradients' orange)
 const NAMES = { arc: 'Arc', bulge: 'Bulge', squeeze: 'Squeeze', wave: 'Wave', perspective: 'Perspective', shear: 'Shear' };
 
-// objects the lens can take: shapes, lines, curves, pen strokes, texts and formulas (not images)
+// objects the lens can take: shapes, lines, curves, pen strokes, texts, formulas and images
 export const lensable = (o) => !!o && WARPABLE.has(o.type) && !o.lock;
 const targets = () => selected().filter(lensable);
 
@@ -35,7 +35,7 @@ export async function lensButton() {
   if (S.ui.lens) { (await popups()).closePopup(); return setLens(false); }
   const list = targets();
   if (!list.length) {
-    toast('Lens: select a shape, line, curve, pen stroke, text, formula or a group first (images cannot bend)');
+    toast('Lens: select a shape, line, curve, pen stroke, text, formula, image or a group first');
     return;
   }
   setLens(true);
