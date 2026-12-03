@@ -396,6 +396,9 @@ const styleSecs = {
     choiceButton(body, x, y, pad + inner - x, `${nameOf(GRAD_BUTTONS, st.grad)}. Tap to choose solid, linear or radial`, (g) => gradFace(g, st.grad), (g) => openGridPop(g, 'Fill type', gradGrid), 'Type');
     y += 36 + 18;
     if (grad) {
+      // one tap reverses the gradient (start <-> end colors), linear or radial; one undo step
+      textButton(body, pad, y - 6, inner, '⇄ Reverse colors', invertGrad, 'Reverse the gradient: swap the start and end colors');
+      y += 40;
       // the gradient's direction and size are adjusted on the drawing itself, by the dots
       label(body, pad, y, 'Drag the gradient dots on the drawing').setAttribute('opacity', 0.75);
       y += 22;

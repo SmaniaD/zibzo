@@ -1061,6 +1061,30 @@ test('a gradient on a shape without background is one undo step', async () => {
   assert.equal(after.grad || 'none', 'none');
 });
 
+test('Reverse colors in Fill swaps the gradient ends in one undo step', async () => {
+  await closeAll();
+  await page.keyboard.press('v');
+  const r = { id: 'revG' };
+  await page.evaluate(async (id) => {
+    const z = window.zibzo, layer = z.S.doc.layers[z.S.doc.layers.length - 1].id;
+    window.zibzo.exec([{ k: 'add', o: { id, type: 'rect', layer, x: 300, y: 300, w: 120, h: 80, stroke: '#000000', sw: 2, fill: '#ffd43b', fill2: '#1971c2', grad: 'radial', z: 2e6 } }]);
+    window.zibzo.select([]);
+    window.zibzo.select([id]);
+  }, r.id);
+  await settle();
+  const t = page.locator('#everything g').filter({ has: page.locator('title', { hasText: /^Reverse the gradient/ }) }).last();
+  const b = await t.boundingBox();
+  assert.ok(b, 'the Reverse colors button is in Fill');
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await settle();
+  const mid = (await objects()).find((o) => o.id === r.id);
+  assert.deepEqual([mid.fill, mid.fill2, mid.grad], ['#1971c2', '#ffd43b', 'radial']);
+  await page.keyboard.press('Control+z');
+  await settle();
+  const back = (await objects()).find((o) => o.id === r.id);
+  assert.deepEqual([back.fill, back.fill2], ['#ffd43b', '#1971c2'], 'one undo brings the colors back');
+});
+
 test('a selected one-line text moves when dragged by its middle (the handles do not cover it)', async () => {
   await closeAll();
   await page.keyboard.press('t');
