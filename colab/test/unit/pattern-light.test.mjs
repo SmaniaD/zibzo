@@ -35,10 +35,26 @@ test('hlk and hlpts are kept by cleanObject; bad values are dropped', () => {
   assert.equal(bad?.hlpts, undefined);
 });
 
-test('PDF export draws the shaded pattern cell by cell inside a clip', () => {
+test('PDF export paints the light and shade as a smooth gradient under a soft mask (no steps)', () => {
   const doc = { layers: [{ id: 'L', name: 'L', visible: true }], objects: { r1: rect({ hlum: 0.8, hlk: 'radial' }) } };
   const out = toPDF(doc, { compress: false }), pdf = typeof out === 'string' ? out : new TextDecoder('latin1').decode(out);
-  assert.ok(/ W n/.test(pdf), 'clip path');
+  assert.ok(/W n/.test(pdf), 'clip path');
+  assert.ok(/\/SMask << \/S \/Luminosity/.test(pdf), 'soft mask made of the pattern');
+  // a hatching: its color (#e03131) toward white, then toward black, in one shading of two halves
+  assert.match(pdf, /\/FunctionType 3 .*\/Functions \[<< \/FunctionType 2 \/Domain \[0 1\] \/C0 \[0\.976 0\.838 0\.838\] \/C1 \[0\.878 0\.192 0\.192\]/);
+});
+
+test('PDF export: a tiling with light and shade keeps its colors and gets a masked white/black veil', () => {
+  const doc = {
+    layers: [{ id: 'L', name: 'L', visible: true }], t_t1: { g: 'p4m', a: 200 },
+    objects: {
+      m1: { id: 'm1', type: 'rect', layer: 'L', z: 1, tl: 't1', x: 10, y: 10, w: 40, h: 30, stroke: '#1e1e1e', fill: '#ffd43b', sw: 2, dash: 'solid', op: 1 },
+      r1: rect({ hatch: 'tile', htl: 't1', hts: 0.5, hlum: 1, z: 2 }),
+    },
+  };
+  const out = toPDF(doc, { compress: false }), pdf = typeof out === 'string' ? out : new TextDecoder('latin1').decode(out);
+  assert.equal((pdf.match(/\/SMask << \/S \/Luminosity/g) || []).length, 2, 'the veil strength, then the pattern');
+  assert.ok(/\/C0 \[1 0\.831 0\.231\]|1 0\.831 0\.231 rg/.test(pdf), 'the motif keeps its color');
 });
 
 test('flipping mirrors the light and shade ends', () => {

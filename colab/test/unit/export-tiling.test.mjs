@@ -55,7 +55,9 @@ test('a TikZ picture too big for pdflatex says to compile with lualatex', async 
 test('PDF streams are compressed: much smaller, and they unpack to the same drawing', async () => {
   const { inflateSync } = await import('node:zlib');
   const doc = tiled({ fill: '#ffd43b', grad: 'linear', fill2: '#e03131', gang: 0 });
-  Object.assign(doc.objects.r1, { w: 1200, h: 900, hts: 0.2, hlum: 0.8, hlk: 'linear' });
+  Object.assign(doc.objects.r1, { w: 1200, h: 900, hts: 0.2 });
+  // (light and shade no longer makes a big PDF: it is one soft mask now; many shapes make the page stream big)
+  for (let i = 0; i < 400; i++) doc.objects[`s${i}`] = { ...base, id: `s${i}`, type: 'rect', z: 3 + i, x: (i % 20) * 50, y: Math.floor(i / 20) * 40, w: 30, h: 20, fill: '#74c0fc' };
   const raw = text(toPDF(doc, { compress: false })), z = text(toPDF(doc));
   assert.ok(z.length * 4 < raw.length, `${z.length} vs ${raw.length}`);
   assert.ok(/^[\x00-\x7f]*$/.test(z), 'the file stays ASCII');

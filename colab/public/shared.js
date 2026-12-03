@@ -1921,7 +1921,8 @@ const patOrigin = (o, a) => (a === 'x' ? (o.x ?? Math.min(o.x1, o.x2)) + (o.hox 
 // around the dots and lines, where their soft edges are counted twice
 function lumLayer(o, els, inner, white, side, col = null) {
   const kind = lumKind(o), gg = lumGeom(o), L = o.hlum, pat = els[els.length - 1];
-  if (!tileMasks) { pat.lum = { s: L, kind, ...gg }; return false; }
+  // (one: a hatching of one color, shaded from that color itself; the PDF does the same)
+  if (!tileMasks) { pat.lum = { s: L, kind, ...gg, ...(col && /^#[0-9a-f]{6}$/i.test(col) ? { one: true } : {}) }; return false; }
   els.push({ tag: 'pattern', defs: true, geo: [], a: { id: `hm-${o.id}`, patternUnits: 'userSpaceOnUse', width: side, height: side, patternTransform: pat.a.patternTransform }, tree: white });
   const g2 = inner ? innerGeom(gg, inner) : gg;
   const rgb = col && /^#[0-9a-f]{6}$/i.test(col) ? [1, 3, 5].map((i) => parseInt(col.slice(i, i + 2), 16)) : null;
