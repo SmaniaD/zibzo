@@ -1588,12 +1588,27 @@ test('lens on an image (button and handle), Copy style carries the lens, Unite u
     const res = [...z.S.sel].map((id) => z.S.doc.objects[id])[0];
     got.top = Math.min(...res.nodes.filter((v, i) => i % 6 === 1));
     z.undo();
+    // Subtract: the bent rectangle minus the ellipse keeps the bend, also when a kept shape moves later
+    // (the live result is rebuilt from its shapes)
+    z.select(['lensA', 'lensB']);
+    await C.combineSelection('subtract');
+    const sub = [...z.S.sel].map((id) => z.S.doc.objects[id])[0];
+    const topOf = (o) => Math.min(...o.nodes.filter((v, i) => i % 6 === 1));
+    got.subTop = topOf(sub);
+    const before = JSON.stringify(sub.nodes);
+    z.exec([{ k: 'set', id: 'lensB', p: { x: z.S.doc.objects.lensB.x + 30 } }]);
+    const sub2 = z.S.doc.objects[sub.id];
+    got.subMoved = JSON.stringify(sub2.nodes) !== before;
+    got.subTop2 = topOf(sub2);
+    z.undo(); z.undo();
     z.exec(['lensA', 'lensB', 'lensI'].filter((id) => z.S.doc.objects[id]).map((id) => ({ k: 'del', id })));
     z.select([]);
     return got;
   });
   assert.ok(out.aspects, 'the style button carries the lens');
   assert.ok(out.top < -220, `the united shape is bent like the rectangle (top ${out.top})`);
+  assert.ok(out.subTop < -220, `the subtracted shape is bent like the rectangle (top ${out.subTop})`);
+  assert.ok(out.subMoved && out.subTop2 < -220, `rebuilt after a kept shape moved, still bent (top ${out.subTop2})`);
   await settle();
 });
 
