@@ -4,7 +4,7 @@
 import { queueOverlay, select, selected, selectionChanged } from './selection.js';
 import { applyBg } from './theme.js';
 import { showInfo } from './shape-options.js';
-import { GEO, applyOp, bezBox, bezierNodes, boxCenter, imageOf, layerIndex, localBox, rectRadius, rotatePoint } from '../shared.js';
+import { GEO, applyOp, bezBox, bezierNodes, boxCenter, imageOf, layerIndex, lensCarry, localBox, rectRadius, rotatePoint } from '../shared.js';
 import { ghDot } from './cloud.js';
 import { queueShapesPanel } from './shapes-panel.js';
 import { dataURLBlob } from '../images.js';
@@ -483,9 +483,11 @@ export function breakCompound(rid, how) {
     return;
   }
   // inside another combined shape, the shapes go up one level (the bottom one inherits its operation)
-  const n = ms.length, step = 1 / (n + 1), up = R.cmp || '';
+  // the combined shape's own lenses (wp and gw) go onto each shape as gw pieces, so they stay bent as before
+  // (a lens bends point by point: bending the union = the union of the bent shapes)
+  const n = ms.length, step = 1 / (n + 1), up = R.cmp || '', lens = lensCarry(R);
   exec([
-    ...ms.map((m, i) => ({ k: 'set', id: m.id, p: { cmp: up, layer: R.layer, z: R.z - (n - 1 - i) * step, group: up ? '' : R.group || '', grot: up ? 0 : current(R, 'grot'), grots: up ? [] : current(R, 'grots'), ...(up && i === 0 ? { bop: current(R, 'bop') } : {}) } })),
+    ...ms.map((m, i) => ({ k: 'set', id: m.id, p: { ...(lens ? { gw: lens.put(m) } : {}), cmp: up, layer: R.layer, z: R.z - (n - 1 - i) * step, group: up ? '' : R.group || '', grot: up ? 0 : current(R, 'grot'), grots: up ? [] : current(R, 'grots'), ...(up && i === 0 ? { bop: current(R, 'bop') } : {}) } })),
     { k: 'del', id: rid },
   ], { members: false });
   if (focus?.shape && up) setLevel(up);

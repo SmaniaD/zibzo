@@ -1433,6 +1433,15 @@ any depth opens that level for editing (its row gets an orange edge; \ui{Result}
 \textbf{Drag a shape by its dotted handle onto another one} to pair them in a new branch. The \ui{Result} panel shows the
 whole result in miniature; both panels resize from their edges and corner.
 
+A shape bent by a lens (Section~\ref{sec:lens})\index{lens!in the Shapes panel} shows a violet \ui{Lens} tag on its row.
+Tap the tag to select that shape and open its lens: the grid of points appears over it and the lens menu opens next to
+the tag, as with the \ui{Lens} button. \ui{Result} always has the tag (outlined while it has no lens): tap it to bend the
+whole combined shape, or to edit its lens, without leaving the tab; the shapes inside stay as they are. The \ui{Lens}
+button does the same when nothing is selected in the tab, and tapping the \ui{Result} row selects the whole shape too (for its
+lens, styles or size; it is deleted in the drawing, not here). The lens menu opens right next to the tag or button tapped.
+\ui{Make plain curve} keeps every lens as it looks: the lenses of the shapes inside are part of the curve, and the whole
+shape's lens stays on it. \ui{Separate shapes} gives the whole shape's lens to each shape, so they stay bent the same way.
+
 \shot{bool-tab}{Editing a combined shape in its own tab: the \ui{Shapes} panel with the tree (a circle subtracted from a
 combined shape), and the \ui{Result} panel.}{fig:booltab}
 

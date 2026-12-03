@@ -1636,6 +1636,115 @@ test('lens on an image (button and handle), Copy style carries the lens, Unite u
   await settle();
 });
 
+test('Shapes tree: a shape bent by a lens shows a "Lens" tag; tapping it selects the shape and opens the lens', async () => {
+  const tab = await page.context().newPage();
+  tab.on('pageerror', (e) => problems.push(`JavaScript error (lens tag): ${e.message}`));
+  tab.on('console', (m) => { if (m.type() === 'error') problems.push(`console (lens tag): ${m.text()}`); });
+  const go = async (q) => {
+    await tab.goto(url + q);
+    await tab.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
+    await tab.waitForFunction(() => { const s = document.getElementById('splash'); return !s || s.hidden; }, null, { timeout: 5000 });
+    await tab.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+  };
+  await go('?room=lenstree&mode=local');
+  const rid = await tab.evaluate(async () => {
+    const z = window.zibzo, W = await import('/warp.js'), C = await import('/editor/commands.js');
+    const layer = z.S.layer, base = { layer, stroke: '#000000', fill: '#ffd43b', sw: 2, dash: 'solid', op: 1 };
+    z.exec([{ k: 'add', o: { ...base, id: 'ltA', type: 'rect', x: 100, y: 100, w: 200, h: 120, z: 1, wp: W.presetWarp('arc', 4, 4, 0.8) } },
+      { k: 'add', o: { ...base, id: 'ltB', type: 'ellipse', x: 220, y: 140, w: 160, h: 120, z: 2 } }]);
+    z.select(['ltA', 'ltB']);
+    await C.combineSelection('unite');
+    return [...z.S.sel][0];
+  });
+  await tab.waitForTimeout(1000); // the drawing is kept in the browser (IndexedDB) before the tab reloads
+  await go(`?room=lenstree&mode=local&focus=${rid}&shape=1`);
+  await tab.waitForSelector('.lens-tag', { state: 'attached', timeout: 15000 });
+  assert.equal(await tab.locator('.lens-tag:not(.lens-tag-off)').count(), 1, 'only the bent rectangle has a filled tag');
+  assert.equal(await tab.locator('.lens-tag-off').count(), 1, 'Result has an outlined tag (no lens yet)');
+  // the panels settle first (they can still slide out of the way), then the tag is tapped where it is
+  await tab.waitForTimeout(600);
+  const b = await tab.locator('.lens-tag:not(.lens-tag-off)').first().boundingBox();
+  await tab.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await tab.evaluate(() => new Promise((ok) => setTimeout(ok, 150)));
+  const st = await tab.evaluate(() => ({ sel: [...window.zibzo.S.sel], lens: window.zibzo.S.ui.lens, dots: document.querySelectorAll('[data-h^="wp"]').length }));
+  assert.deepEqual(st.sel, ['ltA'], 'the bent shape is selected');
+  assert.ok(st.lens && st.dots === 16, `lens editing is on with its grid: ${JSON.stringify(st)}`);
+  // the lens menu opens touching the tapped tag (where it was when tapped)
+  const pop = await tab.evaluate(() => { const r = window.zibzo.S.ui.popup.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; });
+  const gap = Math.max(pop.l - (b.x + b.width), b.x - pop.r, 0) + Math.max(pop.t - (b.y + b.height), b.y - pop.b, 0);
+  assert.ok(gap <= 12, `the menu is next to the tag: ${JSON.stringify({ pop, b })}`);
+  // Result's tag: the whole shape gets its own lens, its shapes stay as they are
+  await tab.keyboard.press('Escape');
+  const rb = await tab.locator('.lens-tag-off').first().boundingBox();
+  await tab.mouse.click(rb.x + rb.width / 2, rb.y + rb.height / 2);
+  await tab.evaluate(() => new Promise((ok) => setTimeout(ok, 150)));
+  assert.deepEqual(await tab.evaluate(() => [...window.zibzo.S.sel]), [rid], 'Result is selected');
+  // the menu opened beside the tag: Bulge, then a point dragged
+  const mb = await tab.locator('#everything text').filter({ hasText: /Bulge/ }).last().boundingBox();
+  await tab.mouse.click(mb.x + 5, mb.y + mb.height / 2);
+  await tab.evaluate(() => new Promise((ok) => setTimeout(ok, 150)));
+  const d = await tab.locator('[data-h="wp5"]').boundingBox();
+  await tab.mouse.move(d.x + d.width / 2, d.y + d.height / 2);
+  await tab.mouse.down();
+  await tab.mouse.move(d.x + 40, d.y - 50, { steps: 6 });
+  await tab.mouse.up();
+  const R = await tab.evaluate((rid) => { const o = window.zibzo.S.doc.objects; return { wp: (o[rid].wp || []).slice(2).some((v) => v), a: o.ltA.wp.length, b: (o.ltB.wp || []).length }; }, rid);
+  assert.ok(R.wp, 'the whole shape is bent');
+  assert.equal(R.b, 0, 'its shapes did not get the lens');
+  // the Lens button with nothing selected in this tab also takes the whole shape
+  await tab.evaluate(async () => { (await import('/editor/lens.js')).setLens(false); (await import('/editor/palettes.js')).closePopup(); window.zibzo.select([]); });
+  await tab.evaluate(async () => (await import('/editor/lens.js')).lensButton());
+  assert.deepEqual(await tab.evaluate(() => [...window.zibzo.S.sel]), [rid], 'Lens with nothing selected: Result');
+  // the Result row selects the whole shape too; Delete leaves it alone here (it is deleted in the drawing)
+  await tab.evaluate(async () => { (await import('/editor/lens.js')).setLens(false); (await import('/editor/palettes.js')).closePopup(); window.zibzo.select([]); });
+  await tab.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+  const row = await tab.evaluate(() => { const t = [...document.querySelectorAll('#everything text')].find((n) => n.textContent === 'Result' && n.getAttribute('font-size') === '12'); const r = t.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await tab.mouse.click(row.x, row.y);
+  await tab.evaluate(() => new Promise((ok) => setTimeout(ok, 150)));
+  assert.deepEqual(await tab.evaluate(() => [...window.zibzo.S.sel]), [rid], 'tapping the Result row selects it');
+  await tab.keyboard.press('Delete');
+  assert.ok(await tab.evaluate((rid) => !!window.zibzo.S.doc.objects[rid], rid), 'Delete in the tab keeps the whole shape');
+  await tab.close();
+});
+
+test('Make plain curve and Separate shapes keep every lens (the shapes\' own and the combined shape\'s)', async () => {
+  await closeAll();
+  const out = await page.evaluate(async () => {
+    const z = window.zibzo, W = await import('/warp.js'), C = await import('/editor/commands.js'), O = await import('/editor/ops.js');
+    const layer = z.S.layer, base = { layer, stroke: '#000000', fill: '#ffd43b', sw: 2, dash: 'solid', op: 1, z: 5e6 };
+    const frame = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    const box = (ids) => {
+      let u = null;
+      for (const id of ids) {
+        const q = document.querySelector(`[data-id="${id}"]`).getBBox();
+        u = u ? { x: Math.min(u.x, q.x), y: Math.min(u.y, q.y), r: Math.max(u.r, q.x + q.width), b: Math.max(u.b, q.y + q.height) } : { x: q.x, y: q.y, r: q.x + q.width, b: q.y + q.height };
+      }
+      return [u.x, u.y, u.r, u.b].map(Math.round).join(' ');
+    };
+    const got = {};
+    for (const how of ['flatten', 'release']) {
+      z.exec([{ k: 'add', o: { ...base, id: 'pcA', type: 'rect', x: -900, y: 600, w: 200, h: 120, wp: W.presetWarp('arc', 4, 4, 0.8) } },
+        { k: 'add', o: { ...base, id: 'pcB', type: 'ellipse', x: -780, y: 640, w: 160, h: 120 } }]);
+      z.select(['pcA', 'pcB']);
+      await C.combineSelection('unite');
+      const rid = [...z.S.sel][0];
+      z.exec([{ k: 'set', id: rid, p: { wp: W.presetWarp('bulge', 4, 4, 0.5) } }]);
+      await frame();
+      const before = box([rid]);
+      O.breakCompound(rid, how);
+      await frame();
+      const ids = how === 'flatten' ? [rid] : ['pcA', 'pcB'];
+      got[how] = { before, after: box(ids) };
+      z.exec(ids.map((id) => ({ k: 'del', id })));
+    }
+    z.select([]);
+    return got;
+  });
+  assert.equal(out.flatten.after, out.flatten.before, 'Make plain curve: the curve looks the same');
+  assert.equal(out.release.after, out.release.before, 'Separate shapes: the shapes stay bent by the combined shape\'s lens');
+  await settle();
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

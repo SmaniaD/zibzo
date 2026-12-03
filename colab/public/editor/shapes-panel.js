@@ -11,6 +11,8 @@ import { select } from './selection.js';
 import { toast } from './chips.js';
 import { nodesPatch } from './bezier.js';
 import { label } from './object-buttons.js';
+import { gwLens, hasGWarp, hasWarp, isFlat } from '../warp.js';
+import { lensable, openLens } from './lens.js';
 
 // ---- Shapes panel (only in the shapes tab of a combined shape)
 // Like the levels panel: the shapes front to back; each with the eye (counts or not in the
@@ -48,6 +50,18 @@ function toggleButton(body, x, y, w, text, title, on, tap) {
   el('rect', { width: w, height: 32, rx: 7, fill: on ? 'url(#gradOn)' : 'url(#gradOff)', 'fill-opacity': on ? 1 : 0.88, stroke: 'var(--on-edge)', 'stroke-width': on ? 2 : 0 }, b);
   el('text', { x: w / 2, y: 21, 'font-size': 13, 'font-weight': 'bold', 'text-anchor': 'middle', fill: on ? 'var(--ink-on)' : 'var(--ink)', 'pointer-events': 'none' }, b).textContent = text;
   ui(b, { tap });
+}
+
+// The lens on a shape of the tree (a flat one doesn't count): its own (wp), else the outermost of those it
+// shares with other shapes (gw). ids: the objects to select to edit it; out: it also covers shapes of other levels.
+const LENS_TAG = '#7048e8'; // the lens grid's violet (lens.js)
+function rowLens(o) {
+  if (hasWarp(o) && !isFlat(o.wp)) return { ids: [o.id] };
+  const list = hasGWarp(o) ? o.gw.filter((e) => !isFlat(gwLens(e.slice(1)))) : [];
+  if (!list.length) return null;
+  const k = list[list.length - 1][0];
+  const all = Object.values(S.doc.objects).filter((x) => hasGWarp(x) && x.gw.some((e) => e[0] === k));
+  return { ids: all.map((x) => x.id), out: all.some((x) => x.cmp !== o.cmp) };
 }
 
 // the tree rows: the outer shape, and below it the shapes of each open combined shape
@@ -127,15 +141,21 @@ export function buildShapesPanel(body, width) {
   let pickAt = null;
   for (const r of rows.slice(shapeScroll, shapeScroll + maxRows)) {
     r.y = y;
-    const { m } = r, on = r.root ? false : S.sel.has(m.id), level = isLive(m) && m.id === cur;
+    const { m } = r, on = S.sel.has(m.id), level = isLive(m) && m.id === cur;
     const ind = r.root ? 0 : inner - RW;
     const row = el('g', { transform: `translate(${pad} ${y})`, color: on ? 'var(--ink-on)' : 'var(--row-text)' }, body);
     const bg = el('g', null, row);
     el('rect', { x: ind, width: inner - ind, height: RH - 4, rx: 7, fill: on ? 'url(#gradOn)' : 'var(--row)', stroke: level ? '#e8590c' : 'var(--on-edge)', 'stroke-width': on || level ? 2 : 0 }, bg);
-    const tx = ind + (r.root ? 30 : 48);
-    el('text', { x: tx, y: 15, 'font-size': 12, fill: 'currentColor', 'pointer-events': 'none', 'font-weight': on || level ? 'bold' : 'normal', opacity: m.boff ? 0.45 : 1 }, bg)
+    // Result always has the tag (filled when bent, outlined when not): its lens is the whole shape's
+    const tx = ind + (r.root ? 30 : 48), lens = rowLens(m) || (r.root && lensable(m) ? { ids: [m.id], flat: true } : null);
+    // a shape bent by a lens gets a violet "Lens" tag on the right (the texts are cut short before it);
+    // tapping the tag selects the shape and opens its lens for editing
+    const tagX = (r.root ? inner : inner - 20) - 40;
+    const txt = lens ? el('svg', { x: tx, y: 0, width: Math.max(10, tagX - 4 - tx), height: RH - 4, overflow: 'hidden', 'pointer-events': 'none' }, bg) : bg;
+    const t0 = lens ? 0 : tx;
+    el('text', { x: t0, y: 15, 'font-size': 12, fill: 'currentColor', 'pointer-events': 'none', 'font-weight': on || level ? 'bold' : 'normal', opacity: m.boff ? 0.45 : 1 }, txt)
       .textContent = r.root ? 'Result' : shapeName(m);
-    el('text', { x: tx, y: 29, 'font-size': 10.5, fill: 'currentColor', 'pointer-events': 'none', opacity: 0.75 }, bg)
+    el('text', { x: t0, y: 29, 'font-size': 10.5, fill: 'currentColor', 'pointer-events': 'none', opacity: 0.75 }, txt)
       .textContent = r.root ? (level ? 'editing its shapes' : 'tap to edit its shapes') : (r.base ? 'base' : 'with the shapes below') + (level ? ' · editing inside' : '');
     rowHits.push({ y, r });
     let s0 = 0;
@@ -146,12 +166,32 @@ export function buildShapesPanel(body, width) {
         if (moved && to !== shapeScroll) { shapeScroll = to; panels.shapes.refresh(); }
       },
       tap() {
-        if (r.root) return setLevel(focus.id);
+        // Result: its level opens and the whole shape is selected (for its lens, styles, size...), like any other row
+        if (r.root) { setLevel(focus.id); select([m.id], false); return; }
         // the chosen shape can be at any depth: its level becomes the open one
         setLevel(r.parent);
         select([m.id], false);
       },
     });
+    if (lens) {
+      const tg = el('g', { transform: `translate(${tagX} 8)`, class: lens.flat ? 'lens-tag lens-tag-off' : 'lens-tag' }, row);
+      el('title', null, tg).textContent = r.root ? 'Lens on the whole shape: tap to bend it (or edit its lens)'
+        : 'Bent by a lens: tap to select this shape and edit its lens';
+      el('rect', { x: -2, y: -6, width: 40, height: RH - 4, fill: 'transparent' }, tg); // touch area
+      el('rect', lens.flat ? { width: 36, height: 18, rx: 9, fill: 'none', stroke: LENS_TAG, 'stroke-width': 1.5 } : { width: 36, height: 18, rx: 9, fill: LENS_TAG, stroke: 'white', 'stroke-width': 1 }, tg);
+      el('text', { x: 18, y: 13, 'font-size': 11, 'font-weight': 'bold', 'text-anchor': 'middle', fill: lens.flat ? 'currentColor' : 'white', 'pointer-events': 'none' }, tg).textContent = 'Lens';
+      ui(tg, {
+        tap() {
+          const at = tg.getBoundingClientRect(); // (before the panel moves away from the new selection)
+          // Result: the whole shape is selected (only for its lens: it can't be tapped in this tab) and its own lens opens
+          if (r.root) { setLevel(focus.id); select([m.id], false); openLens(at); return; }
+          if (lens.out) return toast('This lens also bends shapes outside this level: edit it in the drawing, with all of them selected');
+          setLevel(r.parent);
+          select(lens.ids, false);
+          openLens(at);
+        },
+      });
+    }
     const small = (x, ic, title, tap) => {
       const g = el('g', { transform: `translate(${x} 5)` }, row);
       el('title', null, g).textContent = title;

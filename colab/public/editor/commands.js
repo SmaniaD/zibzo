@@ -169,6 +169,8 @@ export const nextZ = () => ++S.zmax;
 export function deleteSelection() {
   if (S.ui.nodeEdit) return deleteNode();
   if (!S.sel.size) return;
+  // in a combined shape's tab, Result is the whole shape the tab shows: it is deleted in the drawing, not here
+  if (focus?.shape && S.sel.has(focus.id)) return toast('Result is the whole shape: to delete it, go back to the drawing');
   if (exec([...S.sel].map((id) => ({ k: 'del', id })))) select([]);
 }
 

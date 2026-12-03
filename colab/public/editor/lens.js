@@ -7,9 +7,9 @@ import { el } from '../ui.js';
 import { WARPABLE, aabb, boxCenter, localBox, rotatePoint, unionBox } from '../shared.js';
 import { WARP_PRESETS, gwLens, gwWorld, hasGWarp, hasWarp, makeGWarp, MAX_LENSES, newLensKey, presetWarp, resizeWarp, restWarp, warpBox, warpGrid, warpMap, warpSegs } from '../warp.js';
 import { selFrame } from './actions.js';
-import { S, actionButtons, r2, toScreen, toWorld } from './state.js';
+import { S, actionButtons, focus, r2, toScreen, toWorld } from './state.js';
 import { beginTx, exec, transient } from './ops.js';
-import { ov, queueOverlay, selected } from './selection.js';
+import { ov, queueOverlay, select, selected } from './selection.js';
 import { toast } from './chips.js';
 
 const LENS = '#7048e8'; // the lens grid's color (apart from the frame's blue and the gradients' orange)
@@ -33,24 +33,49 @@ const popups = () => import('./palettes.js');
 // the Lens button: turns lens editing on and opens the menu; tapped again, turns it off
 export async function lensButton() {
   if (S.ui.lens) { (await popups()).closePopup(); return setLens(false); }
+  // (the button's place is read now: the screen can change while palettes.js loads)
+  const at = actionButtons.lens.g.getBoundingClientRect();
+  // in a combined shape's tab with nothing selected, the lens goes on the whole shape (Result), as on any shape
+  if (focus?.shape && !S.sel.size && lensable(S.doc.objects[focus.id])) select([focus.id], false);
   const list = targets();
   if (!list.length) {
     toast('Lens: select a shape, line, curve, pen stroke, text, formula, image or a group first');
     return;
   }
   setLens(true);
-  lensMenu((await popups()).openPopup);
+  lensMenu((await popups()).openPopup, at);
 }
 
-function lensMenu(openPopup) {
-  const r = actionButtons.lens.g.getBoundingClientRect();
+// Lens editing opened from a panel (the "Lens" tag in the Shapes tree): the objects are already selected;
+// the grid shows and the menu opens next to the tag
+export async function openLens(anchor) {
+  if (!targets().length) return;
+  // anchor: the tapped thing's place on the screen, read at the tap (the panel can move away from the new
+  // selection, or be rebuilt without that element), or the element itself
+  const at = anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : anchor;
+  setLens(true);
+  lensMenu((await popups()).openPopup, at);
+}
+
+// the menu opens right next to what was tapped (r: its place on the screen): below it, or above, or beside it,
+// whichever fits; from its left edge, or ending at its right edge when there is no room to the right
+function lensMenu(openPopup, r) {
   const L = current(), n = L ? L.wp[0] : 4, m = L ? L.wp[1] : 4;
   const items = WARP_PRESETS.map((k) => [`◇  ${NAMES[k]}`, () => apply((wp) => presetWarp(k, wp[0], wp[1]))]);
   for (const g of [2, 3, 4]) items.push([`${g === n && g === m ? '●' : '○'}  Grid ${g} × ${g}${g === 2 ? ' (straight edges)' : ''}`, () => apply((wp) => resizeWarp(wp, g))]);
   items.push(['↺  Flatten (keep the grid)', () => apply((wp) => restWarp(wp[0], wp[1]))]);
   items.push(['✕  Remove the lens', () => { const L2 = current(); if (L2) exec(L2.remove()); setLens(false); }]);
   items.push(['✓  Done', () => setLens(false)]);
-  openPopup(r.left, r.bottom + 8, items, 270);
+  const W = 270, H = items.length * 44 + 12, VW = window.innerWidth - 6, VH = window.innerHeight - 6;
+  let x = r.left + W <= VW ? r.left : r.right - W, y;
+  if (r.bottom + 8 + H <= VH) y = r.bottom + 8;
+  else if (r.top - 8 - H >= 6) y = r.top - 8 - H;
+  else {
+    // no room above or below: beside it (right, else left), as high as fits
+    x = r.right + 8 + W <= VW ? r.right + 8 : r.left - 8 - W;
+    y = r.top - H / 2;
+  }
+  openPopup(x, y, items, W);
 }
 
 // (a flat lens is kept: its grid stays on the screen; spec ignores it, so it costs nothing)
