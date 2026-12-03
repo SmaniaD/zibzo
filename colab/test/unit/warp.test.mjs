@@ -208,6 +208,21 @@ test('wide stripes under a strong lens are cut at the box (the folded space outs
   assert.equal(far.length, 0, `bent far away: ${JSON.stringify(far.slice(0, 3))}`);
 });
 
+test('a bent pattern\'s tile covers the whole bent object (no copy of the tile shows inside it)', () => {
+  // (Daniel's drawing: few wide stripes; where none reached the outline, the tile was smaller than the object and
+  // its next copy put a stray bit of stripe in the corner)
+  const wp = [4, 4, -0.3067, -0.3335, 0.0939, -0.3579, 0.2816, -0.6041, 0.4572, -0.9127, -0.0349, 0.0422, -0.0746, 0.0421, 0.1076, -0.1797, 0.221, -0.3391, -0.7906, 1.0734, 0.1337, 0.1193, 0.0096, -0.2306, -0.0032, 0.0007, -0.1078, 0.7035, 0.3057, 0.5367, 0.6421, 0.1488, 0.7406, -0.0493];
+  const o = cleanObject({ id: 'p', type: 'rect', layer: 'L', x: 368.86, y: -215.13, w: 375.14, h: 355.07, fill: '#ffffff', hatch: 'horiz', hcol: '#1971c2', hgap: 108, hw: 18.5, wp });
+  const pat = spec(o).els.find((e) => e.tag === 'pattern');
+  assert.ok(pat.bent);
+  const [ox, oy] = pat.a.patternTransform.match(/-?[\d.]+/g).map(Number), S = +pat.a.width;
+  const L = lensOf(o), lb = localBox(o);
+  for (let k = 0; k <= 20; k++) for (const [x, y] of [[lb.x + (lb.w * k) / 20, lb.y], [lb.x + (lb.w * k) / 20, lb.y + lb.h], [lb.x, lb.y + (lb.h * k) / 20], [lb.x + lb.w, lb.y + (lb.h * k) / 20]]) {
+    const [X, Y] = L.map(x, y);
+    assert.ok(X >= ox && X <= ox + S && Y >= oy && Y <= oy + S, `outline point ${X.toFixed(0)},${Y.toFixed(0)} outside the tile`);
+  }
+});
+
 test('a thick arrow\'s bent pattern covers its whole body, not only the strip around its middle line', () => {
   const o = cleanObject({ id: 'a', type: 'line', layer: 'L', x1: 0, y1: 0, x2: 400, y2: 0, thick: 80, h2: 'tri', sw: 2, fill: '#ffffff', hatch: 'horiz', hgap: 10, hcol: '#1971c2', wp: presetWarp('shear', 4, 4, 0.02) });
   const p = spec(o).els.find((e) => e.tag === 'pattern');

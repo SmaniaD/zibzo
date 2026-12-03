@@ -526,6 +526,36 @@ function chainLines(pieces, i1, i2, j1, j2, cellMap, offIn, blk, lb, band, folde
   return out.map((p, k) => ({ p, k })).sort((A, B) => order.get(A.p.blk) - order.get(B.p.blk) || A.k - B.k).map(({ p }) => p);
 }
 
+// The closed outlines of a straight path (M, L, Z) cut to box B (Sutherland-Hodgman, one side after the other:
+// right for a fill, even where the outline isn't convex). Returns the cut path's segments ([] when nothing is left).
+function clipToBox(segs, B) {
+  const polys = [];
+  let cur = null;
+  for (const s of segs) {
+    if (s[0] === 'M') { cur = [[s[1], s[2]]]; polys.push(cur); } else if (s[0] === 'L' && cur) cur.push([s[1], s[2]]);
+  }
+  const out = [];
+  for (let P of polys) {
+    for (const [inside, cross] of [
+      [(p) => p[0] >= B.x, (p, q) => [B.x, p[1] + ((q[1] - p[1]) * (B.x - p[0])) / (q[0] - p[0])]],
+      [(p) => p[0] <= B.x + B.w, (p, q) => [B.x + B.w, p[1] + ((q[1] - p[1]) * (B.x + B.w - p[0])) / (q[0] - p[0])]],
+      [(p) => p[1] >= B.y, (p, q) => [p[0] + ((q[0] - p[0]) * (B.y - p[1])) / (q[1] - p[1]), B.y]],
+      [(p) => p[1] <= B.y + B.h, (p, q) => [p[0] + ((q[0] - p[0]) * (B.y + B.h - p[1])) / (q[1] - p[1]), B.y + B.h]],
+    ]) {
+      const R = [];
+      for (let i = 0; i < P.length; i++) {
+        const p = P[(i + P.length - 1) % P.length], q = P[i], pi = inside(p), qi = inside(q);
+        if (qi) { if (!pi) R.push(cross(p, q)); R.push(q); } else if (pi) R.push(cross(p, q));
+      }
+      P = R;
+      if (P.length < 3) break;
+    }
+    if (P.length < 3) continue;
+    out.push(['M', ...P[0]], ...P.slice(1).map((q) => ['L', ...q]), ['Z']);
+  }
+  return out;
+}
+
 export function bendPattern(a, tree, map, b, n, lb) {
   const TW = +a.width, TH = +a.height || TW, M = parseMatrix(a.patternTransform);
   if (!(TW > 0) || !(TH > 0)) return null;
@@ -681,7 +711,13 @@ export function bendPattern(a, tree, map, b, n, lb) {
           else { end(); into = []; out.push(['g', ca, into]); }
         }
         made++;
-        const segs = pc.segs.map((s) => (s[0] === 'Z' ? s : s[0] === 'C' ? ['C', ...P(s[1], s[2]), ...P(s[3], s[4]), ...P(s[5], s[6])] : [s[0], ...P(s[1], s[2])]));
+        let segs = pc.segs.map((s) => (s[0] === 'Z' ? s : s[0] === 'C' ? ['C', ...P(s[1], s[2]), ...P(s[3], s[4]), ...P(s[5], s[6])] : [s[0], ...P(s[1], s[2])]));
+        // a filled piece without outline, all straight (a checkerboard's squares): cut to the object's box, as the
+        // lines are (see chainLines: outside the box a strong lens can fold the space back over the object)
+        if (!paintOn(pc.paint.stroke) && segs.every((q) => q[0] !== 'C')) {
+          segs = clipToBox(segs, lb);
+          if (!segs.length) continue;
+        }
         const ws = warpSegs(segs, map, b, n, n);
         grow(ws);
         const d = segsPath(ws);
@@ -694,6 +730,13 @@ export function bendPattern(a, tree, map, b, n, lb) {
   }
   end();
   if (!made) return null;
+  // (the tile covers the whole bent object too: where no line reaches the outline, the next copy of the tile
+  // would show there, its lines from the other side)
+  for (const [xa, ya, xb, yb] of [[lb.x, lb.y, lb.x + lb.w, lb.y], [lb.x + lb.w, lb.y, lb.x + lb.w, lb.y + lb.h], [lb.x + lb.w, lb.y + lb.h, lb.x, lb.y + lb.h], [lb.x, lb.y + lb.h, lb.x, lb.y]])
+    for (let k = 0; k < 32; k++) {
+      const [X, Y] = map(xa + ((xb - xa) * k) / 32, ya + ((yb - ya) * k) / 32);
+      x1 = Math.min(x1, X); x2 = Math.max(x2, X); y1 = Math.min(y1, Y); y2 = Math.max(y2, Y);
+    }
   // one tile, square (the exports read the side from `width`), from the corner of what was made
   const S = Math.ceil(Math.max(x2 - x1, y2 - y1) + 2), ox = Math.floor(x1) - 1, oy = Math.floor(y1) - 1;
   return {
