@@ -193,6 +193,21 @@ test('a bent hatching\'s lines run on from cell to cell (one path across many ce
   }
 });
 
+test('wide stripes under a strong lens are cut at the box (the folded space outside doesn\'t come back in)', () => {
+  // (Daniel's drawing: wide diagonal stripes, a lens that folds the space around the box's lower left corner)
+  const wp = [4, 4, -0.4339, -0.237, 0.0866, -0.4928, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -0.7906, 1.0734, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const o = cleanObject({ id: 'p', type: 'rect', layer: 'L', x: 276.16, y: -73.99, w: 325.44, h: 317.21, fill: '#ffffff', hatch: 'diag1', hcol: '#1971c2', hgap: 113.91, hw: 33.58, wp });
+  const pat = spec(o).els.find((e) => e.tag === 'pattern');
+  assert.ok(pat.bent);
+  // the lines far outside the box went through the lens too, landing hundreds of px away or folded back over
+  // the object (stray stripes and stubs); now the lines are cut at the box (plus what a line's width still reaches)
+  const ds = (JSON.stringify(pat.tree).match(/"d":"[^"]*"/g) || []).join(' ');
+  const pts = ds.match(/-?\d+(\.\d+)?/g).map(Number);
+  const far = [];
+  for (let k = 0; k + 1 < pts.length; k += 2) if (pts[k] < -500 || pts[k] > 1200 || pts[k + 1] < -600 || pts[k + 1] > 800) far.push([pts[k], pts[k + 1]]);
+  assert.equal(far.length, 0, `bent far away: ${JSON.stringify(far.slice(0, 3))}`);
+});
+
 test('a thick arrow\'s bent pattern covers its whole body, not only the strip around its middle line', () => {
   const o = cleanObject({ id: 'a', type: 'line', layer: 'L', x1: 0, y1: 0, x2: 400, y2: 0, thick: 80, h2: 'tri', sw: 2, fill: '#ffffff', hatch: 'horiz', hgap: 10, hcol: '#1971c2', wp: presetWarp('shear', 4, 4, 0.02) });
   const p = spec(o).els.find((e) => e.tag === 'pattern');
