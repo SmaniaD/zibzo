@@ -586,7 +586,8 @@ function imageNodes(o, img) {
 }
 
 // the whole drawing: the box (the same as the SVG) and the objects in the order they are painted
-function scene(doc, margin) {
+// lumTiles false: patterns with light and shade stay whole (the PDF paints them with a soft mask)
+function scene(doc, margin, { lumTiles: tiles = true } = {}) {
   const box = drawingBox(doc, margin), by = sortedObjects(doc), nodes = [], img = Object.assign(imageLookup(doc), { doc });
   // chosen background (doc.bg): a page-sized rectangle, painted before everything.
   // Transparent or not chosen: nothing behind, as it always was.
@@ -597,7 +598,7 @@ function scene(doc, margin) {
   }
   for (const l of doc.layers) {
     if (!l.visible) continue;
-    for (const o of by.get(l.id)) { const n = objectNode(o, img); if (Array.isArray(n)) nodes.push(...n.flatMap(lumTiles)); else if (n) nodes.push(...lumTiles(n)); }
+    for (const o of by.get(l.id)) { const n = objectNode(o, img), lt = tiles ? lumTiles : (k) => [k]; if (Array.isArray(n)) nodes.push(...n.flatMap(lt)); else if (n) nodes.push(...lt(n)); }
   }
   return { box, nodes, bg, doc };
 }
@@ -708,8 +709,11 @@ function tintNodes(list, f) {
 // Gradient in PDF/EPS: the shading dictionary (axial or radial, colors at the ends, no
 // extension before or after) and the matrix taking its space to the painter's.
 // mix: color adjustment (EPS mixes with white to imitate opacity).
-function shading(g, f, mix = (c) => c) {
-  const fn = `<< /FunctionType 2 /Domain [0 1] /C0 [${mix(g.c1).map(f).join(' ')}] /C1 [${mix(g.c2).map(f).join(' ')}] /N 1 >>`;
+// stops: four colors [a, b, c, d] for a gradient in two halves (a to b up to the middle, then c to d), as the light
+// and shade of a pattern
+function shading(g, f, mix = (c) => c, stops = null) {
+  const f2 = (a, b) => `<< /FunctionType 2 /Domain [0 1] /C0 [${mix(a).map(f).join(' ')}] /C1 [${mix(b).map(f).join(' ')}] /N 1 >>`;
+  const fn = stops ? `<< /FunctionType 3 /Domain [0 1] /Functions [${f2(stops[0], stops[1])} ${f2(stops[2], stops[3])}] /Bounds [0.5] /Encode [0 1 0 1] >>` : f2(g.c1, g.c2);
   const coords = g.kind === 'radial' ? '0 0 0 0 0 1' : [g.x1, g.y1, g.x2, g.y2].map(f).join(' ');
   return `<< /ShadingType ${g.kind === 'radial' ? 3 : 2} /ColorSpace /DeviceRGB /Coords [${coords}] /Function ${fn} /Extend [true true] >>`;
 }
@@ -816,7 +820,7 @@ function a85(b) {
 
 export function toPDF(doc, opts = {}) { return withTileDoc(doc, () => toPDF0(doc, opts), false); }
 function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = true } = {}) {
-  const { box, nodes } = scene(doc, margin);
+  const { box, nodes } = scene(doc, margin, { lumTiles: false });
   const W = box.w * PT, H = box.h * PT;
   // from the SVG space (px, y down) to the page's (pt, y up)
   const page0 = [PT, 0, 0, -PT, -box.x * PT, (box.y + box.h) * PT];
@@ -845,8 +849,8 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
   // gradients of shapes: a shading painted inside the shape's outline (sh), in the space where the shape
   // is drawn, so the same gradient anywhere (a motif's copies, light-and-shade cells) is one object
   const shades = new Map();
-  const shadeRef = (g) => {
-    const sd = shading(g, f);
+  const shadeRef = (g, stops = null) => {
+    const sd = shading(g, f, undefined, stops);
     if (!shades.has(sd)) shades.set(sd, add(sd));
     return shades.get(sd);
   };
@@ -887,9 +891,44 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
     if (n.stroke) s += `${n.stroke.map(f).join(' ')} RG ${f(n.sw)} w ${n.cap} J ${n.join} j [${n.dash ? n.dash.map(f).join(' ') : ''}] 0 d\n`;
     return s;
   };
+  // A form drawn in the page's own space (its matrix undoes the current one, as for 'alpha'), made a soft mask
+  // (its luminosity): the ExtGState that sets it
+  let masks = 0;
+  const softMask = (content, ctm) => {
+    const M = mul(base, ctm), det = M[0] * M[3] - M[1] * M[2];
+    const I = [M[3] / det, -M[1] / det, -M[2] / det, M[0] / det, (M[2] * M[5] - M[3] * M[4]) / det, (M[1] * M[4] - M[0] * M[5]) / det];
+    const id = add(zstream(`/Type /XObject /Subtype /Form /BBox [${base === page0 ? `0 0 ${f(W)} ${f(H)}` : '-100000 -100000 100000 100000'}] /Matrix [${I.map((v) => +v.toFixed(6)).join(' ')}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources ${RES} 0 R`, `q\n${mat(M)} cm\n${content}Q`));
+    const key = `mask${masks++}`;
+    gs.set(key, add(`<< /Type /ExtGState /SMask << /S /Luminosity /G ${id} 0 R >> >>`));
+    return gs.get(key);
+  };
+  // Pattern with light and shade (p.lum), as on the screen (shared.js lumLayer): a smooth gradient seen only where the
+  // pattern is (a soft mask: the same pattern, all white). A hatching (one color) is the gradient itself, from its
+  // color toward white at the start and toward black at the end; a tiling keeps its colors and gets a white /
+  // black veil on top, strongest at the ends, none in the middle.
+  const lumPath = (n, ctm) => {
+    const p = n.fill.pat, lum = p.lum, L = lum.s, M = mul(base, ctm);
+    if (!(M[0] * M[3] - M[1] * M[2])) return '';
+    const plain = { ...p, lum: null };
+    const fillWith = (pat) => draw([{ ...n, stroke: null, fill: { pat } }], ctm);
+    const white = fillWith({ ...plain, kids: tintNodes(p.kids, () => [1, 1, 1]) });
+    const shade = (stops) => `${pdfPath(n.segs)}W n\n${lum.kind === 'radial' ? mat(lum.m) + ' cm\n' : ''}/S${shadeRef(lum, stops)} sh\n`;
+    let s = '';
+    if (lum.one) {
+      const c = p.color, to = (v) => c.map((x) => x + (v - x) * L);
+      s += `q /G${softMask(white, ctm)} gs\n${shade([to(1), c, c, to(0)])}Q\n`;
+    } else {
+      // the veil's strength (gray) masks the white pattern, which then masks the veil's colors
+      const ramp = softMask(shade([[L, L, L], [0, 0, 0], [0, 0, 0], [L, L, L]]), ctm);
+      s += fillWith(plain) + `q /G${softMask(`q /G${ramp} gs\n${white}Q\n`, ctm)} gs\n${shade([[1, 1, 1], [1, 1, 1], [0, 0, 0], [0, 0, 0]])}Q\n`;
+    }
+    if (n.stroke) s += paint({ ...n, fill: null }, ctm) + pdfPath(n.segs) + 'S\n';
+    return s;
+  };
   const draw = (list, ctm) => {
     let s = '';
     for (const n of list) {
+      if (n.t === 'path' && n.fill && n.fill.pat && n.fill.pat.lum) { s += lumPath(n, ctm); continue; }
       if (n.t === 'q') {
         s += 'q\n';
         if (n.clip) s += `${n.clip.map(f).join(' ')} re W n\n`;
