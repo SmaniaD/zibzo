@@ -490,7 +490,7 @@ function objectNode(o, img) {
       const g = +e.a.width, fl = fillLayers(o);
       // (kind and color serve TikZ, which redraws the hatching line by line; a pattern bent by a lens goes as its shapes, like a tiling's)
       const pk = e.tree.flatMap((k) => treeNode(k, SVG_DEFAULT, treePaints(e.tree)));
-      paints[e.a.id] = { pat: { g, m: parseTransform(e.a.patternTransform), kids: pk, kind: e.bent ? 'tile' : fl.pat, hw: o.hw, color: (fl.pat === 'tile' && motifColor(pk)) || parseColor(fl.pcol) || [0, 0, 0], ...(e.lum ? { lum: e.lum } : {}) } };
+      paints[e.a.id] = { pat: { g, m: parseTransform(e.a.patternTransform), kids: pk, kind: e.bent ? 'tile' : fl.pat, ...(e.bent ? { bent: true } : {}), hw: o.hw, color: (fl.pat === 'tile' && motifColor(pk)) || parseColor(fl.pcol) || [0, 0, 0], ...(e.lum ? { lum: e.lum } : {}) } };
       continue;
     }
     if (e.grad) {
@@ -613,6 +613,52 @@ function lumTiles(n) {
   const along = kind === 'radial'
     ? (x, y) => Math.hypot((x - R[4]) / (R[0] || 1), (y - R[5]) / (R[3] || 1))
     : (x, y) => ((x - x1) * dx + (y - y1) * dy) / dd;
+  const tintAt = (t) => { const to = t < 0.5 ? [1, 1, 1] : [0, 0, 0], k = Math.round(40 * L * Math.abs(1 - 2 * Math.min(1, Math.max(0, t)))) / 40; return (c) => c.map((v, q) => v + (to[q] - v) * k); };
+  // A pattern bent by a lens is one big tile holding every piece already in place, so the cells can't carry the
+  // steps. Each piece is shaded by itself instead: one tint when the gradient barely changes across it, otherwise
+  // painted again in steps (1/40 of the way, like the tints), each step clipped to where the gradient is below its
+  // end (a half-plane for a linear gradient, an ellipse for a radial one), the later ones on top.
+  if (p.bent) {
+    const pieces = [];
+    const collect = (list, m) => { for (const k of list) { const mm = k.m ? mul(m, k.m) : m; if (k.kids) collect(k.kids, mm); else if (k.segs) pieces.push({ k, m: mm }); } };
+    collect(p.kids, M);
+    const KAP = 0.5522847498;
+    const disk = (r) => {
+      const cx = R[4], cy = R[5], a = (R[0] || 1) * r, b = (R[3] || 1) * r, ka = a * KAP, kb = b * KAP;
+      return [['M', cx + a, cy], ['C', cx + a, cy + kb, cx + ka, cy + b, cx, cy + b], ['C', cx - ka, cy + b, cx - a, cy + kb, cx - a, cy],
+        ['C', cx - a, cy - kb, cx - ka, cy - b, cx, cy - b], ['C', cx + ka, cy - b, cx + a, cy - kb, cx + a, cy], ['Z']];
+    };
+    // where the gradient is below t: a big polygon on the start side of the line across the gradient at t
+    const below = (t, W) => {
+      const len = Math.sqrt(dd), ux = dx / len, uy = dy / len, px = x1 + dx * t, py = y1 + dy * t;
+      return [['M', px - uy * W, py + ux * W], ['L', px + uy * W, py - ux * W], ['L', px + uy * W - ux * W, py - ux * W - uy * W], ['L', px - uy * W - ux * W, py + ux * W - uy * W], ['Z']];
+    };
+    let budget = 20000;
+    const out = [];
+    for (const { k, m } of pieces) {
+      let x0 = Infinity, y0 = Infinity, x9 = -Infinity, y9 = -Infinity, t0 = Infinity, t9 = -Infinity;
+      for (const g of k.segs) for (let i = 1; i + 1 < g.length; i += 2) {
+        const X = m[0] * g[i] + m[2] * g[i + 1] + m[4], Y = m[1] * g[i] + m[3] * g[i + 1] + m[5];
+        x0 = Math.min(x0, X); x9 = Math.max(x9, X); y0 = Math.min(y0, Y); y9 = Math.max(y9, Y);
+        const t = along(X, Y); t0 = Math.min(t0, t); t9 = Math.max(t9, t);
+      }
+      if (!Number.isFinite(x0)) continue;
+      // (the middle of a radial gradient inside the piece: it starts at 0)
+      if (kind === 'radial' && R[4] >= x0 && R[4] <= x9 && R[5] >= y0 && R[5] <= y9) t0 = 0;
+      t0 = Math.max(0, t0); t9 = Math.min(1, t9);
+      const place = (kids) => ({ t: 'q', m, kids });
+      const steps = t9 > t0 ? Math.min(40, Math.ceil((t9 - t0) * 40)) : 1;
+      if (steps <= 1 || budget < steps) { out.push(place(tintNodes([k], tintAt(along((x0 + x9) / 2, (y0 + y9) / 2))))); continue; }
+      budget -= steps;
+      const W = 4 * (Math.hypot(x9 - x0, y9 - y0) + Math.sqrt(dd));
+      // the farthest step first, whole; then each nearer one, clipped to where the gradient is below its end
+      for (let j = steps - 1; j >= 0; j--) {
+        const a = t0 + ((t9 - t0) * j) / steps, b = t0 + ((t9 - t0) * (j + 1)) / steps, node = place(tintNodes([k], tintAt((a + b) / 2)));
+        out.push(j === steps - 1 ? node : { t: 'clip', segs: kind === 'radial' ? disk(b) : below(b, W), kids: [node] });
+      }
+    }
+    return [{ t: 'clip', segs: n.segs, kids: out }, ...(n.stroke ? [{ ...n, fill: null }] : [])];
+  }
   const cells = [];
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
     const m = mul(M, [1, 0, 0, 1, i * G, j * G]);

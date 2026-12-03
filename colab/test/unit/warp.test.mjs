@@ -149,3 +149,10 @@ test('a gradient goes on after the lens: straight, over the bent shape', () => {
   const flat = spec({ ...o, wp: [] }).els.find((e) => e.tag === 'linearGradient');
   near(+flat.a.y1, 0, 1e-6);
 });
+
+test('light and shade on a bent pattern: the EPS (like PDF and TikZ) shades each piece by where it falls', () => {
+  const o = cleanObject({ id: 'h', type: 'rect', layer: 'L', x: 0, y: 0, w: 200, h: 120, fill: '#ffffff', hatch: 'dots', hcol: '#1971c2', hgap: 12, hlum: 1, hlk: 'linear', wp: presetWarp('arc') });
+  const txt = toEPS({ v: 1, layers: [{ id: 'L', name: 'L', visible: true, locked: false }], objects: { h: o } });
+  const tints = new Set(txt.match(/[\d.]+ [\d.]+ [\d.]+ (?:setrgbcolor|rg)\b/g) || []);
+  assert.ok(tints.size >= 8, `only ${tints.size} tints`);
+});
