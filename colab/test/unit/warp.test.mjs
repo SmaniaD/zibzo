@@ -180,6 +180,19 @@ test('a fine hatching through a lens becomes a few merged paths, not one per lin
   assert.ok(n > 0 && n < 200, `${n} paths`);
 });
 
+test('a bent hatching\'s lines run on from cell to cell (one path across many cells, not a piece per cell)', () => {
+  for (const hatch of ['horiz', 'zig', 'diag1']) {
+    const o = cleanObject({ id: 'p', type: 'rect', layer: 'L', x: 0, y: 0, w: 400, h: 100, fill: '#ffffff', hatch, hcol: '#000000', hgap: 8, wp: presetWarp('bulge') });
+    const pat = spec(o).els.find((e) => e.tag === 'pattern');
+    assert.ok(pat.bent);
+    const ds = JSON.stringify(pat.tree).match(/"d":"[^"]*"/g) || [];
+    const subpaths = ds.reduce((t, d) => t + (d.match(/M/g) || []).length, 0);
+    const cells = (400 / 8) * (100 / 8);
+    // a piece per cell would be ~cells subpaths (diag1: 3 per cell); joined, a line is cut only between blocks
+    assert.ok(subpaths > 0 && subpaths < cells / 2, `${hatch}: ${subpaths} subpaths for ~${cells} cells`);
+  }
+});
+
 test('a thick arrow\'s bent pattern covers its whole body, not only the strip around its middle line', () => {
   const o = cleanObject({ id: 'a', type: 'line', layer: 'L', x1: 0, y1: 0, x2: 400, y2: 0, thick: 80, h2: 'tri', sw: 2, fill: '#ffffff', hatch: 'horiz', hgap: 10, hcol: '#1971c2', wp: presetWarp('shear', 4, 4, 0.02) });
   const p = spec(o).els.find((e) => e.tag === 'pattern');

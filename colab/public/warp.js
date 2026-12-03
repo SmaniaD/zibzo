@@ -361,6 +361,92 @@ function insideConvex(P, pts, m) {
   return true;
 }
 
+// A pattern made only of open lines: each cell's lines would end where the next cell's begin, and bent, the two
+// square ends meet at an angle (notches, a zigzag's corners cut, stripes that look broken). So the lines of
+// neighboring cells are joined end to end first (in the pattern's straight space) into long lines, which then
+// bend as one path each (real joins). A long line is cut where it crosses into the next block (`blk` across), in
+// the middle of a segment (where it runs straight on, the two square ends overlap and don't show), so each part stays compact
+// (light and shade in the exports paints each one in steps across its own extent).
+// Returns [{segs, key, paint, blk}] in the object's straight space, in order (`blk`: the part's block, for merging).
+function chainLines(pieces, i1, i2, j1, j2, cellMap, offIn, blk) {
+  const units = [];
+  for (let i = i1; i < i2; i++) for (let j = j1; j < j2; j++) {
+    const P = cellMap(i, j);
+    for (const pc of pieces) {
+      if (offIn(pc, P)) continue;
+      let u = null;
+      for (const s of pc.segs) {
+        if (s[0] === 'M') { u = { key: pc.key, paint: pc.paint, start: P(s[1], s[2]), segs: [] }; units.push(u); continue; }
+        if (!u) continue;
+        u.segs.push(s[0] === 'C' ? ['C', ...P(s[1], s[2]), ...P(s[3], s[4]), ...P(s[5], s[6])] : ['L', ...P(s[1], s[2])]);
+      }
+    }
+  }
+  const ptKey = (k, x, y) => `${k}|${Math.round(x * 1000)}|${Math.round(y * 1000)}`;
+  const endOf = (u) => { const s = u.segs[u.segs.length - 1]; return s ? [s[s.length - 2], s[s.length - 1]] : u.start; };
+  const live = units.filter((u) => u.segs.length);
+  const byStart = new Map();
+  for (const u of live) {
+    const k = ptKey(u.key, ...u.start);
+    if (!byStart.has(k)) byStart.set(k, []);
+    byStart.get(k).push(u);
+  }
+  const taken = new Set(), hasPrev = new Set(), into = new Map();
+  for (const u of live) for (const v of byStart.get(ptKey(u.key, ...endOf(u))) || []) if (v !== u) { hasPrev.add(v); into.set(ptKey(u.key, ...endOf(u)), [u, v]); }
+  const next = (u) => (byStart.get(ptKey(u.key, ...endOf(u))) || []).find((v) => !taken.has(v));
+  // a short straight line lying across a joint of a longer one is drawn by it already (a diagonal hatching's tile
+  // has such bits at its corners, only for the straight pattern's sake): left out
+  const along = (s, x0, y0, x, y) => s[0] === 'L' && Math.abs((s[1] - x0) * (y - y0) - (s[2] - y0) * (x - x0)) < 1e-6 * Math.hypot(s[1] - x0, s[2] - y0) * (1 + Math.hypot(x - x0, y - y0));
+  for (const u of live) {
+    if (u.segs.length !== 1 || u.segs[0][0] !== 'L' || hasPrev.has(u) || next(u)) continue;
+    const [x0, y0] = u.start, [x1, y1] = endOf(u), jn = into.get(ptKey(u.key, (x0 + x1) / 2, (y0 + y1) / 2));
+    if (!jn) continue;
+    const [a, c] = jn, sa = a.segs[a.segs.length - 1], sc = c.segs[0], ja = a.segs.length > 1 ? a.segs[a.segs.length - 2] : ['L', ...a.start];
+    const ax = ja[ja.length - 2], ay = ja[ja.length - 1];
+    const lenU = Math.hypot(x1 - x0, y1 - y0) / 2;
+    if (along(sa, ax, ay, x0, y0) && along(sa, ax, ay, x1, y1) && along(sc, (x0 + x1) / 2, (y0 + y1) / 2, x0, y0) && along(sc, (x0 + x1) / 2, (y0 + y1) / 2, x1, y1)
+      && Math.hypot(sa[1] - ax, sa[2] - ay) >= lenU - 1e-6 && Math.hypot(sc[1] - (x0 + x1) / 2, sc[2] - (y0 + y1) / 2) >= lenU - 1e-6) taken.add(u);
+  }
+  const chains = [];
+  // first the lines from their real beginning, then whatever is left (closed loops)
+  for (const pass of [true, false]) for (const u of live) {
+    if (taken.has(u) || (pass && hasPrev.has(u))) continue;
+    const c = { key: u.key, paint: u.paint, start: u.start, segs: [] };
+    for (let v = u; v; v = next(v)) { taken.add(v); c.segs.push(...v.segs); }
+    chains.push(c);
+  }
+  const half = (x, y, s) => {
+    if (s[0] === 'L') { const m = [(x + s[1]) / 2, (y + s[2]) / 2]; return [['L', ...m], ['L', s[1], s[2]]]; }
+    const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    const p0 = [x, y], p1 = [s[1], s[2]], p2 = [s[3], s[4]], p3 = [s[5], s[6]];
+    const a = mid(p0, p1), bb = mid(p1, p2), c = mid(p2, p3), d = mid(a, bb), e = mid(bb, c), f = mid(d, e);
+    return [['C', ...a, ...d, ...f], ['C', ...e, ...c, ...p3]];
+  };
+  // cut where a line crosses into the next block (blk × blk squares), in the middle of that segment
+  // (with a margin of a quarter block: a zigzag running along a block's edge isn't cut at every turn)
+  const out = [], blkOf = (x, y) => [Math.floor(x / blk), Math.floor(y / blk)];
+  const inBlk = (bk, x, y) => x >= (bk[0] - 0.25) * blk && x <= (bk[0] + 1.25) * blk && y >= (bk[1] - 0.25) * blk && y <= (bk[1] + 1.25) * blk;
+  for (const c of chains) {
+    let x = c.start[0], y = c.start[1], part = null;
+    for (const s of c.segs) {
+      const ex = s[s.length - 2], ey = s[s.length - 1];
+      if (!part) { part = { key: c.key, paint: c.paint, segs: [['M', x, y], s], blk: blkOf(ex, ey) }; out.push(part); }
+      else if (inBlk(part.blk, ex, ey)) part.segs.push(s);
+      else {
+        const [s1, s2] = half(x, y, s);
+        part.segs.push(s1);
+        part = { key: c.key, paint: c.paint, segs: [['M', s1[s1.length - 2], s1[s1.length - 1]], s2], blk: blkOf(ex, ey) };
+        out.push(part);
+      }
+      x = ex; y = ey;
+    }
+  }
+  // the parts grouped by block (merged paths stay compact)
+  const order = new Map();
+  for (const p of out) { p.blk = p.blk.join(','); if (!order.has(p.blk)) order.set(p.blk, order.size); }
+  return out.map((p, k) => ({ p, k })).sort((A, B) => order.get(A.p.blk) - order.get(B.p.blk) || A.k - B.k).map(({ p }) => p);
+}
+
 export function bendPattern(a, tree, map, b, n, lb) {
   const TW = +a.width, TH = +a.height || TW, M = parseMatrix(a.patternTransform);
   if (!(TW > 0) || !(TH > 0)) return null;
@@ -412,7 +498,7 @@ export function bendPattern(a, tree, map, b, n, lb) {
     for (const s of segs) for (let k = 1; k < s.length; k += 2) { pts.push([s[k], s[k + 1]]); x1 = Math.min(x1, s[k]); x2 = Math.max(x2, s[k]); y1 = Math.min(y1, s[k + 1]); y2 = Math.max(y2, s[k + 1]); }
     // inside its domain by half its line or more: the clip can't cut it
     const cut = clip !== undefined && insideConvex(clips[clip], pts, half) !== true;
-    pieces.push({ segs, box: [x1, y1, x2, y2], paint: p, key, clip: cut ? clip : undefined });
+    pieces.push({ segs, box: [x1, y1, x2, y2], paint: p, key, clip: cut ? clip : undefined, open: !!key && p.fill === 'none' && !cut && !segs.some((q) => q[0] === 'Z') });
   };
   for (const node of tree) walk(node, [1, 0, 0, 1, 0, 0], {}, undefined);
   if (!pieces.length || pieces.length * cells > PAT_TESTS) return null;
@@ -437,7 +523,19 @@ export function bendPattern(a, tree, map, b, n, lb) {
   // the cells go block by block (about an eighth of the object across), and a merged path stays inside its
   // block: compact paths (light and shade in the exports paints each one in steps across its own extent)
   const K = Math.max(1, Math.floor(Math.max(lb.w, lb.h) / 8 / (Math.sqrt(Math.abs(det)) * Math.max(TW, TH))));
-  for (let bi = i1; bi < i2; bi += K) for (let bj = j1; bj < j2; bj += K) {
+  if (pieces.every((pc) => pc.open && pc.key === pieces[0].key)) {
+    // only open lines, all painted the same (a hatching, a zigzag, a tiling of lines): see chainLines (the order
+    // of lines painted the same doesn't show)
+    for (const ln of chainLines(pieces, i1, i2, j1, j2, cellMap, offIn, Math.max(lb.w, lb.h) / 8)) {
+      made++;
+      const ws = warpSegs(ln.segs, map, b, n, n);
+      grow(ws);
+      const d = segsPath(ws);
+      if (run && run.key === ln.key && run.blk === ln.blk && run.d.length < MERGE_MAX) { run.d.push(d); continue; }
+      end();
+      run = { key: ln.key, blk: ln.blk, into: out, paint: ln.paint, d: [d] };
+    }
+  } else for (let bi = i1; bi < i2; bi += K) for (let bj = j1; bj < j2; bj += K) {
     end();
     for (let i = bi; i < Math.min(bi + K, i2); i++) for (let j = bj; j < Math.min(bj + K, j2); j++) {
       const P = cellMap(i, j);
