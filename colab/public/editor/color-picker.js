@@ -13,12 +13,12 @@ import { PW, freeSpot } from './palettes.js';
 import { setStyle } from './commands.js';
 import { openEditor } from './textbox.js';
 import { toast } from './chips.js';
-import { fillTarget, label } from './object-buttons.js';
+import { label } from './object-buttons.js';
 import { refreshStyles } from './styles-panel.js';
 import { applyBgColor } from './theme.js';
 import { hexToRgb, hslToRgb, hsvToRgb, normHex, pushRecent, rgbToHex, rgbToHsl, rgbToHsv, usedColors } from './color-math.js';
 
-const TITLES = { stroke: 'Stroke color', fill: 'Background color', fill2: 'Gradient end color', hcol: 'Pattern color', bg: 'Drawing background' };
+const TITLES = { stroke: 'Stroke color', fill: 'Fill color', fill2: 'Gradient end color', hcol: 'Pattern color', bg: 'Drawing background' };
 const PAD = 8, INNER = PW - 2 * PAD, SQ_H = 120, HUE_H = 14, MINI = 28; // (small squares big enough for a finger)
 
 // what the palette is editing and the color it shows
@@ -253,11 +253,12 @@ export function openColorPicker(key) {
   p.clampToView();
 }
 
-// Styles changed (selection, Colors tab, undo...): the open palette follows the color of the current tab
+// Styles changed (selection, undo...): the open palette shows the current value of its color
 export function syncColorPicker() {
   const p = panels.color;
   if (!p?.shown || P.dragging) return;
-  if (P.key !== 'bg' && P.key !== fillTarget) { P.key = fillTarget; P.before = currentOf(P.key) || P.hex; p.setTitle(TITLES[P.key]); }
+  // (it keeps the color it was opened for: each color button of Styles opens it with its own key, so it
+  // must not jump to another one, e.g. to the stroke while the fill color is being chosen)
   const h = currentOf(P.key);
   if (h && h !== P.hex) { showColor(h); p.refresh(); }
 }

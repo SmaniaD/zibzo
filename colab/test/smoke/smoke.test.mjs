@@ -386,6 +386,51 @@ test('Color palette: "+" opens it, typed and dragged colors apply, a drag is one
   await settle();
 });
 
+test('Color palette keeps its color: several fill colors in a row stay on the fill, then stroke ones on the stroke', async () => {
+  await closeAll();
+  await page.keyboard.press('v');
+  const r = (await objects()).find((o) => o.type === 'rect');
+  await page.evaluate(async (id) => { window.zibzo.select([id]); (await import('./editor/commands.js')).setStyles([['fill', '#ffd43b'], ['stroke', '#1e1e1e']]); }, r.id);
+  await settle();
+  const rect = async () => (await objects()).find((o) => o.id === r.id);
+  const byTitle = (re) => page.locator('#everything g').filter({ has: page.locator('title', { hasText: re }) }).last();
+  const center = async (loc) => { const b = await loc.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const title = () => page.evaluate(() => document.querySelector('[data-panel="color"]')?.textContent || '');
+  const typeHex = async (hex) => {
+    await page.mouse.click(...await center(byTitle(/^Hexadecimal code/)));
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type(hex);
+    await page.keyboard.press('Enter');
+    await settle();
+  };
+  const tapMini = async (hex) => { await page.mouse.click(...await center(page.locator('[data-panel="color"] g').filter({ has: page.locator('title', { hasText: new RegExp(`^${hex}$`) }) }).last())); await settle(); };
+  const openFor = async (re) => {
+    await page.mouse.click(...await center(byTitle(re)));
+    await settle();
+    await page.mouse.click(...await center(byTitle(/^Pick another color$/)));
+    await settle();
+  };
+  // fill: typed colors and taps on the palette's own squares, several in a row
+  await openFor(/^Fill color: .*Tap to change it$/);
+  for (const c of ['#aa0000', '#00aa00', '#0000aa']) await typeHex(c);
+  await tapMini('#aa0000');
+  await tapMini('#00aa00');
+  await page.evaluate((id) => { window.zibzo.select([]); window.zibzo.select([id]); }, r.id); // the Styles panel refreshes
+  await settle();
+  await tapMini('#0000aa');
+  assert.match(await title(), /Fill color/, 'the palette still edits the fill');
+  assert.equal((await rect()).fill, '#0000aa', 'the last fill color is applied');
+  assert.equal((await rect()).stroke, '#1e1e1e', 'the stroke did not change');
+  // stroke: the same, and the fill stays
+  await openFor(/^Stroke color: .*Tap to change it$/);
+  for (const c of ['#cc5500', '#5500cc']) await typeHex(c);
+  await tapMini('#cc5500');
+  assert.match(await title(), /Stroke color/, 'the palette now edits the stroke');
+  assert.equal((await rect()).stroke, '#cc5500', 'the stroke color is applied');
+  assert.equal((await rect()).fill, '#0000aa', 'the fill did not change');
+  await tap('Close');
+});
+
 test('a filled shape without stroke can lose its background too (it becomes invisible, but stays)', async () => {
   await closeAll();
   const r = (await objects()).find((o) => o.type === 'rect');
