@@ -1052,6 +1052,16 @@ you move the \ui{Width} slider they keep the width you chose, and \ui{Automatic}
 (copy style carries it with the pattern). Under the buttons, a \ui{Pattern spacing} slider from 3 to 1000\,px (finer at the small end, for thin hatching; wide spacings make wide stripes, and the pattern lines can then be as thick as the spacing). It moves and rotates with the object, and it is exported as
 a real pattern in SVG and PDF.
 
+\paragraph{Pattern size when stretching.}\index{pattern!scaling with the shape}\index{tiling!scaling with the shape} When you
+stretch a shape (by its handles, by \ui{W} and \ui{H} in \ui{Info}, or by stretching its group), its pattern grows or shrinks
+with it: the spacing, the pattern line width, the \ui{Tiling size} and the pattern's shift all follow, so the shape looks
+the same, only bigger or smaller. If the shape is stretched more one way than the other, the pattern takes the mean of the two
+(it is never distorted). The padlock in the \ui{Pattern} card switches this off: closed (\ui{Size locked}), stretching the shape
+keeps the pattern as it is on the page, at the same size and in the same place. The padlock goes with the shape and with
+\btn{Copy_style}{Copy style}, and new shapes take the one in the card. A gradient always follows the shape, and the stroke
+width never changes when stretching. (Drawings made before this keep their look; the padlock only matters the next time a
+shape is stretched.)
+
 \paragraph{Pattern to shapes.}\index{pattern!to shapes} With a shape filled with a pattern selected, \ui{Pattern to shapes}
 (\ui{Styles} $\to$ \ui{Pattern}, under \ui{Pattern spacing}) turns the pattern into ordinary shapes: each line, dot or square
 of the pattern becomes a shape of its own, in the pattern's color (a dot stays a circle, and a square or a line a
@@ -1115,8 +1125,9 @@ one tiling can be fine on one shape and large on another.
 
 \paragraph{Moving the pattern.}\index{pattern!moving inside the shape} With a shape that has a pattern selected, a small
 cross in a circle sits in its middle: drag it to slide the pattern (a hatching or a tiling) inside the shape, without
-moving the shape. A double tap on the cross puts the pattern back where it started. Editing the shape (stretching it, moving its
-points, stretching its group) leaves the pattern where it is on the page; moving or turning the whole shape carries it along. The shift goes with the shape
+moving the shape. A double tap on the cross puts the pattern back where it started. Moving the shape's points leaves the
+pattern where it is on the page; stretching the shape or its group scales the pattern along (or, with the pattern's padlock
+closed, leaves it where it is: see \emph{Pattern size when stretching}); moving or turning the whole shape carries it along. The shift goes with the shape
 when it moves or turns, with \btn{Copy_style}{Copy style}, and into every export.
 
 \paragraph{Light and shade.}\index{tiling!light and shade}\index{light and shade}\index{pattern!light and shade}

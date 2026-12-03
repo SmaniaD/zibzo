@@ -74,7 +74,7 @@ function captureStyle(o) {
     Object.assign(s, { fill: fl.base, grad: fl.grad || 'none', fill2: o.fill2 && o.fill2 !== 'none' ? o.fill2 : '#ffffff', gang: o.gang || 0, gpts: o.gpts || [], hatch: fl.pat || 'solid', hgap: o.hgap || 10, hw: o.hw || 0, hcol: fl.pat ? fl.pcol : '#1e1e1e' });
     a.push('fill', 'fa', 'grad', 'hatch', 'pa');
     // tiling: the button carries the tiling itself (settings and motif), so it works in other drawings
-    if (fl.pat) Object.assign(s, { hlum: o.hlum || 0, hlang: o.hlang || 0, hlk: o.hlk || 'linear', hlpts: o.hlpts || [], hox: o.hox || 0, hoy: o.hoy || 0 });
+    if (fl.pat) Object.assign(s, { hlum: o.hlum || 0, hlang: o.hlang || 0, hlk: o.hlk || 'linear', hlpts: o.hlpts || [], hox: o.hox || 0, hoy: o.hoy || 0, ...(o.pfix ? { pfix: true } : {}) }); // (pfix only when on: old buttons keep their key)
     if (fl.pat === 'tile') {
       Object.assign(s, { htl: o.htl, hts: o.hts || 1 });
       s.tile = tileCarry(o.htl);
@@ -157,7 +157,7 @@ function styleOnto(o, s, a) {
       if (s.hatch !== 'solid') Object.assign(p, { hgap: s.hgap, hcol: s.hcol, ...('hw' in s ? { hw: s.hw } : {}) });
       if (s.hatch === 'tile') Object.assign(p, { htl: s.htl, hts: s.hts || 1 });
       if (s.hatch !== 'solid') {
-        Object.assign(p, { hlum: s.hlum || 0, hlang: s.hlang || 0, hlk: s.hlk || 'linear', hox: s.hox || 0, hoy: s.hoy || 0 });
+        Object.assign(p, { hlum: s.hlum || 0, hlang: s.hlang || 0, hlk: s.hlk || 'linear', hox: s.hox || 0, hoy: s.hoy || 0, pfix: !!s.pfix });
         if (s.hlpts?.length === 4 || o.hlpts?.length) p.hlpts = s.hlpts?.length === 4 ? s.hlpts : [];
       }
     }

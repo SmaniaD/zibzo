@@ -468,6 +468,24 @@ const styleSecs = {
       }
     }
     if (st.hatch !== 'solid' && !(st.hatch === 'tile' && tiling)) {
+      // the pattern's size when the shape is stretched: open padlock (the default) = it scales along with the
+      // shape; closed = it keeps its size on the page (`pfix`, see patScale in commands.js)
+      const SZ = 36, fixed = !!st.pfix;
+      const g = el('g', { transform: `translate(${pad} ${y})` }, body);
+      el('title', null, g).textContent = fixed
+        ? 'Pattern size locked: stretching the shape keeps the pattern as it is on the page. Tap so it scales with the shape'
+        : 'The pattern scales with the shape when you stretch it. Tap to keep its size instead';
+      el('rect', { width: SZ, height: SZ, rx: 7, fill: 'var(--tile)', stroke: fixed ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': fixed ? 3 : 1 }, g);
+      const ic = el('g', { transform: `translate(${SZ / 2} ${SZ / 2 + 1}) scale(1.8)`, 'pointer-events': 'none' }, g);
+      el('path', { d: fixed ? 'M-3.2 -1 V-3.6 A3.2 3.2 0 0 1 3.2 -3.6 V-1' : 'M-3.2 -1 V-5.2 A3.2 3.2 0 0 1 3.2 -5.2 V-3.8', fill: 'none', stroke: '#1b1b1b', 'stroke-width': 1.4, 'stroke-linecap': 'round' }, ic);
+      el('rect', { x: -5, y: -1, width: 10, height: 7.5, rx: 1.5, fill: '#1b1b1b' }, ic);
+      el('circle', { r: 1.2, cy: 2.6, fill: 'white' }, ic);
+      ui(g, { tap: () => setStyle('pfix', !S.style.pfix) });
+      label(body, pad + SZ + 8, y + 15, fixed ? 'Size locked' : 'Scales with the shape');
+      label(body, pad + SZ + 8, y + 30, fixed ? 'stretching keeps the pattern' : 'when you stretch it', { 'font-size': 10.5 }).setAttribute('opacity', 0.75);
+      y += SZ + 14;
+    }
+    if (st.hatch !== 'solid' && !(st.hatch === 'tile' && tiling)) {
       // light and shade over the pattern: off, linear or radial (always at full strength: how strong it
       // looks is set by the length of its segment on the drawing, the "pattern gradient" dots)
       label(body, pad, y, 'Light and shade');

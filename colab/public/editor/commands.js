@@ -29,7 +29,7 @@ export function styleFor(type) {
     if (stroke === 'none' && fill === 'none' && !pat) stroke = '#1e1e1e';
     const out = { stroke, fill, sw, dash, op, ...dashGaps(st), ...opGaps(st, true) };
     if (fill !== 'none' && st.grad !== 'none') Object.assign(out, { grad: st.grad, fill2: st.fill2, gang: st.gang, ...(st.gpts?.length === 4 ? { gpts: st.gpts } : {}) });
-    if (pat) Object.assign(out, { hatch: st.hatch, hgap: st.hgap, hcol: st.hcol, ...(st.hw > 0 ? { hw: st.hw } : {}), ...(st.hatch === 'tile' ? { htl: st.htl || '', ...(st.hts > 0 && st.hts !== 1 ? { hts: st.hts } : {}) } : {}), ...lumStyle(st) });
+    if (pat) Object.assign(out, { hatch: st.hatch, hgap: st.hgap, hcol: st.hcol, ...(st.hw > 0 ? { hw: st.hw } : {}), ...(st.hatch === 'tile' ? { htl: st.htl || '', ...(st.hts > 0 && st.hts !== 1 ? { hts: st.hts } : {}) } : {}), ...(st.pfix ? { pfix: true } : {}), ...lumStyle(st) });
     return out;
   } else {
     if (stroke === 'none') stroke = '#1e1e1e';
@@ -76,7 +76,7 @@ function stylePatch(o, key, val) {
     // old format (hatching in the fill color, no background): converts to the two-layer one,
     // with the same design, before changing one of the colors or the type (a tiling's fill is
     // already its background, so it is never converted)
-    if (key !== 'hgap' && key !== 'gang' && key !== 'hw' && o.hatch && o.hatch !== 'solid' && o.hatch !== 'tile' && !o.hcol) { p.hcol = o.fill; p.fill = 'none'; }
+    if (key !== 'hgap' && key !== 'gang' && key !== 'hw' && key !== 'pfix' && o.hatch && o.hatch !== 'solid' && o.hatch !== 'tile' && !o.hcol) { p.hcol = o.fill; p.fill = 'none'; }
     p[key] = val;
     if (key === 'hatch' && val !== 'solid' && !(p.hcol || o.hcol)) p.hcol = S.style.hcol === 'none' ? '#1e1e1e' : S.style.hcol;
     if (key === 'grad' && val !== 'none' && !o.fill2) p.fill2 = S.style.fill2;
@@ -105,7 +105,7 @@ export function textOutline(o, px) {
   return p;
 }
 
-const FILL_KEYS = new Set(['fill', 'grad', 'fill2', 'gang', 'hatch', 'hcol', 'hgap', 'hw', 'htl', 'hts', 'hlum', 'hlang', 'hlk', 'hlpts', 'hox', 'hoy']);
+const FILL_KEYS = new Set(['fill', 'grad', 'fill2', 'gang', 'hatch', 'hcol', 'hgap', 'hw', 'htl', 'hts', 'pfix', 'hlum', 'hlang', 'hlk', 'hlpts', 'hox', 'hoy']);
 
 let styleTx = null;
 // what the style buttons change: the selection; with no selection, in a single-object tab, the
@@ -328,7 +328,7 @@ export async function combineSelection(kind) {
   const parts = r.parts.length > 1 ? r.parts : undefined;
   const o = {
     id: uid(), type: 'bezier', layer: top.layer, z: top.z, closed: true,
-    ...pick(back, ['stroke', 'fill', 'sw', 'dash', 'dl', 'dg', 'op', 'so', 'fa', 'pa', 'hatch', 'hgap', 'hcol', 'hw', 'htl', 'hts', 'hlum', 'hlang', 'hlk', 'hlpts', 'hox', 'hoy', 'grad', 'fill2', 'gang', 'gpts']),
+    ...pick(back, ['stroke', 'fill', 'sw', 'dash', 'dl', 'dg', 'op', 'so', 'fa', 'pa', 'hatch', 'hgap', 'hcol', 'hw', 'htl', 'hts', 'pfix', 'hlum', 'hlang', 'hlk', 'hlpts', 'hox', 'hoy', 'grad', 'fill2', 'gang', 'gpts']),
     ...nodesPatch(r.nodes, true, parts),
   };
   if (top.tl) o.tl = top.tl; // in a tiling's tab: the result stays in the motif
@@ -374,9 +374,47 @@ export function movePatch(type, b, dx, dy) {
     : { x: r2(b.x + dx), y: r2(b.y + dy) };
 }
 
+// The pattern (hatching or tiling) scaled along with its object, stretched by fx (across) and fy (down):
+// spacing, line width, tiling size and the offset of its start. A pattern only has one size, so an uneven
+// stretch scales it by the mean of the two (√(fx·fy)): it is never distorted. Nothing for an object
+// without a pattern or with the pattern's size locked (`pfix`): there the pattern stays put on the page
+// (keepPatterns in ops.js). With the size limits of a drawing (2 px spacing, 5% to 2000% tiling) the pattern
+// stops shrinking or growing there.
+export const scalesPattern = (o) => !!o && !o.pfix && !!o.hatch && o.hatch !== 'solid' && fillable(o);
+// the keys patScale may change on o (for a transaction's "before"), and what it needs to know about o
+export const patScaleKeys = (o) => (!scalesPattern(o) ? [] : o.hatch === 'tile' ? ['hts', 'hox', 'hoy'] : ['hgap', 'hw', 'hox', 'hoy']);
+export const patScaleSnap = (o) => (scalesPattern(o) ? { hatch: o.hatch, closed: o.closed, thick: o.thick, ...pick(o, patScaleKeys(o)) } : {});
+export function patScale(o, fx, fy = fx) {
+  if (!scalesPattern(o)) return {};
+  const s = Math.sqrt(Math.abs(fx * fy));
+  if (!(s > 0) || !Number.isFinite(s)) return {};
+  const p = {};
+  if (o.hatch === 'tile') p.hts = clamp(Math.round((o.hts || 1) * s * 1000) / 1000, 0.05, 20);
+  else {
+    p.hgap = clamp(r2((o.hgap || 10) * s), 2, 2000);
+    if (o.hw > 0) p.hw = clamp(r2(o.hw * s), 0.01, 2000);
+  }
+  // the offset is in the object's own frame, so each axis takes its own factor (always written, even 0:
+  // otherwise keepPatterns would hold the pattern still on the page)
+  p.hox = r2((o.hox || 0) * fx);
+  p.hoy = r2((o.hoy || 0) * fy);
+  return p;
+}
+
+// after a stretch: the Styles panel shows the pattern's new size (spacing, width, tiling size) of the selection
+export function adoptPatScale() {
+  const o = S.doc.objects[[...S.sel][0]];
+  if (!scalesPattern(o)) return;
+  Object.assign(S.style, { hgap: o.hgap || 10, hw: o.hw || 0, hts: o.hts || 1, hox: o.hox || 0, hoy: o.hoy || 0 });
+  refreshStyles();
+}
+
 // takes the object from box b0 to box b1 (stretch)
 export function mapPatch(o, b0, b1) {
   const fx = b0.w > 0 ? b1.w / b0.w : 1, fy = b0.h > 0 ? b1.h / b0.h : 1;
+  return { ...mapGeo(o, b0, b1, fx, fy), ...patScale(o, isTexty(o) ? fy : fx, fy) };
+}
+function mapGeo(o, b0, b1, fx, fy) {
   const X = (x) => b1.x + (x - b0.x) * fx, Y = (y) => b1.y + (y - b0.y) * fy;
   if (o.type === 'line') {
     const p = { x1: r2(X(o.x1)), y1: r2(Y(o.y1)), x2: r2(X(o.x2)), y2: r2(Y(o.y2)) };

@@ -53,12 +53,12 @@
   \item context menu\dotfill \hyperpage{25}
   \item convert to shapes\dotfill \hyperpage{43}
   \item copy and paste\dotfill \hyperpage{24}
-  \item copy object\dotfill \hyperindexformat{\textbf}{37}
-  \item \textsf  {Copy object} button\dotfill \hyperpage{37, 38}, 
+  \item copy object\dotfill \hyperindexformat{\textbf}{38}
+  \item \textsf  {Copy object} button\dotfill \hyperpage{38}, 
 		\hyperpage{61}
   \item copy style\dotfill \hyperindexformat{\textbf}{37}
   \item \textsf  {Copy style} button\dotfill \hyperpage{20}, 
-		\hyperpage{35--38}, \hyperpage{60}
+		\hyperpage{33}, \hyperpage{35--38}, \hyperpage{60}
   \item Courier\dotfill \hyperpage{40}
   \item cursor\dotfill \hyperindexformat{\see{mouse pointer}}{8}
   \item curve\dotfill \hyperindexformat{\see{Bézier curve}}{18}
@@ -70,7 +70,7 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large D}\par\nopagebreak
 
   \item dashes\dotfill \hyperpage{36}
-    \subitem spacing\dotfill \hyperpage{36}
+    \subitem spacing\dotfill \hyperpage{37}
   \item deformation\dotfill \hyperindexformat{\see{lens}}{27}
   \item delete\dotfill \hyperpage{24}
   \item \textsf  {Delete} button\dotfill \hyperpage{24}, \hyperpage{60}
@@ -111,7 +111,7 @@
   \item finger\dotfill \hyperpage{13}
   \item \textsf  {Finger} button\dotfill \hyperpage{13}, \hyperpage{61}, 
 		\hyperpage{63}
-  \item \textsf  {Fit} button\dotfill \hyperpage{8}, \hyperpage{33}, 
+  \item \textsf  {Fit} button\dotfill \hyperpage{8}, \hyperpage{35}, 
 		\hyperpage{61}
   \item flip\dotfill \hyperpage{26}
   \item \textsf  {Flip H} button\dotfill \hyperpage{26}, \hyperpage{60}
@@ -134,6 +134,7 @@
   \item GitHub\dotfill \hyperindexformat{\textbf}{51}
   \item GitHub Pages\dotfill \hyperpage{64}
   \item gradient\dotfill \hyperindexformat{\textbf}{32}
+    \subitem reverse\dotfill \hyperpage{32}
   \item grid\dotfill \hyperpage{9}
   \item \textsf  {Grid} button\dotfill \hyperpage{9}, \hyperpage{61}
   \item group\dotfill \hyperindexformat{\textbf}{26}
@@ -236,10 +237,10 @@
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large O}\par\nopagebreak
 
-  \item object buttons\dotfill \hyperpage{37}
+  \item object buttons\dotfill \hyperpage{38}
     \subitem saved with the drawing\dotfill \hyperpage{49}
   \item opacity\dotfill \hyperpage{36}
-    \subitem stroke, fill, pattern\dotfill \hyperpage{36}
+    \subitem stroke, fill, pattern\dotfill \hyperpage{37}
   \item open alone\dotfill \hyperpage{28}
   \item \textsf  {Open alone} button\dotfill \hyperpage{26}, 
 		\hyperpage{28}, \hyperpage{33}, \hyperpage{60}
@@ -265,7 +266,8 @@
     \subitem light and shade\dotfill \hyperpage{35}
     \subitem line thickness\dotfill \hyperpage{32}
     \subitem moving inside the shape\dotfill \hyperpage{35}
-    \subitem to shapes\dotfill \hyperpage{32}
+    \subitem scaling with the shape\dotfill \hyperpage{32}
+    \subitem to shapes\dotfill \hyperpage{33}
   \item PDF\dotfill \hyperpage{57}
     \subitem as image\dotfill \hyperpage{19}
     \subitem drag to another program\dotfill \hyperpage{25}
@@ -338,6 +340,7 @@
   \item stacking order\dotfill \hyperpage{26}
   \item star\dotfill \hyperpage{18}
   \item \textsf  {Star} button\dotfill \hyperpage{18}, \hyperpage{59}
+  \item step arrows\dotfill \hyperpage{31}
   \item storage\dotfill \hyperpage{51}
   \item stroke\dotfill \hyperpage{31}
   \item style buttons\dotfill \hyperpage{37}
@@ -379,8 +382,10 @@
     \subitem button\dotfill \hyperpage{38}
     \subitem lattice\dotfill \hyperpage{33}
     \subitem light and shade\dotfill \hyperpage{35}
-    \subitem to shapes\dotfill \hyperpage{35}
-  \item \textsf  {Tiling} button\dotfill \hyperpage{33}, \hyperpage{60}
+    \subitem scaling with the shape\dotfill \hyperpage{32}
+    \subitem to shapes\dotfill \hyperpage{36}
+  \item \textsf  {Tiling} button\dotfill \hyperpage{33}, \hyperpage{35}, 
+		\hyperpage{60}
   \item tiling button\dotfill \hyperpage{38}
   \item tiling's tab\dotfill \hyperpage{33}
   \item Times\dotfill \hyperpage{40}
@@ -395,7 +400,7 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large U}\par\nopagebreak
 
   \item \textsf  {Undo} button\dotfill \hyperpage{26, 27}, 
-		\hyperpage{33}, \hyperpage{35}, \hyperpage{60}
+		\hyperpage{32, 33}, \hyperpage{35, 36}, \hyperpage{60}
   \item \textsf  {Ungroup} button\dotfill \hyperpage{26}, 
 		\hyperpage{28}, \hyperpage{60}
   \item unite\dotfill \hyperpage{45}

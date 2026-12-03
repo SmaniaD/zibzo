@@ -59,24 +59,25 @@
 \contentsline {section}{\numberline {6.1}Stroke: color, width and line type}{31}{section.6.1}%
 \contentsline {section}{\numberline {6.2}Fill: color and gradients}{32}{section.6.2}%
 \contentsline {section}{\numberline {6.3}Patterns}{32}{section.6.3}%
-\contentsline {paragraph}{\nonumberline Pattern to shapes.}{32}{paragraph*.53}%
+\contentsline {paragraph}{\nonumberline Pattern size when stretching.}{32}{paragraph*.53}%
+\contentsline {paragraph}{\nonumberline Pattern to shapes.}{33}{paragraph*.55}%
 \contentsline {section}{\numberline {6.4}Tilings: patterns with symmetry}{33}{section.6.4}%
-\contentsline {paragraph}{\nonumberline The lattice.}{33}{paragraph*.57}%
-\contentsline {paragraph}{\nonumberline Using it.}{35}{paragraph*.59}%
-\contentsline {paragraph}{\nonumberline Moving the pattern.}{35}{paragraph*.61}%
-\contentsline {paragraph}{\nonumberline Light and shade.}{35}{paragraph*.63}%
-\contentsline {paragraph}{\nonumberline Tiling to shapes.}{35}{paragraph*.66}%
-\contentsline {paragraph}{\nonumberline In the files and the exports.}{35}{paragraph*.68}%
+\contentsline {paragraph}{\nonumberline The lattice.}{33}{paragraph*.59}%
+\contentsline {paragraph}{\nonumberline Using it.}{35}{paragraph*.61}%
+\contentsline {paragraph}{\nonumberline Moving the pattern.}{35}{paragraph*.63}%
+\contentsline {paragraph}{\nonumberline Light and shade.}{35}{paragraph*.65}%
+\contentsline {paragraph}{\nonumberline Tiling to shapes.}{36}{paragraph*.68}%
+\contentsline {paragraph}{\nonumberline In the files and the exports.}{36}{paragraph*.70}%
 \contentsline {section}{\numberline {6.5}Line types and opacity}{36}{section.6.5}%
 \contentsline {section}{\numberline {6.6}Style buttons (copy style)}{37}{section.6.6}%
-\contentsline {section}{\numberline {6.7}Object buttons (copy object)}{37}{section.6.7}%
+\contentsline {section}{\numberline {6.7}Object buttons (copy object)}{38}{section.6.7}%
 \contentsline {section}{\numberline {6.8}My Stuff: your own buttons, and tiling buttons}{38}{section.6.8}%
 \contentsline {chapter}{\numberline {7}Text and formulas}{40}{chapter.7}%
 \contentsline {section}{\numberline {7.1}Text}{40}{section.7.1}%
 \contentsline {subsection}{\numberline {7.1.1}Fonts}{40}{subsection.7.1.1}%
 \contentsline {subsection}{\numberline {7.1.2}Alignment and wrapping}{40}{subsection.7.1.2}%
 \contentsline {subsection}{\numberline {7.1.3}Formulas inside a text}{42}{subsection.7.1.3}%
-\contentsline {paragraph}{\nonumberline Which one to use.}{42}{paragraph*.76}%
+\contentsline {paragraph}{\nonumberline Which one to use.}{42}{paragraph*.78}%
 \contentsline {subsection}{\numberline {7.1.4}Styled text}{43}{subsection.7.1.4}%
 \contentsline {subsection}{\numberline {7.1.5}Converting text to shapes}{43}{subsection.7.1.5}%
 \contentsline {section}{\numberline {7.2}\LaTeX \ formulas}{43}{section.7.2}%
@@ -90,15 +91,15 @@
 \contentsline {section}{\numberline {10.1}Saving happens by itself}{49}{section.10.1}%
 \contentsline {section}{\numberline {10.2}Buttons travel with the drawing}{49}{section.10.2}%
 \contentsline {section}{\numberline {10.3}The zibzo file}{49}{section.10.3}%
-\contentsline {paragraph}{\nonumberline Version of the file.}{50}{paragraph*.82}%
+\contentsline {paragraph}{\nonumberline Version of the file.}{50}{paragraph*.84}%
 \contentsline {section}{\numberline {10.4}The library of drawings}{50}{section.10.4}%
 \contentsline {section}{\numberline {10.5}Keep copies elsewhere}{51}{section.10.5}%
 \contentsline {section}{\numberline {10.6}Saving to GitHub}{51}{section.10.6}%
-\contentsline {paragraph}{\nonumberline Set it up once.}{51}{paragraph*.85}%
-\contentsline {paragraph}{\nonumberline The cloud menu.}{51}{paragraph*.88}%
-\contentsline {paragraph}{\nonumberline The status dot.}{52}{paragraph*.90}%
+\contentsline {paragraph}{\nonumberline Set it up once.}{51}{paragraph*.87}%
+\contentsline {paragraph}{\nonumberline The cloud menu.}{51}{paragraph*.90}%
+\contentsline {paragraph}{\nonumberline The status dot.}{52}{paragraph*.92}%
 \contentsline {section}{\numberline {10.7}Saving to Dropbox}{53}{section.10.7}%
-\contentsline {paragraph}{\nonumberline Set it up once.}{53}{paragraph*.92}%
+\contentsline {paragraph}{\nonumberline Set it up once.}{53}{paragraph*.94}%
 \contentsline {chapter}{\numberline {11}Working together}{54}{chapter.11}%
 \contentsline {section}{\numberline {11.1}Several tabs of the same drawing}{54}{section.11.1}%
 \contentsline {section}{\numberline {11.2}Drawing with other people}{54}{section.11.2}%
@@ -120,5 +121,5 @@
 \contentsline {section}{\numberline {C.3}Files of the program}{65}{section.C.3}%
 \contentsline {section}{\numberline {C.4}License}{65}{section.C.4}%
 \contentsline {section}{\numberline {C.5}Licenses of bundled components}{65}{section.C.5}%
-\contentsline {chapter}{Index}{66}{section*.100}%
+\contentsline {chapter}{Index}{66}{section*.102}%
 \providecommand \tocbasic@end@toc@file {}\tocbasic@end@toc@file 

@@ -235,7 +235,7 @@ export function patternOps(o, P, letters = null) {
   const lined = o.stroke !== 'none' && (o.type === 'text' ? o.ow > 0 : o.sw > 0 && o.type !== 'line');
   if (lined) {
     const top = { ...clone(o), id: uid(), fill: 'none', hatch: 'solid', hlum: 0, grad: 'none', ...gp };
-    for (const key of ['hgap', 'hw', 'hcol', 'hox', 'hoy', 'hlk', 'hlpts', 'hlang', 'pa', 'fill2', 'gang', 'gpts', 'lock']) delete top[key];
+    for (const key of ['hgap', 'hw', 'hcol', 'pfix', 'hox', 'hoy', 'hlk', 'hlpts', 'hlang', 'pa', 'fill2', 'gang', 'gpts', 'lock']) delete top[key];
     ops.push({ k: 'add', o: top });
     ids.push(top.id);
   }

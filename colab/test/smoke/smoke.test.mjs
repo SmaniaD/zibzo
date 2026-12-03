@@ -1448,6 +1448,57 @@ test('a step arrow held down repeats faster and faster, and the whole press is o
   assert.equal((await objects()).find((o) => o.id === r.id).so ?? 1, so0, 'one undo brings it back');
 });
 
+test('stretching a shape scales its pattern along; with the pattern padlock closed it keeps its size', async () => {
+  await closeAll();
+  await page.keyboard.press('v');
+  const id = 'patS';
+  await page.evaluate((id) => {
+    const z = window.zibzo, layer = z.S.doc.layers[z.S.doc.layers.length - 1].id;
+    z.exec([{ k: 'add', o: { id, type: 'rect', layer, x: -200, y: -250, w: 120, h: 80, stroke: '#000000', sw: 2, fill: 'none', hatch: 'diag1', hgap: 10, hw: 2, hcol: '#1971c2', hox: 4, hoy: 6, z: 2e6 } }]);
+    z.select([]);
+    z.select([id]);
+  }, id);
+  await settle();
+  const pull = async (dx, dy) => {
+    const k = await page.evaluate(() => window.zibzo.S.view.k);
+    const h = await page.locator('#everything g[data-h="se"]').last().boundingBox();
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(h.x + h.width / 2 + dx * k, h.y + h.height / 2 + dy * k, { steps: 8 });
+    await page.mouse.up();
+    await settle();
+  };
+  const get = () => page.evaluate((id) => window.zibzo.S.doc.objects[id], id);
+  await pull(120, 80);
+  let o = await get();
+  const fx = o.w / 120, fy = o.h / 80, s = Math.sqrt(fx * fy);
+  assert.ok(fx > 1.5 && fy > 1.5, `the shape grew: ${o.w} x ${o.h}`);
+  assert.ok(Math.abs(o.hgap - 10 * s) < 0.02, `spacing follows: ${o.hgap}`);
+  assert.ok(Math.abs(o.hw - 2 * s) < 0.02, `line width follows: ${o.hw}`);
+  assert.ok(Math.abs(o.hox - 4 * fx) < 0.02 && Math.abs(o.hoy - 6 * fy) < 0.02, 'the pattern start follows');
+  assert.equal(await page.evaluate(() => window.zibzo.S.style.hgap), o.hgap, 'the Styles panel shows the new spacing');
+  await page.keyboard.press('Control+z');
+  await settle();
+  o = await get();
+  assert.deepEqual([o.w, o.h, o.hgap, o.hw, o.hox, o.hoy], [120, 80, 10, 2, 4, 6], 'one undo brings it all back');
+  // the padlock in the Pattern section: closed, the pattern keeps its size
+  const t = page.locator('#everything g').filter({ has: page.locator('title', { hasText: /^The pattern scales with the shape/ }) }).last();
+  const b = await t.boundingBox();
+  assert.ok(b, 'the pattern padlock is in Pattern');
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await settle();
+  assert.equal((await get()).pfix, true);
+  await pull(120, 80);
+  o = await get();
+  assert.ok(o.w > 180, 'the shape grew');
+  assert.deepEqual([o.hgap, o.hw], [10, 2], 'the locked pattern keeps its size');
+  for (let i = 0; i < 2; i++) await page.keyboard.press('Control+z');
+  await settle();
+  assert.equal(!!(await get()).pfix, false);
+  await page.evaluate((id) => { window.zibzo.select([]); window.zibzo.exec([{ k: 'del', id }]); }, id);
+  await settle();
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

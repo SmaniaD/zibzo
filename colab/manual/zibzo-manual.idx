@@ -193,6 +193,7 @@
 \indexentry{stroke|hyperpage}{31}
 \indexentry{thickness|hyperpage}{31}
 \indexentry{color|hyperpage}{31}
+\indexentry{step arrows|hyperpage}{31}
 \indexentry{color!sets|hyperpage}{31}
 \indexentry{color!used in the drawing|hyperpage}{31}
 \indexentry{color!my colors|hyperpage}{31}
@@ -202,10 +203,15 @@
 \indexentry{gradient|hyperindexformat{\textbf}}{32}
 \indexentry{linear gradient|hyperpage}{32}
 \indexentry{radial gradient|hyperpage}{32}
+\indexentry{gradient!reverse|hyperpage}{32}
+\indexentry{Undo button@\textsf  {Undo} button|hyperpage}{32}
 \indexentry{pattern|hyperindexformat{\textbf}}{32}
 \indexentry{hatching|hyperindexformat{\see{pattern}}}{32}
 \indexentry{pattern!line thickness|hyperpage}{32}
-\indexentry{pattern!to shapes|hyperpage}{32}
+\indexentry{pattern!scaling with the shape|hyperpage}{32}
+\indexentry{tiling!scaling with the shape|hyperpage}{32}
+\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{33}
+\indexentry{pattern!to shapes|hyperpage}{33}
 \indexentry{Undo button@\textsf  {Undo} button|hyperpage}{33}
 \indexentry{tiling|hyperindexformat{\textbf}}{33}
 \indexentry{wallpaper group|hyperindexformat{\see{tiling}}}{33}
@@ -219,8 +225,8 @@
 \indexentry{Intersect button@\textsf  {Intersect} button|hyperpage}{33}
 \indexentry{Open alone button@\textsf  {Open alone} button|hyperpage}{33}
 \indexentry{tiling!lattice|hyperpage}{33}
-\indexentry{Fit button@\textsf  {Fit} button|hyperpage}{33}
-\indexentry{Tiling button@\textsf  {Tiling} button|hyperpage}{33}
+\indexentry{Fit button@\textsf  {Fit} button|hyperpage}{35}
+\indexentry{Tiling button@\textsf  {Tiling} button|hyperpage}{35}
 \indexentry{tiling!as a pattern|hyperpage}{35}
 \indexentry{Undo button@\textsf  {Undo} button|hyperpage}{35}
 \indexentry{pattern!moving inside the shape|hyperpage}{35}
@@ -228,21 +234,21 @@
 \indexentry{tiling!light and shade|hyperpage}{35}
 \indexentry{light and shade|hyperpage}{35}
 \indexentry{pattern!light and shade|hyperpage}{35}
-\indexentry{tiling!to shapes|hyperpage}{35}
-\indexentry{Undo button@\textsf  {Undo} button|hyperpage}{35}
-\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{35}
+\indexentry{tiling!to shapes|hyperpage}{36}
+\indexentry{Undo button@\textsf  {Undo} button|hyperpage}{36}
+\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{36}
 \indexentry{line type|hyperpage}{36}
 \indexentry{dashes|hyperpage}{36}
 \indexentry{opacity|hyperpage}{36}
-\indexentry{dashes!spacing|hyperpage}{36}
-\indexentry{opacity!stroke, fill, pattern|hyperpage}{36}
-\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{36}
+\indexentry{dashes!spacing|hyperpage}{37}
+\indexentry{opacity!stroke, fill, pattern|hyperpage}{37}
+\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{37}
 \indexentry{copy style|hyperindexformat{\textbf}}{37}
 \indexentry{style buttons|hyperpage}{37}
 \indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{37}
-\indexentry{copy object|hyperindexformat{\textbf}}{37}
-\indexentry{object buttons|hyperpage}{37}
-\indexentry{Copy object button@\textsf  {Copy object} button|hyperpage}{37}
+\indexentry{copy object|hyperindexformat{\textbf}}{38}
+\indexentry{object buttons|hyperpage}{38}
+\indexentry{Copy object button@\textsf  {Copy object} button|hyperpage}{38}
 \indexentry{My Stuff palette|hyperindexformat{\textbf}}{38}
 \indexentry{tiling button|hyperpage}{38}
 \indexentry{tiling!button|hyperpage}{38}

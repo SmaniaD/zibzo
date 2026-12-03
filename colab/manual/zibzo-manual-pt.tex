@@ -1059,6 +1059,16 @@ mexer no controle de \ui{Width}, elas ficam com a largura escolhida, e \ui{Autom
 (o copiar estilo leva essa largura junto com o padrão). Abaixo dos botões, um controle \ui{Pattern spacing} de 3 a 1000\,px (mais fino na ponta pequena, para hachuras finas; espaçamentos grandes fazem listras largas, e as linhas do padrão podem então ser tão grossas quanto o espaçamento). Ele se move e gira com o objeto, e é exportado como
 um padrão de verdade em SVG e PDF.
 
+\paragraph{Tamanho do padrão ao esticar.}\index{padrão!escala com a forma}\index{azulejamento!escala com a forma} Quando
+você estica uma forma (pelas alças, por \ui{W} e \ui{H} no \ui{Info}, ou esticando o seu grupo), o padrão cresce ou diminui
+junto: o espaçamento, a largura das linhas do padrão, o \ui{Tiling size} e o deslocamento do padrão acompanham, e a forma
+fica com a mesma cara, só maior ou menor. Se a forma é esticada mais numa direção do que na outra, o padrão usa a média das
+duas (ele nunca fica deformado). O cadeado no cartão \ui{Pattern} desliga isso: fechado (\ui{Size locked}), esticar a forma
+deixa o padrão como está na página, com o mesmo tamanho e no mesmo lugar. O cadeado vai junto com a forma e com
+\btn{Copy_style}{Copy style}, e as formas novas pegam o do cartão. O degradê sempre acompanha a forma, e a espessura do
+contorno nunca muda ao esticar. (Desenhos feitos antes disso continuam iguais; o cadeado só conta na próxima vez que a forma
+for esticada.)
+
 \paragraph{Pattern to shapes.}\index{padrão!em formas} Com uma forma preenchida com padrão selecionada, \ui{Pattern to shapes}
 (\ui{Styles} $\to$ \ui{Pattern}, abaixo de \ui{Pattern spacing}) transforma o padrão em formas comuns: cada linha, ponto ou
 quadrado do padrão vira uma forma própria, na cor do padrão (um ponto continua um círculo, e um quadrado ou uma linha,
@@ -1124,8 +1134,9 @@ o mesmo azulejamento pode ser miúdo numa forma e grande em outra.
 
 \paragraph{Movendo o padrão.}\index{padrão!mover dentro da forma} Com uma forma que tem padrão selecionada, aparece no meio
 dela uma pequena cruz num círculo: arraste-a para deslizar o padrão (hachura ou azulejamento) dentro da forma, sem mover a
-forma. Um toque duplo na cruz volta o padrão para onde começou. Editar a forma (esticar, mover os pontos, esticar o grupo)
-deixa o padrão no mesmo lugar da página; mover ou girar a forma inteira leva o padrão junto. O deslocamento acompanha a forma quando ela se move ou
+forma. Um toque duplo na cruz volta o padrão para onde começou. Mover os pontos da forma deixa o padrão no mesmo lugar da
+página; esticar a forma ou o grupo muda a escala do padrão junto (ou, com o cadeado do padrão fechado, deixa-o onde está:
+veja \emph{Tamanho do padrão ao esticar}); mover ou girar a forma inteira leva o padrão junto. O deslocamento acompanha a forma quando ela se move ou
 gira, vai junto com \btn{Copy_style}{Copy style} e sai em todas as exportações.
 
 \paragraph{Luz e sombra.}\index{azulejamento!luz e sombra}\index{luz e sombra}\index{padrão!luz e sombra}

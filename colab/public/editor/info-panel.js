@@ -14,7 +14,7 @@ import { baseDepth, unitOf } from './groups.js';
 import { drawObject, isTexty } from './render.js';
 import { breakCompound, convertible, exec, isLive, isPoly, isStar, openShapeTab } from './ops.js';
 import { normDeg, scaleLocked, selected } from './selection.js';
-import { endStyleDrag, mapPatch, movePatch, nextZ, setStyle } from './commands.js';
+import { adoptPatScale, endStyleDrag, mapPatch, movePatch, nextZ, setStyle } from './commands.js';
 import { selFrame, selRot } from './actions.js';
 import { toast } from './chips.js';
 import { SIDES_MAX, convertSelection, endSidesDrag, infoKind, setArrow, setCorner, setSides, setTextAlign, setTextStyle, setTextWrap, showInfo, textToShapes } from './shape-options.js';
@@ -402,6 +402,7 @@ export function setGeo(key, v) { // (exported for the smoke test)
   const c = rotatePoint({ x: b0.x + w / 2, y: b0.y + h / 2 }, boxCenter(b0), rot);
   const b1 = { x: c.x - w / 2, y: c.y - h / 2, w, h };
   set(objs.map((o) => ({ k: 'set', id: o.id, p: mapPatch(o, b0, b1) })));
+  adoptPatScale();
 }
 
 // takes the selection to level n (1 = the front one), on top of what is already there

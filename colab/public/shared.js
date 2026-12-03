@@ -237,6 +237,11 @@ const COMMON = {
   // object (1 = as drawn in the tiling's tab; absent = 1).
   htl: (v) => v === '' || isId(v),
   hts: num(0.05, 20),
+  // Pattern size when the object is stretched: absent/false = the pattern (hatching or tiling: spacing,
+  // line width, tiling size and offset) scales along with the object; true = it keeps its size on the page
+  // (like Illustrator's "Transform patterns" turned off). Only read by the editor when scaling: the drawing
+  // itself never depends on it, so every export renders the same.
+  pfix: bool,
   // Motif of a tiling: the object is drawn in the tiling's tab, and only there (`tl` = the
   // tiling's id; '' or absent = an ordinary object). See wallpaper.js.
   tl: (v) => v === '' || isId(v),

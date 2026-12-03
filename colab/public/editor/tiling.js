@@ -919,7 +919,7 @@ export function explodeOps(o, P, letters = null) {
   const lined = o.stroke !== 'none' && (o.type === 'text' ? o.ow > 0 : o.sw > 0 && o.type !== 'line');
   if (lined && n) {
     const top = { ...clone(o), id: uid(), fill: 'none', hatch: 'solid', htl: '', hlum: 0, grad: 'none', ...gPatch([...base, gid], [...baseRots, o.rot || 0]) };
-    for (const key of ['hts', 'hox', 'hoy', 'hlk', 'hlpts', 'hlang', 'fill2', 'gang', 'gpts', 'lock']) delete top[key];
+    for (const key of ['hts', 'pfix', 'hox', 'hoy', 'hlk', 'hlpts', 'hlang', 'fill2', 'gang', 'gpts', 'lock']) delete top[key];
     ops.push({ k: 'add', o: top });
     ids.push(top.id);
   }
@@ -962,7 +962,7 @@ function pieceObjs(o, r) {
   for (const q of out) if (q !== o && (!q.hatch || q.hatch === 'solid')) for (const k of PAT_KEYS) delete q[k];
   return out;
 }
-const PAT_KEYS = ['htl', 'hts', 'hlum', 'hlk', 'hlpts', 'hlang', 'hox', 'hoy', 'hgap', 'hw', 'hcol', 'pa'];
+const PAT_KEYS = ['htl', 'hts', 'pfix', 'hlum', 'hlk', 'hlpts', 'hlang', 'hox', 'hoy', 'hgap', 'hw', 'hcol', 'pa'];
 // a motif shape taken by the affine map A (rotation, scale and maybe a mirror): an ordinary shape of the drawing
 function placeCopy(src, A) {
   const o = clone(src);
