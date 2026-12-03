@@ -2,14 +2,14 @@
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { store } from '../ui.js';
-import { LINE_HEIGHT, bezBox, boxCenter, fillLayers, gradBox, gradPts, localBox, rotatePoint, textFont, textLayout, textPaint } from '../shared.js';
+import { LINE_HEIGHT, bezBox, boxCenter, fillLayers, gradBox, gradPts, localBox, rotatePoint, setTextOutliner, textFont, textLayout, textPaint } from '../shared.js';
 import { enterNodeEdit, hasPoints } from './bezier.js';
 import { formulaPieces, strGlyphs, textGlyphs } from '../export.js';
 import { selUnits } from './info-panel.js';
 import { keepAllAway, panelBack } from './keep-away.js';
 import { S, panels, r2, uid } from './state.js';
 import { hasUnits } from './groups.js';
-import { isTexty, loadFont } from './render.js';
+import { isTexty, loadFont, renderAll } from './render.js';
 import { beginTx, clone, convertible, curveOps, exec, isPoly, isStar, pick, sidesPatch, transient } from './ops.js';
 import { select, selected } from './selection.js';
 import { styleFor } from './commands.js';
@@ -149,6 +149,43 @@ async function glyphFont(file) {
   }
   return glyphFonts.get(file);
 }
+
+// ---- the letters of a text as one path, right away (no waiting), for the lens (shared.js bends it). The font
+// files are read the first time: until then the text stays straight, and the drawing is redrawn once they are in.
+const readyFonts = new Map(); // file -> the font read (or null, if it failed)
+const segsD = (segs) => segs.map((g) => g[0] + g.slice(1).map((v) => +v.toFixed(2)).join(' ')).join('');
+function textOutline(o) {
+  const lay = textLayout(o), k = o.size / 1000, parts = []; // {x, y, glyphs} and {d}
+  if (lay.rich) {
+    lay.runs.forEach((rs, i) => {
+      for (const r of rs) {
+        if (r.mj) { for (const pc of formulaPieces({ mj: r.mj, size: o.size, x: r.x, y: lay.ys[i] + r.mj.vb[1] * k })) parts.push({ d: segsD(pc.segs) }); continue; }
+        parts.push({ x: r.x, y: lay.ys[i], glyphs: strGlyphs(o, r.s) });
+      }
+    });
+  } else {
+    textGlyphs(o).forEach((glyphs, i) => parts.push({ x: lay.xs[i], y: o.y + o.size * (0.92 + LINE_HEIGHT * i), glyphs }));
+  }
+  const missing = [...new Set(parts.flatMap((p) => (p.glyphs || []).map((g) => g.file)))].filter((f) => !readyFonts.has(f));
+  if (missing.length) {
+    Promise.all(missing.map((f) => glyphFont(f).catch(() => null).then((font) => readyFonts.set(f, font)))).then(renderAll);
+    return null;
+  }
+  let d = '';
+  for (const p of parts) {
+    if (p.d) { d += p.d; continue; }
+    let x = p.x;
+    for (const { file, ch } of p.glyphs) {
+      const f = readyFonts.get(file);
+      if (!f) continue;
+      const g = f.charToGlyph(ch);
+      d += g.getPath(x, p.y, o.size).toPathData(2);
+      x += ((g.advanceWidth || 0) * o.size) / f.unitsPerEm;
+    }
+  }
+  return d || null;
+}
+setTextOutliner(textOutline);
 
 const MAX_NODES = 1900; // a curve holds at most 2000 nodes
 

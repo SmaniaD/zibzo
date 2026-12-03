@@ -28,6 +28,7 @@ import { dropAction } from './connectors-ui.js';
 import { finishBezier } from './bezier.js';
 import { liftAction } from './palettes.js';
 import { tilingButton } from './tiling.js';
+import { lensButton } from './lens.js';
 
 // ---- mouse cursor: shows what the click will do. Only mouse, trackpad and hovering
 // pen (touch has no cursor). Drawings in the style of the button icons: dark
@@ -186,6 +187,7 @@ export function makeButtons() {
   });
   act('theme', 'Interface theme (and restore the default palettes)', themeMenu);
   act('isolate', 'Open the selected object or group alone in another tab', openIsolated);
+  act('lens', 'Lens: bend the selection (a shape, text, formula or a whole group) with a grid of points (drag the points, or pick a ready-made lens in the menu); the objects themselves stay as they were, and exports come out bent', lensButton);
   // the padlock can also be dragged onto an object: locks it (or unlocks, if it was already locked)
   actionButtons.lockobj = add('lockobj', {
     title: 'Lock / unlock the selection (Ctrl+Shift+L): a locked object can still be selected, but not moved, resized, restyled or erased. With nothing selected: tap it, then tap an object to lock or unlock that one (Ctrl+Shift+L with nothing selected unlocks everything). Or drag this onto an object to lock it, or onto a locked one to unlock it',

@@ -16,6 +16,7 @@ import { exec } from './ops.js';
 import { net } from './net.js';
 import { gradAction, patternMoveAction, ov, queueOverlay, select, selectAt, selected, toggleScaleLock } from './selection.js';
 import { activeLayerOK } from './commands.js';
+import { lensAction } from './lens.js';
 import { bendAction, endpointAction, moveAction, objectAt, objectUnder, resizeAction, rotateAction, tapSelect } from './actions.js';
 import { toast } from './chips.js';
 import { lineStyle, textStyleNew } from './shape-options.js';
@@ -247,6 +248,7 @@ export function selectAction(e) {
   if (h === 'g1' || h === 'g2' || h === 'l1' || h === 'l2') return gradAction(h, e);
   if (h === 'po') return patternMoveAction(e);
   if (h === 'pm') return bendAction();
+  if (h && /^wp\d+$/.test(h)) return lensAction(+h.slice(2), e);
   if (h === 'move') {
     // Inside the selection frame, but over ANOTHER object (a circle inside the
     // selected square, for example): that other one is what the person wants to grab.

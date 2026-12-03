@@ -19,6 +19,7 @@ import { magnets } from './connectors-ui.js';
 import { BLUE, G, S, focus, panels, r2, toScreen, toWorld } from './state.js';
 import { isTexty, layerOf, usable } from './render.js';
 import { tileOverlay } from './tiling.js';
+import { lensHandles, lensable, setLens } from './lens.js';
 import { beginTx, exec, isPoly, transient } from './ops.js';
 
 // --------------------------------------------------------------- selection
@@ -423,6 +424,7 @@ function renderOverlay() {
   pdfSpot = null;
   drawBezierMarks();
   const objs = S.ui.nodeEdit ? [] : selected();
+  if (S.ui.lens && !objs.some(lensable)) setLens(false); // nothing to bend: lens editing ends
   if (objs.length && objs.every((o) => o.lock)) {
     // locked: only the frame, no handles, and the closed padlock in the corner (tap unlocks)
     const F = objs.length === 1 && objs[0].type !== 'line' ? { c: boxCenter(localBox(objs[0])), w: localBox(objs[0]).w, h: localBox(objs[0]).h, rot: objs[0].rot || 0 } : selFrame(objs);
@@ -434,6 +436,11 @@ function renderOverlay() {
     el('circle', { r: 13, fill: '#e8590c', stroke: 'white', 'stroke-width': 1.5 }, g);
     el('rect', { x: -5, y: -1.5, width: 10, height: 8, rx: 1.5, fill: 'white' }, g);
     el('path', { d: 'M-3.2 -1.5 V-4 A3.2 3.2 0 0 1 3.2 -4 V-1.5', fill: 'none', stroke: 'white', 'stroke-width': 1.8 }, g);
+  } else if (!S.ui.editing && S.ui.lens && objs.some(lensable)) {
+    // lens editing: the frame (to move the selection) and the lens grid, without the frame's handles
+    const o = objs[0], L = objs.length > 1 ? S.ui.liveFrame || selFrame(objs) : o.type === 'line' ? lineFrame(o, framePad()) : null;
+    frame(L ? frameCorners(L) : corners(o), L ? L.rot : o.rot || 0, { handles: false, movable: true });
+    lensHandles();
   } else if (objs.length === 1 && !S.ui.editing) {
     const o = objs[0];
     if (o.type === 'line') {

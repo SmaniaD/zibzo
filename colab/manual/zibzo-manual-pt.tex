@@ -885,6 +885,40 @@ mantêm todos os níveis, com grupos novos. Num SVG exportado, cada grupo é um 
 \btn{Flip_H}{Flip H} (\keys{Shift+H}) e \btn{Flip_V}{Flip V} (\keys{Shift+V}) espelham a seleção na horizontal ou na
 vertical, incluindo textos e fórmulas.
 
+\section{Lente: entortar uma forma}\label{sec:lens}\index{lente|textbf}\index{deformação|see{lente}}\index{envelope|see{lente}}
+\btn{Lens}{Lens} entorta o objeto selecionado através de uma grade de pontos, como uma folha de borracha: um arco, um
+bojo, uma bandeira, uma perspectiva ou qualquer forma puxada à mão. O objeto em si não muda: a lente fica por cima dele,
+então você continua podendo movê-lo, mudar o tamanho, girar e mudar o estilo, e pode aplainar a lente ou tirá-la quando quiser.
+
+Selecione uma forma, linha, seta, curva, traço da caneta, texto ou fórmula (ou um grupo, ou vários objetos) e toque em \btn{Lens}{Lens}. O quadro perde as alças e
+aparece uma grade violeta sobre a seleção (Figura~\ref{fig:lens}): a linha tracejada mostra para onde vai a borda da caixa, e
+cada bolinha é um ponto da lente. Arraste uma bolinha para entortar o objeto (com \keys{Shift}, só na horizontal ou na
+vertical); um toque duplo numa bolinha a devolve ao lugar. O menu que abre com o botão tem lentes prontas (\ui{Arc} arco,
+\ui{Bulge} bojo, \ui{Squeeze} aperto, \ui{Wave} onda, \ui{Perspective} perspectiva, \ui{Shear} inclinação), o tamanho da grade
+(\ui{2\,$\times$\,2}, que mantém as bordas retas e serve para perspectiva, \ui{3\,$\times$\,3} ou \ui{4\,$\times$\,4}, a mais
+fina), \ui{Flatten} (a grade fica, sem curvatura) e \ui{Remove the lens} (tira a lente). Toque de novo em \btn{Lens}{Lens}
+(ou em \ui{Done}) para voltar ao quadro de sempre. Cada arrasto é um passo do \btn{Undo}{Undo}, e as outras abas e pessoas
+da sala veem a lente enquanto ela muda.
+
+Com um grupo ou vários objetos selecionados, há \emph{uma} lente sobre todos: cada membro guarda o seu pedaço dela, então
+os pedaços sempre se encaixam, e a lente acompanha quando o grupo é movido, esticado, girado ou espelhado. Com um único
+objeto selecionado (também dentro de um grupo, depois de um toque duplo), a lente é a dele próprio, aplicada antes da do grupo.
+As lentes se empilham: agrupe coisas que já têm lentes (próprias ou dos seus grupos) e dê ao novo grupo uma lente própria;
+ela entorta tudo por cima do que as lentes de dentro fizeram. Selecionando de novo um grupo de dentro, volta a lente dele
+para editar; selecionando o grupo inteiro, a de fora. Até 8 lentes de grupo podem se empilhar num objeto.
+
+\begin{figure}[ht]\centering
+\includegraphics[width=0.55\linewidth]{img/lens.jpg}
+\caption{Uma lente \ui{Arc} sobre um grupo: um retângulo hachurado, uma elipse pontilhada e um texto. A hachura, os pontos e as letras também entortam.}\label{fig:lens}
+\end{figure}
+
+Por dentro, tudo o que está sob uma lente vira forma antes de entortar: o contorno do objeto, as letras de um texto ou
+fórmula, e as linhas, pontos ou motivos do seu padrão ou tiling. Na tela e em todas as exportações (SVG, PDF, EPS, TikZ, PNG)
+sai como caminhos comuns, então não é preciso nada de especial para abrir em outro programa; o seu objeto continua sendo
+um texto, um retângulo com padrão etc., e pode ser editado. Só o gradiente mantém a direção reta (ele pinta o contorno
+entortado), e imagens ainda não aceitam lente. Um texto ou fórmula com lente é desenhado como contornos, então nem o TikZ
+nem o PSfrag o compõem de novo em \LaTeX. Um padrão muito fino num objeto grande (mais de umas 20\,000 peças) fica reto.
+
 \section{Travar objetos}\label{sec:lock}\index{travar!um objeto|textbf}
 \btn{Lock}{Lock} (\keys{Ctrl+Shift+L}) trava a seleção. Um objeto travado continua no desenho e nas exportações, e
 ainda pode ser \emph{selecionado} com um toque, mas nada nele muda: não pode ser movido, redimensionado, girado, ter o

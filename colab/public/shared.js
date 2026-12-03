@@ -17,6 +17,7 @@
 //   {k:'ldel', id}           deletes the level and its objects
 //   {k:'lmove',id, to}       moves the level to another position
 
+import { bendPattern, flipGWarp, flipWarp, gwLens, parseMatrix, gwMap, hasGWarp, hasWarp, isFlat, isGWarp, isWarp, warpBox, warpEls, warpGrid, warpMap } from './warp.js';
 import { apply as wapply, cellMatrix, copies, domain, fixDef, inv, isGroupId, polyBox } from './wallpaper.js';
 
 export const MAX_OBJECTS = 20000;
@@ -280,7 +281,42 @@ const COMMON = {
   so: num(0, 1),
   fa: num(0, 1),
   pa: num(0, 1),
+  // Deformation lens: a grid of control points that bends the object's drawing (see warp.js).
+  // [] or absent = no lens. Only some types take it (WARPABLE); on the others it is ignored.
+  wp: isWarp,
+  // Lenses over a whole group (or several objects): each member carries its piece of each, placed in its own
+  // space, inner first (see warp.js, isGWarp). [] or absent = none. Applied after the object's own lens.
+  gw: isGWarp,
 };
+// the types the lens bends (an image would need its pixels warped; a text bends as outlines, see setTextOutliner)
+export const WARPABLE = new Set(['rect', 'ellipse', 'path', 'bezier', 'line', 'tex', 'text']);
+export const warped = (o) => hasWarp(o) && WARPABLE.has(o.type) && !isFlat(o.wp); // (a flat lens changes nothing)
+// A text's letters as one path (d, in the text's own space), for the lens; null = not ready yet. Set by the
+// editor (it reads the font files with opentype.js); exports made in the browser use it too.
+let textOutliner = null;
+export const setTextOutliner = (fn) => { textOutliner = fn; };
+export const bentByLens = (o) => warped(o) || gwarped(o);
+export const gwarped = (o) => hasGWarp(o) && WARPABLE.has(o.type) && o.gw.some((e) => !isFlat(gwLens(e.slice(1))));
+// the whole bending of an object (its own lens, then the group's), in its own space; null = none
+function lensOf(o) {
+  const own = warped(o), grp = gwarped(o);
+  if (!own && !grp) return null;
+  const lb = localBox(o), b = warpBox(lb);
+  // the object's own lens, then the groups' lenses, inner to outer (each one bends what the one before made)
+  const maps = [];
+  let n = 2;
+  if (own) { maps.push(warpMap(o.wp, b)); n = Math.max(n, o.wp[0], o.wp[1]); }
+  if (grp) {
+    for (const e of o.gw) {
+      const piece = e.slice(1);
+      if (isFlat(gwLens(piece))) continue;
+      maps.push(gwMap(piece, lb));
+      n = Math.max(n, piece[5], piece[6]);
+    }
+  }
+  const map = maps.length === 1 ? maps[0] : (x, y) => { let p = [x, y]; for (const m of maps) p = m(p[0], p[1]); return p; };
+  return { map, b, n: Math.min(4, n) + maps.length - 1 }; // (more lenses: cut a little finer)
+}
 const BOX = { x: num(), y: num(), w: num(0), h: num(0), rot: num(-360, 360) };
 // connector end: '' (loose), [id] (floating) or [id, u, v] (fixed point, as fractions of the box)
 // or [id, u, v, dx, dy]: the border point (u, v) plus the distance (dx, dy) to the end, in the object's frame
@@ -1245,8 +1281,21 @@ export function corners(o) {
 
 // axis-aligned box containing the rotated object
 export function aabb(o) {
-  if (!o.rot) return localBox(o);
+  if (!o.rot && !warped(o) && !gwarped(o)) return localBox(o);
   const cs = corners(o);
+  // with a lens: its control points too (the bent drawing stays inside them); with a group's lens: points along
+  // the bent edges of its box
+  if (warped(o) && !gwarped(o)) { const b = localBox(o), c = boxCenter(b); for (const row of warpGrid(o.wp, warpBox(b))) for (const p of row) cs.push(rotatePoint(p, c, o.rot || 0)); }
+  if (gwarped(o)) {
+    const b = localBox(o), c = boxCenter(b), m = lensOf(o).map;
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8;
+      for (const [x, y] of [[b.x + t * b.w, b.y], [b.x + t * b.w, b.y + b.h], [b.x, b.y + t * b.h], [b.x + b.w, b.y + t * b.h]]) {
+        const q = m(x, y);
+        cs.push(rotatePoint({ x: q[0], y: q[1] }, c, o.rot || 0));
+      }
+    }
+  }
   const xs = cs.map((p) => p.x), ys = cs.map((p) => p.y);
   const x = Math.min(...xs), y = Math.min(...ys);
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
@@ -1291,6 +1340,8 @@ export function flipPatch(o, axis, c, g = 0, base = 0) {
     if (o.gpts?.length === 4) p.gpts = o.gpts.map((v, i) => (i % 2 === k ? Math.round((1 - v) * 1e4) / 1e4 : v));
     if (o.grad === 'linear') { const ga = o.gang || 0; p.gang = rd(((((k ? -ga : 180 - ga) + 180) % 360) + 360) % 360 - 180); }
     Object.assign(p, lumFlip(o, k));
+    if (hasWarp(o)) p.wp = flipWarp(o.wp, k);
+    if (hasGWarp(o)) p.gw = o.gw.map((e) => [e[0], ...flipGWarp(e.slice(1), k)]);
     return p;
   }
   const oc = boxCenter(localBox(o)), nc = ref(oc);
@@ -1314,6 +1365,9 @@ export function flipPatch(o, axis, c, g = 0, base = 0) {
   // the linear gradient also mirrors (in the object's frame)
   if (o.grad === 'linear') { const ga = o.gang || 0; p.gang = rd(((((axis === 'x' ? 180 - ga : -ga) + 180) % 360) + 360) % 360 - 180); }
   if (o.gpts?.length === 4) p.gpts = o.gpts.map((v, i) => (i % 2 === k ? Math.round((1 - v) * 1e4) / 1e4 : v));
+  // the lens mirrors with the drawing (a formula's letters don't mirror, so neither does its lens)
+  if (hasWarp(o) && o.type !== 'tex') p.wp = flipWarp(o.wp, k);
+  if (hasGWarp(o)) p.gw = o.gw.map((e) => [e[0], ...flipGWarp(e.slice(1), k)]);
   return Object.assign(p, lumFlip(o, k));
 }
 // the light and shade of the pattern mirrors like the gradient (k: 0 = across x, 1 = across y)
@@ -1882,6 +1936,21 @@ export function spec(o, img = null) {
       break;
     }
     case 'text': {
+      // with a lens: the letters as outlines (from the browser's font files, see setTextOutliner), so they can
+      // bend. Painted like the letters. Until the fonts are read (or with no outliner: Node), the text stays straight.
+      const od = bentByLens(o) && textOutliner ? textOutliner(o) : null;
+      if (od) {
+        const tq = textPaint(o, fl), owq = tq.ow * o.size, dq = tq.outline ? dashArray({ dash: o.dash, dl: o.dl, dg: o.dg, sw: owq }) : 'none';
+        els.push({
+          tag: 'path', geo: ['d'], mathPath: true, textOutline: true,
+          a: {
+            d: od, fill: tq.legacy ? tq.color : paintA.fill, stroke: tq.outline ? o.stroke : 'none', 'stroke-width': tq.outline ? r2(owq) : null,
+            'stroke-dasharray': dq !== 'none' ? dq : null, 'stroke-linejoin': 'round', 'stroke-linecap': 'round',
+          },
+        });
+        if (tq.legacy) { under = null; textLegacy = true; }
+        break;
+      }
       // x: where the line is anchored (text-anchor); lx: where it starts (PDF/EPS)
       // (a text with formulas: each run of letters at its own place, from the start; the formulas apart, below)
       const lay = textLayout(o);
@@ -1955,7 +2024,8 @@ export function spec(o, img = null) {
       // color (the MathJax drawing as it came); with them, the formula becomes a single path, in its own
       // space (1000 per "em", from the corner), painted like a shape: that way the gradient and the
       // pattern run across the whole formula (inside the MathJax drawing each symbol has its own space)
-      const tp = textPaint(o, fl), d = tp.legacy ? '' : formulaPath(o.mj);
+      // (with a lens, the formula always becomes a path, so it can bend: in its single color if plain)
+      const tp = textPaint(o, fl), d = tp.legacy && !warped(o) && !gwarped(o) ? '' : formulaPath(o.mj);
       const place = `translate(${r2(o.x)} ${r2(o.y)}) scale(${+(o.size / 1000).toFixed(6)})`;
       if (tp.legacy || !d) {
         const color = tp.legacy ? tp.color : o.stroke === 'none' ? '#1e1e1e' : o.stroke;
@@ -1965,10 +2035,11 @@ export function spec(o, img = null) {
         break;
       }
       const ow = tp.ow * 1000, dash = tp.outline ? dashArray({ dash: o.dash, dl: o.dl, dg: o.dg, sw: ow }) : 'none';
+      if (tp.legacy) { under = null; textLegacy = true; }
       els.push({
         tag: 'path',
         a: {
-          transform: place, d, fill: paintA.fill,
+          transform: place, d, fill: tp.legacy ? tp.color : paintA.fill,
           stroke: tp.outline ? o.stroke : 'none', 'stroke-width': tp.outline ? r2(ow) : null,
           'stroke-dasharray': dash !== 'none' ? dash : null,
           'stroke-linejoin': 'round', 'stroke-linecap': 'round',
@@ -1976,6 +2047,27 @@ export function spec(o, img = null) {
         geo: ['d', 'transform'],
       });
       break;
+    }
+  }
+  // the lens: every outline becomes a bent path (before the copies below are made from them)
+  const lens = lensOf(o);
+  if (lens) {
+    warpEls(els, lens.map, lens.b, lens.n);
+    // a formula's gradient and pattern were made in its inner space (1000 per em), and its outline is now in px
+    // (warpEls took its transform into the points): they move to px too
+    if (inner) {
+      const place = [o.size / 1000, 0, 0, o.size / 1000, o.x, o.y], mat = (m) => `matrix(${m.map((v) => +v.toFixed(6)).join(' ')})`;
+      for (const e of els) {
+        if (!e.defs) continue;
+        if (e.tag === 'pattern') e.a = { ...e.a, patternTransform: mat(matMul(place, parseMatrix(e.a.patternTransform))) };
+        else if (/Gradient$/.test(e.tag)) e.a = { ...e.a, gradientTransform: mat(matMul(place, parseMatrix(e.a.gradientTransform))) };
+      }
+    }
+    // the patterns bend too: their tiles laid out over the object and bent (see bendPattern)
+    for (const e of els) {
+      if (!e.defs || e.tag !== 'pattern') continue;
+      const r = bendPattern(e.a, e.tree, lens.map, lens.b, lens.n, localBox(o));
+      if (r) { e.a = r.a; e.tree = r.tree; e.bent = true; }
     }
   }
   if (lumMask) {

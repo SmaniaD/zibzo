@@ -138,6 +138,8 @@ const ICONS = {
   github: ['M17 33 H34 a6.5 6.5 0 0 0 0.6 -13 a9.5 9.5 0 0 0 -18.4 -1.2 a7.2 7.2 0 0 0 0.8 14.2', 'M25 41 V26', 'M20 30.5 L25 25.5 L30 30.5'],
   // tiling: a cell cut in four by mirrors, the fundamental domain filled
   tiling: ['M10 10 H40 V40 H10 Z', { d: 'M25 10 V40 M10 25 H40 M10 10 L40 40 M40 10 L10 40', 'stroke-width': 1.6 }, { d: 'M10 10 L25 25 L10 25 Z', fill: true }],
+  // lens: a grid bent by the deformation lens, with its corner points
+  lens: [{ d: 'M11 15 Q25 7 39 15 V37 Q25 29 11 37 Z' }, { d: 'M25 11 V33 M11 26 Q25 18 39 26', 'stroke-width': 1.6 }, { tag: 'circle', cx: 11, cy: 15, r: 3, fill: true }, { tag: 'circle', cx: 39, cy: 15, r: 3, fill: true }, { tag: 'circle', cx: 39, cy: 37, r: 3, fill: true }, { tag: 'circle', cx: 11, cy: 37, r: 3, fill: true }],
   isolate: ['M27 12 H38 V23', 'M38 12 L23 27', 'M31 29 V38 H12 V19 H21'],
   finger: ['M21 29 V14 a3 3 0 0 1 6 0 V24', 'M27 24 a3 3 0 0 1 6 1.5 a3 3 0 0 1 5 2 V32 a9 9 0 0 1 -9 9 H26 a8 8 0 0 1 -7 -4 L14.5 30 a2.6 2.6 0 0 1 4.5 -2.5 L21 30'],
   // small icons (layers panel), drawn in a 24×24 box

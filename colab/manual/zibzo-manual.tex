@@ -880,6 +880,39 @@ groups. In an exported SVG, each group is a \verb|<g>| element, nested like the 
 \btn{Flip_H}{Flip H} (\keys{Shift+H}) and \btn{Flip_V}{Flip V} (\keys{Shift+V}) mirror the selection horizontally or
 vertically, text and formulas included.
 
+\section{Lens: bending a shape}\label{sec:lens}\index{lens|textbf}\index{deformation|see{lens}}\index{envelope|see{lens}}
+\btn{Lens}{Lens} bends the selected object through a grid of points, like a sheet of rubber: an arc, a bulge, a
+flag, a perspective, or any shape you pull by hand. The object itself does not change: the lens sits on top of it, so
+you can keep moving, resizing, rotating and restyling it, flatten the lens or take it away at any time.
+
+Select a shape, line, arrow, curve, pen stroke, text or formula (or a group, or several objects) and tap \btn{Lens}{Lens}. The frame loses its handles and a
+violet grid appears over the selection (Figure~\ref{fig:lens}): the dashed line is where the edge of the box goes, and
+each dot is a point of the lens. Drag a dot to bend the object (with \keys{Shift}, only across or along); a double tap
+on a dot puts it back. The menu that opens with the button has ready-made lenses (\ui{Arc}, \ui{Bulge}, \ui{Squeeze},
+\ui{Wave}, \ui{Perspective}, \ui{Shear}), the size of the grid (\ui{2\,$\times$\,2}, which keeps the edges straight
+and is good for perspective, \ui{3\,$\times$\,3} or \ui{4\,$\times$\,4}, the finest), \ui{Flatten} (the grid stays,
+with no bend) and \ui{Remove the lens}. Tap \btn{Lens}{Lens} again (or \ui{Done}) to get the usual frame back. Each
+drag is one step of \btn{Undo}{Undo}, and the other tabs and people in the room see the lens as it changes.
+
+With a group or several objects selected, there is \emph{one} lens over all of them: each member keeps its piece of it, so
+the pieces always fit together, and the lens goes along when the group moves, stretches, turns or flips. With a single
+object selected (also inside a group, after a double tap), the lens is that object's own, applied before the group's.
+Lenses stack: group things that already have lenses (their own, or their groups') and give the new group a lens of
+its own; it bends everything on top of what the inner lenses did. Selecting an inner group again brings back its own
+lens to edit; selecting the whole group, the outer one. Up to 8 group lenses can stack on one object.
+
+\begin{figure}[ht]\centering
+\includegraphics[width=0.55\linewidth]{img/lens.jpg}
+\caption{One \ui{Arc} lens over a group: a hatched rectangle, a dotted ellipse and a text. The hatching, the dots and the letters bend too.}\label{fig:lens}
+\end{figure}
+
+Behind the scenes, everything under a lens becomes shapes before it bends: the outline of the object, the letters of a
+text or formula, and the lines, dots or motifs of its pattern or tiling. On the screen and in every export (SVG, PDF, EPS,
+TikZ, PNG) it comes out as ordinary paths, so nothing special is needed to open it elsewhere; your object stays a text,
+a rectangle with a pattern, and so on, and can still be edited. Only a gradient keeps its straight direction (it colors
+the bent outline), and images cannot take a lens yet. A text or formula with a lens is drawn as outlines, so neither
+TikZ nor PSfrag sets it again in \LaTeX. A very fine pattern on a large object (more than about 20\,000 pieces) stays straight.
+
 \section{Locking objects}\label{sec:lock}\index{lock!an object|textbf}
 \btn{Lock}{Lock} (\keys{Ctrl+Shift+L}) locks the selection. A locked object stays in the drawing and in the exports,
 and you can still \emph{select} it with a tap, but nothing about it can change: it cannot be moved, resized, rotated,

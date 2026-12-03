@@ -1,0 +1,141 @@
+// The deformation lens (warp.js): the grid, the mapping, the presets, and that every export bends.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { aabb, boxCenter, cleanObject, flipPatch, localBox, setTextOutliner, spec, toSVG } from '../../public/shared.js';
+import { toEPS, toPDF, toTikZ } from '../../public/export.js';
+import { WARP_PRESETS, flipGWarp, flipWarp, gwMap, gwWorld, isGPiece, isGWarp, isWarp, makeGWarp, presetWarp, restWarp, warpBox, warpMap } from '../../public/warp.js';
+import { sampleDoc } from './fixtures.mjs';
+
+const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
+
+test('isWarp accepts [] and well-formed grids only', () => {
+  assert.ok(isWarp([]));
+  assert.ok(isWarp(restWarp(2)));
+  assert.ok(isWarp(restWarp(4, 3)));
+  assert.ok(!isWarp([5, 5, ...new Array(50).fill(0)]));
+  assert.ok(!isWarp([2, 2, 0, 0, 0]));
+  assert.ok(!isWarp([2, 2, 0, 0, 0, 0, 0, 0, 0, 99]));
+});
+
+test('a lens at rest is the identity, at every grid size', () => {
+  const b = { x: 10, y: 20, w: 200, h: 80 };
+  for (const n of [2, 3, 4]) {
+    const m = warpMap(restWarp(n), b);
+    for (const [x, y] of [[10, 20], [57, 33], [210, 100], [-40, 300]]) {
+      const [X, Y] = m(x, y);
+      near(X, x); near(Y, y);
+    }
+  }
+});
+
+test('the corners of the box follow the corner control points', () => {
+  const wp = restWarp(3);
+  wp[2] = 0.1; wp[3] = -0.2; // top-left point: right 10% and up 20%
+  const [X, Y] = warpMap(wp, { x: 0, y: 0, w: 100, h: 50 })(0, 0);
+  near(X, 10); near(Y, -10);
+});
+
+test('warpBox gives a straight line some height', () => {
+  const b = warpBox({ x: 0, y: 5, w: 100, h: 0 });
+  assert.ok(b.h > 0);
+  near(b.y + b.h / 2, 5);
+});
+
+test('flipWarp twice gives the same lens back', () => {
+  for (const k of WARP_PRESETS) {
+    const wp = presetWarp(k, 4, 3);
+    assert.deepEqual(flipWarp(flipWarp(wp, 0), 0), wp);
+    assert.deepEqual(flipWarp(flipWarp(wp, 1), 1), wp);
+    assert.ok(isWarp(wp), k);
+  }
+});
+
+test('a rectangle with a lens is drawn as one bent path', () => {
+  const o = cleanObject({ id: 'a', type: 'rect', layer: 'L', x: 0, y: 0, w: 200, h: 100, fill: '#ff0000', wp: presetWarp('arc') });
+  const els = spec(o).els.filter((e) => !e.defs);
+  assert.equal(els.length, 1);
+  assert.equal(els[0].tag, 'path');
+  assert.match(els[0].a.d, /^M0 0C/);
+  assert.equal(els[0].a.x, undefined);
+  // the arc lifts the middle of the top edge: the box grows upward
+  assert.ok(aabb(o).y < -10);
+});
+
+test('text without an outliner (Node) stays straight; with one, it bends as a path', () => {
+  const t = sampleDoc().objects.t1;
+  const a = spec(t);
+  assert.deepEqual(spec({ ...t, wp: presetWarp('wave') }), a);
+  setTextOutliner(() => 'M30 200L60 200L60 220L30 220Z');
+  try {
+    const els = spec({ ...t, wp: presetWarp('wave') }).els.filter((e) => !e.defs);
+    assert.equal(els.length, 1);
+    assert.equal(els[0].tag, 'path');
+    assert.equal(els[0].a.fill, '#e03131');
+  } finally { setTextOutliner(null); }
+});
+
+const info = (o) => { const box = localBox(o); return { box, c: boxCenter(box), rot: o.rot || 0 }; };
+
+test('a group lens: members that touch stay touching, and each one carries the same frame', () => {
+  const A = cleanObject({ id: 'a', type: 'rect', layer: 'L', x: 0, y: 0, w: 100, h: 50 });
+  const B = cleanObject({ id: 'b', type: 'rect', layer: 'L', x: 100, y: 0, w: 60, h: 80, rot: 30 });
+  const F = { c: { x: 90, y: 40 }, w: 200, h: 120, rot: 10 }, wp = presetWarp('bulge');
+  A.gw = makeGWarp(F, info(A), wp);
+  B.gw = makeGWarp(F, info(B), wp);
+  assert.ok(isGPiece(A.gw) && isGPiece(B.gw));
+  assert.ok(isGWarp([[7, ...A.gw], [9, ...B.gw]]) && !isGWarp([A.gw]));
+  for (const o of [A, B]) { const W = gwWorld(o.gw, info(o)); near(W.c.x, 90, 1e-3); near(W.c.y, 40, 1e-3); near(W.rot, 10, 1e-6); }
+  // the same drawing point, seen from A (unrotated) and from B (rotated 30°), goes to the same place
+  const p = { x: 100, y: 20 }, ma = gwMap(A.gw, info(A).box), mb = gwMap(B.gw, info(B).box);
+  const qa = ma(p.x, p.y);
+  const r = (q, c, d) => { const t = (d * Math.PI) / 180, dx = q.x - c.x, dy = q.y - c.y; return { x: c.x + dx * Math.cos(t) - dy * Math.sin(t), y: c.y + dx * Math.sin(t) + dy * Math.cos(t) }; };
+  const cb = info(B).c, pb = r(p, cb, -30), qb = mb(pb.x, pb.y), wb = r({ x: qb[0], y: qb[1] }, cb, 30);
+  near(qa[0], wb.x, 1e-3); near(qa[1], wb.y, 1e-3);
+  // moving a member moves its piece of the lens along
+  const moved = { ...A, x: A.x + 40 };
+  near(gwWorld(moved.gw, info(moved)).c.x, 130, 1e-3);
+  assert.deepEqual(flipGWarp(flipGWarp(A.gw, 0), 0), A.gw);
+});
+
+test('a pattern bends with its object (laid out as shapes inside one big tile)', () => {
+  const o = cleanObject({ id: 'p', type: 'rect', layer: 'L', x: 0, y: 0, w: 120, h: 80, fill: '#ffffff', hatch: 'diag1', hcol: '#000000', hgap: 10, wp: presetWarp('wave') });
+  const pat = spec(o).els.find((e) => e.tag === 'pattern');
+  assert.ok(pat.bent);
+  assert.ok(+pat.a.width >= 120);
+  const svg = toSVG({ v: 1, layers: [{ id: 'L', name: 'L', visible: true, locked: false }], objects: { p: o } });
+  assert.match(svg, /<pattern[^>]*><g transform="translate\(/);
+});
+
+test('flipping an object flips its lens', () => {
+  const o = cleanObject({ id: 'a', type: 'ellipse', layer: 'L', x: 0, y: 0, w: 100, h: 100, wp: presetWarp('shear', 2, 2) });
+  const p = flipPatch(o, 'x', { x: 50, y: 50 });
+  assert.deepEqual(p.wp, flipWarp(o.wp, 0));
+});
+
+test('every export bends the shapes with a lens', () => {
+  const d = sampleDoc();
+  for (const id of ['r1', 'e1', 'l1', 'p1', 'b1']) d.objects[id].wp = presetWarp('bulge');
+  const plain = sampleDoc();
+  for (const f of [toSVG, toPDF, toEPS, toTikZ]) {
+    const a = f(plain), b = f(d);
+    assert.ok(typeof b === 'string' || b instanceof Uint8Array);
+    assert.notDeepEqual(b, a, f.name);
+  }
+  // the SVG has no rect or ellipse left (they became paths)
+  assert.doesNotMatch(toSVG(d), /<rect[^>]*fill="#ffd43b"|<ellipse/);
+});
+
+test('lenses stack: a group lens on top of members that have their own and an inner group lens', () => {
+  const o = cleanObject({ id: 'a', type: 'rect', layer: 'L', x: 0, y: 0, w: 100, h: 50, wp: presetWarp('arc') });
+  const plain = spec(o).els.find((e) => e.tag === 'path').a.d;
+  const F1 = { c: { x: 60, y: 25 }, w: 140, h: 60, rot: 0 }, F2 = { c: { x: 80, y: 40 }, w: 220, h: 120, rot: 0 };
+  const one = { ...o, gw: [[11, ...makeGWarp(F1, info(o), presetWarp('wave'))]] };
+  const two = { ...one, gw: [...one.gw, [12, ...makeGWarp(F2, info(o), presetWarp('bulge'))]] };
+  assert.ok(isGWarp(two.gw));
+  const d1 = spec(one).els.find((e) => e.tag === 'path').a.d, d2 = spec(two).els.find((e) => e.tag === 'path').a.d;
+  assert.notEqual(d1, plain);
+  assert.notEqual(d2, d1);
+  // flipping keeps each lens's key and flips each piece
+  const p = flipPatch(two, 'x', { x: 50, y: 25 });
+  assert.deepEqual(p.gw.map((e) => e[0]), [11, 12]);
+});
