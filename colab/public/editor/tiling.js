@@ -25,7 +25,7 @@ import { openPopup } from './palettes.js';
 import { openSameDrawing, soloTabs, toast } from './chips.js';
 import { lumOf, shadePiece } from './pattern-shapes.js';
 // (tile-buttons.js uses this module while it loads: it is imported only when a button is made)
-const makeTileButton = (id) => import('./tile-buttons.js').then((m) => m.makeTileButton(id));
+const makeTileButton = (id, quiet = false) => import('./tile-buttons.js').then((m) => m.makeTileButton(id, quiet));
 
 const NS = 'http://www.w3.org/2000/svg';
 export const tileDef = (id, doc = S.doc) => (doc && doc['t_' + id] ? fixDef(doc['t_' + id]) : null);
@@ -101,6 +101,7 @@ export function newTiling(g) {
   const adds = starterMotif(c, s).map((o) => ({ k: 'add', o: { id: uid(), layer, tl: id, ...o } }));
   if (!exec([{ k: 'dset', p: { ['t_' + id]: def } }, ...adds])) return null;
   touchTiling(id);
+  makeTileButton(id, true); // every new tiling gets its button in My Stuff (tap, drag onto a figure, edit)
   return id;
 }
 // The starter motif: a little bird facing right (no symmetry of its own, so every copy shows how it

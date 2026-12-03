@@ -4,7 +4,8 @@
 // (and every shape using it). Tapping the button puts the tiling as the pattern of the selected shapes;
 // dragging it onto a figure puts it on that figure (and its group); holding it opens the menu, and hold and
 // drag moves it to another palette, as with the other buttons.
-// Made from a tiling's menu (hold its thumbnail in Styles > Fill > Tilings: "Make a button (My Stuff)") or
+// Every new tiling gets one by itself (newTiling); a tiling without one (removed, or from an older drawing)
+// gets it from its menu (hold its thumbnail in Styles > Fill > Tilings: "Make a button (My Stuff)") or
 // from "Button" in the window with all the tilings. One button per tiling.
 // The buttons stay in this browser (localStorage `zibzo.tilebtns`) with a copy of the tiling (settings
 // and motif, refreshed while it is edited here), only so that the button still works in another drawing:
@@ -87,18 +88,19 @@ export function loadTileButtons() {
   }
 }
 
-// A button for tiling `id` of this drawing, in "My Stuff" (one per tiling: a second request shows the first)
-export function makeTileButton(id) {
+// A button for tiling `id` of this drawing, in "My Stuff" (one per tiling: a second request shows the first).
+// `quiet`: made by itself for a new tiling (newTiling), with no message.
+export function makeTileButton(id, quiet = false) {
   const name = 'tile:' + id;
-  if (buttons[name]) return toast('This tiling already has a button (in My Stuff, unless you moved it)');
-  if (!S.doc['t_' + id]) return toast('This tiling is not in this drawing');
-  if (tileBtnDefs.size >= MAX) return toast('Too many tiling buttons: remove some first');
+  if (buttons[name]) return quiet ? undefined : toast('This tiling already has a button (in My Stuff, unless you moved it)');
+  if (!S.doc['t_' + id]) return quiet ? undefined : toast('This tiling is not in this drawing');
+  if (tileBtnDefs.size >= MAX) return quiet ? undefined : toast('Too many tiling buttons: remove some first');
   const strip = myStuffStrip(), b = addTileButton({ id, tile: tileCarry(id) });
   strip.insert(b);
   strip.clampToView();
   saveTileButtons();
   saveLayout();
-  toast('Tiling button in My Stuff: tap it to use the tiling on the selection, or drag it onto a figure');
+  if (!quiet) toast('Tiling button in My Stuff: tap it to use the tiling on the selection, or drag it onto a figure');
 }
 
 // tap: the tiling becomes the pattern of the selected shapes (and of the next ones drawn), one undo step
