@@ -17,7 +17,7 @@
 //   {k:'ldel', id}           deletes the level and its objects
 //   {k:'lmove',id, to}       moves the level to another position
 
-import { bendPattern, flipGWarp, flipWarp, gwLens, parseMatrix, gwMap, hasGWarp, hasWarp, isFlat, isGWarp, isWarp, warpBox, warpEls, warpGrid, warpMap } from './warp.js';
+import { MAX_LENSES, bendPattern, flipGWarp, flipWarp, gwLens, gwWorld, makeGWarp, newLensKey, parseMatrix, gwMap, hasGWarp, hasWarp, isFlat, isGWarp, isWarp, warpBox, warpEls, warpGrid, warpMap } from './warp.js';
 import { apply as wapply, cellMatrix, copies, domain, fixDef, inv, isGroupId, polyBox } from './wallpaper.js';
 
 export const MAX_OBJECTS = 20000;
@@ -303,7 +303,7 @@ export const setTextOutliner = (fn) => { textOutliner = fn; };
 export const bentByLens = (o) => warped(o) || gwarped(o);
 export const gwarped = (o) => hasGWarp(o) && WARPABLE.has(o.type) && o.gw.some((e) => !isFlat(gwLens(e.slice(1))));
 // the whole bending of an object (its own lens, then the group's), in its own space; null = none
-function lensOf(o) {
+export function lensOf(o) {
   const own = warped(o), grp = gwarped(o);
   if (!own && !grp) return null;
   const lb = localBox(o), b = warpBox(lb);
@@ -322,6 +322,27 @@ function lensOf(o) {
   const map = maps.length === 1 ? maps[0] : (x, y) => { let p = [x, y]; for (const m of maps) p = m(p[0], p[1]); return p; };
   return { map, b, n: Math.min(4, n) + maps.length - 1 }; // (more lenses: cut a little finer)
 }
+// ---- the lens of a shape that becomes other shapes (Pattern to shapes, Tiling to shapes, Text to shapes): what it showed was bent, so
+// the new shapes must bend the same way. Each one gets the shape's lenses as pieces of lenses
+// over several objects (`gw`, see warp.js): its own lens first (a new key), then its groups' lenses (their
+// keys kept, so editing that lens still bends them all). The shape and its outline copy carry the same lenses
+// as `gw` instead of `wp`: the whole new group shares one lens, which the Lens button edits as one.
+// null: the shape has no lens. put(q): the `gw` for a new shape q (after its own, if it has any); self: the patch
+// for the shape itself (and its outline copy).
+export function lensCarry(o) {
+  if (!WARPABLE.has(o.type)) return null;
+  const info = (q) => { const b = localBox(q); return { box: b, c: boxCenter(b), rot: q.type === 'line' ? 0 : q.rot || 0 }; };
+  const I = info(o), frames = [];
+  if (hasWarp(o)) { const b = warpBox(I.box); frames.push({ key: newLensKey(), F: { c: I.c, w: b.w, h: b.h, rot: I.rot }, wp: o.wp }); }
+  for (const e of hasGWarp(o) ? o.gw : []) frames.push({ key: e[0], F: gwWorld(e.slice(1), I), wp: gwLens(e.slice(1)) });
+  if (!frames.length) return null;
+  const pieces = (q) => frames.map((f) => [f.key, ...makeGWarp(f.F, info(q), f.wp)]);
+  return {
+    put: (q) => (WARPABLE.has(q.type) ? [...(hasGWarp(q) ? q.gw : []), ...pieces(q)].slice(-MAX_LENSES) : q.gw || []),
+    self: { wp: [], gw: pieces(o) },
+  };
+}
+
 const BOX = { x: num(), y: num(), w: num(0), h: num(0), rot: num(-360, 360) };
 // connector end: '' (loose), [id] (floating) or [id, u, v] (fixed point, as fractions of the box)
 // or [id, u, v, dx, dy]: the border point (u, v) plus the distance (dx, dy) to the end, in the object's frame
@@ -2084,7 +2105,9 @@ export function spec(o, img = null) {
     // the patterns bend too: their tiles laid out over the object and bent (see bendPattern)
     for (const e of els) {
       if (!e.defs || e.tag !== 'pattern') continue;
-      const r = bendPattern(e.a, e.tree, lens.map, lens.b, lens.n, localBox(o));
+      // (a thick line's body reaches lineMargin beyond the box of its middle line: the tiles must cover it too)
+      const lb = localBox(o), lm = o.type === 'line' ? lineMargin(o) : 0;
+      const r = bendPattern(e.a, e.tree, lens.map, lens.b, lens.n, lm ? { x: lb.x - lm, y: lb.y - lm, w: lb.w + 2 * lm, h: lb.h + 2 * lm } : lb);
       if (r) { e.a = r.a; e.tree = r.tree; e.bent = true; }
     }
   }

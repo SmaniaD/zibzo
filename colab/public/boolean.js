@@ -45,7 +45,8 @@ function toItem(P, o, open = false) {
     item = paths.length === 1 ? paths[0] : new P.CompoundPath({ children: paths, insert: false });
   } else {
     // thick arrow: the outline the drawing itself uses
-    const d = spec(o).els.filter((e) => e.tag === 'path').map((e) => e.a.d).join(' ');
+    // (straight, without its lens: like the other shapes here, the outline in the object's own space)
+    const d = spec({ ...o, wp: [], gw: [] }).els.filter((e) => e.tag === 'path').map((e) => e.a.d).join(' ');
     item = new P.CompoundPath({ pathData: d, insert: false });
   }
   if (o.rot && o.type !== 'line') {

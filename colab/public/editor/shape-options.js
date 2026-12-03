@@ -2,7 +2,7 @@
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { store } from '../ui.js';
-import { LINE_HEIGHT, bezBox, boxCenter, fillLayers, gradBox, gradPts, localBox, rotatePoint, setTextOutliner, textFont, textLayout, textPaint } from '../shared.js';
+import { LINE_HEIGHT, bezBox, boxCenter, fillLayers, gradBox, gradPts, lensCarry, localBox, rotatePoint, setTextOutliner, textFont, textLayout, textPaint } from '../shared.js';
 import { enterNodeEdit, hasPoints } from './bezier.js';
 import { formulaPieces, strGlyphs, textGlyphs } from '../export.js';
 import { selUnits } from './info-panel.js';
@@ -307,6 +307,8 @@ export async function textShapeOps(o, perLetter = false) {
   }
   const R = (v) => rotatePoint(v, { x: 0, y: 0 }, rot);
   const group = pieces.length > 1 ? o.group || uid() : o.group;
+  // a bent text: the shapes keep its bending (as one lens over all of them, see lensCarry)
+  const lens = lensCarry(o);
   const ops = [{ k: 'del', id: o.id }];
   pieces.forEach((pc, i) => {
     const T = pc.rings.flat();
@@ -336,6 +338,7 @@ export async function textShapeOps(o, perLetter = false) {
       }
       if (n.gpts.some((v) => Math.abs(v) > 50)) delete n.gpts;
     }
+    if (lens) n.gw = lens.put(n);
     ops.push({ k: 'add', o: n });
   });
   return ops;

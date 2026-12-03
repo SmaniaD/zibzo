@@ -515,7 +515,12 @@ function objectNode(o, img) {
     const parts = partAlpha(p, e.a);
     // a translucent pattern over the object's own opaque background: EPS (no transparency) mixes it
     // with that color instead of the paper's (see toEPS)
-    if (e.under) under = Array.isArray(p.fill) && !(e.a['fill-opacity'] != null && +e.a['fill-opacity'] < 1) ? p.fill : null;
+    // (a gradient background: its middle color, the closest one color can get; mixing with the paper turned the
+    // translucent pattern pale gray over any gradient)
+    if (e.under) {
+      const g = p.fill && p.fill.grad, solid = Array.isArray(p.fill) ? p.fill : g ? g.c1.map((v, k) => (v + g.c2[k]) / 2) : null;
+      under = solid && !(e.a['fill-opacity'] != null && +e.a['fill-opacity'] < 1) ? solid : null;
+    }
     else if (under && p.fill && p.fill.pat) { for (const q of parts) if (q.t === 'alpha' && q.kids[0].fill) q.under = under; under = null; }
     kids.push(...(e.a.transform ? [{ t: 'q', m: parseTransform(e.a.transform), kids: parts }] : parts));
   }

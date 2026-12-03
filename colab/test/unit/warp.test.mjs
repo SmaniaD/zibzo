@@ -1,7 +1,7 @@
 // The deformation lens (warp.js): the grid, the mapping, the presets, and that every export bends.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aabb, boxCenter, cleanObject, flipPatch, localBox, setTextOutliner, spec, toSVG } from '../../public/shared.js';
+import { aabb, boxCenter, cleanObject, flipPatch, lensCarry, lensOf, localBox, rotatePoint, setTextOutliner, spec, toSVG } from '../../public/shared.js';
 import { toEPS, toPDF, toTikZ } from '../../public/export.js';
 import { WARP_PRESETS, flipGWarp, flipWarp, gwMap, gwWorld, isGPiece, isGWarp, isWarp, makeGWarp, presetWarp, restWarp, warpBox, warpMap } from '../../public/warp.js';
 import { sampleDoc } from './fixtures.mjs';
@@ -178,4 +178,45 @@ test('a fine hatching through a lens becomes a few merged paths, not one per lin
   assert.ok(pat.bent);
   const n = (JSON.stringify(pat.tree).match(/"path"/g) || []).length;
   assert.ok(n > 0 && n < 200, `${n} paths`);
+});
+
+test('a thick arrow\'s bent pattern covers its whole body, not only the strip around its middle line', () => {
+  const o = cleanObject({ id: 'a', type: 'line', layer: 'L', x1: 0, y1: 0, x2: 400, y2: 0, thick: 80, h2: 'tri', sw: 2, fill: '#ffffff', hatch: 'horiz', hgap: 10, hcol: '#1971c2', wp: presetWarp('shear', 4, 4, 0.02) });
+  const p = spec(o).els.find((e) => e.tag === 'pattern');
+  assert.ok(p.bent, 'the pattern is bent'); // (barely: the tile's size is then the area the lines cover)
+  // the lines (10 apart) span the body, 80 thick and more at the head, not only the box of the middle line (0 high)
+  const ys = [];
+  const walk = (n) => { if (n[0] === 'path') for (const m of n[1].d.matchAll(/M([-\d.]+) ([-\d.]+)/g)) ys.push(+m[2]); (n[2] || []).forEach(walk); };
+  p.tree.forEach(walk);
+  assert.ok(Math.max(...ys) - Math.min(...ys) > 80, `lines from ${Math.min(...ys)} to ${Math.max(...ys)}`);
+});
+
+test('shapes made from a bent shape (Pattern/Tiling/Text to shapes) carry its lens and bend exactly the same', () => {
+  const lb0 = { x: 0, y: 0, w: 300, h: 200 };
+  const own = presetWarp('bulge', 4, 4, 0.8);
+  const o = cleanObject({ id: 'o', type: 'rect', layer: 'L', ...lb0, rot: 25, fill: '#ffffff', wp: own });
+  // with a group lens on top too
+  const F = { c: { x: 180, y: 90 }, w: 500, h: 300, rot: -10 }, box = localBox(o);
+  o.gw = [[77, ...makeGWarp(F, { box, c: boxCenter(box), rot: 25 }, presetWarp('arc', 4, 4, 0.5))]];
+  const L = lensCarry(o);
+  const q = cleanObject({ id: 'q', type: 'rect', layer: 'L', x: 60, y: 40, w: 50, h: 30, rot: 10, fill: '#000000' });
+  q.gw = L.put(q);
+  assert.equal(q.gw.length, 2);
+  assert.equal(q.gw[1][0], 77, 'the group lens keeps its key');
+  // a point of the drawing (x, y) taken through obj's lenses, as it is drawn (into its space, bent, turned back)
+  const world = (obj, x, y) => {
+    const b = localBox(obj), c = boxCenter(b), r = obj.rot || 0, m = lensOf(obj).map;
+    const pl = rotatePoint({ x, y }, c, -r), [X, Y] = m(pl.x, pl.y);
+    return rotatePoint({ x: X, y: Y }, c, r);
+  };
+  const qc = boxCenter(localBox(q));
+  for (const [x, y] of [[60, 40], [110, 40], [85, 55], [60, 70], [110, 70]]) {
+    const pw = rotatePoint({ x, y }, qc, 10); // a point of q, in the drawing
+    const viaO = world(o, pw.x, pw.y), viaQ = world(q, pw.x, pw.y);
+    near(viaO.x, viaQ.x, 0.01); near(viaO.y, viaQ.y, 0.01);
+  }
+  // the shape itself: its own lens becomes the first piece, and it looks the same
+  const o2 = { ...o, ...L.self };
+  assert.deepEqual(o2.wp, []);
+  for (const [x, y] of [[0, 0], [150, 100], [300, 200]]) { const a = world(o, x, y), b = world(o2, x, y); near(a.x, b.x, 0.01); near(a.y, b.y, 0.01); }
 });

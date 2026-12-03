@@ -1499,6 +1499,43 @@ test('stretching a shape scales its pattern along; with the pattern padlock clos
   await settle();
 });
 
+test('a bent shape turned into shapes (Pattern / Tiling / Text to shapes) stays bent: the new shapes share its lens', async () => {
+  await closeAll();
+  await page.keyboard.press('v');
+  const r = await page.evaluate(async () => {
+    const z = window.zibzo, W = await import('/warp.js'), T = await import('/editor/tiling.js'), PS = await import('/editor/pattern-shapes.js');
+    const SO = await import('/editor/shape-options.js');
+    const layer = z.S.doc.layers[z.S.doc.layers.length - 1].id, base = { layer, stroke: '#000000', sw: 2, dash: 'solid', op: 1, z: 3e6 };
+    const t = T.newTiling('p4');
+    z.exec([
+      { k: 'add', o: { ...base, id: 'lensT', type: 'rect', x: -900, y: -900, w: 300, h: 200, rot: 15, fill: '#ffffff', hatch: 'tile', htl: t, hts: 0.3, wp: W.presetWarp('bulge', 4, 4, 0.8) } },
+      { k: 'add', o: { ...base, id: 'lensH', type: 'ellipse', x: -500, y: -900, w: 300, h: 200, fill: '#ffffff', hatch: 'cross', hgap: 20, hcol: '#1971c2', wp: W.presetWarp('wave', 4, 4, 0.8) } },
+      { k: 'add', o: { ...base, id: 'lensX', type: 'text', x: -900, y: -600, size: 60, text: 'Bent', font: 'sans', fill: '#e03131', stroke: 'none', wp: W.presetWarp('arc', 4, 4, 0.8) } },
+    ]);
+    z.select(['lensT']); await T.explodeTiling();
+    const tiles = [...z.S.sel].map((id) => z.S.doc.objects[id]);
+    z.select(['lensH']); await PS.explodePattern();
+    const hatch = [...z.S.sel].map((id) => z.S.doc.objects[id]);
+    z.select(['lensX']); await SO.textToShapes();
+    const text = [...z.S.sel].map((id) => z.S.doc.objects[id]);
+    const keys = (list) => new Set(list.map((o) => (o.gw || []).map((e) => e[0]).join(',')));
+    const out = {
+      tiles: tiles.length, tileKeys: [...keys(tiles)], tileWp: tiles.filter((o) => o.wp?.length).length,
+      hatch: hatch.length, hatchKeys: [...keys(hatch)], text: text.length, textKeys: [...keys(text)],
+    };
+    // clean up (one undo per conversion, then the three shapes)
+    for (let i = 0; i < 3; i++) z.undo();
+    z.exec(['lensT', 'lensH', 'lensX'].filter((id) => z.S.doc.objects[id]).map((id) => ({ k: 'del', id })));
+    z.select([]);
+    return out;
+  });
+  assert.ok(r.tiles > 2 && r.tileKeys.length === 1 && r.tileKeys[0] !== '', `tiling copies share one lens: ${JSON.stringify(r)}`);
+  assert.equal(r.tileWp, 0, 'the shape\'s own lens moved into the shared one');
+  assert.ok(r.hatch > 2 && r.hatchKeys.length === 1 && r.hatchKeys[0] !== '', `pattern pieces share one lens: ${JSON.stringify(r)}`);
+  assert.ok(r.text >= 1 && r.textKeys.length === 1 && r.textKeys[0] !== '', `text shapes keep the lens: ${JSON.stringify(r)}`);
+  await settle();
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

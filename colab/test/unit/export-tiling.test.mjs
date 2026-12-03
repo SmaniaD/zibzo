@@ -77,3 +77,11 @@ test('PDF streams are compressed: much smaller, and they unpack to the same draw
   });
   assert.deepEqual(streams(z), streams(raw));
 });
+
+test('EPS: a translucent pattern over a gradient background mixes with the gradient\'s middle color, not the paper', () => {
+  const o = { ...base, id: 'e2', type: 'rect', x: 0, y: 0, w: 200, h: 160, fill: '#ffd43b', grad: 'linear', fill2: '#e03131', hatch: 'horiz', hgap: 20, hw: 6, hcol: '#000000', pa: 0.5 };
+  const eps = toEPS({ layers: L, objects: { e2: o } });
+  // middle of #ffd43b and #e03131: 0.939 0.512 0.212; half black over it: 0.47 0.256 0.106 (over white it was 0.5 0.5 0.5)
+  assert.ok(eps.includes('0.47 0.256 0.106 rg'), 'line color mixed with the gradient');
+  assert.ok(!eps.includes('0.5 0.5 0.5 rg'));
+});

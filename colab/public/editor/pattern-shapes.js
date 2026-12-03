@@ -4,7 +4,7 @@
 // loses the pattern) and, on top, its outline: delete or change any of them. The light and shade of the
 // pattern (hlum) stays as it was: each element takes its part of it as a gradient of its own.
 // Also the light and shade for Tiling to shapes (shadePiece).
-import { HATCHES, aabb, boxCenter, fillLayers, gParts, gPatch, gRots, hatchDot, hatchWidth, localBox, lumGeom, lumKind, rotatePoint } from '../shared.js';
+import { HATCHES, aabb, boxCenter, fillLayers, lensCarry, gParts, gPatch, gRots, hatchDot, hatchWidth, localBox, lumGeom, lumKind, rotatePoint } from '../shared.js';
 import { S, uid } from './state.js';
 import { clone, exec } from './ops.js';
 import { select, selected } from './selection.js';
@@ -193,7 +193,8 @@ export function patternOps(o, P, letters = null) {
   try { prims = primitives(o, lb, cut); } catch { return 'This pattern is too fine to convert: make the spacing larger first (Pattern spacing)'; }
   const gid = uid(), base = gParts(o.group), baseRots = gRots(o), gp = gPatch([...base, gid], [...baseRots, rot]);
   const old = fl.base === 'none' && !o.hcol; // old format: the pattern was in the fill color, no background
-  const ops = [{ k: 'set', id: o.id, p: { hatch: 'solid', hlum: 0, ...(old ? { fill: 'none' } : {}), ...gp } }];
+  const lens = lensCarry(o);
+  const ops = [{ k: 'set', id: o.id, p: { hatch: 'solid', hlum: 0, ...(old ? { fill: 'none' } : {}), ...gp, ...(lens ? lens.self : {}) } }];
   const ids = [o.id];
   const pa = o.pa ?? 1;
   const paint = { stroke: 'none', sw: 1, fill: fl.pcol, dash: 'solid', op: o.op ?? 1, hatch: 'solid', ...(pa < 1 ? { fa: pa } : {}) };
@@ -202,6 +203,7 @@ export function patternOps(o, P, letters = null) {
   const add = (nw) => {
     Object.assign(nw, { id: uid(), layer: o.layer, ...paint, ...gp });
     if (lum) shadePiece(nw, lum);
+    if (lens) nw.gw = lens.put(nw); // bent like the pattern was
     ops.push({ k: 'add', o: nw });
     ids.push(nw.id);
     n++;
@@ -234,7 +236,7 @@ export function patternOps(o, P, letters = null) {
   // the shape's outline goes back on top of the pattern (the pattern was drawn under it)
   const lined = o.stroke !== 'none' && (o.type === 'text' ? o.ow > 0 : o.sw > 0 && o.type !== 'line');
   if (lined) {
-    const top = { ...clone(o), id: uid(), fill: 'none', hatch: 'solid', hlum: 0, grad: 'none', ...gp };
+    const top = { ...clone(o), id: uid(), fill: 'none', hatch: 'solid', hlum: 0, grad: 'none', ...gp, ...(lens ? lens.self : {}) };
     for (const key of ['hgap', 'hw', 'hcol', 'pfix', 'hox', 'hoy', 'hlk', 'hlpts', 'hlang', 'pa', 'fill2', 'gang', 'gpts', 'lock']) delete top[key];
     ops.push({ k: 'add', o: top });
     ids.push(top.id);

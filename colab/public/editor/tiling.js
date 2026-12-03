@@ -7,7 +7,7 @@
 // domain, and all around the copies the group makes show live (<use> of the layers, so they follow
 // every stroke). Any shape uses it as the pattern on top of its fill: hatch 'tile', htl = <id>.
 
-import { TILE_G, aabb, bezierNodes, boxCenter, flipPatch, gParts, gPatch, gRots, isTileKey, localBox, pathPoints, ptsBox, rotatePoint, setTileDoc, tileDefs, tileMotif, tilePattern, unionBox } from '../shared.js';
+import { TILE_G, aabb, bezierNodes, boxCenter, flipPatch, gParts, gPatch, gRots, isTileKey, lensCarry, localBox, pathPoints, ptsBox, rotatePoint, setTileDoc, tileDefs, tileMotif, tilePattern, unionBox } from '../shared.js';
 import { GROUP, GROUPS, FREE, apply as at, basis, copies, domain, elements, fixDef, mul as wmul, polyBox } from '../wallpaper.js';
 import { clamp, el, setAttrs, slider, store, ui } from '../ui.js';
 import { G, S, fitView, pageUrl, panels, r2, room, tiling, toScreen, toWorld, uid } from './state.js';
@@ -891,7 +891,8 @@ export function explodeOps(o, P, letters = null) {
   // light and shade: each piece takes its part of the shape's gradient (pattern-shapes.js)
   const lum = lumOf(o);
   const gid = uid(), base = gParts(o.group), baseRots = gRots(o);
-  const ops = [{ k: 'set', id: o.id, p: { hatch: 'solid', htl: '', hlum: 0, ...gPatch([...base, gid], [...baseRots, o.rot || 0]) } }];
+  const lens = lensCarry(o); // (a bent shape: the copies bend as the pattern did)
+  const ops = [{ k: 'set', id: o.id, p: { hatch: 'solid', htl: '', hlum: 0, ...gPatch([...base, gid], [...baseRots, o.rot || 0]), ...(lens ? lens.self : {}) } }];
   const ids = [o.id];
   const sorted = motif.slice().sort((p, q) => p.z - q.z);
   let n = 0;
@@ -907,6 +908,7 @@ export function explodeOps(o, P, letters = null) {
         const own = copyPath(src.group, map), rots = gRots(src);
         Object.assign(nw, gPatch([...base, gid, cid, ...own], [...baseRots, o.rot || 0, th, ...rots.map((r) => r + th)]));
         if (lum) shadePiece(nw, lum);
+        if (lens) nw.gw = lens.put(nw);
         ops.push({ k: 'add', o: nw });
         ids.push(nw.id);
         any = true;
@@ -920,6 +922,7 @@ export function explodeOps(o, P, letters = null) {
   if (lined && n) {
     const top = { ...clone(o), id: uid(), fill: 'none', hatch: 'solid', htl: '', hlum: 0, grad: 'none', ...gPatch([...base, gid], [...baseRots, o.rot || 0]) };
     for (const key of ['hts', 'pfix', 'hox', 'hoy', 'hlk', 'hlpts', 'hlang', 'fill2', 'gang', 'gpts', 'lock']) delete top[key];
+    if (lens) Object.assign(top, lens.self);
     ops.push({ k: 'add', o: top });
     ids.push(top.id);
   }
