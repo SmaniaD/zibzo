@@ -223,6 +223,42 @@ test('a bent pattern\'s tile covers the whole bent object (no copy of the tile s
   }
 });
 
+test('a wide zigzag under a strong lens has no loose bits along the outline', () => {
+  // (Daniel's drawing: the zigzag's lines were cut into bits at the box's edge and where they cross into the next
+  // block; bent, the bits' square ends stuck out as stubs. Now the parts have butt ends and lie over each other,
+  // and a line runs on past the box as one piece: no loose end inside the object)
+  const wp = [4, 4, -1.0264, -0.4556, 0.0939, -0.3579, 0.2816, -0.6041, 0.3153, -0.6712, -0.0349, 0.0422, -0.0746, 0.0421, 0.1076, -0.1797, 0.221, -0.3391, -0.235, 0.2795, 0.1337, 0.1193, 0.0096, -0.2306, -0.0032, 0.0007, 0.1695, 1.3507, 1.0584, 1.3186, 0.6421, 0.1488, 0.7926, 0.479];
+  const o = cleanObject({ id: 'p', type: 'rect', layer: 'L', x: 344.6, y: -299.53, w: 375.14, h: 355.07, fill: '#ffffff', hatch: 'zig', hcol: '#1971c2', hgap: 108, hw: 72.5, wp });
+  const pat = spec(o).els.find((e) => e.tag === 'pattern');
+  assert.ok(pat.bent);
+  // (the tile's paths are in the object's own space: the tile's offset is undone by a group inside it)
+  const L = lensOf(o), lb = localBox(o), ring = [];
+  for (let k = 0; k < 40; k++) ring.push(L.map(lb.x + (lb.w * k) / 40, lb.y));
+  for (let k = 0; k < 40; k++) ring.push(L.map(lb.x + lb.w, lb.y + (lb.h * k) / 40));
+  for (let k = 40; k > 0; k--) ring.push(L.map(lb.x + (lb.w * k) / 40, lb.y + lb.h));
+  for (let k = 40; k > 0; k--) ring.push(L.map(lb.x, lb.y + (lb.h * k) / 40));
+  const inside = (X, Y) => { let r = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if (yi > Y !== yj > Y && X < ((xj - xi) * (Y - yi)) / (yj - yi) + xi) r = !r; } return r; };
+  // every bit of line: butt ends, and an end inside the object lies on another bit (where a line was cut in two)
+  const subs = [];
+  const walk = (n) => {
+    if (n[0] === 'path') {
+      assert.equal(n[1]['stroke-linecap'], 'butt');
+      for (const sub of n[1].d.split('M').slice(1)) {
+        const v = sub.match(/-?[\d.]+/g).map(Number), pts = [];
+        for (let k = 0; k + 1 < v.length; k += 2) pts.push([v[k], v[k + 1]]);
+        subs.push(pts);
+      }
+    }
+    (n[2] || []).forEach(walk);
+  };
+  pat.tree.forEach(walk);
+  assert.ok(subs.length > 4);
+  for (const pts of subs) for (const [X, Y] of [pts[0], pts[pts.length - 1]]) {
+    if (!inside(X, Y)) continue;
+    assert.ok(subs.some((q) => q !== pts && q.some(([x, y]) => Math.hypot(x - X, y - Y) < 18)), `a loose end at ${X.toFixed(0)},${Y.toFixed(0)}`);
+  }
+});
+
 test('a thick arrow\'s bent pattern covers its whole body, not only the strip around its middle line', () => {
   const o = cleanObject({ id: 'a', type: 'line', layer: 'L', x1: 0, y1: 0, x2: 400, y2: 0, thick: 80, h2: 'tri', sw: 2, fill: '#ffffff', hatch: 'horiz', hgap: 10, hcol: '#1971c2', wp: presetWarp('shear', 4, 4, 0.02) });
   const p = spec(o).els.find((e) => e.tag === 'pattern');

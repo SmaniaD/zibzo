@@ -403,11 +403,24 @@ function chainLines(pieces, i1, i2, j1, j2, cellMap, offIn, blk, lb, band, folde
     for (let v = u; v; v = next(v)) { taken.add(v); c.segs.push(...v.segs); }
     joined.push(c);
   }
-  // Only what is inside the object's box is kept: a strong lens can fold the space outside the box back over the
-  // object (a line going out there came back in as a stray stripe or a kink). Straight segments are cut at the
-  // box's edge, and that end gets `ext`: once bent, it runs on straight a little (see bendPattern), so the line
-  // still reaches the outline however slanted it meets it. A curved segment stays if an end is inside.
+  // Only what is inside the object's box, or close to it, is kept: a strong lens can fold the space outside the box
+  // back over the object (a line going out there came back in as a stray stripe or a kink). Straight segments are
+  // cut a band's width outside the box (its width still reaches into the object, and a line cut right at the edge
+  // would meet the outline with a loose end; a zigzag's corner just outside stays joined), or at the box's edge
+  // where the lens folds that band back over the object. A cut end gets `ext`: once bent, it runs on straight a
+  // little (see bendPattern), so the line still reaches the outline however slanted it meets it. A curved segment
+  // stays if an end is inside.
   const inB = (x, y) => x >= lb.x && x <= lb.x + lb.w && y >= lb.y && y <= lb.y + lb.h;
+  // Liang-Barsky: the part [t0, t1] of segment (x, y) + t (dx, dy) inside box lb grown by g (null: none, or a mere point)
+  const clip = (x, y, dx, dy, g) => {
+    let t0 = 0, t1 = 1;
+    for (const [p, q] of [[-dx, x - lb.x + g], [dx, lb.x + lb.w + g - x], [-dy, y - lb.y + g], [dy, lb.y + lb.h + g - y]]) {
+      if (p === 0) { if (q < 0) return null; continue; }
+      const t = q / p;
+      if (p < 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t);
+    }
+    return t0 > t1 || (t1 - t0) * Math.hypot(dx, dy) < 1e-6 ? null : [t0, t1];
+  };
   let chains = [];
   for (const c of joined) {
     let x = c.start[0], y = c.start[1], cur = null;
@@ -415,32 +428,13 @@ function chainLines(pieces, i1, i2, j1, j2, cellMap, offIn, blk, lb, band, folde
     for (const s of c.segs) {
       const ex = s[s.length - 2], ey = s[s.length - 1];
       if (s[0] === 'L') {
-        // Liang-Barsky
         const dx = ex - x, dy = ey - y;
-        let t0 = 0, t1 = 1;
-        for (const [p, q] of [[-dx, x - lb.x], [dx, lb.x + lb.w - x], [-dy, y - lb.y], [dy, lb.y + lb.h - y]]) {
-          if (p === 0) { if (q < 0) t1 = -1; continue; }
-          const t = q / p;
-          if (p < 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t);
-        }
-        // (nothing left, or a mere point where it touches the box: the line goes on from the edge)
-        if (t0 > t1 || (t1 - t0) * Math.hypot(dx, dy) < 1e-6) {
-          if (cur) cur.extE = true;
-          cur = null;
-          // wholly outside but close: its width still reaches into the object (kept on its own, unless the lens
-          // folds it back over the object)
-          if (band > 0) {
-            let u0 = 0, u1 = 1;
-            for (const [p, q] of [[-dx, x - lb.x + band], [dx, lb.x + lb.w + band - x], [-dy, y - lb.y + band], [dy, lb.y + lb.h + band - y]]) {
-              if (p === 0) { if (q < 0) u1 = -1; continue; }
-              const t = q / p;
-              if (p < 0) u0 = Math.max(u0, t); else u1 = Math.min(u1, t);
-            }
-            if (u1 - u0 > 1e-9 && ![0, 0.25, 0.5, 0.75, 1].some((f) => { const t = u0 + (u1 - u0) * f, px = x + dx * t, py = y + dy * t; return !inB(px, py) && folded(px, py); }))
-              chains.push({ key: c.key, paint: c.paint, start: [x + dx * u0, y + dy * u0], segs: [['L', x + dx * u1, y + dy * u1]], extS: false, extE: false });
-          }
-        }
+        let r = band > 0 ? clip(x, y, dx, dy, band) : null;
+        if (r && [0, 0.25, 0.5, 0.75, 1].some((f) => { const t = r[0] + (r[1] - r[0]) * f, px = x + dx * t, py = y + dy * t; return !inB(px, py) && folded(px, py); })) r = null;
+        if (!r) r = clip(x, y, dx, dy, 0);
+        if (!r) { if (cur) cur.extE = true; cur = null; }
         else {
+          const [t0, t1] = r;
           if (t0 > 0 || !cur) begin(x + dx * t0, y + dy * t0, t0 > 0 || s !== c.segs[0]);
           cur.segs.push(t1 < 1 ? ['L', x + dx * t1, y + dy * t1] : s);
           if (t1 < 1) { cur.extE = true; cur = null; }
@@ -513,7 +507,8 @@ function chainLines(pieces, i1, i2, j1, j2, cellMap, offIn, blk, lb, band, folde
         // there would show a notch; this way each end lies over the other part's line)
         const [s1, s2] = half(x, y, s);
         part.segs.push(s1, s2);
-        part = { key: c.key, paint: c.paint, segs: [['M', s1[s1.length - 2], s1[s1.length - 1]], s2], blk: blkOf(ex, ey) };
+        part.cutE = true;
+        part = { key: c.key, paint: c.paint, segs: [['M', s1[s1.length - 2], s1[s1.length - 1]], s2], blk: blkOf(ex, ey), cutS: true };
         out.push(part);
       }
       x = ex; y = ey;
@@ -652,24 +647,30 @@ export function bendPattern(a, tree, map, b, n, lb) {
       const ws = warpSegs(ln.segs, map, b, n, n);
       // an end cut at the box's edge runs on straight, along the bent line, a line's width and a half (past the
       // outline, where it doesn't show; a square end alone would leave a corner short where the line meets it slanted)
-      const w = 1.5 * +(ln.paint['stroke-width'] ?? 1);
-      const on = (x0, y0, x1, y1) => { const L = Math.hypot(x1 - x0, y1 - y0); return L > 1e-9 ? [x1 + ((x1 - x0) * w) / L, y1 + ((y1 - y0) * w) / L] : null; };
+      // The lines are drawn with butt ends: where a long line is cut into parts (see chainLines), a square end would
+      // stick out sideways once bent (a wide zigzag showed loose stubs at its corners), while a butt end lies within
+      // the other part's line. A line's real ends run on straight instead: half a width (a square end), or for an end
+      // cut at the box's edge a width and a half
+      const sw = +(ln.paint['stroke-width'] ?? 1);
+      const on = (x0, y0, x1, y1, w) => { const L = Math.hypot(x1 - x0, y1 - y0); return L > 1e-9 ? [x1 + ((x1 - x0) * w) / L, y1 + ((y1 - y0) * w) / L] : null; };
       // (not where the lens folds the box over itself: there, running on would go back into the object)
       const offOutline = (p) => p && !inRing(p[0], p[1]);
-      if (ln.extE && ws.length > 1) {
+      if (!ln.cutE && ws.length > 1) {
         const e = ws[ws.length - 1], q = ws[ws.length - 2];
-        const p = on(e[3], e[4], e[5], e[6]) || on(q[q.length - 2], q[q.length - 1], e[5], e[6]);
-        if (offOutline(p)) ws.push(['L', ...p]);
+        const at = (w) => on(e[3], e[4], e[5], e[6], w) || on(q[q.length - 2], q[q.length - 1], e[5], e[6], w);
+        const p = ln.extE && at(1.5 * sw);
+        ws.push(['L', ...(offOutline(p) ? p : at(sw / 2) || [e[5], e[6]])]);
       }
-      if (ln.extS && ws.length > 1) {
-        const m = ws[0], c = ws[1], p = on(c[1], c[2], m[1], m[2]) || on(c[5], c[6], m[1], m[2]);
-        if (offOutline(p)) ws.splice(0, 1, ['M', ...p], ['L', m[1], m[2]]);
+      if (!ln.cutS && ws.length > 1) {
+        const m = ws[0], c = ws[1], at = (w) => on(c[1], c[2], m[1], m[2], w) || on(c[5], c[6], m[1], m[2], w);
+        const p = ln.extS && at(1.5 * sw);
+        ws.splice(0, 1, ['M', ...(offOutline(p) ? p : at(sw / 2) || [m[1], m[2]])], ['L', m[1], m[2]]);
       }
       grow(ws);
       const d = segsPath(ws);
       if (run && run.key === ln.key && run.blk === ln.blk && run.d.length < MERGE_MAX) { run.d.push(d); continue; }
       end();
-      run = { key: ln.key, blk: ln.blk, into: out, paint: ln.paint, d: [d] };
+      run = { key: ln.key, blk: ln.blk, into: out, paint: { ...ln.paint, 'stroke-linecap': 'butt' }, d: [d] };
     }
   } else for (let bi = i1; bi < i2; bi += K) for (let bj = j1; bj < j2; bj += K) {
     end();
