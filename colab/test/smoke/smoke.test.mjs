@@ -1745,6 +1745,31 @@ test('Make plain curve and Separate shapes keep every lens (the shapes\' own and
   await settle();
 });
 
+test('switching a shape between a pattern and a tiling (with light and shade) leaves no stale attribute: the stroke stays visible and editable', async () => {
+  // the screen reuses each shape's elements; an attribute the new look no longer has (the light-and-shade `mask`)
+  // stayed on the outline and hid the stroke, so Width seemed to do nothing (Daniel, 2026-12-03)
+  const bad = await page.evaluate(async () => {
+    const z = window.zibzo, C = await import('./editor/commands.js'), R = await import('./editor/render.js'), T = await import('./editor/tiling.js');
+    const tid = T.newTiling('p3m1');
+    z.exec([{ k: 'add', o: { id: 'stA', type: 'rect', layer: z.S.layer, z: 40, x: 900, y: 600, w: 300, h: 200, stroke: '#1e1e1e', fill: '#ffffff', sw: 12, dash: 'solid', op: 1, hatch: 'tile', htl: tid, hlum: 1, hgap: 30, hcol: '#1971c2' } }]);
+    z.select(['stA']);
+    const sig = (g) => [...g.querySelectorAll('*')].map((n) => n.tagName + [...n.attributes].map((a) => a.name + '=' + a.value).sort().join(';')).join('\n');
+    const out = [];
+    for (const [k, v] of [['hatch', 'diag1'], ['sw', 20], ['hatch', 'tile'], ['htl', tid], ['hlum', 0], ['hatch', 'cross'], ['hlum', 1], ['hatch', 'tile'], ['dash', 'dashed'], ['hatch', 'solid']]) {
+      C.setStyle(k, v);
+      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      const fresh = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      R.drawObject(z.S.doc.objects.stA, fresh);
+      if (sig(document.querySelector('[data-id="stA"]')) !== sig(fresh)) out.push(`${k}=${v}`);
+    }
+    z.exec([{ k: 'del', id: 'stA' }]);
+    z.select([]);
+    return out;
+  });
+  assert.deepEqual(bad, [], 'after these style changes the shape on screen differs from the same shape drawn anew');
+  await settle();
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

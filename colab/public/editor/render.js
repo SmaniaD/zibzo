@@ -119,6 +119,15 @@ export function queueDim() {
   requestAnimationFrame(() => { dimQueued = false; applyDim(); });
 }
 
+// Sets an element's attributes from the spec and removes those the previous spec set that this one no longer
+// has: a reused element must not keep a stale attribute (e.g. the light-and-shade `mask` of a tiling stayed on the
+// outline after switching to a hatching, hiding the stroke)
+function syncAttrs(m, a) {
+  if (m._ak) for (const k of m._ak) if (!(k in a)) m.removeAttribute(k);
+  setAttrs(m, a);
+  m._ak = Object.keys(a);
+}
+
 // Syncs an object's <g> with its description (reuses the elements).
 export function drawObject(o, g) {
   // level outside the highlight: the same shapes, with the colors pulled toward gray
@@ -140,13 +149,13 @@ export function drawObject(o, g) {
     if (e.box) {
       // image: the address is only swapped when it changes (swapping makes the browser read the image again)
       const { href, ...rest } = e.a;
-      setAttrs(m, rest);
+      syncAttrs(m, rest);
       if ((m.getAttribute('href') || null) !== (href || null)) setAttrs(m, { href });
       const b = localBox(o);
       setAttrs(hit, { x: b.x, y: b.y, width: b.w, height: b.h });
       return;
     }
-    setAttrs(m, e.a);
+    syncAttrs(m, e.a);
     if (e.tree) {
       // formula: the tree is only rebuilt when the formula's drawing changes
       if (m._tree !== e.tree) { m.textContent = ''; buildTree(e.tree, m); m._tree = e.tree; }
