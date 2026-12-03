@@ -62,16 +62,16 @@
 \contentsline {paragraph}{\nonumberline Pattern size when stretching.}{32}{paragraph*.53}%
 \contentsline {paragraph}{\nonumberline Pattern to shapes.}{33}{paragraph*.55}%
 \contentsline {section}{\numberline {6.4}Tilings: patterns with symmetry}{33}{section.6.4}%
-\contentsline {paragraph}{\nonumberline The lattice.}{33}{paragraph*.59}%
+\contentsline {paragraph}{\nonumberline The lattice.}{35}{paragraph*.59}%
 \contentsline {paragraph}{\nonumberline Using it.}{35}{paragraph*.61}%
 \contentsline {paragraph}{\nonumberline Moving the pattern.}{35}{paragraph*.63}%
 \contentsline {paragraph}{\nonumberline Light and shade.}{35}{paragraph*.65}%
 \contentsline {paragraph}{\nonumberline Tiling to shapes.}{36}{paragraph*.68}%
 \contentsline {paragraph}{\nonumberline In the files and the exports.}{36}{paragraph*.70}%
-\contentsline {section}{\numberline {6.5}Line types and opacity}{36}{section.6.5}%
+\contentsline {section}{\numberline {6.5}Line types and opacity}{37}{section.6.5}%
 \contentsline {section}{\numberline {6.6}Style buttons (copy style)}{37}{section.6.6}%
-\contentsline {section}{\numberline {6.7}Object buttons (copy object)}{38}{section.6.7}%
-\contentsline {section}{\numberline {6.8}My Stuff: your own buttons, and tiling buttons}{38}{section.6.8}%
+\contentsline {section}{\numberline {6.7}Object buttons (copy object)}{37}{section.6.7}%
+\contentsline {section}{\numberline {6.8}My Stuff: your own buttons, and tiling buttons}{39}{section.6.8}%
 \contentsline {chapter}{\numberline {7}Text and formulas}{40}{chapter.7}%
 \contentsline {section}{\numberline {7.1}Text}{40}{section.7.1}%
 \contentsline {subsection}{\numberline {7.1.1}Fonts}{40}{subsection.7.1.1}%

@@ -1056,21 +1056,21 @@ hachura cruzada, grade, xadrez, pontos ou zigue-zague, e, abaixo deles, os azule
 um padrão, o cartão mostra a sua \ui{Color}, a sua \ui{Opacity} e, para linhas e pontos, \ui{Width}: a largura das linhas do
 padrão (as bolinhas crescem junto)\index{padrão!espessura das linhas}. Por padrão as linhas acompanham o espaçamento; depois de
 mexer no controle de \ui{Width}, elas ficam com a largura escolhida, e \ui{Automatic}, logo abaixo do controle, volta ao padrão
-(o copiar estilo leva essa largura junto com o padrão). Abaixo dos botões, um controle \ui{Pattern spacing} de 3 a 1000\,px (mais fino na ponta pequena, para hachuras finas; espaçamentos grandes fazem listras largas, e as linhas do padrão podem então ser tão grossas quanto o espaçamento). Ele se move e gira com o objeto, e é exportado como
+(o copiar estilo leva essa largura junto com o padrão). Abaixo dos botões, o botão \ui{Spacing} define o espaçamento do padrão, de 3 a 1000\,px: as setinhas mudam 1\,px (seguradas, cada vez mais rápido), e um toque no número abre o controle deslizante (mais fino na ponta pequena, para hachuras finas; espaçamentos grandes fazem listras largas, e as linhas do padrão podem então ser tão grossas quanto o espaçamento). Ele se move e gira com o objeto, e é exportado como
 um padrão de verdade em SVG e PDF.
 
 \paragraph{Tamanho do padrão ao esticar.}\index{padrão!escala com a forma}\index{azulejamento!escala com a forma} Quando
 você estica uma forma (pelas alças, por \ui{W} e \ui{H} no \ui{Info}, ou esticando o seu grupo), o padrão cresce ou diminui
 junto: o espaçamento, a largura das linhas do padrão, o \ui{Tiling size} e o deslocamento do padrão acompanham, e a forma
 fica com a mesma cara, só maior ou menor. Se a forma é esticada mais numa direção do que na outra, o padrão usa a média das
-duas (ele nunca fica deformado). O cadeado no cartão \ui{Pattern} desliga isso: fechado (\ui{Size locked}), esticar a forma
+duas (ele nunca fica deformado). O cadeado à direita de \ui{Spacing} (ou do \ui{Size} do azulejamento) no cartão \ui{Pattern} desliga isso: fechado (\ui{Size locked}), esticar a forma
 deixa o padrão como está na página, com o mesmo tamanho e no mesmo lugar. O cadeado vai junto com a forma e com
 \btn{Copy_style}{Copy style}, e as formas novas pegam o do cartão. O degradê sempre acompanha a forma, e a espessura do
 contorno nunca muda ao esticar. (Desenhos feitos antes disso continuam iguais; o cadeado só conta na próxima vez que a forma
 for esticada.)
 
 \paragraph{Pattern to shapes.}\index{padrão!em formas} Com uma forma preenchida com padrão selecionada, \ui{Pattern to shapes}
-(\ui{Styles} $\to$ \ui{Pattern}, abaixo de \ui{Pattern spacing}) transforma o padrão em formas comuns: cada linha, ponto ou
+(\ui{Styles} $\to$ \ui{Pattern}, abaixo de \ui{Spacing}) transforma o padrão em formas comuns: cada linha, ponto ou
 quadrado do padrão vira uma forma própria, na cor do padrão (um ponto continua um círculo, e um quadrado ou uma linha,
 um retângulo, a não ser que a borda da forma o corte), todas num grupo junto com a forma, que mantém o fundo e o
 contorno. Toque no grupo e depois dê um toque duplo num elemento para pegar só ele, e apague ou mude. A luz e sombra
@@ -1129,7 +1129,7 @@ volta para o desenho inteiro.
 num deles para dá-lo à seleção (a linha não muda de ordem, então tocar de novo acerta o mesmo). Segure a figura de um azulejamento para abrir o menu dele,
 que abre a aba dele (\ui{Edit its motif}; cada azulejamento tem uma aba só: se ela já estiver aberta, o zibzo avisa em vez
 de abrir outra) e também apaga o azulejamento (o motivo vai junto, e as formas que o usavam perdem esse padrão; \btn{Undo}{Undo} traz tudo de volta). O fundo continua embaixo (cor ou degradê), e
-a \ui{Opacity} do cartão \ui{Pattern} o deixa mais claro (o azulejamento mantém as cores do motivo, então o cartão não tem botão \ui{Color}). \ui{Tiling size} muda a escala só naquela forma (10\% a 400\%), então
+a \ui{Opacity} do cartão \ui{Pattern} o deixa mais claro (o azulejamento mantém as cores do motivo, então o cartão não tem botão \ui{Color}). O botão \ui{Size} (o \ui{Tiling size}) muda a escala só naquela forma (10\% a 400\%; setinhas de 5\% em 5\%, um toque no número abre o controle deslizante), então
 o mesmo azulejamento pode ser miúdo numa forma e grande em outra.
 
 \paragraph{Movendo o padrão.}\index{padrão!mover dentro da forma} Com uma forma que tem padrão selecionada, aparece no meio
@@ -1143,8 +1143,10 @@ gira, vai junto com \btn{Copy_style}{Copy style} e sai em todas as exportações
 \ui{Light and shade} vale para qualquer padrão por cima, azulejamento ou hachura. Ele mantém as cores do padrão e põe
 sobre elas um degradê que vai do branco, passa por nada no meio e chega ao preto: só muda a luminosidade, não o
 matiz, e não há cor para escolher. Os três botões são desligado, \ui{linear} (do lado claro para o lado escuro)
-e \ui{radial} (claro num ponto central, escuro na borda). A força é sempre a máxima: o branco e o preto aparecem nas
-pontas do segmento, então um segmento mais longo dá uma mudança mais suave e um mais curto, uma mudança mais forte. Com a forma
+e \ui{radial} (claro num ponto central, escuro na borda). Ele começa com a força máxima: o branco e o preto aparecem nas
+pontas do segmento, então um segmento mais longo dá uma mudança mais suave e um mais curto, uma mudança mais forte. O botão
+\ui{Strength}, à direita dos três, deixa mais suave (5\% a 100\%: setinhas de 1\% em 1\%, um toque no número abre o controle
+deslizante); trocar entre linear e radial mantém a força. Com a forma
 selecionada, o desenho mostra um segmento laranja chamado \ui{pattern gradient}, com um ponto branco (a ponta clara, ou
 o centro) e um preto (a ponta escura, ou a borda): arraste-os para mudar a direção e o tamanho, como no degradê do
 fundo, cujo segmento azul se chama \ui{background gradient} (Figura~\ref{fig:tilefill}). Um degradê dentro de cada ladrilho

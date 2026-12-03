@@ -190,7 +190,7 @@ export function patternOps(o, P, letters = null) {
     return out.flatMap(([s, e]) => { const k = Math.max(1, Math.ceil((e - s) / seg)); return Array.from({ length: k }, (_, i) => [s + ((e - s) * i) / k, s + ((e - s) * (i + 1)) / k]); });
   };
   let prims;
-  try { prims = primitives(o, lb, cut); } catch { return 'This pattern is too fine to convert: make the spacing larger first (Pattern spacing)'; }
+  try { prims = primitives(o, lb, cut); } catch { return 'This pattern is too fine to convert: make the spacing larger first (Spacing, in Styles > Pattern)'; }
   const gid = uid(), base = gParts(o.group), baseRots = gRots(o), gp = gPatch([...base, gid], [...baseRots, rot]);
   const old = fl.base === 'none' && !o.hcol; // old format: the pattern was in the fill color, no background
   const lens = lensCarry(o);
@@ -232,7 +232,7 @@ export function patternOps(o, P, letters = null) {
     add({ type: 'bezier', closed: true, ...nodesPatch(rs.flat(), true, rs.length > 1 ? rs.map((r) => r.length / 6) : undefined) });
   }
   if (!n) return 'Nothing of the pattern is inside this shape';
-  if (n > EXPLODE_MAX) return `Too many shapes: the pattern would make ${n} (at most ${EXPLODE_MAX}). Make the spacing larger first (Pattern spacing)`;
+  if (n > EXPLODE_MAX) return `Too many shapes: the pattern would make ${n} (at most ${EXPLODE_MAX}). Make the spacing larger first (Spacing, in Styles > Pattern)`;
   // the shape's outline goes back on top of the pattern (the pattern was drawn under it)
   const lined = o.stroke !== 'none' && (o.type === 'text' ? o.ow > 0 : o.sw > 0 && o.type !== 'line');
   if (lined) {

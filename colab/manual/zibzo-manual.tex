@@ -1049,21 +1049,21 @@ cross hatch, grid, checkerboard, dots or zigzag, and, below them, the tilings (S
 pattern, the card shows its own \ui{Color}, \ui{Opacity} and, for lines and dots, \ui{Width}: the width of the pattern
 lines (the dots grow with it)\index{pattern!line thickness}. By default the pattern lines follow the pattern spacing; once
 you move the \ui{Width} slider they keep the width you chose, and \ui{Automatic} below the slider brings back the default
-(copy style carries it with the pattern). Under the buttons, a \ui{Pattern spacing} slider from 3 to 1000\,px (finer at the small end, for thin hatching; wide spacings make wide stripes, and the pattern lines can then be as thick as the spacing). It moves and rotates with the object, and it is exported as
+(copy style carries it with the pattern). Under the buttons, a \ui{Spacing} button sets the pattern spacing, from 3 to 1000\,px: its arrows change it by 1\,px (held, faster and faster), and a tap on the number opens its slider (finer at the small end, for thin hatching; wide spacings make wide stripes, and the pattern lines can then be as thick as the spacing). It moves and rotates with the object, and it is exported as
 a real pattern in SVG and PDF.
 
 \paragraph{Pattern size when stretching.}\index{pattern!scaling with the shape}\index{tiling!scaling with the shape} When you
 stretch a shape (by its handles, by \ui{W} and \ui{H} in \ui{Info}, or by stretching its group), its pattern grows or shrinks
 with it: the spacing, the pattern line width, the \ui{Tiling size} and the pattern's shift all follow, so the shape looks
 the same, only bigger or smaller. If the shape is stretched more one way than the other, the pattern takes the mean of the two
-(it is never distorted). The padlock in the \ui{Pattern} card switches this off: closed (\ui{Size locked}), stretching the shape
+(it is never distorted). The padlock right of \ui{Spacing} (or of the tiling's \ui{Size}) in the \ui{Pattern} card switches this off: closed (\ui{Size locked}), stretching the shape
 keeps the pattern as it is on the page, at the same size and in the same place. The padlock goes with the shape and with
 \btn{Copy_style}{Copy style}, and new shapes take the one in the card. A gradient always follows the shape, and the stroke
 width never changes when stretching. (Drawings made before this keep their look; the padlock only matters the next time a
 shape is stretched.)
 
 \paragraph{Pattern to shapes.}\index{pattern!to shapes} With a shape filled with a pattern selected, \ui{Pattern to shapes}
-(\ui{Styles} $\to$ \ui{Pattern}, under \ui{Pattern spacing}) turns the pattern into ordinary shapes: each line, dot or square
+(\ui{Styles} $\to$ \ui{Pattern}, under \ui{Spacing}) turns the pattern into ordinary shapes: each line, dot or square
 of the pattern becomes a shape of its own, in the pattern's color (a dot stays a circle, and a square or a line a
 rectangle, unless the shape's edge cuts it), all in one group with the shape, which keeps its background and its
 outline. Tap the group, then double-tap an element to pick just it, and delete or change it. The light and shade
@@ -1120,7 +1120,7 @@ with all of them in big pictures, where a tap uses one and \ui{Edit motif} and \
 the selection (the row keeps its order, so tapping again hits the same one). Hold a tiling's picture for its menu, which opens its tab (\ui{Edit its motif}; a tiling has one tab at a time: if its tab is already open,
 zibzo says so instead of opening another) and can also delete the
 tiling (its motif goes with it, and the shapes that used it lose that pattern; \btn{Undo}{Undo} brings it all back). The background stays below it (a color or a gradient), and
-the \ui{Opacity} of the \ui{Pattern} card makes it lighter (a tiling keeps the colors of its motif, so the card has no \ui{Color} button). \ui{Tiling size} scales it on that shape only (10\% to 400\%), so
+the \ui{Opacity} of the \ui{Pattern} card makes it lighter (a tiling keeps the colors of its motif, so the card has no \ui{Color} button). Its \ui{Size} button (the \ui{Tiling size}) scales it on that shape only (10\% to 400\%; arrows in steps of 5\%, a tap on the number opens the slider), so
 one tiling can be fine on one shape and large on another.
 
 \paragraph{Moving the pattern.}\index{pattern!moving inside the shape} With a shape that has a pattern selected, a small
@@ -1134,8 +1134,10 @@ when it moves or turns, with \btn{Copy_style}{Copy style}, and into every export
 \ui{Light and shade} works on any pattern on top, a tiling or a hatching. It keeps the pattern's colors and lays over
 them a gradient that goes from white, through nothing in the middle, to black: only the lightness changes, not the
 hue, and there is no color to choose. Its three buttons are off, \ui{linear} (from the light side to the dark
-side) and \ui{radial} (light in a center point, dark at the edge). It is always at full strength: white and black are
-reached at the ends of its segment, so a longer segment gives a gentler change and a shorter one a stronger change. With the
+side) and \ui{radial} (light in a center point, dark at the edge). It starts at full strength: white and black are
+reached at the ends of its segment, so a longer segment gives a gentler change and a shorter one a stronger change. The \ui{Strength}
+button right of the three makes it softer (5\% to 100\%: arrows in steps of 1\%, a tap on the number opens the slider);
+switching between linear and radial keeps it. With the
 shape selected, the drawing shows an orange segment named \ui{pattern gradient} with a white dot (the light end, or
 the center) and a black dot (the dark end, or the edge): drag them to set its direction and size, like the background
 gradient, whose blue segment is named \ui{background gradient} (Figure~\ref{fig:tilefill}). A gradient inside a single tile

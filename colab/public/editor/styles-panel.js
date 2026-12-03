@@ -13,7 +13,7 @@ import { setCursor } from './cursor.js';
 import { syncColorPicker } from './color-picker.js';
 import { canExplode, explodeTiling, tileThumb, tilingRow } from './tiling.js';
 import { canExplodePattern, explodePattern } from './pattern-shapes.js';
-import { GRAD_BUTTONS, HATCH_BUTTONS, gapFromT, gradRow, invertGrad, hatchFace, hatchRow, label, swFromTk, swatchRow, tFromGap, tFromSwk } from './object-buttons.js';
+import { GRAD_BUTTONS, HATCH_BUTTONS, HGAP, gapFromT, gradRow, invertGrad, hatchFace, hatchRow, label, swFromTk, swatchRow, tFromGap, tFromSwk } from './object-buttons.js';
 import { LINE_BUTTONS, colorName, dashSum, dspaceAt, dspaceT, fmtX, hasDashes, nameOf, styleSection, textButton } from './info-panel.js';
 
 // ---- Pen section of the Styles panel: the tip, the nib angle, the smoothing and the shapes
@@ -326,6 +326,26 @@ function opacityPop(pg, y, key) {
   return popSlider(pg, y, () => `${Math.round(val() * 100)}%`, val(), (t, phase) => setStyle(key, Math.max(lo, Math.round(t * 20) / 20), phase));
 }
 
+// the pattern's size when the shape is stretched, a padlock tile at x, y (right of the Spacing or Size button):
+// open (the default) = it scales along with the shape; closed = it keeps its size on the page (`pfix`, see
+// patScale in commands.js); a short state text beside it
+function sizeLock(body, x, y) {
+  const SZ = 36, fixed = !!S.style.pfix;
+  caption(body, x + SZ / 2, y, 'Lock');
+  const g = el('g', { transform: `translate(${x} ${y})` }, body);
+  el('title', null, g).textContent = fixed
+    ? 'Pattern size locked: stretching the shape keeps the pattern as it is on the page. Tap so it scales with the shape'
+    : 'The pattern scales with the shape when you stretch it. Tap to keep its size instead';
+  el('rect', { width: SZ, height: SZ, rx: 7, fill: 'var(--tile)', stroke: fixed ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': fixed ? 3 : 1 }, g);
+  const ic = el('g', { transform: `translate(${SZ / 2} ${SZ / 2 + 1}) scale(1.8)`, 'pointer-events': 'none' }, g);
+  el('path', { d: fixed ? 'M-3.2 -1 V-3.6 A3.2 3.2 0 0 1 3.2 -3.6 V-1' : 'M-3.2 -1 V-5.2 A3.2 3.2 0 0 1 3.2 -5.2 V-3.8', fill: 'none', stroke: '#1b1b1b', 'stroke-width': 1.4, 'stroke-linecap': 'round' }, ic);
+  el('rect', { x: -5, y: -1, width: 10, height: 7.5, rx: 1.5, fill: '#1b1b1b' }, ic);
+  el('circle', { r: 1.2, cy: 2.6, fill: 'white' }, ic);
+  ui(g, { tap: () => setStyle('pfix', !S.style.pfix) });
+  label(body, x + SZ + 6, y + 15, fixed ? 'Size locked' : 'Scales with', { 'font-size': 10.5 }).setAttribute('opacity', 0.75);
+  label(body, x + SZ + 6, y + 29, fixed ? 'when stretched' : 'the shape', { 'font-size': 10.5 }).setAttribute('opacity', 0.75);
+}
+
 // The Styles panel sections. Each draws from y (its title line) and returns
 // the y of the next one's title; that way their order, and which Styles palette each lives in, can be
 // each person's own (see styleGroups).
@@ -425,21 +445,15 @@ const styleSecs = {
     }, (g) => openGridPop(g, 'Pattern on top', patternGrid), 'Type');
     y += 36 + 18;
     if (st.hatch === 'tile' && !tiling) {
-      // tiling: its size on this shape (1 = as drawn in its tab), from 10% to 400%, on a log scale
-      const pct = () => `Tiling size ${Math.round((S.style.hts || 1) * 100)}%`;
-      const sizeText = label(body, pad, y, pct());
-      const s1 = slider({
-        w: inner,
-        set: (t, phase) => {
-          if (t === null) return endStyleDrag();
-          setStyle('hts', Math.round(0.1 * 40 ** t * 100) / 100, phase);
-          sizeText.textContent = pct();
-        },
-      });
-      s1.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
-      s1.render(Math.log((st.hts || 1) / 0.1) / Math.log(40));
-      body.appendChild(s1.g);
-      y += 54;
+      // tiling: its size on this shape (1 = as drawn in its tab), 10% to 400%: a value button (tap = slider on a
+      // log scale, arrows = 5% steps) with the size padlock beside it
+      const v = Math.round((st.hts || 1) * 100);
+      x = valueButton(body, pad, y, 'Size', `${v}%`, `Tiling size: ${v}%. Tap to change it`,
+        (g) => openGridPop(g, 'Tiling size', (pg, py) => popSlider(pg, py, () => `${Math.round((S.style.hts || 1) * 100)}%`,
+          Math.log((S.style.hts || 1) / 0.1) / Math.log(40), (t, phase) => setStyle('hts', Math.round(0.1 * 40 ** t * 100) / 100, phase))),
+        (dir, phase) => setStyle('hts', stepValue(S.style.hts || 1, dir, 0.05, 0.1, 4), phase));
+      sizeLock(body, x, y);
+      y += 36 + 18;
       // the selected shapes' tiling becomes real shapes: a group per copy of the motif
       if ([...S.sel].some((id) => canExplode(S.doc.objects[id]))) {
         textButton(body, pad, y - 6, inner, 'Tiling to shapes', explodeTiling,
@@ -447,43 +461,20 @@ const styleSecs = {
         y += 36;
       }
     } else if (st.hatch !== 'solid' && st.hatch !== 'tile') {
-      const gapText = label(body, pad, y, `Pattern spacing ${st.hgap} px`);
-      const s0 = slider({
-        w: inner,
-        set: (t, phase) => {
-          if (t === null) return endStyleDrag();
-          setStyle('hgap', gapFromT(t), phase);
-          gapText.textContent = `Pattern spacing ${S.style.hgap} px`;
-        },
-      });
-      s0.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
-      s0.render(tFromGap(st.hgap));
-      body.appendChild(s0.g);
-      y += 54;
+      // pattern spacing, 3 to 1000 px (Daniel, 2026-12-03: a compact value button like Width and Opacity instead
+      // of an always visible slider; tap = slider on a log scale, arrows = 1 px steps), size padlock beside it
+      x = valueButton(body, pad, y, 'Spacing', `${st.hgap} px`, `Pattern spacing: ${st.hgap} px. Tap to change it`,
+        (g) => openGridPop(g, 'Pattern spacing', (pg, py) => popSlider(pg, py, () => `${S.style.hgap} px`,
+          tFromGap(S.style.hgap), (t, phase) => setStyle('hgap', gapFromT(t), phase))),
+        (dir, phase) => setStyle('hgap', stepValue(S.style.hgap || 10, dir, 1, HGAP[0], HGAP[1]), phase));
+      sizeLock(body, x, y);
+      y += 36 + 18;
       // the selected shapes' pattern becomes real shapes (one per line, dot or square, in a group with the shape)
       if ([...S.sel].some((id) => canExplodePattern(S.doc.objects[id]))) {
         textButton(body, pad, y - 6, inner, 'Pattern to shapes', explodePattern,
           'Turn the pattern of the selected shapes into ordinary shapes: each line, dot or square becomes a shape, all in one group with the shape (which keeps its background)');
         y += 36;
       }
-    }
-    if (st.hatch !== 'solid' && !(st.hatch === 'tile' && tiling)) {
-      // the pattern's size when the shape is stretched: open padlock (the default) = it scales along with the
-      // shape; closed = it keeps its size on the page (`pfix`, see patScale in commands.js)
-      const SZ = 36, fixed = !!st.pfix;
-      const g = el('g', { transform: `translate(${pad} ${y})` }, body);
-      el('title', null, g).textContent = fixed
-        ? 'Pattern size locked: stretching the shape keeps the pattern as it is on the page. Tap so it scales with the shape'
-        : 'The pattern scales with the shape when you stretch it. Tap to keep its size instead';
-      el('rect', { width: SZ, height: SZ, rx: 7, fill: 'var(--tile)', stroke: fixed ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': fixed ? 3 : 1 }, g);
-      const ic = el('g', { transform: `translate(${SZ / 2} ${SZ / 2 + 1}) scale(1.8)`, 'pointer-events': 'none' }, g);
-      el('path', { d: fixed ? 'M-3.2 -1 V-3.6 A3.2 3.2 0 0 1 3.2 -3.6 V-1' : 'M-3.2 -1 V-5.2 A3.2 3.2 0 0 1 3.2 -5.2 V-3.8', fill: 'none', stroke: '#1b1b1b', 'stroke-width': 1.4, 'stroke-linecap': 'round' }, ic);
-      el('rect', { x: -5, y: -1, width: 10, height: 7.5, rx: 1.5, fill: '#1b1b1b' }, ic);
-      el('circle', { r: 1.2, cy: 2.6, fill: 'white' }, ic);
-      ui(g, { tap: () => setStyle('pfix', !S.style.pfix) });
-      label(body, pad + SZ + 8, y + 15, fixed ? 'Size locked' : 'Scales with the shape');
-      label(body, pad + SZ + 8, y + 30, fixed ? 'stretching keeps the pattern' : 'when you stretch it', { 'font-size': 10.5 }).setAttribute('opacity', 0.75);
-      y += SZ + 14;
     }
     if (st.hatch !== 'solid' && !(st.hatch === 'tile' && tiling)) {
       // light and shade over the pattern: off, linear or radial (always at full strength: how strong it
@@ -509,14 +500,19 @@ const styleSecs = {
             if (kind === 'off') return setStyle('hlum', 0);
             const pairs = [];
             if ((S.style.hlk || 'linear') !== kind) pairs.push(['hlk', kind]);
-            if (S.style.hlum !== 1) pairs.push(['hlum', 1]);
+            if (!(S.style.hlum > 0)) pairs.push(['hlum', 1]); // (turned on at full strength; linear <-> radial keeps it)
             if (pairs.length) setStyles(pairs); // one undo step
           },
         });
       });
       if (cur !== 'off') {
-        const t = label(body, pad + 3 * (SZ + 4) + 6, y + 22, 'Drag its dots');
-        t.setAttribute('opacity', 0.75);
+        // its strength (hlum, 5% to 100%) as a compact value button right of the three kinds (Daniel, 2026-12-03):
+        // tap = slider in a popover, arrows = 1% steps; its direction and size are set by its dots on the drawing
+        const v = Math.round(st.hlum * 100);
+        valueButton(body, pad + 3 * (SZ + 4) + 4, y, 'Strength', `${v}%`, `Light and shade strength: ${v}%. Tap to change it (drag its dots on the drawing to set its direction and size)`,
+          (g) => openGridPop(g, 'Light and shade: strength', (pg, py) => popSlider(pg, py, () => `${Math.round(S.style.hlum * 100)}%`, S.style.hlum,
+            (t, phase) => setStyle('hlum', Math.max(0.05, Math.round(t * 100) / 100), phase))),
+          (dir, phase) => setStyle('hlum', stepValue(S.style.hlum, dir, 0.01, 0.05, 1), phase));
       }
       y += SZ + 8;
     }

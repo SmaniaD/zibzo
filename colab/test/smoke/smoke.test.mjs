@@ -1481,6 +1481,30 @@ test('stretching a shape scales its pattern along; with the pattern padlock clos
   await settle();
   o = await get();
   assert.deepEqual([o.w, o.h, o.hgap, o.hw, o.hox, o.hoy], [120, 80, 10, 2, 4, 6], 'one undo brings it all back');
+  // the Spacing button in the Pattern section: its up arrow adds 1 px right there, no slider opens
+  const spacing = page.locator('[data-panel=style] title', { hasText: /^Pattern spacing: / }).first().locator('..');
+  await spacing.locator('title', { hasText: 'Up one step' }).first().locator('..').click();
+  await settle();
+  assert.equal((await get()).hgap, 11, 'one step up = +1 px');
+  assert.equal(await page.locator('[data-gridpop]').count(), 0, 'no popover opens');
+  await page.keyboard.press('Control+z');
+  await settle();
+  assert.equal((await get()).hgap, 10);
+  // light and shade: its Strength button sits beside the kinds; one step down = 99%, and linear <-> radial keeps it
+  const kind = (re) => page.locator('#everything g').filter({ has: page.locator('title', { hasText: re }) }).last();
+  await kind(/^Light and shade from one side/).click();
+  await settle();
+  assert.equal((await get()).hlum, 1, 'turned on at full strength');
+  const strength = page.locator('[data-panel=style] title', { hasText: /^Light and shade strength: / }).first().locator('..');
+  await strength.locator('title', { hasText: 'Down one step' }).first().locator('..').click();
+  await settle();
+  assert.equal((await get()).hlum, 0.99, 'one step down = 99%');
+  await kind(/^Light and shade from a center/).click();
+  await settle();
+  assert.deepEqual([(await get()).hlk, (await get()).hlum], ['radial', 0.99], 'radial keeps the strength');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Control+z');
+  await settle();
+  assert.ok(!((await get()).hlum > 0), 'undone');
   // the padlock in the Pattern section: closed, the pattern keeps its size
   const t = page.locator('#everything g').filter({ has: page.locator('title', { hasText: /^The pattern scales with the shape/ }) }).last();
   const b = await t.boundingBox();
