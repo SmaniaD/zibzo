@@ -5,11 +5,12 @@ import { TRASH_DAYS, createDrawing, getDrawing, keepStorage, listDrawings, onLib
 import { cleanDoc, newDoc, toSVG } from '../shared.js';
 import { zipStore } from '../export.js';
 import { canSyncTabs } from '../localhub.js';
-import { $, LOCAL, S, focus, pageUrl, params, room, roomName } from './state.js';
+import { $, LOCAL, S, focus, home, pageUrl, params, randomRoom, room, roomName } from './state.js';
 import { net } from './net.js';
-import { toast, updateChips } from './chips.js';
+import { soloNote, syncAddress, toast, updateChips } from './chips.js';
 import { FILE_EXT, FILE_FORMAT, isDrawingFile } from './files.js';
 import { APP_VERSION, fileAppVersion, isNewerFile } from '../version.js';
+import { cloudRename } from './cloud.js';
 
 // ---------------------------------------------------- library (without a server)
 //
@@ -23,7 +24,7 @@ const libWhen = (t) => new Date(t).toLocaleString('en', { month: 'short', day: '
 const libGo = (id) => { net.flush(); location.href = pageUrl({ room: id }); };
 const libThumbs = new Map(); // id -> { updated, url }
 
-function libThumb(r) {
+export function libThumb(r) {
   const have = libThumbs.get(r.id);
   if (have && have.updated === r.updated) return have.url;
   let url = '';
@@ -38,6 +39,15 @@ function libThumb(r) {
   return url;
 }
 
+// the tab title shows the drawing's name from the library (the room code when it has none)
+// (every tab of the drawing learns the name, also the isolation ones: GitHub and Dropbox save under it, see cloud.js)
+function showTitle() {
+  if (home) return; // the start screen keeps its own title
+  getDrawing(room).then((r) => {
+    S.title = r?.title && r.title !== room ? r.title : null;
+    if (!focus) document.title = S.title ? `${S.title} — zibzo` : `zibzo — ${room}`;
+  }).catch(() => {});
+}
 function libButton(parent, text, fn, title = '') {
   const b = document.createElement('button');
   b.type = 'button';
@@ -82,7 +92,10 @@ function libCard(r, trash) {
     libButton(acts, 'New tab', () => window.open(pageUrl({ room: r.id }), '_blank'), 'Open in another tab (the tabs stay in sync)');
     libButton(acts, 'Rename', () => {
       const t = prompt('New name of the drawing', r.title || r.id);
-      if (t && t.trim()) updateDrawing(r.id, { title: t.trim().slice(0, 80) }).then(libRender);
+      if (!t || !t.trim()) return;
+      const title = t.trim().slice(0, 80);
+      // the file on GitHub or Dropbox moves to the new name first (the saves go on there)
+      cloudRename(r.id, r.title, title).finally(() => updateDrawing(r.id, { title }).then(() => { libRender(); if (r.id === room) showTitle(); }));
     });
     libButton(acts, 'Duplicate', async () => {
       const id = await createDrawing(roomName((r.title || r.id) + '-copy'), `${r.title || r.id} (copy)`, r.doc);
@@ -180,7 +193,7 @@ export function initLibrary() {
     if (what === 'install') return installApp();
     if (what === 'new') {
       const title = libForm.elements.title.value.trim().slice(0, 80) || 'Untitled';
-      const id = await createDrawing(roomName(title === 'Untitled' ? 'drawing' : title), title, newDoc());
+      const id = await createDrawing(title === 'Untitled' ? randomRoom() : roomName(title), title, newDoc());
       return libGo(id);
     }
     if (what === 'backup') {
@@ -207,7 +220,7 @@ export function initLibrary() {
     }
     // came back from the browser's page cache (back button): reload so tab syncing starts again
     addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
-    if (!canSyncTabs) setTimeout(() => toast('Here the tabs of the same drawing do not sync (this needs https or localhost)'), 1500);
+    if (!canSyncTabs && !soloNote()) setTimeout(() => toast(`On this address the tabs of the same drawing do not sync, and zibzo does not work offline. Open ${syncAddress()} instead`), 1500);
     // An old server.mjs (started before this version) serves the "no server" mode.js: the page
     // would land here, with the browser's drawings and not the server's. If a server is answering, warn.
     if (!params.has('mode') && location.protocol === 'http:') { // server.mjs is http; GitHub Pages, https
@@ -219,7 +232,8 @@ export function initLibrary() {
         }
       }).catch(() => {});
     }
-    // the name given in the library goes into the tab title
-    if (!focus) getDrawing(room).then((r) => { if (r?.title && r.title !== room) document.title = `${r.title} — zibzo`; }).catch(() => {});
+    // the name given in the library goes into the tab title, and follows a rename (here or in another tab)
+    showTitle();
+    onLibraryChange((id) => { if (id === room) showTitle(); });
   }
 }

@@ -313,14 +313,138 @@ test('panels: Info shows the position, Styles changes the selection color', asyn
   await settle();
   const texts = () => page.evaluate(() => [...document.querySelectorAll('#everything text')].map((t) => t.textContent.trim()));
   assert.ok((await texts()).includes('Position and size'), 'Info mostra os campos');
-  // a color swatch of the Styles panel: the red one
-  const red = page.locator('#everything rect[fill="#e03131"]').first();
+  // the Stroke color button opens the color grid; the red one in it
+  const sc = page.locator('#everything g').filter({ has: page.locator('title', { hasText: /^Stroke color: .*Tap to change it$/ }) }).last();
+  const sb = await sc.boundingBox();
+  await page.mouse.click(sb.x + sb.width / 2, sb.y + sb.height / 2);
+  await settle();
+  const red = page.locator('[data-gridpop] rect[fill="#e03131"]').first();
   const b = await red.boundingBox();
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
   await settle();
   const after = (await objects()).find((o) => o.id === r.id);
   assert.notDeepEqual([after.stroke, after.fill], [r.stroke, r.fill], 'a cor mudou');
   await page.keyboard.press('Control+z');
+  await settle();
+});
+
+test('Color palette: "+" opens it, typed and dragged colors apply, a drag is one undo step', async () => {
+  await closeAll();
+  await page.keyboard.press('v');
+  const r = (await objects()).find((o) => o.type === 'rect');
+  await page.evaluate((id) => window.zibzo.select([id]), r.id);
+  await settle();
+  const rect = async () => (await objects()).find((o) => o.id === r.id);
+  const colorsOf = (o) => [o.stroke, o.fill, o.fill2, o.hcol];
+  const byTitle = (re) => page.locator('#everything g').filter({ has: page.locator('title', { hasText: re }) }).last(); // (the last: the panels around it contain the title too)
+  const center = async (loc, fx = 0.5, fy = 0.5) => { const b = await loc.boundingBox(); return [b.x + b.width * fx, b.y + b.height * fy]; };
+  await page.mouse.click(...await center(byTitle(/^Stroke color: .*Tap to change it$/))); // the Stroke color button opens the grid, with the "+"
+  await settle();
+  await page.mouse.click(...await center(byTitle(/^Pick another color$/)));
+  await settle();
+  const shown = () => page.evaluate(() => { const g = document.querySelector('[data-panel="color"]'); return !!g && g.style.display !== 'none'; });
+  assert.ok(await shown(), 'the Color palette opens');
+  // a typed hex code
+  await page.mouse.click(...await center(byTitle(/^Hexadecimal code/)));
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('#123456');
+  await page.keyboard.press('Enter');
+  await settle();
+  assert.ok(colorsOf(await rect()).includes('#123456'), 'the typed color is applied');
+  // a drag on the square: the color changes, and one undo brings back the typed one
+  const [x0, y0] = await center(byTitle(/^Saturation \(left/), 0.2, 0.2);
+  const [x1, y1] = await center(byTitle(/^Saturation \(left/), 0.8, 0.3);
+  await page.mouse.move(x0, y0);
+  await page.mouse.down();
+  await page.mouse.move(x1, y1, { steps: 6 });
+  await page.mouse.up();
+  await settle();
+  assert.ok(!colorsOf(await rect()).includes('#123456'), 'the drag changed the color');
+  await page.keyboard.press('Control+z');
+  await settle();
+  assert.ok(colorsOf(await rect()).includes('#123456'), 'one undo undoes the whole drag');
+  assert.ok((await page.evaluate(() => JSON.parse(localStorage.getItem('zibzo.recentColors') || '[]'))).length > 0, 'recent colors remembered');
+  // "Save to My colors", then the "Mine" set of the Styles grid shows it; "Drawing" shows the drawing's colors
+  await tap('Save to My colors');
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('zibzo.myColors'))), ['#123456']);
+  const gridHas = (c) => page.locator(`[data-gridpop] rect[fill="${c}"][width="36"]`).count();
+  await page.mouse.click(...await center(byTitle(/^Stroke color: .*Tap to change it$/))); // the grid again (the typed color closed it)
+  await settle();
+  await tap('Mine');
+  assert.ok(await gridHas('#123456'), 'Mine shows the saved color');
+  await tap('Drawing');
+  assert.ok(await gridHas('#123456'), 'Drawing shows the colors of the drawing');
+  await tap('Default');
+  assert.equal(await gridHas('#123456'), 0, 'Default shows only the standard colors');
+  await page.mouse.click(...await center(byTitle(/^Stroke color: .*Tap to change it$/))); // a tap outside closes the grid
+  await settle();
+  await tap('Remove from My colors');
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('zibzo.myColors'))), []);
+  await tap('Close');
+  assert.ok(!(await shown()), 'Close hides the palette');
+  await page.keyboard.press('Control+z');
+  await settle();
+});
+
+test('Color palette keeps its color: several fill colors in a row stay on the fill, then stroke ones on the stroke', async () => {
+  await closeAll();
+  await page.keyboard.press('v');
+  const r = (await objects()).find((o) => o.type === 'rect');
+  await page.evaluate(async (id) => { window.zibzo.select([id]); (await import('./editor/commands.js')).setStyles([['fill', '#ffd43b'], ['stroke', '#1e1e1e']]); }, r.id);
+  await settle();
+  const rect = async () => (await objects()).find((o) => o.id === r.id);
+  const byTitle = (re) => page.locator('#everything g').filter({ has: page.locator('title', { hasText: re }) }).last();
+  const center = async (loc) => { const b = await loc.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const title = () => page.evaluate(() => document.querySelector('[data-panel="color"]')?.textContent || '');
+  const typeHex = async (hex) => {
+    await page.mouse.click(...await center(byTitle(/^Hexadecimal code/)));
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type(hex);
+    await page.keyboard.press('Enter');
+    await settle();
+  };
+  const tapMini = async (hex) => { await page.mouse.click(...await center(page.locator('[data-panel="color"] g').filter({ has: page.locator('title', { hasText: new RegExp(`^${hex}$`) }) }).last())); await settle(); };
+  const openFor = async (re) => {
+    await page.mouse.click(...await center(byTitle(re)));
+    await settle();
+    await page.mouse.click(...await center(byTitle(/^Pick another color$/)));
+    await settle();
+  };
+  // fill: typed colors and taps on the palette's own squares, several in a row
+  await openFor(/^Fill color: .*Tap to change it$/);
+  for (const c of ['#aa0000', '#00aa00', '#0000aa']) await typeHex(c);
+  await tapMini('#aa0000');
+  await tapMini('#00aa00');
+  await page.evaluate((id) => { window.zibzo.select([]); window.zibzo.select([id]); }, r.id); // the Styles panel refreshes
+  await settle();
+  await tapMini('#0000aa');
+  assert.match(await title(), /Fill color/, 'the palette still edits the fill');
+  assert.equal((await rect()).fill, '#0000aa', 'the last fill color is applied');
+  assert.equal((await rect()).stroke, '#1e1e1e', 'the stroke did not change');
+  // stroke: the same, and the fill stays
+  await openFor(/^Stroke color: .*Tap to change it$/);
+  for (const c of ['#cc5500', '#5500cc']) await typeHex(c);
+  await tapMini('#cc5500');
+  assert.match(await title(), /Stroke color/, 'the palette now edits the stroke');
+  assert.equal((await rect()).stroke, '#cc5500', 'the stroke color is applied');
+  assert.equal((await rect()).fill, '#0000aa', 'the fill did not change');
+  await tap('Close');
+});
+
+test('a filled shape without stroke can lose its background too (it becomes invisible, but stays)', async () => {
+  await closeAll();
+  const r = (await objects()).find((o) => o.type === 'rect');
+  await page.evaluate(async (id) => {
+    window.zibzo.select([id]);
+    const c = await import('./editor/commands.js');
+    c.setStyle('fill', '#ffd43b');
+    c.setStyle('stroke', 'none');
+    c.setStyle('fill', 'none');
+  }, r.id);
+  await settle();
+  const o = (await objects()).find((x) => x.id === r.id);
+  assert.deepEqual([o.stroke, o.fill], ['none', 'none']);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Control+z');
   await settle();
 });
 
@@ -341,6 +465,9 @@ test('Copy style and Copy object create new buttons', async () => {
   await tap('Copy object');
   await page.waitForTimeout(300);
   assert.ok((await labels()).filter((t) => t === 'Object').length > nObj, 'an Object button appeared');
+  // both went into the "My Stuff" palette
+  const mine = await page.evaluate(() => window.zibzo.S.ui.strips.find((s) => s.id === 'mystuff')?.buttons.map((b) => b.name) || []);
+  assert.ok(mine.some((n) => n.startsWith('style:')) && mine.some((n) => n.startsWith('obj:')), 'style and object buttons in My Stuff');
   await closeAll();
 });
 
@@ -670,6 +797,952 @@ test('nested groups: group a group, rotate, ungroup one level, copy, open the in
   o = await objs();
   assert.equal(o.nA.group, `${outer}/${inner}`, 'ungrouping in the tab undoes only that level');
   await tab.close();
+});
+
+test('tilings: chooser, new tiling as a pattern, the tiling tab draws into the motif, exports', async () => {
+  const tab = await page.context().newPage();
+  tab.on('pageerror', (e) => problems.push(`JavaScript error (tilings): ${e.message}`));
+  tab.on('console', (m) => { if (m.type() === 'error') problems.push(`console (tilings): ${m.text()}`); });
+  const go = async (t, q) => {
+    await t.goto(url + q);
+    await t.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
+    await t.waitForFunction(() => { const s = document.getElementById('splash'); return !s || s.hidden; }, null, { timeout: 5000 });
+  };
+  await go(tab, '?room=tiles&mode=local');
+  await tab.evaluate(() => {
+    const L = window.zibzo.S.layer;
+    window.zibzo.exec([{ k: 'add', o: { id: 'tR', type: 'rect', layer: L, x: 300, y: 300, w: 300, h: 200, z: 1, stroke: '#1e1e1e', fill: '#ffffff', sw: 2, dash: 'solid', op: 1 } }]);
+    window.zibzo.select(['tR']);
+  });
+  // Pattern > Type opens the patterns and tilings; Tilings > "+": the chooser shows the 17 groups; pick p4g
+  await tab.evaluate(() => { for (const t of document.querySelectorAll('[data-panel] title')) if (/^Pattern: .*Tap to choose/.test(t.textContent)) { const b = t.parentNode.getBoundingClientRect(); window.__pt = [b.x + b.width / 2, b.y + b.height / 2]; } });
+  await tab.mouse.click(...await tab.evaluate(() => window.__pt));
+  const plus = tab.locator('[data-gridpop] title').filter({ hasText: /^New tiling/ });
+  assert.ok(await plus.count() >= 1, 'the pattern popover has the New tiling tile');
+  const box = await plus.first().locator('..').boundingBox();
+  const popup = tab.context().waitForEvent('page');
+  await tab.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await tab.waitForSelector('#tileDialog[open] .card');
+  assert.equal(await tab.locator('#tileDialog .card').count(), 17);
+  await tab.locator('#tileDialog .card', { hasText: 'p4g' }).click();
+  const tt = await popup; // the tiling's tab opens
+  tt.on('pageerror', (e) => problems.push(`JavaScript error (tiling tab): ${e.message}`));
+  const st = await tab.evaluate(() => { const o = window.zibzo.S.doc.objects.tR; return { hatch: o.hatch, htl: o.htl, def: window.zibzo.S.doc['t_' + o.htl] }; });
+  assert.equal(st.hatch, 'tile');
+  assert.equal(st.def.g, 'p4g');
+  assert.match(tt.url(), new RegExp(`tile=${st.htl}`));
+  await tt.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
+  // one tab per tiling: editing it again doesn't open a second tab; a second tab opened anyway becomes the drawing
+  await tt.waitForFunction(async (id) => (await navigator.locks.query()).held.some((l) => l.name.endsWith(':' + id)), st.htl, { timeout: 5000 });
+  const extra = [];
+  const onPage = (x) => extra.push(x);
+  tab.context().on('page', onPage);
+  await tab.evaluate(async (id) => (await import('./editor/tiling.js')).openTileTab(id), st.htl);
+  await tab.waitForTimeout(800);
+  assert.equal(extra.length, 0, 'no second tab of the same tiling');
+  const dup = await tab.context().newPage();
+  await dup.goto(tt.url());
+  await dup.waitForURL((u) => !u.searchParams.has('tile'), { timeout: 10000 });
+  await dup.close();
+  tab.context().off('page', onPage);
+  // the starter motif (the bird: body, wing, eye) shows, with its copies all around
+  await tt.waitForFunction(() => document.querySelectorAll('#TileView use').length > 20, null, { timeout: 5000 });
+  // a rectangle drawn in the tiling's tab goes into the motif, and the shape in the drawing changes
+  const before = await tab.evaluate(() => document.querySelector('[data-id="tR"] pattern')?.innerHTML.length || 0);
+  // a style button holding the tiling (it carries a copy of the motif, which must follow the motif's changes)
+  await tab.evaluate(async () => (await import('./editor/style-buttons.js')).copyStyleFrom(window.zibzo.S.doc.objects.tR));
+  // an object button of the shape carries the tiling too (and follows the motif as well)
+  await tab.evaluate(async () => (await import('./editor/object-buttons.js')).copyObjectFrom(['tR']));
+  await tab.waitForFunction(() => (JSON.parse(localStorage.getItem('zibzo.objbtns')) || []).some((d) => d.tiles?.[0]?.motif?.length === 3), null, { timeout: 5000 });
+  await tt.evaluate(() => { const T = window.zibzo.S; });
+  await tt.keyboard.press('r');
+  const c = await tt.evaluate(() => { const [ax, ay] = [0, 0]; const v = window.zibzo.S.view; return { x: v.x + 20 * v.k, y: v.y + 10 * v.k, k: v.k }; });
+  await tt.mouse.move(c.x, c.y); await tt.mouse.down(); await tt.mouse.move(c.x + 20 * c.k, c.y + 12 * c.k, { steps: 4 }); await tt.mouse.up();
+  await tab.waitForFunction((id) => Object.values(window.zibzo.S.doc.objects).filter((o) => o.tl === id).length === 4, st.htl, { timeout: 10000 });
+  await tab.waitForFunction((n) => (document.querySelector('[data-id="tR"] pattern')?.innerHTML.length || 0) > n, before, { timeout: 5000 });
+  await tab.waitForFunction(() => (JSON.parse(localStorage.getItem('zibzo.styles')) || []).some((d) => d.s?.tile?.motif?.length === 4), null, { timeout: 5000 });
+  await tab.waitForFunction(() => (JSON.parse(localStorage.getItem('zibzo.objbtns')) || []).some((d) => d.tiles?.[0]?.motif?.length === 4), null, { timeout: 5000 });
+  // the motif is not part of the drawing itself
+  const svg = await tab.evaluate(() => window.zibzo.toSVG());
+  assert.match(svg, /<pattern id="h-tR"/);
+  assert.equal((svg.match(/<rect /g) || []).length >= 1, true);
+  // light and shade: a gradient masked by the motif (SVG); PDF/EPS draw the cells one by one
+  await tab.evaluate(() => window.zibzo.exec([{ k: 'set', id: 'tR', p: { hlum: 0.7 } }]));
+  assert.match(await tab.evaluate(() => window.zibzo.toSVG()), /mask="url\(#m-tR\)"/);
+  const pdf = await tab.evaluate(async () => { const E = await import('./export.js'); const out = E.toPDF(window.zibzo.S.doc); return typeof out === 'string' ? out.length : out.length || Object.keys(out).length; });
+  assert.ok(pdf > 1000);
+  // shape operations in the tiling's tab: the result stays in the motif (it vanished from the tab)
+  const comb = await tt.evaluate(async (id) => {
+    const z = window.zibzo, vis = () => Object.values(z.S.doc.objects).filter((o) => o.tl === id && !o.cmp);
+    const two = vis().filter((o) => o.type === 'rect' || o.type === 'bezier').slice(0, 2), n = vis().length;
+    z.select(two.map((o) => o.id));
+    await (await import('./editor/commands.js')).combineSelection('subtract');
+    return { before: n, after: vis().length, live: vis().filter((o) => o.live).length };
+  }, st.htl);
+  assert.deepEqual(comb, { before: comb.before, after: comb.before - 1, live: 1 });
+  // copies land where they are pasted: in the tab into the motif, in the drawing out of it
+  const pasted = await tt.evaluate(async (id) => {
+    const z = window.zibzo, C = await import('./editor/commands.js'), was = new Set(Object.keys(z.S.doc.objects));
+    C.addCopies([z.S.doc.objects.tR], 10, 10);
+    return Object.values(z.S.doc.objects).filter((o) => !was.has(o.id)).map((o) => o.tl === id);
+  }, st.htl);
+  assert.deepEqual(pasted, [true]);
+  const out = await tab.evaluate(async (id) => {
+    const z = window.zibzo, C = await import('./editor/commands.js'), was = new Set(Object.keys(z.S.doc.objects));
+    C.addCopies([Object.values(z.S.doc.objects).find((o) => o.tl === id && !o.cmp)], 10, 10);
+    const r = Object.values(z.S.doc.objects).filter((o) => !was.has(o.id)).map((o) => o.tl || '');
+    z.undo();
+    return r;
+  }, st.htl);
+  assert.deepEqual(out, ['']);
+  // a group of the motif opened alone: its tab shows it, and what is drawn there joins the motif
+  const gid = await tt.evaluate(async (id) => {
+    const z = window.zibzo, two = Object.values(z.S.doc.objects).filter((o) => o.tl === id && !o.cmp).slice(0, 2);
+    z.select(two.map((o) => o.id));
+    (await import('./editor/commands.js')).groupSelection();
+    return { id: two[0].id, g: z.S.doc.objects[two[0].id].group };
+  }, st.htl);
+  const al = await tab.context().newPage();
+  al.on('pageerror', (e) => problems.push(`JavaScript error (motif group alone): ${e.message}`));
+  await go(al, `?room=tiles&focus=${gid.id}&g=${gid.g}&mode=local`);
+  await al.waitForTimeout(300);
+  assert.equal(await al.evaluate(async () => Object.values(window.zibzo.S.doc.objects).filter((await import('./editor/render.js')).inFocus).length), 2);
+  assert.equal(await al.evaluate(async () => (await import('./editor/render.js')).newProps().tl), st.htl);
+  await al.close();
+  await tt.close();
+  // many tilings: the Fill row keeps one line (the last used, "…" and "+"); "…" lists them all
+  await tab.evaluate(async () => { const T = await import('./editor/tiling.js'); for (const g of ['p1', 'p2', 'pm', 'pg', 'cm', 'p4', 'p6']) T.newTiling(g); window.zibzo.select(['tR']); });
+  await tab.waitForTimeout(300);
+  await tab.mouse.click(...await tab.evaluate(() => { for (const t of document.querySelectorAll('[data-panel] title')) if (/^Pattern: .*Tap to choose/.test(t.textContent)) { const b = t.parentNode.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; } }));
+  const row = await tab.evaluate(() => [...document.querySelectorAll('[data-gridpop] title')].filter((t) => /^(Tiling |All the tilings|New tiling)/.test(t.textContent)).map((t) => t.parentNode.getBoundingClientRect().top));
+  assert.ok(row.length <= 7 && new Set(row.map(Math.round)).size === 1, 'one line');
+  await tab.evaluate(() => { for (const t of document.querySelectorAll('[data-gridpop] title')) if (/^All the tilings/.test(t.textContent)) { const r = t.parentNode.getBoundingClientRect(); t.parentNode.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r.x + 5, clientY: r.y + 5 })); t.parentNode.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: r.x + 5, clientY: r.y + 5 })); } });
+  await tab.waitForSelector('#tileList[open] .card');
+  assert.equal(await tab.locator('#tileList .card').count(), 8);
+  await tab.locator('#tileList .card', { hasText: 'p6' }).locator('.pic').click();
+  assert.equal(await tab.evaluate(() => window.zibzo.S.doc['t_' + window.zibzo.S.doc.objects.tR.htl].g), 'p6');
+  // "Tiling to shapes" (Styles > Fill): the tiling becomes ordinary shapes, a group per copy of the motif,
+  // all in one group with the shape; Undo brings the pattern back
+  await tab.evaluate(() => window.zibzo.select(['tR']));
+  await tab.waitForTimeout(300);
+  const toShapes = tab.locator('[data-panel] text', { hasText: /^Tiling to shapes$/ });
+  assert.equal(await toShapes.count(), 1, 'the Tiling to shapes button');
+  const tb = await toShapes.boundingBox();
+  await tab.mouse.click(tb.x + tb.width / 2, tb.y + tb.height / 2);
+  await tab.waitForFunction(() => window.zibzo.S.doc.objects.tR.hatch === 'solid', null, { timeout: 10000 });
+  const ex = await tab.evaluate(() => {
+    const z = window.zibzo, r = z.S.doc.objects.tR, made = Object.values(z.S.doc.objects).filter((o) => o.id !== 'tR' && o.group && r.group && o.group.startsWith(r.group + '/'));
+    return { outer: r.group.split('/').length, copies: new Set(made.map((o) => o.group.split('/')[1])).size, n: made.length, motifLeft: made.filter((o) => o.tl).length, sel: z.S.sel.size };
+  });
+  assert.equal(ex.outer, 1);
+  assert.ok(ex.copies >= 4 && ex.n >= ex.copies, JSON.stringify(ex));
+  assert.equal(ex.motifLeft, 0);
+  assert.equal(ex.sel, ex.n + 2); // (with the shape and its outline, on top of the copies)
+  await tab.evaluate(() => window.zibzo.undo());
+  assert.equal(await tab.evaluate(() => window.zibzo.S.doc.objects.tR.hatch), 'tile');
+  // after reloading, the Fill row still shows the drawing's tilings (it was built before the drawing came)
+  await tab.reload();
+  await tab.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
+  await tab.waitForTimeout(300);
+  // the Pattern button opens the patterns and tilings
+  const openPat = async () => {
+    await tab.mouse.click(...await tab.evaluate(() => { for (const t of document.querySelectorAll('[data-panel] title')) if (/^Pattern: .*Tap to choose/.test(t.textContent)) { const b = t.parentNode.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; } }));
+    await tab.waitForTimeout(200);
+  };
+  await openPat();
+  assert.ok(await tab.evaluate(() => [...document.querySelectorAll('[data-gridpop] title')].filter((t) => /^Tiling /.test(t.textContent)).length) >= 1, 'tilings in the pattern popover after reload');
+  await tab.keyboard.press('Escape');
+  // a tap on a tiling gives it to the selection and closes the popover; a double tap opens no tab
+  const fillRow = () => tab.evaluate(() => [...document.querySelectorAll('[data-gridpop] title')].filter((t) => /^Tiling /.test(t.textContent)).map((t) => { const r = t.parentNode.getBoundingClientRect(); return { id: t.parentNode.querySelector('pattern')?.id.split('-')[2], x: r.x + r.width / 2, y: r.y + r.height / 2 }; }));
+  await tab.evaluate(async () => {
+    const z = window.zibzo, T = await import('./editor/tiling.js');
+    T.newTiling('p6');
+    z.exec([{ k: 'add', o: { id: 'tS', type: 'rect', layer: z.S.layer, x: 700, y: 300, w: 200, h: 150, z: 3, stroke: '#1e1e1e', fill: '#ffffff', sw: 2, dash: 'solid', op: 1 } }]);
+    z.select(['tS']);
+  });
+  await tab.waitForTimeout(600);
+  await openPat();
+  const r0 = await fillRow();
+  assert.ok(r0.length >= 2, JSON.stringify(r0));
+  const last = r0[r0.length - 1], pages = tab.context().pages().length;
+  await tab.mouse.dblclick(last.x, last.y);
+  await tab.waitForTimeout(900);
+  assert.equal(await tab.evaluate(() => window.zibzo.S.doc.objects.tS.htl), last.id, 'the tapped tiling went to the selected shape');
+  await openPat();
+  assert.deepEqual((await fillRow()).map((t) => t.id), r0.map((t) => t.id), 'the row keeps its order');
+  await tab.keyboard.press('Escape');
+  assert.equal(tab.context().pages().length, pages, 'a double tap opens no tab');
+  // Tiling to shapes with a small tiling and a rotated motif shape with a thin line: every shape made is
+  // one the drawing accepts (lines scaled under 0.1 px were refused and that part of the motif vanished)
+  const small = await tab.evaluate(async () => {
+    const z = window.zibzo, T = await import('./editor/tiling.js'), Sh = await import('./shared.js'), B = await import('./boolean.js');
+    const id = T.newTiling('p3m1'), D = (await import('./wallpaper.js')).domain(z.S.doc['t_' + id]);
+    const cx = (D[0][0] + D[1][0] + D[2][0]) / 3, cy = (D[0][1] + D[1][1] + D[2][1]) / 3;
+    z.exec([{ k: 'add', o: { id: 'tm1', type: 'rect', layer: z.S.layer, z: 30, tl: id, x: cx - 300, y: cy - 20, w: 600, h: 40, rot: 37, stroke: '#1e1e1e', sw: 1.1, dash: 'solid', op: 1, fill: '#e03131', hgap: 10 } },
+      { k: 'add', o: { id: 'tSm', type: 'rect', layer: z.S.layer, x: 100, y: 600, w: 300, h: 200, z: 31, stroke: '#1e1e1e', fill: '#ffffff', sw: 2, dash: 'solid', op: 1, hatch: 'tile', htl: id, hts: 0.075 } }]);
+    const r = T.explodeOps(z.S.doc.objects.tSm, await B.loadPaper());
+    const adds = r.ops.filter((op) => op.k === 'add').map((op) => op.o);
+    return { refused: adds.filter((o) => !Sh.cleanObject(o)).length, red: adds.filter((o) => o.fill === '#e03131').length, rotated: adds.filter((o) => o.fill === '#e03131' && o.rot).length };
+  });
+  assert.equal(small.refused, 0, JSON.stringify(small));
+  assert.ok(small.red > 0, JSON.stringify(small));
+  assert.equal(small.rotated, 0, 'the pieces carry their rotation in their points');
+  // changing the tiling size (or light/shade) keeps the background and its gradient
+  const kept = await tab.evaluate(async () => {
+    const z = window.zibzo, C = await import('./editor/commands.js');
+    z.exec([{ k: 'set', id: 'tSm', p: { fill: '#ffd43b', fill2: '#1971c2', grad: 'linear' } }]);
+    z.select(['tSm']);
+    C.setStyle('hts', 0.2); C.setStyle('hlum', 0.3);
+    const o = z.S.doc.objects.tSm;
+    return { fill: o.fill, fill2: o.fill2, grad: o.grad, hts: o.hts, hcol: o.hcol || '' };
+  });
+  assert.deepEqual(kept, { fill: '#ffd43b', fill2: '#1971c2', grad: 'linear', hts: 0.2, hcol: '' });
+  // Pattern to shapes: every dot of the pattern becomes its own shape (a circle when the edge doesn't cut
+  // it), each one a shape the drawing accepts, all in the shape's group; the shape keeps its background;
+  // the light and shade goes on as each dot's own gradient
+  const pat = await tab.evaluate(async () => {
+    const z = window.zibzo, PS = await import('./editor/pattern-shapes.js'), Sh = await import('./shared.js'), B = await import('./boolean.js');
+    z.exec([{ k: 'add', o: { id: 'pS', type: 'ellipse', layer: z.S.layer, x: 900, y: 600, w: 300, h: 200, z: 40, rot: 20, stroke: '#1e1e1e', fill: '#ffd43b', sw: 2, dash: 'solid', op: 1, hatch: 'dots', hcol: '#c92a2a', hgap: 20, hlum: 0.8, hlk: 'linear' } }]);
+    const r = PS.patternOps(z.S.doc.objects.pS, await B.loadPaper());
+    const adds = r.ops.filter((op) => op.k === 'add').map((op) => op.o), dots = adds.filter((q) => q.stroke === 'none');
+    const ok = z.exec(r.ops), o = z.S.doc.objects.pS;
+    return { ok, circles: dots.filter((q) => q.type === 'ellipse').length > 80, refused: adds.filter((q) => !Sh.cleanObject(q)).length, graded: dots.every((q) => q.grad === 'linear'), fill: o.fill, hatch: o.hatch, together: new Set(adds.map((q) => q.group)).size === 1 && adds[0].group === o.group };
+  });
+  assert.deepEqual(pat, { ok: true, circles: true, refused: 0, graded: true, fill: '#ffd43b', hatch: 'solid', together: true });
+  // a filled piece with an outline (a tiling's motif shape): the light and shade reaches its outline too
+  const edged = await tab.evaluate(async () => {
+    const PS = await import('./editor/pattern-shapes.js');
+    const lum = PS.lumOf({ id: 'x', type: 'rect', x: 0, y: 0, w: 1000, h: 100, hatch: 'tile', hlum: 1, hlk: 'linear', hlang: 0 });
+    const piece = { id: 'y', type: 'ellipse', x: 880, y: 40, w: 20, h: 20, fill: '#e03131', stroke: '#1971c2', sw: 4 };
+    PS.shadePiece(piece, lum);
+    return { grad: piece.grad, stroke: piece.stroke };
+  });
+  assert.equal(edged.grad, 'linear');
+  assert.notEqual(edged.stroke, '#1971c2', 'the outline darkens with the light and shade');
+  // a hatching with light and shade is drawn once, in its tinted colors (an overlay left a ring of the plain
+  // color around each dot, where the soft edges were counted twice)
+  const ring = await tab.evaluate(async () => {
+    const Sh = await import('./shared.js');
+    const s = Sh.spec({ id: 'r', type: 'rect', x: 0, y: 0, w: 200, h: 100, stroke: '#1e1e1e', sw: 2, fill: '#ffffff', hatch: 'dots', hcol: '#c92a2a', hgap: 20, hlum: 1, hlk: 'linear' });
+    const drawn = s.els.filter((e) => !e.defs), grad = s.els.find((e) => e.a.id === 'hl-r');
+    return { plain: drawn.filter((e) => e.a.fill === 'url(#h-r)').length, tinted: drawn.filter((e) => e.lum).length, stops: grad.tree.map((t) => t[1]['stop-color']) };
+  });
+  assert.deepEqual(ring, { plain: 0, tinted: 1, stops: ['#ffffff', '#c92a2a', '#000000'] });
+  await tab.close();
+});
+
+// ---- interface bugs found on 2026-12-02 (thread "Procurar bugs na interface")
+test('a gradient on a shape without background is one undo step', async () => {
+  await closeAll();
+  await page.keyboard.press('v');
+  const r = (await objects()).find((o) => o.type === 'rect');
+  await page.evaluate(async (id) => {
+    window.zibzo.select([id]);
+    const c = await import('./editor/commands.js');
+    c.setStyle('fill', 'none');
+  }, r.id);
+  await settle();
+  const before = (await objects()).find((o) => o.id === r.id);
+  const ft = page.locator('#everything g').filter({ has: page.locator('title', { hasText: /^Solid color\. Tap/ }) }).last();
+  const fb = await ft.boundingBox();
+  await page.mouse.click(fb.x + fb.width / 2, fb.y + fb.height / 2); // the fill type opens its popover
+  await settle();
+  const g = page.locator('[data-gridpop] g').filter({ has: page.locator('title', { hasText: /^Linear gradient$/ }) }).last();
+  const b = await g.boundingBox();
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await settle();
+  const mid = (await objects()).find((o) => o.id === r.id);
+  assert.equal(mid.grad, 'linear');
+  assert.notEqual(mid.fill, 'none', 'the gradient got a start color');
+  await page.keyboard.press('Control+z');
+  await settle();
+  const after = (await objects()).find((o) => o.id === r.id);
+  assert.equal(after.fill, before.fill, 'one undo takes the start color away too');
+  assert.equal(after.grad || 'none', 'none');
+});
+
+test('Reverse colors in Fill swaps the gradient ends in one undo step', async () => {
+  await closeAll();
+  await page.keyboard.press('v');
+  const r = { id: 'revG' };
+  await page.evaluate(async (id) => {
+    const z = window.zibzo, layer = z.S.doc.layers[z.S.doc.layers.length - 1].id;
+    window.zibzo.exec([{ k: 'add', o: { id, type: 'rect', layer, x: 300, y: 300, w: 120, h: 80, stroke: '#000000', sw: 2, fill: '#ffd43b', fill2: '#1971c2', grad: 'radial', z: 2e6 } }]);
+    window.zibzo.select([]);
+    window.zibzo.select([id]);
+  }, r.id);
+  await settle();
+  const t = page.locator('#everything g').filter({ has: page.locator('title', { hasText: /^Reverse the gradient/ }) }).last();
+  const b = await t.boundingBox();
+  assert.ok(b, 'the Reverse colors button is in Fill');
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await settle();
+  const mid = (await objects()).find((o) => o.id === r.id);
+  assert.deepEqual([mid.fill, mid.fill2, mid.grad], ['#1971c2', '#ffd43b', 'radial']);
+  await page.keyboard.press('Control+z');
+  await settle();
+  const back = (await objects()).find((o) => o.id === r.id);
+  assert.deepEqual([back.fill, back.fill2], ['#ffd43b', '#1971c2'], 'one undo brings the colors back');
+});
+
+test('a selected one-line text moves when dragged by its middle (the handles do not cover it)', async () => {
+  await closeAll();
+  await page.keyboard.press('t');
+  await page.mouse.click(700, 150);
+  await page.keyboard.type('Drag me');
+  await page.keyboard.press('Control+Enter');
+  await settle();
+  await page.keyboard.press('v');
+  const t = (await objects()).find((o) => o.type === 'text' && o.text === 'Drag me');
+  await page.evaluate((id) => window.zibzo.select([id]), t.id);
+  await settle();
+  const box = await page.evaluate((id) => { const b = document.querySelector(`#Layers [data-id="${id}"]`).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }, t.id);
+  await page.mouse.move(box[0], box[1]);
+  await page.mouse.down();
+  await page.mouse.move(box[0] + 60, box[1] + 40, { steps: 6 });
+  await page.mouse.up();
+  await settle();
+  const moved = (await objects()).find((o) => o.id === t.id);
+  assert.equal(moved.size, t.size, 'the letters keep their size');
+  assert.ok(moved.x > t.x + 30 && moved.y > t.y + 20, 'the text moved');
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await settle();
+});
+
+test('palettes pushed in by a smaller window go back to their place when it grows again', async () => {
+  await closeAll();
+  const where = () => page.evaluate(async () => {
+    const { S, panels } = await import('./editor/state.js');
+    return { view: S.ui.strips.find((s) => s.id === 'view').x, style: panels.style.x };
+  });
+  const big = await where();
+  await page.setViewportSize({ width: 900, height: 600 });
+  await page.waitForTimeout(300);
+  const small = await page.evaluate(async () => {
+    const { S } = await import('./editor/state.js');
+    const s = S.ui.strips.find((x) => x.id === 'view');
+    return s.x + s.fullSize()[0];
+  });
+  assert.ok(small <= 900, 'the Config palette fits whole in the small window');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForTimeout(300);
+  assert.deepEqual(await where(), big);
+});
+
+test('a panel taller than the window scrolls (wheel, or dragging its background) and stays above the zoom', async () => {
+  await closeAll();
+  await page.setViewportSize({ width: 1280, height: 440 });
+  await page.waitForTimeout(300);
+  await page.keyboard.press('v');
+  const r = (await objects()).find((o) => o.type === 'rect');
+  await page.evaluate(async (id) => {
+    window.zibzo.select([id]);
+    const c = await import('./editor/commands.js');
+    c.setStyle('hatch', 'cross'); // the pattern rows make Styles taller than 800 px
+  }, r.id);
+  await settle();
+  const st = () => page.evaluate(async () => {
+    const { panels } = await import('./editor/state.js');
+    const p = panels.style, b = p.bg.getBoundingClientRect();
+    return { h: p.height, v: p.viewH, s: p.scroll, bottom: b.bottom, x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  });
+  const a = await st();
+  assert.ok(a.h > a.v, 'the body is taller than what shows');
+  assert.ok(a.bottom <= 440 - 45, 'the panel ends above the zoom chip');
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.wheel(0, 2000);
+  await settle();
+  const b = await st();
+  assert.equal(b.s, b.h - b.v, 'scrolled to the end');
+  // its last section (Opacity) is now on screen and answers the tap
+  const op = page.locator('#everything g').filter({ has: page.locator('title', { hasText: /^Light and shade from a center/ }) }).last();
+  const ob = await op.boundingBox();
+  assert.ok(ob && ob.y + ob.height < b.bottom, 'the last buttons show');
+  await page.mouse.wheel(0, -2000);
+  await settle();
+  assert.equal((await st()).s, 0);
+  await page.keyboard.press('Control+z');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForTimeout(300);
+  await settle();
+});
+
+test('dragging the Styles corner zooms the panel and its buttons; the zoom is remembered', async () => {
+  await closeAll();
+  await settle();
+  const st = () => page.evaluate(async () => {
+    const { panels } = await import('./editor/state.js');
+    const p = panels.style;
+    return { z: p.z, w: p.width, right: p.x + p.width, saved: JSON.parse(localStorage.getItem('zibzo.pal.style') || '{}').z };
+  });
+  const a = await st();
+  const gb = await page.locator('[data-panel=style] [data-grip=right] rect').boundingBox();
+  const gx = gb.x + gb.width / 2, gy = gb.y + gb.height / 2;
+  await page.mouse.move(gx, gy);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(gx + i, gy + i * 14);
+  await page.mouse.up();
+  await settle();
+  const b = await st();
+  assert.ok(b.z > a.z + 0.2, `zoomed in (${a.z} -> ${b.z})`);
+  assert.ok(Math.abs(b.w - 212 * b.z) < 2, 'the width follows the zoom');
+  assert.ok(b.right <= 1280 + 1, 'a panel that grew past the window comes back in');
+  assert.equal(b.saved, b.z, 'saved');
+  // the popovers take the same zoom
+  await page.locator('[data-panel=style] title', { hasText: /^Stroke color: .*Tap to change it$/ }).first().locator('..').click();
+  await settle();
+  const pop = await page.locator('[data-gridpop]').boundingBox();
+  assert.ok(pop.width > 212 * b.z - 4, 'the popover is zoomed too');
+  // a slider in a zoomed popover: the thumb lands where the pointer is (tap at 3/4 of the stroke opacity track)
+  await page.evaluate(async () => (await import('./editor/palettes.js')).closePopup());
+  await page.locator('[data-panel=style] title', { hasText: /^Stroke opacity: / }).first().locator('..').click();
+  await settle();
+  const track = await page.locator('[data-gridpop] rect[fill="var(--track)"]').first().boundingBox();
+  await page.mouse.click(track.x + track.width * 0.75, track.y + track.height / 2);
+  await settle();
+  const so = await page.evaluate(() => window.zibzo.S.style.so);
+  assert.ok(Math.abs(so - 0.75) <= 0.05, `the slider follows the pointer in a zoomed popover (so = ${so})`);
+  await page.keyboard.press('Control+z');
+  await page.evaluate(async () => {
+    const { panels } = await import('./editor/state.js');
+    (await import('./editor/palettes.js')).closePopup();
+    panels.style.setZoom(1);
+    panels.style.persist();
+  });
+  await settle();
+});
+
+test('holding a tiling in the Pattern popover opens its menu and the popover stays open under it', async () => {
+  await closeAll();
+  const r = (await objects()).find((o) => o.type === 'rect');
+  await page.evaluate(async (id) => {
+    const T = await import('./editor/tiling.js');
+    window.zibzo.select([id]);
+    T.applyTiling(T.newTiling('p4m'));
+  }, r.id);
+  await settle();
+  await page.locator('[data-panel=style] title', { hasText: /^Pattern: .*Tap to choose/ }).first().locator('..').click();
+  await settle();
+  const tile = page.locator('[data-gridpop] title', { hasText: /^Tiling p4m/ }).first().locator('..');
+  const b = await tile.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(900);
+  await page.mouse.up();
+  await settle();
+  assert.equal(await page.locator('[data-gridpop]').count(), 1, 'the popover is still open');
+  const item = page.locator('text', { hasText: 'Use it as the pattern' });
+  assert.equal(await item.count(), 1, 'the menu is open');
+  // a tap on the popover (not on the menu) closes only the menu
+  const pb = await page.locator('[data-gridpop]').boundingBox();
+  await page.mouse.click(pb.x + 20, pb.y + 12);
+  await settle();
+  assert.equal(await item.count(), 0, 'the menu closed');
+  assert.equal(await page.locator('[data-gridpop]').count(), 1, 'the popover stays');
+  await page.evaluate(async () => (await import('./editor/palettes.js')).closePopup());
+  await page.keyboard.press('Control+z');
+  await settle();
+});
+
+test('a style button changes only the items chosen in its sections (stroke color and thickness, not the fill)', async () => {
+  await closeAll();
+  const res = await page.evaluate(async () => {
+    const Z = window.zibzo, L = Z.S.doc.layers[0].id, O = await import('./editor/ops.js'), SB = await import('./editor/style-buttons.js');
+    O.exec([{ k: 'add', o: { id: 'sbA', type: 'rect', layer: L, x: 40, y: 500, w: 60, h: 40, stroke: '#c92a2a', sw: 8, so: 0.5, fill: '#ffe066', fa: 0.8, hatch: 'solid', z: 900 } },
+      { k: 'add', o: { id: 'sbB', type: 'ellipse', layer: L, x: 140, y: 500, w: 60, h: 40, stroke: '#1e1e1e', sw: 2, fill: '#d0ebff', hatch: 'solid', z: 901 } }]);
+    SB.copyStyleFrom(Z.S.doc.objects.sbA);
+    const name = [...SB.styleDefs.keys()].pop();
+    SB.styleDefs.get(name).a = ['stroke', 'sw'];
+    return name;
+  });
+  await page.evaluate(() => window.zibzo.select(['sbB']));
+  await page.mouse.click(...await page.evaluate(async (n) => { const r = (await import('./editor/state.js')).buttons[n].g.getBoundingClientRect(); return [r.x + 25, r.y + 25]; }, res));
+  await settle();
+  const o = (await objects()).find((x) => x.id === 'sbB');
+  assert.equal(o.stroke, '#c92a2a');
+  assert.equal(o.sw, 8);
+  assert.equal(o.fill, '#d0ebff', 'the fill is left alone');
+  assert.ok(o.so === undefined || o.so === 1, 'the stroke opacity is left alone');
+  await page.keyboard.press('Control+z');
+  await settle();
+});
+
+test('a tiling button in My Stuff refers to the same tiling: tap gives it to the selection, drag gives it to a figure', async () => {
+  await closeAll();
+  const tid = await page.evaluate(async () => {
+    const T = await import('./editor/tiling.js'), B = await import('./editor/tile-buttons.js');
+    window.zibzo.select([]);
+    const id = T.newTiling('p4');
+    B.makeTileButton(id);
+    B.makeTileButton(id); // a second time: still one button
+    return id;
+  });
+  await settle();
+  const info = () => page.evaluate((id) => ({
+    strip: window.zibzo.S.ui.strips.find((s) => s.buttons.some((b) => b.name === 'tile:' + id))?.id,
+    count: window.zibzo.S.ui.strips.flatMap((s) => s.buttons).filter((b) => b.name === 'tile:' + id).length,
+    tilings: Object.keys(window.zibzo.S.doc).filter((k) => /^t_/.test(k) && window.zibzo.S.doc[k]).length,
+  }), tid);
+  const before = await info();
+  assert.equal(before.strip, 'mystuff');
+  assert.equal(before.count, 1);
+  const center = () => page.evaluate(async (id) => { const r = (await import('./editor/state.js')).buttons['tile:' + id].g.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, tid);
+  // tap with an ellipse selected
+  const el = (await objects()).find((o) => o.type === 'ellipse');
+  await page.evaluate((id) => window.zibzo.select([id]), el.id);
+  await page.mouse.click(...await center());
+  await settle();
+  assert.equal((await objects()).find((o) => o.id === el.id).htl, tid, 'the selected ellipse got the tiling');
+  // drag onto the rectangle (not selected)
+  await page.evaluate(() => window.zibzo.select([]));
+  const r = (await objects()).find((o) => o.type === 'rect' && o.htl !== tid);
+  const to = await page.evaluate(({ x, y, w, h }) => { const v = window.zibzo.S.view; return [(x + w / 2) * v.k + v.x, (y + 2) * v.k + v.y]; }, r);
+  const from = await center();
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(to[0], to[1], { steps: 12 });
+  await page.mouse.up();
+  await settle();
+  assert.equal((await objects()).find((o) => o.id === r.id).htl, tid, 'the rectangle got the tiling');
+  assert.equal((await info()).tilings, before.tilings, 'no tiling was duplicated');
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await settle();
+});
+
+test('a section dragged out of a zoomed Styles palette keeps its zoom in the new palette', async () => {
+  await closeAll();
+  const r = (await objects()).find((o) => o.type === 'rect');
+  await page.evaluate(async (id) => {
+    window.zibzo.select([id]);
+    const { panels } = await import('./editor/state.js');
+    panels.style.setZoom(1.4);
+    panels.style.persist();
+  }, r.id);
+  await settle();
+  const t = await page.locator('[data-panel=style] .fold title', { hasText: /^Pattern: tap to/ }).first().locator('..').boundingBox();
+  await page.mouse.move(t.x + 40, t.y + t.height / 2);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i++) await page.mouse.move(t.x + 40 - i * 40, t.y + t.height / 2 + i * 20);
+  await page.mouse.up();
+  await settle();
+  const z = await page.evaluate(async () => {
+    const { panels } = await import('./editor/state.js');
+    return Object.keys(panels).filter((k) => k.startsWith('style')).map((k) => panels[k].z);
+  });
+  assert.equal(z.length, 2, 'a new Styles palette');
+  assert.deepEqual(z, [1.4, 1.4], 'both palettes keep the zoom');
+  await page.evaluate(async () => {
+    (await import('./editor/styles-panel.js')).resetStyleGroups();
+    const { panels } = await import('./editor/state.js');
+    panels.style.setZoom(1);
+    panels.style.persist();
+  });
+  await settle();
+});
+
+test('Modify buttons are greyed out when they have nothing to act on', async () => {
+  await closeAll();
+  await page.evaluate(() => window.zibzo.select([]));
+  await page.waitForTimeout(100);
+  const off = () => page.evaluate(() => [...document.querySelectorAll('[data-off] > title')].map((t) => t.textContent.split(' (')[0]));
+  const a = await off();
+  for (const name of ['Delete selection', 'Group selection', 'Flip horizontally', 'Bring to front']) assert.ok(a.includes(name), `${name} greyed with nothing selected`);
+  const r = (await objects()).find((o) => o.type === 'rect');
+  await page.evaluate((id) => window.zibzo.select([id]), r.id);
+  await page.waitForTimeout(100);
+  const b = await off();
+  for (const name of ['Delete selection', 'Flip horizontally', 'Bring to front']) assert.ok(!b.includes(name), `${name} active with a selection`);
+  assert.ok(b.includes('Group selection'), 'Group needs two objects');
+  await page.evaluate(() => window.zibzo.select([]));
+});
+
+test('where tabs cannot sync (http outside localhost), a tiling opens in the same tab', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await ctx.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'locks', { get: () => undefined }); });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => problems.push(`JavaScript error (no locks): ${e.message}`));
+  const pages = [];
+  ctx.on('page', (x) => pages.push(x));
+  await p.goto(url + '?room=solo&mode=local');
+  await p.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
+  const id = await p.evaluate(async () => (await import('./editor/tiling.js')).newTiling('p1'));
+  await p.evaluate(async (t) => (await import('./editor/tiling.js')).openTileTab(t), id);
+  await p.waitForURL(new RegExp(`tile=${id}`), { timeout: 10000 });
+  await p.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
+  assert.equal(pages.length, 0, 'no second tab');
+  // the tiling made in the first view is here (same tab, same copy of the drawing)
+  assert.ok(await p.evaluate((t) => !!window.zibzo.S.doc['t_' + t], id));
+  await ctx.close();
+});
+
+test('a drawing opened from the cloud keeps its identifiers, so its tiling buttons still point at its tilings', async () => {
+  const p = await page.context().newPage();
+  await p.goto(url + '?room=keepids&mode=local');
+  await p.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
+  const res = await p.evaluate(async () => {
+    const F = await import('./editor/files.js'), S = window.zibzo.S;
+    const doc = {
+      v: 1, layers: [{ id: 'base', name: 'Level', visible: true, locked: false }], t_tk1: { g: 'p4', a: 400, r: 1, ang: 90 },
+      objects: {
+        a1: { id: 'a1', type: 'rect', layer: 'base', x: 0, y: 0, w: 100, h: 80, stroke: '#000000', sw: 2, fill: '#ffffff', hatch: 'tile', htl: 'tk1', z: 3 },
+        m1: { id: 'm1', type: 'ellipse', layer: 'base', tl: 'tk1', x: 10, y: 10, w: 20, h: 20, stroke: '#000000', sw: 1, fill: '#ff0000', z: 4 },
+      },
+    };
+    const text = JSON.stringify({ format: 'zibzo-drawing', version: 1, doc });
+    F.importDrawing(text, { keep: true }); // as GitHub / Dropbox open it, into the empty room
+    const kept = { ids: Object.keys(S.doc.objects).sort(), tiling: !!S.doc.t_tk1, htl: S.doc.objects.a1?.htl, z: S.doc.objects.a1?.z };
+    F.importDrawing(text); // the same file added again: a copy, with a tiling of its own (the motif isn't doubled)
+    const tilings = Object.keys(S.doc).filter((k) => /^t_/.test(k) && S.doc[k]).length;
+    return { kept, tilings, n: Object.keys(S.doc.objects).length, motif: Object.values(S.doc.objects).filter((o) => o.tl === 'tk1').length };
+  });
+  await p.close();
+  assert.deepEqual(res.kept, { ids: ['a1', 'm1'], tiling: true, htl: 'tk1', z: 3 });
+  assert.equal(res.tilings, 2);
+  assert.equal(res.n, 4);
+  assert.equal(res.motif, 1);
+});
+
+test('the step arrows on the Width and Opacity buttons of the Styles panel change the value right there', async () => {
+  await closeAll();
+  const r = (await objects()).find((o) => o.type === 'rect');
+  await page.evaluate((id) => window.zibzo.select([id]), r.id);
+  await settle();
+  const btn = (re) => page.locator('[data-panel=style] title', { hasText: re }).first().locator('..');
+  const arrow = (re, dir) => btn(re).locator('title', { hasText: dir }).first().locator('..');
+  const sw0 = await page.evaluate(() => window.zibzo.S.style.sw);
+  await arrow(/^Stroke thickness: /, 'Up one step').click();
+  await settle();
+  assert.equal(await page.evaluate(() => window.zibzo.S.style.sw), sw0 + 0.5, 'one step up = +0.5 px');
+  assert.equal(await page.locator('[data-gridpop]').count(), 0, 'no popover opens');
+  assert.ok(await page.locator('[data-panel=style] text', { hasText: `${sw0 + 0.5} px` }).count() >= 1, 'the button shows the new width');
+  await arrow(/^Stroke opacity: /, 'Down one step').click();
+  await settle();
+  await arrow(/^Stroke opacity: /, 'Down one step').click();
+  await settle();
+  assert.equal(await page.evaluate(() => window.zibzo.S.style.so), 0.98, 'two steps down = 98%');
+  assert.equal((await objects()).find((o) => o.id === r.id).so, 0.98, 'the shape follows');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Control+z');
+  await settle();
+});
+
+test('a step arrow held down repeats faster and faster, and the whole press is one undo step', async () => {
+  await closeAll();
+  const r = (await objects()).find((o) => o.type === 'rect');
+  await page.evaluate((id) => window.zibzo.select([id]), r.id);
+  await settle();
+  const so0 = (await objects()).find((o) => o.id === r.id).so ?? 1;
+  const b = await page.locator('[data-panel=style] title', { hasText: /^Stroke opacity: / }).first().locator('..').locator('title', { hasText: 'Down one step' }).first().locator('..').boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(1500);
+  await page.mouse.up();
+  await settle();
+  const so = await page.evaluate(() => window.zibzo.S.style.so);
+  assert.ok(so <= so0 - 0.1, `held 1.5 s: more than 10 steps (${so0} -> ${so})`);
+  assert.equal((await objects()).find((o) => o.id === r.id).so, so, 'the shape follows');
+  assert.ok(await page.locator('[data-panel=style] text', { hasText: `${Math.round(so * 100)}%` }).count() >= 1, 'the button shows the new value');
+  await page.keyboard.press('Control+z');
+  await settle();
+  assert.equal((await objects()).find((o) => o.id === r.id).so ?? 1, so0, 'one undo brings it back');
+});
+
+test('stretching a shape scales its pattern along; with the pattern padlock closed it keeps its size', async () => {
+  await closeAll();
+  await page.keyboard.press('v');
+  const id = 'patS';
+  await page.evaluate((id) => {
+    const z = window.zibzo, layer = z.S.doc.layers[z.S.doc.layers.length - 1].id;
+    z.exec([{ k: 'add', o: { id, type: 'rect', layer, x: -200, y: -250, w: 120, h: 80, stroke: '#000000', sw: 2, fill: 'none', hatch: 'diag1', hgap: 10, hw: 2, hcol: '#1971c2', hox: 4, hoy: 6, z: 2e6 } }]);
+    z.select([]);
+    z.select([id]);
+  }, id);
+  await settle();
+  const pull = async (dx, dy) => {
+    const k = await page.evaluate(() => window.zibzo.S.view.k);
+    const h = await page.locator('#everything g[data-h="se"]').last().boundingBox();
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(h.x + h.width / 2 + dx * k, h.y + h.height / 2 + dy * k, { steps: 8 });
+    await page.mouse.up();
+    await settle();
+  };
+  const get = () => page.evaluate((id) => window.zibzo.S.doc.objects[id], id);
+  await pull(120, 80);
+  let o = await get();
+  const fx = o.w / 120, fy = o.h / 80, s = Math.sqrt(fx * fy);
+  assert.ok(fx > 1.5 && fy > 1.5, `the shape grew: ${o.w} x ${o.h}`);
+  assert.ok(Math.abs(o.hgap - 10 * s) < 0.02, `spacing follows: ${o.hgap}`);
+  assert.ok(Math.abs(o.hw - 2 * s) < 0.02, `line width follows: ${o.hw}`);
+  assert.ok(Math.abs(o.hox - 4 * fx) < 0.02 && Math.abs(o.hoy - 6 * fy) < 0.02, 'the pattern start follows');
+  assert.equal(await page.evaluate(() => window.zibzo.S.style.hgap), o.hgap, 'the Styles panel shows the new spacing');
+  await page.keyboard.press('Control+z');
+  await settle();
+  o = await get();
+  assert.deepEqual([o.w, o.h, o.hgap, o.hw, o.hox, o.hoy], [120, 80, 10, 2, 4, 6], 'one undo brings it all back');
+  // the Spacing button in the Pattern section: its up arrow adds 1 px right there, no slider opens
+  const spacing = page.locator('[data-panel=style] title', { hasText: /^Pattern spacing: / }).first().locator('..');
+  await spacing.locator('title', { hasText: 'Up one step' }).first().locator('..').click();
+  await settle();
+  assert.equal((await get()).hgap, 11, 'one step up = +1 px');
+  assert.equal(await page.locator('[data-gridpop]').count(), 0, 'no popover opens');
+  await page.keyboard.press('Control+z');
+  await settle();
+  assert.equal((await get()).hgap, 10);
+  // light and shade: its Strength button sits beside the kinds; one step down = 99%, and linear <-> radial keeps it
+  const kind = (re) => page.locator('#everything g').filter({ has: page.locator('title', { hasText: re }) }).last();
+  await kind(/^Light and shade from one side/).click();
+  await settle();
+  assert.equal((await get()).hlum, 1, 'turned on at full strength');
+  const strength = page.locator('[data-panel=style] title', { hasText: /^Light and shade strength: / }).first().locator('..');
+  await strength.locator('title', { hasText: 'Down one step' }).first().locator('..').click();
+  await settle();
+  assert.equal((await get()).hlum, 0.99, 'one step down = 99%');
+  await kind(/^Light and shade from a center/).click();
+  await settle();
+  assert.deepEqual([(await get()).hlk, (await get()).hlum], ['radial', 0.99], 'radial keeps the strength');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Control+z');
+  await settle();
+  assert.ok(!((await get()).hlum > 0), 'undone');
+  // the padlock in the Pattern section: closed, the pattern keeps its size
+  const t = page.locator('#everything g').filter({ has: page.locator('title', { hasText: /^The pattern scales with the shape/ }) }).last();
+  const b = await t.boundingBox();
+  assert.ok(b, 'the pattern padlock is in Pattern');
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await settle();
+  assert.equal((await get()).pfix, true);
+  await pull(120, 80);
+  o = await get();
+  assert.ok(o.w > 180, 'the shape grew');
+  assert.deepEqual([o.hgap, o.hw], [10, 2], 'the locked pattern keeps its size');
+  for (let i = 0; i < 2; i++) await page.keyboard.press('Control+z');
+  await settle();
+  assert.equal(!!(await get()).pfix, false);
+  await page.evaluate((id) => { window.zibzo.select([]); window.zibzo.exec([{ k: 'del', id }]); }, id);
+  await settle();
+});
+
+test('a bent shape turned into shapes (Pattern / Tiling / Text to shapes) stays bent: the new shapes share its lens', async () => {
+  await closeAll();
+  await page.keyboard.press('v');
+  const r = await page.evaluate(async () => {
+    const z = window.zibzo, W = await import('/warp.js'), T = await import('/editor/tiling.js'), PS = await import('/editor/pattern-shapes.js');
+    const SO = await import('/editor/shape-options.js');
+    const layer = z.S.doc.layers[z.S.doc.layers.length - 1].id, base = { layer, stroke: '#000000', sw: 2, dash: 'solid', op: 1, z: 3e6 };
+    const t = T.newTiling('p4');
+    z.exec([
+      { k: 'add', o: { ...base, id: 'lensT', type: 'rect', x: -900, y: -900, w: 300, h: 200, rot: 15, fill: '#ffffff', hatch: 'tile', htl: t, hts: 0.3, wp: W.presetWarp('bulge', 4, 4, 0.8) } },
+      { k: 'add', o: { ...base, id: 'lensH', type: 'ellipse', x: -500, y: -900, w: 300, h: 200, fill: '#ffffff', hatch: 'cross', hgap: 20, hcol: '#1971c2', wp: W.presetWarp('wave', 4, 4, 0.8) } },
+      { k: 'add', o: { ...base, id: 'lensX', type: 'text', x: -900, y: -600, size: 60, text: 'Bent', font: 'sans', fill: '#e03131', stroke: 'none', wp: W.presetWarp('arc', 4, 4, 0.8) } },
+    ]);
+    z.select(['lensT']); await T.explodeTiling();
+    const tiles = [...z.S.sel].map((id) => z.S.doc.objects[id]);
+    z.select(['lensH']); await PS.explodePattern();
+    const hatch = [...z.S.sel].map((id) => z.S.doc.objects[id]);
+    z.select(['lensX']); await SO.textToShapes();
+    const text = [...z.S.sel].map((id) => z.S.doc.objects[id]);
+    const keys = (list) => new Set(list.map((o) => (o.gw || []).map((e) => e[0]).join(',')));
+    const out = {
+      tiles: tiles.length, tileKeys: [...keys(tiles)], tileWp: tiles.filter((o) => o.wp?.length).length,
+      hatch: hatch.length, hatchKeys: [...keys(hatch)], text: text.length, textKeys: [...keys(text)],
+    };
+    // clean up (one undo per conversion, then the three shapes)
+    for (let i = 0; i < 3; i++) z.undo();
+    z.exec(['lensT', 'lensH', 'lensX'].filter((id) => z.S.doc.objects[id]).map((id) => ({ k: 'del', id })));
+    z.select([]);
+    return out;
+  });
+  assert.ok(r.tiles > 2 && r.tileKeys.length === 1 && r.tileKeys[0] !== '', `tiling copies share one lens: ${JSON.stringify(r)}`);
+  assert.equal(r.tileWp, 0, 'the shape\'s own lens moved into the shared one');
+  assert.ok(r.hatch > 2 && r.hatchKeys.length === 1 && r.hatchKeys[0] !== '', `pattern pieces share one lens: ${JSON.stringify(r)}`);
+  assert.ok(r.text >= 1 && r.textKeys.length === 1 && r.textKeys[0] !== '', `text shapes keep the lens: ${JSON.stringify(r)}`);
+  await settle();
+});
+
+test('lens on an image (button and handle), Copy style carries the lens, Unite uses the bent outlines', async () => {
+  await closeAll();
+  await page.keyboard.press('v');
+  await page.evaluate(async () => {
+    const z = window.zibzo, layer = z.S.doc.layers[z.S.doc.layers.length - 1].id;
+    const c = document.createElement('canvas'); c.width = 120; c.height = 80;
+    const g = c.getContext('2d'); g.fillStyle = '#1971c2'; g.fillRect(0, 0, 120, 80); g.fillStyle = '#ffffff'; g.fillRect(30, 20, 60, 40);
+    z.exec([{ k: 'img', id: 'lensimg1', im: { d: c.toDataURL('image/png'), w: 120, h: 80 } },
+      { k: 'add', o: { id: 'lensI', type: 'image', layer, img: 'lensimg1', x: -900, y: -500, w: 240, h: 160, stroke: 'none', sw: 2, z: 4e6 } }]);
+    z.select([]); z.select(['lensI']);
+    const st = await import('/editor/state.js'); st.fitView();
+  });
+  await settle();
+  await tap('Lens');
+  const item = page.locator('text=/Bulge/').last();
+  const ib = await item.boundingBox();
+  await page.mouse.click(ib.x + ib.width / 2, ib.y + ib.height / 2);
+  await settle();
+  const wp0 = await page.evaluate(() => window.zibzo.S.doc.objects.lensI.wp);
+  assert.ok(wp0?.length === 34 && wp0.slice(2).some((v) => v), 'the image has a bulge lens');
+  // a lens point dragged: one undo step
+  const h = await page.locator('#everything g[data-h="wp5"]').last().boundingBox();
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(h.x + h.width / 2 + 40, h.y + h.height / 2 - 30, { steps: 6 });
+  await page.mouse.up();
+  await settle();
+  const r = await page.evaluate((wp0) => {
+    const g = document.querySelector('[data-id="lensI"]');
+    return { moved: JSON.stringify(window.zibzo.S.doc.objects.lensI.wp) !== JSON.stringify(wp0), uses: g ? g.querySelectorAll('use').length : -1 };
+  }, wp0);
+  assert.ok(r.moved, 'the lens point moved');
+  assert.ok(r.uses > 100, `drawn as a mesh: ${r.uses}`);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+z');
+  await settle();
+  assert.deepEqual(await page.evaluate(() => window.zibzo.S.doc.objects.lensI.wp), wp0, 'one undo brings the bulge back');
+  const out = await page.evaluate(async () => {
+    const z = window.zibzo, W = await import('/warp.js'), SB = await import('/editor/style-buttons.js'), C = await import('/editor/commands.js');
+    const layer = z.S.doc.layers[z.S.doc.layers.length - 1].id, base = { layer, stroke: '#000000', sw: 2, dash: 'solid', op: 1, fill: '#a5d8ff', z: 4e6 };
+    z.exec([{ k: 'add', o: { ...base, id: 'lensA', type: 'rect', x: -900, y: -200, w: 200, h: 120, wp: W.presetWarp('arc', 4, 4, 0.8) } },
+      { k: 'add', o: { ...base, id: 'lensB', type: 'ellipse', x: -760, y: -160, w: 160, h: 120 } }]);
+    // copy style from the bent rectangle onto the ellipse (the button's own apply path)
+    SB.copyStyleFrom(z.S.doc.objects.lensA);
+    const name = [...SB.styleDefs.keys()].pop(), def = SB.styleDefs.get(name);
+    const got = { aspects: def.a.includes('wp') };
+    // Unite: the result follows the bent rectangle (its top rises above the straight box, y = -200)
+    z.select(['lensA', 'lensB']);
+    await C.combineSelection('unite');
+    const res = [...z.S.sel].map((id) => z.S.doc.objects[id])[0];
+    got.top = Math.min(...res.nodes.filter((v, i) => i % 6 === 1));
+    z.undo();
+    // Subtract: the bent rectangle minus the ellipse keeps the bend, also when a kept shape moves later
+    // (the live result is rebuilt from its shapes)
+    z.select(['lensA', 'lensB']);
+    await C.combineSelection('subtract');
+    const sub = [...z.S.sel].map((id) => z.S.doc.objects[id])[0];
+    const topOf = (o) => Math.min(...o.nodes.filter((v, i) => i % 6 === 1));
+    got.subTop = topOf(sub);
+    const before = JSON.stringify(sub.nodes);
+    z.exec([{ k: 'set', id: 'lensB', p: { x: z.S.doc.objects.lensB.x + 30 } }]);
+    const sub2 = z.S.doc.objects[sub.id];
+    got.subMoved = JSON.stringify(sub2.nodes) !== before;
+    got.subTop2 = topOf(sub2);
+    z.undo(); z.undo();
+    z.exec(['lensA', 'lensB', 'lensI'].filter((id) => z.S.doc.objects[id]).map((id) => ({ k: 'del', id })));
+    z.select([]);
+    return got;
+  });
+  assert.ok(out.aspects, 'the style button carries the lens');
+  assert.ok(out.top < -220, `the united shape is bent like the rectangle (top ${out.top})`);
+  assert.ok(out.subTop < -220, `the subtracted shape is bent like the rectangle (top ${out.subTop})`);
+  assert.ok(out.subMoved && out.subTop2 < -220, `rebuilt after a kept shape moved, still bent (top ${out.subTop2})`);
+  await settle();
+});
+
+test('Shapes tree: a shape bent by a lens shows a "Lens" tag; tapping it selects the shape and opens the lens', async () => {
+  const tab = await page.context().newPage();
+  tab.on('pageerror', (e) => problems.push(`JavaScript error (lens tag): ${e.message}`));
+  tab.on('console', (m) => { if (m.type() === 'error') problems.push(`console (lens tag): ${m.text()}`); });
+  const go = async (q) => {
+    await tab.goto(url + q);
+    await tab.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
+    await tab.waitForFunction(() => { const s = document.getElementById('splash'); return !s || s.hidden; }, null, { timeout: 5000 });
+    await tab.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+  };
+  await go('?room=lenstree&mode=local');
+  const rid = await tab.evaluate(async () => {
+    const z = window.zibzo, W = await import('/warp.js'), C = await import('/editor/commands.js');
+    const layer = z.S.layer, base = { layer, stroke: '#000000', fill: '#ffd43b', sw: 2, dash: 'solid', op: 1 };
+    z.exec([{ k: 'add', o: { ...base, id: 'ltA', type: 'rect', x: 100, y: 100, w: 200, h: 120, z: 1, wp: W.presetWarp('arc', 4, 4, 0.8) } },
+      { k: 'add', o: { ...base, id: 'ltB', type: 'ellipse', x: 220, y: 140, w: 160, h: 120, z: 2 } }]);
+    z.select(['ltA', 'ltB']);
+    await C.combineSelection('unite');
+    return [...z.S.sel][0];
+  });
+  await tab.waitForTimeout(1000); // the drawing is kept in the browser (IndexedDB) before the tab reloads
+  await go(`?room=lenstree&mode=local&focus=${rid}&shape=1`);
+  await tab.waitForSelector('.lens-tag', { state: 'attached', timeout: 15000 });
+  assert.equal(await tab.locator('.lens-tag:not(.lens-tag-off)').count(), 1, 'only the bent rectangle has a filled tag');
+  assert.equal(await tab.locator('.lens-tag-off').count(), 1, 'Result has an outlined tag (no lens yet)');
+  // the panels settle first (they can still slide out of the way), then the tag is tapped where it is
+  await tab.waitForTimeout(600);
+  const b = await tab.locator('.lens-tag:not(.lens-tag-off)').first().boundingBox();
+  await tab.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await tab.evaluate(() => new Promise((ok) => setTimeout(ok, 150)));
+  const st = await tab.evaluate(() => ({ sel: [...window.zibzo.S.sel], lens: window.zibzo.S.ui.lens, dots: document.querySelectorAll('[data-h^="wp"]').length }));
+  assert.deepEqual(st.sel, ['ltA'], 'the bent shape is selected');
+  assert.ok(st.lens && st.dots === 16, `lens editing is on with its grid: ${JSON.stringify(st)}`);
+  // the lens menu opens touching the tapped tag (where it was when tapped)
+  const pop = await tab.evaluate(() => { const r = window.zibzo.S.ui.popup.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; });
+  const gap = Math.max(pop.l - (b.x + b.width), b.x - pop.r, 0) + Math.max(pop.t - (b.y + b.height), b.y - pop.b, 0);
+  assert.ok(gap <= 12, `the menu is next to the tag: ${JSON.stringify({ pop, b })}`);
+  // Result's tag: the whole shape gets its own lens, its shapes stay as they are
+  await tab.keyboard.press('Escape');
+  const rb = await tab.locator('.lens-tag-off').first().boundingBox();
+  await tab.mouse.click(rb.x + rb.width / 2, rb.y + rb.height / 2);
+  await tab.evaluate(() => new Promise((ok) => setTimeout(ok, 150)));
+  assert.deepEqual(await tab.evaluate(() => [...window.zibzo.S.sel]), [rid], 'Result is selected');
+  // the menu opened beside the tag: Bulge, then a point dragged
+  const mb = await tab.locator('#everything text').filter({ hasText: /Bulge/ }).last().boundingBox();
+  await tab.mouse.click(mb.x + 5, mb.y + mb.height / 2);
+  await tab.evaluate(() => new Promise((ok) => setTimeout(ok, 150)));
+  const d = await tab.locator('[data-h="wp5"]').boundingBox();
+  await tab.mouse.move(d.x + d.width / 2, d.y + d.height / 2);
+  await tab.mouse.down();
+  await tab.mouse.move(d.x + 40, d.y - 50, { steps: 6 });
+  await tab.mouse.up();
+  const R = await tab.evaluate((rid) => { const o = window.zibzo.S.doc.objects; return { wp: (o[rid].wp || []).slice(2).some((v) => v), a: o.ltA.wp.length, b: (o.ltB.wp || []).length }; }, rid);
+  assert.ok(R.wp, 'the whole shape is bent');
+  assert.equal(R.b, 0, 'its shapes did not get the lens');
+  // the Lens button with nothing selected in this tab also takes the whole shape
+  await tab.evaluate(async () => { (await import('/editor/lens.js')).setLens(false); (await import('/editor/palettes.js')).closePopup(); window.zibzo.select([]); });
+  await tab.evaluate(async () => (await import('/editor/lens.js')).lensButton());
+  assert.deepEqual(await tab.evaluate(() => [...window.zibzo.S.sel]), [rid], 'Lens with nothing selected: Result');
+  // the Result row selects the whole shape too; Delete leaves it alone here (it is deleted in the drawing)
+  await tab.evaluate(async () => { (await import('/editor/lens.js')).setLens(false); (await import('/editor/palettes.js')).closePopup(); window.zibzo.select([]); });
+  await tab.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+  const row = await tab.evaluate(() => { const t = [...document.querySelectorAll('#everything text')].find((n) => n.textContent === 'Result' && n.getAttribute('font-size') === '12'); const r = t.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await tab.mouse.click(row.x, row.y);
+  await tab.evaluate(() => new Promise((ok) => setTimeout(ok, 150)));
+  assert.deepEqual(await tab.evaluate(() => [...window.zibzo.S.sel]), [rid], 'tapping the Result row selects it');
+  await tab.keyboard.press('Delete');
+  assert.ok(await tab.evaluate((rid) => !!window.zibzo.S.doc.objects[rid], rid), 'Delete in the tab keeps the whole shape');
+  await tab.close();
+});
+
+test('Make plain curve and Separate shapes keep every lens (the shapes\' own and the combined shape\'s)', async () => {
+  await closeAll();
+  const out = await page.evaluate(async () => {
+    const z = window.zibzo, W = await import('/warp.js'), C = await import('/editor/commands.js'), O = await import('/editor/ops.js');
+    const layer = z.S.layer, base = { layer, stroke: '#000000', fill: '#ffd43b', sw: 2, dash: 'solid', op: 1, z: 5e6 };
+    const frame = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    const box = (ids) => {
+      let u = null;
+      for (const id of ids) {
+        const q = document.querySelector(`[data-id="${id}"]`).getBBox();
+        u = u ? { x: Math.min(u.x, q.x), y: Math.min(u.y, q.y), r: Math.max(u.r, q.x + q.width), b: Math.max(u.b, q.y + q.height) } : { x: q.x, y: q.y, r: q.x + q.width, b: q.y + q.height };
+      }
+      return [u.x, u.y, u.r, u.b].map(Math.round).join(' ');
+    };
+    const got = {};
+    for (const how of ['flatten', 'release']) {
+      z.exec([{ k: 'add', o: { ...base, id: 'pcA', type: 'rect', x: -900, y: 600, w: 200, h: 120, wp: W.presetWarp('arc', 4, 4, 0.8) } },
+        { k: 'add', o: { ...base, id: 'pcB', type: 'ellipse', x: -780, y: 640, w: 160, h: 120 } }]);
+      z.select(['pcA', 'pcB']);
+      await C.combineSelection('unite');
+      const rid = [...z.S.sel][0];
+      z.exec([{ k: 'set', id: rid, p: { wp: W.presetWarp('bulge', 4, 4, 0.5) } }]);
+      await frame();
+      const before = box([rid]);
+      O.breakCompound(rid, how);
+      await frame();
+      const ids = how === 'flatten' ? [rid] : ['pcA', 'pcB'];
+      got[how] = { before, after: box(ids) };
+      z.exec(ids.map((id) => ({ k: 'del', id })));
+    }
+    z.select([]);
+    return got;
+  });
+  assert.equal(out.flatten.after, out.flatten.before, 'Make plain curve: the curve looks the same');
+  assert.equal(out.release.after, out.release.before, 'Separate shapes: the shapes stay bent by the combined shape\'s lens');
+  await settle();
 });
 
 test('no console errors from start to finish', () => {

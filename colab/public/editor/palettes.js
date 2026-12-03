@@ -10,7 +10,8 @@ import { buildLayersPanel } from './levels-panel.js';
 import { buildInfoPanel } from './info-panel.js';
 import { buildResultPanel, buildShapesPanel, resultGrip, resultSize, shapesGrip, shapesSize } from './shapes-panel.js';
 import { loadPaper } from '../boolean.js';
-import { G, S, actionButtons, buttons, focus, panels, uid } from './state.js';
+import { G, S, actionButtons, buttons, focus, panels, tiling, uid } from './state.js';
+import { tilingPanel } from './tiling.js';
 import { toast } from './chips.js';
 import { awayHooks } from './keep-away.js';
 
@@ -33,10 +34,12 @@ export function saveLayout() {
 // (shown when it becomes a tab or is collapsed): Objects vertical on the left, Modify
 // horizontal at the top and Config horizontal at the bottom; the Styles panel starts open on the right.
 //  - Objects: select, pan the view, eraser and whatever creates figures;
-//  - Modify: undo and what acts on the selection, ending with the style eyedropper (copied styles go in a palette next to it);
+//  - Modify: undo and what acts on the selection, ending with the style eyedropper and Copy object;
 //  - Config: what configures the drawing and the screen (grid, background, save, open, download, help, theme).
 // A new button that isn't in these lists goes to Modify (before the eyedropper).
-const DEFAULT_OBJECTS = ['select', 'pan', 'eraser', 'pen', 'ellipse', 'line', 'arrow', 'rect', 'polygon', 'star', 'polyline', 'bezier', 'text', 'tex', 'image'];
+// The buttons the person makes (style, object and tiling buttons) go into a fourth palette, "My Stuff"
+// (myStuffStrip), made below Modify when the first one appears.
+const DEFAULT_OBJECTS = ['select', 'pan', 'eraser', 'pen', 'ellipse', 'line', 'arrow', 'rect', 'polygon', 'star', 'polyline', 'bezier', 'text', 'tex', 'image', 'tiling'];
 const DEFAULT_TOP = ['undo', 'redo', 'trash', 'duplicate', 'group', 'ungroup', 'flipH', 'flipV', 'unite', 'subtract', 'intersect', 'front', 'back', 'isolate', 'lockobj', 'copystyle', 'copyobject'];
 const DEFAULT_BOTTOM = ['fit', 'grid', 'snap', 'align', 'background', 'finger', 'library', 'github', 'import', 'export', 'help', 'theme'];
 
@@ -57,7 +60,7 @@ function defaultLayout() {
   const modify = DEFAULT_TOP.filter((n) => all.includes(n));
   // buttons not in the lists (from a newer version): tools go to Objects,
   // actions to Modify, before the eyedropper
-  const extra = all.filter((n) => !listed.has(n) && !n.startsWith('style:') && Object.hasOwn(buttons, n) && !styleDefs.has(n) && !objDefs.has(n));
+  const extra = all.filter((n) => !listed.has(n) && !isMine(n) && Object.hasOwn(buttons, n) && !styleDefs.has(n) && !objDefs.has(n));
   for (const n of extra) {
     if (acts.includes(n)) modify.splice(modify.includes('copystyle') ? modify.indexOf('copystyle') : modify.length, 0, n);
     else objects.push(n);
@@ -74,27 +77,34 @@ function defaultLayout() {
   const two = 65 + 55 * objects.length > floor;
   const x0 = two ? 140 : 75;
   // Modify at the top, horizontal; on a narrow screen, in more than one row
-  const per = Math.max(4, Math.floor((W - x0 - 65) / 55));
+  const per = Math.max(2, Math.floor((W - x0 - 65) / 55)); // (at least 2: on a phone, 4 ran past the right edge)
   const rows = [];
   for (let i = 0; i < modify.length; i += per) rows.push(modify.slice(i, i + per));
   const out = [
     { id: 'tools', x: 10, y: 10, h: false, o: true, b: objects, n: 'Objects', c: two ? 2 : 1 },
     ...rows.map((b, i) => ({ id: i ? 'actions' + (i + 1) : 'actions', x: x0, y: 10 + 65 * i, h: true, o: true, b, n: i ? 'Modify ' + (i + 1) : 'Modify' })),
   ];
-  // the copied styles: next to the eyedropper, if it fits before the panels; otherwise, below
-  if (styleDefs.size) {
-    const st = [...styleDefs.keys()], [sLen] = stripSize(st.length, true);
-    const last = rows.length - 1, end = x0 + stripSize(rows[last].length, true)[0] + 15;
-    const room = end + sLen <= W - 232;
-    out.push({ id: 'styles', x: room ? end : x0, y: 10 + 65 * (room ? last : rows.length), h: true, o: true, b: st });
-  }
-  // the object buttons: in a palette below Modify (and below the styles one, if that also ended up below)
-  if (objDefs.size) {
-    const below = out.filter((p) => p.h && p.x === x0).length;
-    out.push({ id: 'objbtns', x: x0, y: 10 + 65 * below, h: true, o: true, b: [...objDefs.keys()] });
-  }
+  // the buttons the person made (styles, objects, tilings): "My Stuff", below Modify
+  const mine = all.filter(isMine);
+  if (mine.length) out.push({ id: MY_STUFF, x: x0, y: 10 + 65 * rows.length, h: true, o: true, b: mine, n: 'My Stuff' });
   out.push({ id: 'view', x: bx, y: by, h: true, o: true, b: config, n: 'Config' });
   return out;
+}
+
+// The person's own buttons: 'style:…' (Copy style), 'obj:…' (Copy object), 'tile:…' (a tiling's button)
+const isMine = (n) => /^(?:style|obj|tile):/.test(n);
+const MY_STUFF = 'mystuff';
+// The "My Stuff" palette, where every new style, object or tiling button goes; if there is none (never
+// made, or deleted), a new one below Modify (below Copy object's palette, wherever it is)
+export function myStuffStrip() {
+  const have = S.ui.strips.find((s) => s.id === MY_STUFF) || S.ui.strips.find((s) => s.name === 'My Stuff');
+  if (have) return have;
+  const c = actionButtons.copyobject || actionButtons.copystyle, H = c?.strip ? c.strip.horizontal : true;
+  const r = c?.g.getBoundingClientRect() || { left: 75, bottom: 60 };
+  const spot = c?.strip
+    ? freeSpot(Math.round(c.strip.x + (H ? 0 : c.strip.span + 15)), Math.round(c.strip.y + (H ? c.strip.span + 15 : 0)), H ? 110 : 50, H ? 50 : 110)
+    : freeSpot(Math.round(r.left), Math.round(r.bottom + 15), H ? 110 : 50, H ? 50 : 110);
+  return addStrip({ id: MY_STUFF, ...spot, h: H, o: true, b: [], n: 'My Stuff' });
 }
 
 // where, in the current arrangement, the top and bottom palettes are (so the panels don't sit on top)
@@ -124,6 +134,12 @@ function loadLayout() {
     out.push({ id: st.id.slice(0, 40), x: st.x, y: st.y, h: !!st.h, o: st.o !== false, b, d: st.d, n: typeof st.n === 'string' ? st.n : '', c: st.c });
   }
   if (!out.length) return defaultLayout();
+  // an arrangement from before "My Stuff": the first palette holding only the person's own buttons
+  // (the one Copy style or Copy object made) becomes it, so the new buttons join them
+  if (!out.some((st) => st.id === MY_STUFF || st.n === 'My Stuff')) {
+    const st = out.find((x) => x.b.length && x.b.every(isMine));
+    if (st) Object.assign(st, { id: MY_STUFF, n: st.n || 'My Stuff' });
+  }
   // Buttons the stored arrangement doesn't know (created in a newer version): each one goes
   // right after the neighbor it has in the default order (the polyline after the ellipse, for
   // example); with no neighbor in sight, it goes to the first palette.
@@ -183,6 +199,8 @@ export function buildPalettes() {
     awayHooks(panels.result);
     loadPaper().catch(() => toast('Could not load the shape tools'));
   }
+  // tiling tab: the group, the lattice and the symmetry lines (editor/tiling.js)
+  if (tiling) panels.tiling = new Panel(G.menu, { id: 'tiling', title: 'Tiling', width: PW, ...h.tiling, build: tilingPanel });
 
   layoutPalettes();
   setTool(S.tool);
@@ -195,7 +213,7 @@ export function buildPalettes() {
 //  - wide but not so tall screen: side by side, so the levels aren't squeezed;
 //  - small screen: Stroke starts collapsed and Levels right below.
 // If the top palettes reach where the panels sit, they start below them.
-export const PW = 212, STYLE_H = 630;
+export const PW = 212, STYLE_H = 685; // (the open Styles panel, with the color sets and the tilings row, plus a gap)
 export function panelHomes() {
   const W = window.innerWidth, H = window.innerHeight;
   const wide = W >= 940;
@@ -207,9 +225,12 @@ export function panelHomes() {
   // phone screen: Info doesn't fit next to the right panels; then Levels also starts
   // collapsed and Info goes right below the two covers
   const narrow = B.left + PW + 10 > W - PW - 10;
+  const styleOpen = W >= 600; // open, except on a phone
+  // (narrow but tall, like a tablet upright: Levels starts collapsed below the open Styles, not on top of it)
+  const under = !stack && !side && styleOpen;
   const h = {
-    style: { x: W - PW - 10, y: top, open: W >= 600 }, // open, except on a phone
-    layers: { x: side ? W - 2 * PW - 20 : W - PW - 10, y: stack ? top + STYLE_H : side ? top : top + 35, open: !narrow },
+    style: { x: W - PW - 10, y: top, open: styleOpen },
+    layers: { x: side ? W - 2 * PW - 20 : W - PW - 10, y: stack || under ? top + STYLE_H : side ? top : top + 35, open: !narrow && !under },
     info: { x: B.left, y: narrow ? top + 80 : Math.max(B.top + 15, B.bottom - 410), open: true },
   };
   if (focus?.shape) {
@@ -219,12 +240,13 @@ export function panelHomes() {
     // the Info panel goes to the side, below the thumbnail, so it doesn't cover the tree
     h.info = { x: B.left + shapesSize.w + 10, y: sy + 215, open: true };
   }
+  if (tiling) h.tiling = { x: B.left, y: Math.max(140, B.top + 15), open: true };
   return h;
 }
 
 export function layoutPalettes() {
-  for (const s of S.ui.strips) { s.layout(); s.clampToView(); }
-  for (const p of Object.values(panels)) { p.refresh(); p.clampToView(); }
+  for (const s of S.ui.strips) { s.layout(); s.fitToView(); }
+  for (const p of Object.values(panels)) { p.refresh(); p.fitToView(); }
   spreadTabs(); // tabs that would sit on top of each other in a window of this size
 }
 
@@ -276,11 +298,21 @@ export function liftAction(btn, e, stay = null) {
 
 export function closePopup() {
   S.ui.popup?.remove();
-  S.ui.popup = null;
+  S.ui.popupUnder?.remove();
+  S.ui.popup = S.ui.popupUnder = null;
+}
+// a tap outside the menu but on the Styles popover under it: only the menu closes
+export function closeMenuOnly() {
+  S.ui.popup?.remove();
+  S.ui.popup = S.ui.popupUnder;
+  S.ui.popupUnder = null;
 }
 
 export function openPopup(x, y, items, RW = 250) {
-  closePopup();
+  // opened from inside a Styles popover (holding a tiling): the popover stays open under the menu
+  const under = S.ui.popup?.hasAttribute?.('data-gridpop') && !S.ui.popupUnder ? S.ui.popup : null;
+  if (under) S.ui.popupUnder = under;
+  else closePopup();
   const RH = 44;
   S.ui.popup = el('g', null, G.top);
   ui(el('rect', { width: RW, height: items.length * RH + 12, rx: 10, fill: 'var(--popup)', stroke: 'var(--panel-edge)', 'stroke-width': 1 }, S.ui.popup), {});

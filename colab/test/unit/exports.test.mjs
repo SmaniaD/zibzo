@@ -39,7 +39,7 @@ test('SVG', () => {
 });
 
 test('PDF', () => {
-  const s = toPDF(doc);
+  const s = toPDF(doc, { compress: false }); // (the snapshot shows the drawing operators as they are)
   assert.ok(s.startsWith('%PDF-'));
   assert.match(s, /%%EOF\s*$/);
   snapshot('sample.pdf', s);

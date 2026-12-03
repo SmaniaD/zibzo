@@ -13,7 +13,7 @@ import { G, S, panels, r2, setView, toWorld } from './state.js';
 import { isTexty } from './render.js';
 import { beginTx, pick, transient } from './ops.js';
 import { LINE_KEYS, framePad, geoKeys, normDeg, queueOverlay, scaleLocked, select, selectAt, selected, withGroups } from './selection.js';
-import { mapPatch, movePatch } from './commands.js';
+import { adoptPatScale, mapPatch, movePatch, patScale, patScaleKeys, patScaleSnap } from './commands.js';
 
 // ------------------------------------------------------ canvas actions
 // Each gesture becomes an object { move(e), up(e), cancel() }.
@@ -127,8 +127,9 @@ export function resizeAction(h, e) {
   if (!objs.length) return null;
   const single = objs.length === 1;
   if (single && objs[0].type === 'line') return lineResizeAction(h, objs[0]);
-  const snap = objs.map((o) => ({ ...pick(o, ['id', 'type', 'text', ...(o.type === 'text' ? ['font', 'bold', 'italic', 'al'] : []), ...geoKeys(o)]), mj: o.mj }));
-  const tx = beginTx(objs.map((o) => o.id), geoKeys);
+  // (with what the pattern needs to scale along: see patScale)
+  const snap = objs.map((o) => ({ ...pick(o, ['id', 'type', 'text', ...(o.type === 'text' ? ['font', 'bold', 'italic', 'al'] : []), ...geoKeys(o)]), mj: o.mj, ...patScaleSnap(o) }));
+  const tx = beginTx(objs.map((o) => o.id), (o) => [...geoKeys(o), ...patScaleKeys(o)]);
   // One object: its box, at its angle. Several: the frame of the set (tilted, if
   // it is a rotated group), described in its own frame, around the same center.
   const F = single ? null : selFrame(objs);
@@ -169,7 +170,7 @@ export function resizeAction(h, e) {
       const b1 = { x: c.x - w / 2, y: c.y - hh / 2, w, h: hh };
       transient(snap.filter((o) => S.doc.objects[o.id]).map((o) => ({ k: 'set', id: o.id, p: mapPatch(o, b0, b1) })));
     },
-    up() { tx.commit(); },
+    up() { tx.commit(); adoptPatScale(); },
     cancel() { tx.revert(); },
   };
 }
@@ -217,7 +218,7 @@ function lineResizeAction(h, o) {
   const x1 = c0.x - F0.w / 2, y1 = c0.y - F0.h / 2, x2 = c0.x + F0.w / 2, y2 = c0.y + F0.h / 2;
   const W = h.includes('w'), E = h.includes('e'), N = h.includes('n'), So = h.includes('s');
   const canX = Math.hypot(base.x2 - base.x1, base.y2 - base.y1) > 1e-6, canY = base.thick > 0 || !!base.bend;
-  const tx = beginTx([id], () => LINE_KEYS);
+  const tx = beginTx([id], (o) => [...LINE_KEYS, ...patScaleKeys(o)]);
   return {
     move(ev) {
       if (!S.doc.objects[id]) return;
@@ -237,10 +238,15 @@ function lineResizeAction(h, o) {
       const patch = { x1: r2(sc.x1 + dx), y1: r2(sc.y1 + dy), x2: r2(sc.x2 + dx), y2: r2(sc.y2 + dy) };
       if ('bend' in sc) patch.bend = Math.round(sc.bend * 1000) / 1000;
       if ('thick' in sc) patch.thick = r2(sc.thick);
+      // a thick arrow's pattern grows along with it (fx, fy are along the arrow and across it, not on the page's
+      // axes: the offset takes the mean factor too)
+      const ps = Math.sqrt(fx * fy);
+      Object.assign(patch, patScale(base, ps, ps));
       transient([{ k: 'set', id, p: patch }]);
     },
     up() {
       tx.commit();
+      adoptPatScale();
       const cur = S.doc.objects[id];
       if (!cur) return;
       // the Info panel follows (body width, curvature)

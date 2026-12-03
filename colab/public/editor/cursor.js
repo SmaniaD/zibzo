@@ -1,10 +1,12 @@
 // cursor.js — mouse cursor: shows what the click will do
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
+import { refreshButtonStates } from './button-state.js';
 import { button, findUI } from '../ui.js';
 import { refreshStyles } from './styles-panel.js';
 import { loadStyles, pickDropAction, setPickStyle } from './style-buttons.js';
 import { copyObjectFrom, loadObjects, objectPickDropAction, setGrid, setPickObject } from './object-buttons.js';
+import { loadTileButtons } from './tile-buttons.js';
 import { bgMenu, setSnap, setTheme, themeMenu } from './theme.js';
 import { lockButton, lockDropAction, lockHover, openHelp, setLabels, setPickLock } from './lock-help.js';
 import { openLibrary } from './library-ui.js';
@@ -25,6 +27,8 @@ import { setEraseHover } from './pen.js';
 import { dropAction } from './connectors-ui.js';
 import { finishBezier } from './bezier.js';
 import { liftAction } from './palettes.js';
+import { tilingButton } from './tiling.js';
+import { lensButton } from './lens.js';
 
 // ---- mouse cursor: shows what the click will do. Only mouse, trackpad and hovering
 // pen (touch has no cursor). Drawings in the style of the button icons: dark
@@ -144,6 +148,8 @@ export function makeButtons() {
     });
   }
   const act = (name, title, tap) => (actionButtons[name] = add(name, { title, tap }));
+  // (right after the tools: in an arrangement saved before it existed, it lands next to them)
+  act('tiling', 'Tiling: choose one of the 17 symmetry groups, draw the motif in its own tab, and fill shapes with it (the selected shapes get it as their pattern)', tilingButton);
   act('undo', 'Undo (Ctrl+Z)', undo);
   act('redo', 'Redo (Ctrl+Shift+Z)', redo);
   act('duplicate', 'Duplicate selection (Ctrl+D)', duplicate);
@@ -181,6 +187,7 @@ export function makeButtons() {
   });
   act('theme', 'Interface theme (and restore the default palettes)', themeMenu);
   act('isolate', 'Open the selected object or group alone in another tab', openIsolated);
+  act('lens', 'Lens: bend the selection (a shape, text, formula or a whole group) with a grid of points (drag the points, or pick a ready-made lens in the menu); the objects themselves stay as they were, and exports come out bent', lensButton);
   // the padlock can also be dragged onto an object: locks it (or unlocks, if it was already locked)
   actionButtons.lockobj = add('lockobj', {
     title: 'Lock / unlock the selection (Ctrl+Shift+L): a locked object can still be selected, but not moved, resized, restyled or erased. With nothing selected: tap it, then tap an object to lock or unlock that one (Ctrl+Shift+L with nothing selected unlocks everything). Or drag this onto an object to lock it, or onto a locked one to unlock it',
@@ -195,6 +202,7 @@ export function makeButtons() {
   act('help', 'Help: what each button does, keyboard shortcuts and gestures (?)', openHelp);
   loadStyles(); // the style buttons come after the others
   loadObjects(); // and the object ones, after them
+  loadTileButtons(); // and the tiling buttons
   setLabels(S.labels);
   actionButtons.finger.setActive(S.fingerDraws);
   setSnap(S.snap);
@@ -202,4 +210,5 @@ export function makeButtons() {
   setTheme(S.theme);
   actionButtons.github.setActive(ghReady() && cloudCfg().auto);
   ghDot();
+  refreshButtonStates(); // nothing selected yet: Delete, Group... start greyed out
 }

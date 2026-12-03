@@ -14,13 +14,13 @@ import { baseDepth, unitOf } from './groups.js';
 import { drawObject, isTexty } from './render.js';
 import { breakCompound, convertible, exec, isLive, isPoly, isStar, openShapeTab } from './ops.js';
 import { normDeg, scaleLocked, selected } from './selection.js';
-import { endStyleDrag, mapPatch, movePatch, nextZ, setStyle } from './commands.js';
+import { adoptPatScale, endStyleDrag, mapPatch, movePatch, nextZ, setStyle } from './commands.js';
 import { selFrame, selRot } from './actions.js';
 import { toast } from './chips.js';
 import { SIDES_MAX, convertSelection, endSidesDrag, infoKind, setArrow, setCorner, setSides, setTextAlign, setTextStyle, setTextWrap, showInfo, textToShapes } from './shape-options.js';
 import { addNode, cancelBezier, enterNodeEdit, finishBezier, leaveNodeEdit, popBezier, removeNode, smoothNode, toggleClosed } from './bezier.js';
 import { openEditor } from './textbox.js';
-import { HGAP, label } from './object-buttons.js';
+import { gapFromT, label, tFromGap } from './object-buttons.js';
 
 // ---- painel Info (setas)
 
@@ -32,7 +32,7 @@ const INFO = {
 };
 
 // button with text, for the panels
-function textButton(parent, x, y, w, text, tap, title) {
+export function textButton(parent, x, y, w, text, tap, title) {
   const g = el('g', { transform: `translate(${x} ${y})` }, parent);
   if (title) el('title', null, g).textContent = title;
   el('rect', { width: w, height: 32, rx: 7, fill: 'url(#gradOff)', 'fill-opacity': 0.88, stroke: 'var(--off-edge)', 'stroke-width': 'var(--off-edge-w)' }, g);
@@ -402,6 +402,7 @@ export function setGeo(key, v) { // (exported for the smoke test)
   const c = rotatePoint({ x: b0.x + w / 2, y: b0.y + h / 2 }, boxCenter(b0), rot);
   const b1 = { x: c.x - w / 2, y: c.y - h / 2, w, h };
   set(objs.map((o) => ({ k: 'set', id: o.id, p: mapPatch(o, b0, b1) })));
+  adoptPatScale();
 }
 
 // takes the selection to level n (1 = the front one), on top of what is already there
@@ -650,12 +651,12 @@ function hatchSpacing(body, y, pad, inner) {
     w: inner,
     set: (t, phase) => {
       if (t === null) return endStyleDrag();
-      setStyle('hgap', Math.round(HGAP[0] + (HGAP[1] - HGAP[0]) * t), phase);
+      setStyle('hgap', gapFromT(t), phase);
       gapText.textContent = `Pattern spacing ${S.style.hgap} px`;
     },
   });
   s0.g.setAttribute('transform', `translate(${pad} ${y + 4})`);
-  s0.render((S.style.hgap - HGAP[0]) / (HGAP[1] - HGAP[0]));
+  s0.render(tFromGap(S.style.hgap));
   body.appendChild(s0.g);
   return y + 54;
 }

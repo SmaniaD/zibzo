@@ -71,7 +71,7 @@ test('SVG: one tspan per wrapped line, with text-anchor for centered text', () =
 
 test('PDF: each line of a right-aligned text starts where its width ends at the right side', () => {
   const o = { text: 'ab\nabcdef', al: 'r' }, lay = textLayout({ ...base, ...o });
-  const pdf = toPDF(doc(o));
+  const pdf = toPDF(doc(o), { compress: false });
   const s = typeof pdf === 'string' ? pdf : Buffer.from(pdf).toString('latin1');
   // (the page counts from the drawing's corner, with the margin: compare the distance between the lines' starts)
   const xs = [...s.matchAll(/1 0 0 -1 ([\d.]+) [\d.]+ Tm/g)].map((m) => +m[1]);

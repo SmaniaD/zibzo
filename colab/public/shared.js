@@ -17,6 +17,9 @@
 //   {k:'ldel', id}           deletes the level and its objects
 //   {k:'lmove',id, to}       moves the level to another position
 
+import { MAX_LENSES, bendPattern, flipGWarp, flipWarp, gwLens, gwWorld, makeGWarp, newLensKey, parseMatrix, gwMap, hasGWarp, hasWarp, isFlat, isGWarp, isWarp, warpBox, warpEls, warpGrid, warpMap } from './warp.js';
+import { apply as wapply, cellMatrix, copies, domain, fixDef, inv, isGroupId, polyBox } from './wallpaper.js';
+
 export const MAX_OBJECTS = 20000;
 export const MAX_LAYERS = 40;
 export const FONT = 'Helvetica, Arial, sans-serif';
@@ -193,7 +196,8 @@ export const DASHES = {
 
 export const HEADS = ['none', 'open', 'tri', 'dot', 'diamond', 'bar'];
 
-export const HATCHES = ['solid', 'diag1', 'diag2', 'horiz', 'vert', 'cross', 'grid', 'dots', 'checker', 'zig'];
+// ('tile': a tiling of the drawing itself, see `htl` and wallpaper.js)
+export const HATCHES = ['solid', 'diag1', 'diag2', 'horiz', 'vert', 'cross', 'grid', 'dots', 'checker', 'zig', 'tile'];
 
 // Gradient fill: 'none' = solid color, 'linear' (in direction `gang`), 'radial' (from the center to the edge)
 export const GRADS = ['none', 'linear', 'radial'];
@@ -228,10 +232,36 @@ const COMMON = {
   // to `fill2` at angle `gang`) and, on top, a pattern (`hatch`, with lines every `hgap` px)
   // in color `hcol`. `hcol` = '' is the old format: the pattern uses the `fill` color and there is no background.
   hatch: (v) => HATCHES.includes(v),
-  hgap: num(2, 200),
+  hgap: num(2, 2000),
+  // Tiling pattern (hatch 'tile'): `htl` = the tiling's id (doc.t_<id>), `hts` = its size on this
+  // object (1 = as drawn in the tiling's tab; absent = 1).
+  htl: (v) => v === '' || isId(v),
+  hts: num(0.05, 20),
+  // Pattern size when the object is stretched: absent/false = the pattern (hatching or tiling: spacing,
+  // line width, tiling size and offset) scales along with the object; true = it keeps its size on the page
+  // (like Illustrator's "Transform patterns" turned off). Only read by the editor when scaling: the drawing
+  // itself never depends on it, so every export renders the same.
+  pfix: bool,
+  // Motif of a tiling: the object is drawn in the tiling's tab, and only there (`tl` = the
+  // tiling's id; '' or absent = an ordinary object). See wallpaper.js.
+  tl: (v) => v === '' || isId(v),
+  // Light and shade over a pattern (a tiling or a hatching): the pattern keeps its colors, and a gradient
+  // across the whole shape takes them toward white on one side and toward black on the other (only the
+  // lightness changes). `hlum` = how strong (0 = off, 1 = all the way to white/black at the ends);
+  // `hlk` = 'linear' (from the light side to the dark side) or 'radial' (light in the center, dark at the
+  // edge); `hlpts` = its ends, dragged on the drawing, like `gpts` ([] = automatic: linear at angle
+  // `hlang`, radial at the middle).
+  hlum: num(0, 1),
+  // where the pattern (hatching or tiling) starts, moved inside the shape: an offset in px, in the object's own
+  // frame (it moves and turns with the object); absent = 0, the pattern starts at the object's corner
+  hox: num(-1e5, 1e5),
+  hoy: num(-1e5, 1e5),
+  hlang: num(-360, 360),
+  hlk: (v) => v === 'linear' || v === 'radial',
+  hlpts: (v) => Array.isArray(v) && (v.length === 0 || (v.length === 4 && v.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 50))),
   // width of the pattern's lines (px; the dots' radius follows). 0 or absent = automatic,
   // proportional to the spacing (see hatchWidth)
-  hw: num(0, 100),
+  hw: num(0, 2000),
   hcol: (v) => v === '' || paint(v),
   grad: (v) => GRADS.includes(v),
   fill2: paint,
@@ -256,7 +286,115 @@ const COMMON = {
   so: num(0, 1),
   fa: num(0, 1),
   pa: num(0, 1),
+  // Deformation lens: a grid of control points that bends the object's drawing (see warp.js).
+  // [] or absent = no lens. Only some types take it (WARPABLE); on the others it is ignored.
+  wp: isWarp,
+  // Lenses over a whole group (or several objects): each member carries its piece of each, placed in its own
+  // space, inner first (see warp.js, isGWarp). [] or absent = none. Applied after the object's own lens.
+  gw: isGWarp,
 };
+// the types the lens bends (a text bends as outlines, see setTextOutliner; an image as a mesh, see imageMesh)
+export const WARPABLE = new Set(['rect', 'ellipse', 'path', 'bezier', 'line', 'tex', 'text', 'image']);
+export const warped = (o) => hasWarp(o) && WARPABLE.has(o.type) && !isFlat(o.wp); // (a flat lens changes nothing)
+// A text's letters as one path (d, in the text's own space), for the lens; null = not ready yet. Set by the
+// editor (it reads the font files with opentype.js); exports made in the browser use it too.
+let textOutliner = null;
+export const setTextOutliner = (fn) => { textOutliner = fn; };
+export const bentByLens = (o) => warped(o) || gwarped(o);
+export const gwarped = (o) => hasGWarp(o) && WARPABLE.has(o.type) && o.gw.some((e) => !isFlat(gwLens(e.slice(1))));
+// the whole bending of an object (its own lens, then the group's), in its own space; null = none
+export function lensOf(o) {
+  const own = warped(o), grp = gwarped(o);
+  if (!own && !grp) return null;
+  const lb = localBox(o), b = warpBox(lb);
+  // the object's own lens, then the groups' lenses, inner to outer (each one bends what the one before made)
+  const maps = [];
+  let n = 2;
+  if (own) { maps.push(warpMap(o.wp, b)); n = Math.max(n, o.wp[0], o.wp[1]); }
+  if (grp) {
+    for (const e of o.gw) {
+      const piece = e.slice(1);
+      if (isFlat(gwLens(piece))) continue;
+      maps.push(gwMap(piece, lb));
+      n = Math.max(n, piece[5], piece[6]);
+    }
+  }
+  const map = maps.length === 1 ? maps[0] : (x, y) => { let p = [x, y]; for (const m of maps) p = m(p[0], p[1]); return p; };
+  return { map, b, n: Math.min(4, n) + maps.length - 1 }; // (more lenses: cut a little finer)
+}
+// ---- an image under a lens: no format can bend pixels, so the image is cut into a mesh of small triangles,
+// each one painted as the whole image taken by the affine map that carries that triangle where the lens puts
+// it, and clipped to it (fine enough that the straight pieces read as a smooth bend). In the object's own space
+// (before its rotation): [{ tri: [[x, y] × 3] bent, a hair larger so that neighbors overlap (no seams in the
+// viewers), m: [a, b, c, d, e, f] (x' = a x + c y + e, y' = b x + d y + f) }]; null: not bent.
+const meshCache = new Map();
+export function imageMesh(o) {
+  if (o.type !== 'image') return null;
+  const lens = lensOf(o);
+  if (!lens) return null;
+  const key = JSON.stringify([o.x, o.y, o.w, o.h, o.wp, o.gw]);
+  if (meshCache.has(key)) return meshCache.get(key);
+  const N = 4 * lens.n + 4, P = [];
+  for (let j = 0; j <= N; j++) {
+    const row = [];
+    for (let i = 0; i <= N; i++) { const x = o.x + (i / N) * o.w, y = o.y + (j / N) * o.h; row.push({ s: [x, y], d: lens.map(x, y) }); }
+    P.push(row);
+  }
+  const out = [], GROW = 0.6; // px each side
+  const tri = (A, B, C) => {
+    const sx1 = B.s[0] - A.s[0], sy1 = B.s[1] - A.s[1], sx2 = C.s[0] - A.s[0], sy2 = C.s[1] - A.s[1], det = sx1 * sy2 - sx2 * sy1;
+    if (!det) return;
+    const dx1 = B.d[0] - A.d[0], dy1 = B.d[1] - A.d[1], dx2 = C.d[0] - A.d[0], dy2 = C.d[1] - A.d[1];
+    // D = M S: M = D S^-1
+    const a = (dx1 * sy2 - dx2 * sy1) / det, c = (dx2 * sx1 - dx1 * sx2) / det, b = (dy1 * sy2 - dy2 * sy1) / det, d = (dy2 * sx1 - dy1 * sx2) / det;
+    const m = [a, b, c, d, A.d[0] - a * A.s[0] - c * A.s[1], A.d[1] - b * A.s[0] - d * A.s[1]];
+    const cx = (A.d[0] + B.d[0] + C.d[0]) / 3, cy = (A.d[1] + B.d[1] + C.d[1]) / 3;
+    const grow = (q) => { const L = Math.hypot(q[0] - cx, q[1] - cy) || 1; return [q[0] + ((q[0] - cx) / L) * GROW * 2, q[1] + ((q[1] - cy) / L) * GROW * 2]; };
+    out.push({ tri: [grow(A.d), grow(B.d), grow(C.d)], m });
+  };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { tri(P[j][i], P[j][i + 1], P[j + 1][i + 1]); tri(P[j][i], P[j + 1][i + 1], P[j + 1][i]); }
+  if (meshCache.size > 200) meshCache.clear();
+  meshCache.set(key, out);
+  return out;
+}
+// the SVG of a bent image (screen and SVG file): the image in defs, used once per triangle
+const meshTrees = new WeakMap(); // (the same mesh and image: the same tree, so the screen doesn't rebuild it)
+function meshTree(o, mesh, href) {
+  const had = meshTrees.get(mesh);
+  if (had && had.href === href && had.id === o.id && had.flip === !!o.flip) return had.tree;
+  const tree = meshTree0(o, mesh, href);
+  meshTrees.set(mesh, { href, id: o.id, flip: !!o.flip, tree });
+  return tree;
+}
+function meshTree0(o, mesh, href) {
+  const id = `wi-${o.id}`, f = (v) => +v.toFixed(4), x = r2(o.x), y = r2(o.y), w = r2(o.w), h = r2(o.h);
+  const tree = [['defs', {}, [['image', { id, x, y, width: w, height: h, href, preserveAspectRatio: 'none', transform: o.flip ? `matrix(-1 0 0 1 ${r2(2 * o.x + o.w)} 0)` : null }, []],
+    ...mesh.map((t, k) => ['clipPath', { id: `${id}-${k}`, clipPathUnits: 'userSpaceOnUse' }, [['polygon', { points: t.tri.map((q) => `${r2(q[0])},${r2(q[1])}`).join(' ') }, []]]])]]];
+  mesh.forEach((t, k) => tree.push(['g', { 'clip-path': `url(#${id}-${k})` }, [['use', { href: `#${id}`, transform: `matrix(${t.m.map(f).join(' ')})` }, []]]]));
+  return tree;
+}
+
+// ---- the lens of a shape that becomes other shapes (Pattern to shapes, Tiling to shapes, Text to shapes): what it showed was bent, so
+// the new shapes must bend the same way. Each one gets the shape's lenses as pieces of lenses
+// over several objects (`gw`, see warp.js): its own lens first (a new key), then its groups' lenses (their
+// keys kept, so editing that lens still bends them all). The shape and its outline copy carry the same lenses
+// as `gw` instead of `wp`: the whole new group shares one lens, which the Lens button edits as one.
+// null: the shape has no lens. put(q): the `gw` for a new shape q (after its own, if it has any); self: the patch
+// for the shape itself (and its outline copy).
+export function lensCarry(o) {
+  if (!WARPABLE.has(o.type)) return null;
+  const info = (q) => { const b = localBox(q); return { box: b, c: boxCenter(b), rot: q.type === 'line' ? 0 : q.rot || 0 }; };
+  const I = info(o), frames = [];
+  if (hasWarp(o)) { const b = warpBox(I.box); frames.push({ key: newLensKey(), F: { c: I.c, w: b.w, h: b.h, rot: I.rot }, wp: o.wp }); }
+  for (const e of hasGWarp(o) ? o.gw : []) frames.push({ key: e[0], F: gwWorld(e.slice(1), I), wp: gwLens(e.slice(1)) });
+  if (!frames.length) return null;
+  const pieces = (q) => frames.map((f) => [f.key, ...makeGWarp(f.F, info(q), f.wp)]);
+  return {
+    put: (q) => (WARPABLE.has(q.type) ? [...(hasGWarp(q) ? q.gw : []), ...pieces(q)].slice(-MAX_LENSES) : q.gw || []),
+    self: { wp: [], gw: pieces(o) },
+  };
+}
+
 const BOX = { x: num(), y: num(), w: num(0), h: num(0), rot: num(-360, 360) };
 // connector end: '' (loose), [id] (floating) or [id, u, v] (fixed point, as fractions of the box)
 // or [id, u, v, dx, dy]: the border point (u, v) plus the distance (dx, dy) to the end, in the object's frame
@@ -416,14 +554,90 @@ export function newDoc() {
 // '' in an op removes the property (back to the previous default: used for undo).
 const isBg = (v) => v === 'none' || (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v));
 const DOC_PROPS = { bg: (v) => v === '' || isBg(v) };
+// Tilings: doc['t_' + id] = { g: wallpaper group, a: cell size (px), r: ratio b/a, ang: angle between a and b,
+// name?: what the person called it } (see wallpaper.js; '' removes it)
+export const isTileKey = (k) => /^t_[A-Za-z0-9_-]{1,40}$/.test(k);
+const isTileDef = (v) => v === '' || (v && typeof v === 'object' && !Array.isArray(v) && isGroupId(v.g)
+  && Object.keys(v).every((k) => ['g', 'a', 'r', 'ang', 'name', 'free'].includes(k))
+  && (v.free === undefined || typeof v.free === 'boolean')
+  && num(1, 5000)(v.a) && (v.r === undefined || num(0.05, 20)(v.r)) && (v.ang === undefined || num(1, 179)(v.ang))
+  && (v.name === undefined || (typeof v.name === 'string' && v.name.length <= 60)));
+export const tileDefs = (doc) => Object.keys(doc || {}).filter((k) => isTileKey(k) && doc[k]).map((k) => ({ id: k.slice(2), ...doc[k] }));
 export const docBg = (doc) => (doc && isBg(doc.bg) ? doc.bg : '');
+
+// ---- buttons that travel with the drawing (the "kit"): the style buttons and object buttons someone
+// made go into the document, so a saved file (library, .zibzo, GitHub, Dropbox) brings them back when
+// opened. doc['sb_' + hash] = style button { s, a } (see style-buttons.js); doc['ob_' + hash] = object
+// button { objs, th } (see object-buttons.js). The hash comes from the content (kitKey), so the same button
+// has the same key in any browser or drawing: opening or merging never makes copies.
+// doc['tb_' + hash] = tiling button { id } (see tile-buttons.js): only a reference to the drawing's own
+// tiling doc['t_' + id], never a copy of it; its key comes from the tiling id alone.
+export const isKitKey = (k) => /^(?:sb|ob|tb)_[a-z0-9]{1,40}$/.test(k);
+export const MAX_KIT = 400; // entries in one drawing
+export const MAX_KIT_CHARS = 1e6; // one entry (an object button with many objects stays out)
+const plainJSON = (v, depth = 0) => depth < 40 && (v === null || typeof v === 'string' || typeof v === 'boolean'
+  || (typeof v === 'number' && Number.isFinite(v))
+  || (Array.isArray(v) ? v.every((x) => plainJSON(x, depth + 1))
+    : typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype && Object.values(v).every((x) => plainJSON(x, depth + 1))));
+const TH_RE = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
+// checks a kit entry (key 'sb_…' / 'ob_…' or just the prefix 'sb' / 'ob'); returns the clean value or null
+export function cleanKit(k, v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  let out;
+  if (k.startsWith('sb')) {
+    if (!v.s || typeof v.s !== 'object' || Array.isArray(v.s) || !Array.isArray(v.a) || v.a.length > 30) return null;
+    if (!v.a.every((x) => typeof x === 'string' && x.length <= 20)) return null;
+    let s;
+    try { s = JSON.parse(JSON.stringify(v.s)); } catch { return null; }
+    if (!plainJSON(s)) return null;
+    out = { s, a: [...v.a] };
+  } else if (k.startsWith('ob')) {
+    if (!Array.isArray(v.objs) || !v.objs.length || v.objs.length > MAX_OBJECTS) return null;
+    const objs = v.objs.map(cleanObject).filter(Boolean);
+    if (!objs.length) return null;
+    out = { objs, th: typeof v.th === 'string' && v.th.length < 400000 && TH_RE.test(v.th) ? v.th : '' };
+    // the tilings the objects use, carried with them: { id, def, motif }
+    if (v.tiles !== undefined) {
+      if (!Array.isArray(v.tiles) || v.tiles.length > 20) return null;
+      const tiles = [];
+      for (const t of v.tiles) {
+        if (!t || typeof t !== 'object' || typeof t.id !== 'string' || !isTileKey('t_' + t.id) || !t.def || !isTileDef(t.def) || !Array.isArray(t.motif) || t.motif.length > MAX_OBJECTS) return null;
+        tiles.push({ id: t.id, def: { ...t.def }, motif: t.motif.map(cleanObject).filter(Boolean) });
+      }
+      if (tiles.length) out.tiles = tiles;
+    }
+  } else if (k.startsWith('tb')) {
+    if (typeof v.id !== 'string' || !isTileKey('t_' + v.id)) return null;
+    out = { id: v.id };
+  } else return null;
+  return JSON.stringify(out).length <= MAX_KIT_CHARS ? out : null;
+}
+// JSON with the keys in order (same content, same text)
+const canon = (v) => (Array.isArray(v) ? `[${v.map(canon).join(',')}]`
+  : v && typeof v === 'object' ? `{${Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => `${JSON.stringify(k)}:${canon(v[k])}`).join(',')}}`
+    : JSON.stringify(v));
+// the key of a kit entry: kitKey('sb', { s, a }) -> 'sb_…' (null if invalid). The thumbnail doesn't count
+// (each browser draws it a little differently), the button's own id isn't part of it.
+export function kitKey(kind, v) {
+  const c = cleanKit(kind, v);
+  if (!c) return null;
+  return kind + '_' + textHash(canon(kind === 'sb' ? { s: c.s, a: c.a } : kind === 'tb' ? { id: c.id } : c.tiles ? { objs: c.objs, tiles: c.tiles } : { objs: c.objs }));
+}
+export const kitEntries = (doc) => Object.keys(doc || {}).filter((k) => isKitKey(k) && doc[k]);
 
 function cleanDocPatch(p) {
   if (!p || typeof p !== 'object') return null;
   const out = {};
   let n = 0;
   for (const k in p) {
-    if (!Object.hasOwn(DOC_PROPS, k) || !DOC_PROPS[k](p[k])) return null;
+    if (isKitKey(k)) {
+      const v = p[k] === '' ? '' : cleanKit(k, p[k]);
+      if (v === null) return null;
+      out[k] = v;
+      n++;
+      continue;
+    }
+    if (isTileKey(k) ? !isTileDef(p[k]) : !Object.hasOwn(DOC_PROPS, k) || !DOC_PROPS[k](p[k])) return null;
     out[k] = p[k];
     n++;
   }
@@ -442,6 +656,16 @@ export function cleanDoc(raw) {
   }
   if (layers.length) doc.layers = layers; else seen.add('base');
   if (isBg(raw.bg)) doc.bg = raw.bg;
+  // the tilings (settings; their motifs are among the objects)
+  let nt = 0;
+  for (const k in raw) if (isTileKey(k) && raw[k] && isTileDef(raw[k]) && nt++ < 500) doc[k] = { ...raw[k] };
+  // the buttons that travel with the drawing
+  let nk = 0;
+  for (const k in raw) {
+    if (!isKitKey(k) || !raw[k] || nk >= MAX_KIT) continue;
+    const v = cleanKit(k, raw[k]);
+    if (v) { doc[k] = v; nk++; }
+  }
   if (raw.objects && typeof raw.objects === 'object') {
     let n = 0;
     for (const id in raw.objects) {
@@ -451,7 +675,7 @@ export function cleanDoc(raw) {
   }
   // only the images some object uses (the others belonged to objects already deleted)
   if (raw.images && typeof raw.images === 'object') {
-    const used = new Set(Object.values(doc.objects).filter((o) => o.type === 'image').map((o) => o.img));
+    const used = new Set([...Object.values(doc.objects), ...kitEntries(doc).flatMap((k) => doc[k].objs || [])].filter((o) => o.type === 'image').map((o) => o.img));
     let total = 0;
     for (const id of used) {
       const im = Object.hasOwn(raw.images, id) && isId(id) ? cleanImage(raw.images[id]) : null;
@@ -479,7 +703,8 @@ export function cleanImage(im) {
   return { d, w, h };
 }
 // id from the content: two 53-bit hashes (cyrb53) of the text, in base 36
-export function imageId(d) {
+export function imageId(d) { return 'im' + textHash(d); }
+export function textHash(d) {
   const hash = (seed) => {
     let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
     for (let i = 0; i < d.length; i++) {
@@ -491,7 +716,7 @@ export function imageId(d) {
     h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
     return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
   };
-  return 'im' + hash(1) + hash(7);
+  return hash(1) + hash(7);
 }
 const imagesChars = (doc) => Object.values(doc.images || {}).reduce((a, im) => a + im.d.length, 0);
 // an object's image (or null) and whoever looks it up to draw: id -> { href, w, h }
@@ -504,13 +729,25 @@ export const layerIndex = (doc, id) => doc.layers.findIndex((l) => l.id === id);
 //   'ok'   aplicada
 //   'gone' target no longer exists (harmless race: someone deleted it first)
 //   'bad'  invalid
+// How many objects a document has, kept by applyOp: counting them at every add made adding thousands
+// of objects take quadratic time. Counted again when unknown (another objects table) or at the limit.
+const objCount = new WeakMap();
+const countObjects = (doc, exact = false) => {
+  let n = exact ? undefined : objCount.get(doc.objects);
+  if (n === undefined) { n = Object.keys(doc.objects).length; objCount.set(doc.objects, n); }
+  return n;
+};
 export function applyOp(doc, op) {
   if (!op || typeof op !== 'object') return 'bad';
   switch (op.k) {
     case 'add': {
       const o = cleanObject(op.o);
       if (!o || layerIndex(doc, o.layer) < 0) return 'bad';
-      if (!doc.objects[o.id] && Object.keys(doc.objects).length >= MAX_OBJECTS) return 'bad';
+      if (!doc.objects[o.id]) {
+        const n = countObjects(doc);
+        if (n >= MAX_OBJECTS && countObjects(doc, true) >= MAX_OBJECTS) return 'bad';
+        objCount.set(doc.objects, objCount.get(doc.objects) + 1);
+      }
       doc.objects[o.id] = o;
       return 'ok';
     }
@@ -528,6 +765,7 @@ export function applyOp(doc, op) {
       if (!isId(op.id)) return 'bad';
       if (!doc.objects[op.id]) return 'gone';
       delete doc.objects[op.id];
+      if (objCount.has(doc.objects)) objCount.set(doc.objects, objCount.get(doc.objects) - 1);
       return 'ok';
     }
     case 'ladd': {
@@ -553,6 +791,7 @@ export function applyOp(doc, op) {
       if (doc.layers.length <= 1) return 'bad';
       doc.layers.splice(i, 1);
       for (const id in doc.objects) if (doc.objects[id].layer === op.id) delete doc.objects[id];
+      objCount.delete(doc.objects);
       return 'ok';
     }
     case 'img': {
@@ -609,7 +848,8 @@ export function ptsBox(pts) {
 
 // the curve's segments: each one is [p0x,p0y, c1x,c1y, c2x,c2y, p1x,p1y]
 // The outlines of a curve: [{ s: first node, c: how many nodes }]. A `parts` that doesn't add up
-// with the nodes is ignored (becomes a single outline). With several outlines, all are closed.
+// with the nodes is ignored (becomes a single outline). Closed, each outline is a ring (holes, letters);
+// open, each is a separate line (the pieces of a cut outline, as Tiling to shapes makes them).
 export function bezierRings(count, parts) {
   if (Array.isArray(parts) && parts.length > 1 && parts.reduce((a, b) => a + b, 0) === count) {
     let s = 0;
@@ -620,7 +860,7 @@ export function bezierRings(count, parts) {
 
 // the curve's segments (cubics), with the nodes each one leaves from and arrives at
 export function bezierSegRefs(count, closed, parts) {
-  const rings = bezierRings(count, parts), shut = closed || rings.length > 1, out = [];
+  const rings = bezierRings(count, parts), shut = !!closed, out = [];
   rings.forEach(({ s, c }, r) => {
     for (let j = 0; j + 1 < c + (shut ? 1 : 0); j++) out.push({ a: s + j, b: s + ((j + 1) % c), r, j });
   });
@@ -675,7 +915,7 @@ export function bezierNodes(o) {
 }
 
 export function bezierPath(n, closed, parts) {
-  const rings = bezierRings(n.length / 6, parts), shut = closed || rings.length > 1;
+  const rings = bezierRings(n.length / 6, parts), shut = !!closed;
   let d = '';
   for (const { s, c } of rings) {
     d += `M${r2(n[6 * s])} ${r2(n[6 * s + 1])}`;
@@ -1119,8 +1359,21 @@ export function corners(o) {
 
 // axis-aligned box containing the rotated object
 export function aabb(o) {
-  if (!o.rot) return localBox(o);
+  if (!o.rot && !warped(o) && !gwarped(o)) return localBox(o);
   const cs = corners(o);
+  // with a lens: its control points too (the bent drawing stays inside them); with a group's lens: points along
+  // the bent edges of its box
+  if (warped(o) && !gwarped(o)) { const b = localBox(o), c = boxCenter(b); for (const row of warpGrid(o.wp, warpBox(b))) for (const p of row) cs.push(rotatePoint(p, c, o.rot || 0)); }
+  if (gwarped(o)) {
+    const b = localBox(o), c = boxCenter(b), m = lensOf(o).map;
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8;
+      for (const [x, y] of [[b.x + t * b.w, b.y], [b.x + t * b.w, b.y + b.h], [b.x, b.y + t * b.h], [b.x + b.w, b.y + t * b.h]]) {
+        const q = m(x, y);
+        cs.push(rotatePoint({ x: q[0], y: q[1] }, c, o.rot || 0));
+      }
+    }
+  }
   const xs = cs.map((p) => p.x), ys = cs.map((p) => p.y);
   const x = Math.min(...xs), y = Math.min(...ys);
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
@@ -1164,6 +1417,9 @@ export function flipPatch(o, axis, c, g = 0, base = 0) {
     const k = axis === 'x' ? 0 : 1;
     if (o.gpts?.length === 4) p.gpts = o.gpts.map((v, i) => (i % 2 === k ? Math.round((1 - v) * 1e4) / 1e4 : v));
     if (o.grad === 'linear') { const ga = o.gang || 0; p.gang = rd(((((k ? -ga : 180 - ga) + 180) % 360) + 360) % 360 - 180); }
+    Object.assign(p, lumFlip(o, k));
+    if (hasWarp(o)) p.wp = flipWarp(o.wp, k);
+    if (hasGWarp(o)) p.gw = o.gw.map((e) => [e[0], ...flipGWarp(e.slice(1), k)]);
     return p;
   }
   const oc = boxCenter(localBox(o)), nc = ref(oc);
@@ -1187,6 +1443,18 @@ export function flipPatch(o, axis, c, g = 0, base = 0) {
   // the linear gradient also mirrors (in the object's frame)
   if (o.grad === 'linear') { const ga = o.gang || 0; p.gang = rd(((((axis === 'x' ? 180 - ga : -ga) + 180) % 360) + 360) % 360 - 180); }
   if (o.gpts?.length === 4) p.gpts = o.gpts.map((v, i) => (i % 2 === k ? Math.round((1 - v) * 1e4) / 1e4 : v));
+  // the lens mirrors with the drawing (a formula's letters don't mirror, so neither does its lens)
+  // (an image's vertical mirror is a horizontal one plus a half turn: in its own space, its lens mirrors left-right)
+  const kl = o.type === 'image' ? 0 : k;
+  if (hasWarp(o) && o.type !== 'tex') p.wp = flipWarp(o.wp, kl);
+  if (hasGWarp(o)) p.gw = o.gw.map((e) => [e[0], ...flipGWarp(e.slice(1), kl)]);
+  return Object.assign(p, lumFlip(o, k));
+}
+// the light and shade of the pattern mirrors like the gradient (k: 0 = across x, 1 = across y)
+function lumFlip(o, k) {
+  const p = {};
+  if (o.hlum > 0 && lumKind(o) === 'linear') p.hlang = Math.round(((((k ? -o.hlang : 180 - o.hlang) + 180) % 360) + 360) % 360 - 180);
+  if (o.hlpts?.length === 4) p.hlpts = o.hlpts.map((v, i) => (i % 2 === k ? Math.round((1 - v) * 1e4) / 1e4 : v));
   return p;
 }
 
@@ -1198,7 +1466,8 @@ const r2 = (v) => Math.round(v * 100) / 100;
 // [tag, attributes, children].
 // Width of a pattern's lines with spacing g: the chosen one (hw, at most the spacing)
 // or the automatic one. Dot radius: proportional to it.
-export const hatchWidth = (g, hw) => (hw > 0 ? Math.min(hw, g) : Math.min(4, Math.max(1, g * 0.14)));
+// (automatic: up to 4 px for spacings up to 60 px, as always; wider spacings, wide stripes, get proportionally wider lines)
+export const hatchWidth = (g, hw) => (hw > 0 ? Math.min(hw, g) : g > 60 ? 4 + (g - 60) * 0.14 : Math.min(4, Math.max(1, g * 0.14)));
 export const hatchDot = (g, hw) => (hw > 0 ? Math.min(g * 0.48, hw * 1.15) : Math.max(0.8, g * 0.16));
 export function hatchTile(kind, g, color, hw = 0) {
   const line = (d) => ['path', { d, stroke: color, 'stroke-width': r2(hatchWidth(g, hw)), fill: 'none', 'stroke-linecap': 'square' }, []];
@@ -1220,12 +1489,160 @@ export function hatchTile(kind, g, color, hw = 0) {
   }
 }
 
+// ---- tilings (wallpaper.js)
+// The tiling patterns need the drawing (the settings in doc.t_<id> and the motif's objects), which spec
+// doesn't receive: whoever draws says where it is (the editor: its drawing; the exports: the one exported).
+let tileDoc = () => null, tileDocNow = null, tileMasks = true;
+export const setTileDoc = (f) => { tileDoc = f; };
+// while fn runs (an export), the tilings come first from `doc`, if it has them (the editor's drawing
+// stays as the fallback: an export of the selection doesn't carry the motifs)
+// masks = false: the light and shade go as data on the pattern (e.lum), for exporters without masks
+export function withTileDoc(doc, fn, masks = true) {
+  const prev = tileDocNow, pm = tileMasks;
+  tileDocNow = doc;
+  tileMasks = masks;
+  try { return fn(); } finally { tileDocNow = prev; tileMasks = pm; }
+}
+function tileSource(id) {
+  const docs = [tileDocNow, tileDoc()].filter((d) => d && d['t_' + id]);
+  return docs.find((d) => Object.values(d.objects || {}).some((o) => o.tl === id)) || docs[0] || null;
+}
+export const TILE_G = 100; // side of a tiling pattern's square, in its own units
+const tileCache = new Map(); // tiling id -> { key, value }
+let tileDepth = 0;
+// the motif of a tiling: its objects, in painting order
+// (the shapes kept inside a combined shape, `cmp`, are left out unless `all`: only the result is drawn)
+export const tileMotif = (doc, id, all = false) => Object.values(doc?.objects || {}).filter((o) => o.tl === id && (all || !o.cmp)).sort((a, b) => a.z - b.z || (a.id < b.id ? -1 : 1));
+// one object as a tree ([tag, attributes, children]); defs: where its gradients/patterns go
+function objectTree(o, defs) {
+  const s = spec(o), kids = [];
+  for (const e of s.els) {
+    if (e.box) continue; // images: not in tilings (yet)
+    if (e.defs) { defs.push([e.tag, e.a, e.tree || []]); continue; }
+    if (e.lines) { for (const l of e.lines) if (l.t) kids.push([e.tag, { ...e.a, x: l.x, y: l.y }, l.t]); continue; }
+    kids.push([e.tag, e.a, e.tree || []]);
+  }
+  return ['g', { transform: s.transform || null, opacity: s.opacity ?? null }, kids];
+}
+// the same tree with every paint white (the mask of the light and shade: where the motif is)
+const whiteTree = (t) => t.map(([tag, a, kids]) => [tag, Object.fromEntries(Object.entries(a).map(([k, v]) => [k, (k === 'fill' || k === 'stroke' || k === 'stop-color') && v && v !== 'none' ? '#ffffff' : v])), Array.isArray(kids) ? whiteTree(kids) : kids]);
+export function tileWhite(tp) {
+  if (!tp.white) tp.white = whiteTree(tp.tree);
+  return tp.white;
+}
+// The pattern of tiling `id`: { tree, P } — the tree to put in the <pattern> (one cell, with every copy of
+// the motif that reaches into it) and P, the matrix from the pattern's space (square of side TILE_G) to
+// the drawing. null = no such tiling.
+const intersectBox = (a, b) => {
+  const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y), x2 = Math.min(a.x + a.w, b.x + b.w), y2 = Math.min(a.y + a.h, b.y + b.h);
+  return x2 > x && y2 > y ? { x, y, w: x2 - x, h: y2 - y } : null;
+};
+// polygons ([[x, y], ...]): the part of one inside a box (Sutherland–Hodgman), and whether two meet
+function polyInBox(poly, b) {
+  let out = poly;
+  const edges = [[(p) => p[0] >= b.x, (p, q) => (b.x - p[0]) / (q[0] - p[0])], [(p) => p[0] <= b.x + b.w, (p, q) => (b.x + b.w - p[0]) / (q[0] - p[0])],
+    [(p) => p[1] >= b.y, (p, q) => (b.y - p[1]) / (q[1] - p[1])], [(p) => p[1] <= b.y + b.h, (p, q) => (b.y + b.h - p[1]) / (q[1] - p[1])]];
+  for (const [inside, at] of edges) {
+    const src = out;
+    out = [];
+    for (let i = 0; i < src.length; i++) {
+      const p = src[i], q = src[(i + 1) % src.length], pi = inside(p), qi = inside(q);
+      if (pi) out.push(p);
+      if (pi !== qi) { const t = at(p, q); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+    }
+    if (!out.length) return [];
+  }
+  return out;
+}
+function inPoly(pt, poly) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+function polysMeet(A, B) {
+  if (A.some((p) => inPoly(p, B)) || B.some((p) => inPoly(p, A))) return true;
+  const cr = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  for (let i = 0; i < A.length; i++) {
+    const a = A[i], b = A[(i + 1) % A.length];
+    for (let j = 0; j < B.length; j++) {
+      const c = B[j], d = B[(j + 1) % B.length];
+      if (cr(a, b, c) * cr(a, b, d) <= 0 && cr(c, d, a) * cr(c, d, b) <= 0) return true;
+    }
+  }
+  return false;
+}
+const growBox = (b, m) => ({ x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m });
+const boxPoly = (b) => [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]];
+export function tilePattern(id, doc = tileSource(id)) {
+  const def = doc && doc['t_' + id];
+  if (!def || tileDepth > 0) return null; // (a motif can't use a tiling inside: no endless nesting)
+  let motif = tileMotif(doc, id);
+  const key = JSON.stringify([def, motif]);
+  const hit = tileCache.get(id);
+  if (hit && hit.key === key) return hit.value;
+  const d = fixDef(def), B = cellMatrix(d);
+  const defs = [];
+  let mb = null, nodes;
+  tileDepth++;
+  // what the stroke, arrowheads and outlines add around the shapes' boxes
+  const pad = (o) => 2 + 3 * (o.sw || 0) + (o.thick || 0) + (o.ow > 0 ? o.ow * (o.size || 0) : 0);
+  const D0 = domain(d);
+  // clipped to the domain: a shape all outside it never shows, so it isn't written
+  if (!def.free) motif = motif.filter((o) => polysMeet(boxPoly(growBox(aabb(o), pad(o))), D0));
+  let margin = 0;
+  try {
+    nodes = motif.map((o) => { mb = unionBox(mb, aabb(o)); margin = Math.max(margin, pad(o)); return objectTree(o, defs); });
+  } finally { tileDepth--; }
+  const kids = [...defs];
+  if (nodes.length) {
+    const cell = polyBox([[0, 0], [B[0], B[1]], [B[2], B[3]], [B[0] + B[2], B[1] + B[3]]]);
+    // Clipped to the fundamental domain (the default; def.free = true turns it off): each copy shows only
+    // what was drawn inside the domain, so the copies fit together without overlapping. The clip goes
+    // as a clipPath (SVG) and as the polygon itself (data-clip, for the exporters).
+    const clipped = !def.free, D = domain(d);
+    let body = nodes, box = mb;
+    if (clipped) {
+      const cid = `tcl-${id}`;
+      kids.push(['clipPath', { id: cid, clipPathUnits: 'userSpaceOnUse' }, [['path', { d: 'M' + D.map((q) => q.map((v) => +v.toFixed(3)).join(' ')).join('L') + 'Z' }, []]]]);
+      const db = polyBox(D);
+      box = mb ? intersectBox(mb, db) : null;
+    }
+    // only the copies that really show in the cell (the pattern's tile): what each one paints (the domain's
+    // part of the motif, or the whole motif when free) must meet the cell itself, not just its box
+    const cellPoly = [[0, 0], [B[0], B[1]], [B[0] + B[2], B[1] + B[3]], [B[2], B[3]]];
+    const paints = mb && (clipped ? polyInBox(D, growBox(mb, margin)) : boxPoly(growBox(mb, margin)));
+    // and in each copy, only the shapes whose own part shows there
+    const own = motif.map((o) => { const b = growBox(aabb(o), pad(o)); return clipped ? polyInBox(D, b) : boxPoly(b); });
+    const clipA = clipped && { 'clip-path': `url(#tcl-${id})`, 'data-clip': D.map((q) => q.map((v) => +v.toFixed(3)).join(',')).join(' ') };
+    if (box && paints.length) for (const m of copies(d, cell, growBox(mb, margin), 3000)) {
+      const at = (poly) => poly.length > 0 && polysMeet(poly.map(([x, y]) => wapply(m, x, y)), cellPoly);
+      if (!at(paints)) continue;
+      const mine = nodes.filter((_, i) => at(own[i]));
+      if (!mine.length) continue;
+      kids.push(['g', { transform: `matrix(${m.map((v) => +v.toFixed(5)).join(' ')})` }, clipA ? [['g', clipA, mine]] : mine]);
+    }
+  }
+  const P = [B[0] / TILE_G, B[1] / TILE_G, B[2] / TILE_G, B[3] / TILE_G, 0, 0];
+  const Pi = inv(P);
+  const value = { tree: [['g', { transform: `matrix(${Pi.map((v) => +v.toFixed(6)).join(' ')})` }, kids]], P, def: d, motif };
+  tileCache.set(id, { key, value });
+  return value;
+}
+
 const canFill = (o) => o.type === 'text' || o.type === 'tex' || o.type === 'rect' || o.type === 'ellipse' || (o.type === 'bezier' && o.closed) || (o.type === 'line' && o.thick > 0);
 
 // The two fill layers of an object:
 //   base: background color ('none' = no background); grad: '' | 'linear' | 'radial'; c2: the gradient's other color
 //   pat: type of the pattern on top ('' = none); pcol: pattern color
 export function fillLayers(o) {
+  if (o.hatch === 'tile') {
+    // tiling: the motif keeps its own colors (pcol only says "there is a pattern")
+    const grad = o.fill !== 'none' && (o.grad === 'linear' || o.grad === 'radial') && o.fill2 && o.fill2 !== 'none' ? o.grad : '';
+    return { base: o.fill, grad, c2: grad ? o.fill2 : o.fill, pat: o.htl ? 'tile' : '', pcol: o.htl ? '#000000' : 'none' };
+  }
   const hasPat = !!o.hatch && o.hatch !== 'solid';
   const old = hasPat && !o.hcol; // old format: hatching in the fill color, no background
   const base = old ? 'none' : o.fill;
@@ -1236,9 +1653,22 @@ export function fillLayers(o) {
 
 // The box the gradient ends refer to (in the object's space, before rotation). On a thick
 // arrow, the middle line plus the width of the body and the heads.
+// With a lens, the gradient goes on after it: straight, over the box of the bent drawing (the box's edges
+// taken through the lens), so its ends stay on the shape as it is seen.
 export function gradBox(o) {
   const b = localBox(o), m = o.type === 'line' ? lineMargin(o) : 0;
-  return { x: b.x - m, y: b.y - m, w: Math.max(b.w + 2 * m, 1), h: Math.max(b.h + 2 * m, 1) };
+  const g = { x: b.x - m, y: b.y - m, w: Math.max(b.w + 2 * m, 1), h: Math.max(b.h + 2 * m, 1) };
+  const lens = lensOf(o);
+  if (!lens) return g;
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16;
+    for (const [x, y] of [[g.x + t * g.w, g.y], [g.x + t * g.w, g.y + g.h], [g.x, g.y + t * g.h], [g.x + g.w, g.y + t * g.h]]) {
+      const q = lens.map(x, y);
+      x1 = Math.min(x1, q[0]); x2 = Math.max(x2, q[0]); y1 = Math.min(y1, q[1]); y2 = Math.max(y2, q[1]);
+    }
+  }
+  return { x: x1, y: y1, w: Math.max(x2 - x1, 1), h: Math.max(y2 - y1, 1) };
 }
 
 // The gradient ends as fractions of the box: the object's or, without them, the automatic ones
@@ -1266,6 +1696,12 @@ export function gradGeom(o, kind) {
   if (Math.hypot(x2 - x1, y2 - y1) < 0.5) return { x1, y1, x2: x1 + 0.5, y2: y1 }; // ends together: hard cut
   return { x1, y1, x2, y2 };
 }
+
+// Light and shade (hlum) of a pattern: its kind, ends (fractions of the box) and geometry, as for the gradient
+export const lumKind = (o) => (o.hlk === 'radial' ? 'radial' : 'linear');
+const lumAsGrad = (o) => ({ ...o, gpts: o.hlpts || [], gang: o.hlang || 0 });
+export const lumPts = (o) => gradPts(lumAsGrad(o), lumKind(o));
+export const lumGeom = (o) => gradGeom(lumAsGrad(o), lumKind(o));
 
 export function dashArray(o) {
   const d = Object.hasOwn(DASHES, o.dash) ? DASHES[o.dash] : null;
@@ -1472,6 +1908,33 @@ export function mathColor(o, fl = fillLayers(o)) {
 // Describes an object as SVG elements:
 //   { opacity, transform, els: [ {tag, a:{attributes}, geo:[geometry attributes], lines?} ] }
 // The browser turns this into DOM; the server, into text (export).
+// where a pattern starts: the object's corner, moved by the offset (hox, hoy)
+const patOrigin = (o, a) => (a === 'x' ? (o.x ?? Math.min(o.x1, o.x2)) + (o.hox || 0) : (o.y ?? Math.min(o.y1, o.y2)) + (o.hoy || 0));
+
+// Light and shade over a pattern (o.hlum): a gradient white (transparent in the middle) black, linear or
+// radial, laid over the shape and seen only where the pattern is (a mask: the same pattern, all white:
+// `white`, a tree for a <pattern> of side `side`). The pattern is the last of els. Returns true when
+// the mask layer must be added (on the screen and in SVG); for exporters without masks (tileMasks
+// false) the gradient goes as data on the pattern (e.lum) and nothing else is added.
+// col: the pattern's one color (a hatching): then the layer is the pattern itself, in its tinted colors (white,
+// the color, black), and the plain pattern is not drawn: an overlay would leave a ring of the plain color
+// around the dots and lines, where their soft edges are counted twice
+function lumLayer(o, els, inner, white, side, col = null) {
+  const kind = lumKind(o), gg = lumGeom(o), L = o.hlum, pat = els[els.length - 1];
+  if (!tileMasks) { pat.lum = { s: L, kind, ...gg }; return false; }
+  els.push({ tag: 'pattern', defs: true, geo: [], a: { id: `hm-${o.id}`, patternUnits: 'userSpaceOnUse', width: side, height: side, patternTransform: pat.a.patternTransform }, tree: white });
+  const g2 = inner ? innerGeom(gg, inner) : gg;
+  const rgb = col && /^#[0-9a-f]{6}$/i.test(col) ? [1, 3, 5].map((i) => parseInt(col.slice(i, i + 2), 16)) : null;
+  const tint = (to) => '#' + rgb.map((v) => Math.round(v + (to - v) * L).toString(16).padStart(2, '0')).join('');
+  const stops = rgb
+    ? [['stop', { offset: 0, 'stop-color': tint(255) }, []], ['stop', { offset: 0.5, 'stop-color': col }, []], ['stop', { offset: 1, 'stop-color': tint(0) }, []]]
+    : [['stop', { offset: 0, 'stop-color': '#ffffff', 'stop-opacity': L }, []], ['stop', { offset: 0.5, 'stop-color': '#ffffff', 'stop-opacity': 0 }, []], ['stop', { offset: 0.5, 'stop-color': '#000000', 'stop-opacity': 0 }, []], ['stop', { offset: 1, 'stop-color': '#000000', 'stop-opacity': L }, []]];
+  els.push(kind === 'radial'
+    ? { tag: 'radialGradient', defs: true, geo: [], a: { id: `hl-${o.id}`, gradientUnits: 'userSpaceOnUse', cx: 0, cy: 0, r: 1, gradientTransform: `matrix(${g2.m.map((v) => +v.toFixed(4)).join(' ')})` }, tree: stops }
+    : { tag: 'linearGradient', defs: true, geo: [], a: { id: `hl-${o.id}`, gradientUnits: 'userSpaceOnUse', x1: r2(g2.x1), y1: r2(g2.y1), x2: r2(g2.x2), y2: r2(g2.y2) }, tree: stops });
+  return rgb ? 'own' : true;
+}
+
 export function spec(o, img = null) {
   const paintA = {
     stroke: o.stroke,
@@ -1483,6 +1946,7 @@ export function spec(o, img = null) {
   };
   const els = [];
   let under = null; // background that goes under the pattern
+  let lumMask = false; // tiling with light and shade (o.hlum): the gradient layer goes on top of the pattern
   let textLegacy = false; // text/formula in the usual format: everything in the stroke color
   const fl = canFill(o) ? fillLayers(o) : null;
   // Formula: the MathJax drawing has its own units (1000 per "em"); gradient, pattern and
@@ -1501,19 +1965,33 @@ export function spec(o, img = null) {
       els.push({ tag: fl.grad === 'radial' ? 'radialGradient' : 'linearGradient', defs: true, geo: [], a, tree: stops, grad: { kind: fl.grad, c1: fl.base, c2: fl.c2, ...gg } });
       paintA.fill = `url(#g-${o.id})`;
     }
-    if (fl.pat) {
+    const tp = fl.pat === 'tile' ? tilePattern(o.htl) : null;
+    if (fl.pat === 'tile' && tp) {
+      // Tiling: the cell of the lattice, a square of side TILE_G in the pattern's space, taken to the
+      // drawing by the lattice vectors (scaled by hts); anchored at the object's corner like the hatchings.
+      const k = o.hts || 1, P = [tp.P[0] * k, tp.P[1] * k, tp.P[2] * k, tp.P[3] * k, patOrigin(o, 'x'), patOrigin(o, 'y')];
+      els.push({
+        tag: 'pattern', defs: true, geo: [],
+        a: { id: `h-${o.id}`, patternUnits: 'userSpaceOnUse', width: TILE_G, height: TILE_G, patternTransform: `matrix(${(inner ? matMul(inner, P) : P).map((v) => +v.toFixed(6)).join(' ')})` },
+        tree: tp.tree,
+      });
+      if (fl.base !== 'none') under = paintA.fill;
+      paintA.fill = `url(#h-${o.id})`;
+      if (o.hlum > 0) lumMask = lumLayer(o, els, inner, tileWhite(tp), TILE_G);
+    } else if (fl.pat && fl.pat !== 'tile') {
       // Pattern: a <pattern> of the object itself, anchored at its corner (moves and rotates along).
       const g = o.hgap || 10;
       els.push({
         tag: 'pattern', defs: true, geo: [],
         a: {
           id: `h-${o.id}`, patternUnits: 'userSpaceOnUse', width: g, height: g,
-          patternTransform: inner ? `matrix(${matMul(inner, [1, 0, 0, 1, o.x, o.y]).map((v) => +v.toFixed(5)).join(' ')})` : `translate(${r2(o.x ?? Math.min(o.x1, o.x2))} ${r2(o.y ?? Math.min(o.y1, o.y2))})`,
+          patternTransform: inner ? `matrix(${matMul(inner, [1, 0, 0, 1, patOrigin(o, 'x'), patOrigin(o, 'y')]).map((v) => +v.toFixed(5)).join(' ')})` : `translate(${r2(patOrigin(o, 'x'))} ${r2(patOrigin(o, 'y'))})`,
         },
         tree: hatchTile(fl.pat, g, fl.pcol, o.hw),
       });
       if (fl.base !== 'none') under = paintA.fill;
       paintA.fill = `url(#h-${o.id})`;
+      if (o.hlum > 0) lumMask = lumLayer(o, els, inner, hatchTile(fl.pat, g, '#ffffff', o.hw), g, fl.pcol);
     }
   }
   switch (o.type) {
@@ -1551,6 +2029,21 @@ export function spec(o, img = null) {
       break;
     }
     case 'text': {
+      // with a lens: the letters as outlines (from the browser's font files, see setTextOutliner), so they can
+      // bend. Painted like the letters. Until the fonts are read (or with no outliner: Node), the text stays straight.
+      const od = bentByLens(o) && textOutliner ? textOutliner(o) : null;
+      if (od) {
+        const tq = textPaint(o, fl), owq = tq.ow * o.size, dq = tq.outline ? dashArray({ dash: o.dash, dl: o.dl, dg: o.dg, sw: owq }) : 'none';
+        els.push({
+          tag: 'path', geo: ['d'], mathPath: true, textOutline: true,
+          a: {
+            d: od, fill: tq.legacy ? tq.color : paintA.fill, stroke: tq.outline ? o.stroke : 'none', 'stroke-width': tq.outline ? r2(owq) : null,
+            'stroke-dasharray': dq !== 'none' ? dq : null, 'stroke-linejoin': 'round', 'stroke-linecap': 'round',
+          },
+        });
+        if (tq.legacy) { under = null; textLegacy = true; }
+        break;
+      }
       // x: where the line is anchored (text-anchor); lx: where it starts (PDF/EPS)
       // (a text with formulas: each run of letters at its own place, from the start; the formulas apart, below)
       const lay = textLayout(o);
@@ -1606,6 +2099,19 @@ export function spec(o, img = null) {
       // goes on each part (and not on a group): the translucent frame paints over the image of the
       // the same way in SVG, PDF and EPS
       const im = img && img(o.img), x = r2(o.x), y = r2(o.y), w = r2(o.w), h = r2(o.h), op = o.op < 1 ? o.op : 1;
+      const mesh = imageMesh(o);
+      if (mesh) {
+        // bent by a lens: the image once (in defs), then each triangle of the mesh shows it taken by that
+        // triangle's map and cut to it (see imageMesh). One group carries the opacity (the triangles overlap
+        // a hair, so they must not each be translucent).
+        els.push({ tag: 'g', geo: [], a: { opacity: op < 1 ? op : null }, tree: meshTree(o, mesh, im ? im.href : null) });
+        if (o.stroke !== 'none' && o.sw > 0) {
+          const fo = (o.fo ?? 1) * op, lens = lensOf(o);
+          els.push({ tag: 'rect', a: { x, y, width: w, height: h, ...paintA, fill: 'none', 'stroke-opacity': fo < 1 ? +fo.toFixed(4) : null }, geo: ['x', 'y', 'width', 'height'] });
+          warpEls(els, lens.map, lens.b, lens.n);
+        }
+        return { opacity: undefined, transform: o.rot ? `rotate(${r2(o.rot)} ${r2(o.x + o.w / 2)} ${r2(o.y + o.h / 2)})` : undefined, els };
+      }
       els.push({
         tag: 'image', box: true, geo: [],
         a: {
@@ -1624,7 +2130,8 @@ export function spec(o, img = null) {
       // color (the MathJax drawing as it came); with them, the formula becomes a single path, in its own
       // space (1000 per "em", from the corner), painted like a shape: that way the gradient and the
       // pattern run across the whole formula (inside the MathJax drawing each symbol has its own space)
-      const tp = textPaint(o, fl), d = tp.legacy ? '' : formulaPath(o.mj);
+      // (with a lens, the formula always becomes a path, so it can bend: in its single color if plain)
+      const tp = textPaint(o, fl), d = tp.legacy && !warped(o) && !gwarped(o) ? '' : formulaPath(o.mj);
       const place = `translate(${r2(o.x)} ${r2(o.y)}) scale(${+(o.size / 1000).toFixed(6)})`;
       if (tp.legacy || !d) {
         const color = tp.legacy ? tp.color : o.stroke === 'none' ? '#1e1e1e' : o.stroke;
@@ -1634,10 +2141,11 @@ export function spec(o, img = null) {
         break;
       }
       const ow = tp.ow * 1000, dash = tp.outline ? dashArray({ dash: o.dash, dl: o.dl, dg: o.dg, sw: ow }) : 'none';
+      if (tp.legacy) { under = null; textLegacy = true; }
       els.push({
         tag: 'path',
         a: {
-          transform: place, d, fill: paintA.fill,
+          transform: place, d, fill: tp.legacy ? tp.color : paintA.fill,
           stroke: tp.outline ? o.stroke : 'none', 'stroke-width': tp.outline ? r2(ow) : null,
           'stroke-dasharray': dash !== 'none' ? dash : null,
           'stroke-linejoin': 'round', 'stroke-linecap': 'round',
@@ -1647,11 +2155,46 @@ export function spec(o, img = null) {
       break;
     }
   }
+  // the lens: every outline becomes a bent path (before the copies below are made from them)
+  const lens = lensOf(o);
+  if (lens) {
+    warpEls(els, lens.map, lens.b, lens.n);
+    // a formula's gradient and pattern were made in its inner space (1000 per em), and its outline is now in px
+    // (warpEls took its transform into the points): they move to px too
+    if (inner) {
+      const place = [o.size / 1000, 0, 0, o.size / 1000, o.x, o.y], mat = (m) => `matrix(${m.map((v) => +v.toFixed(6)).join(' ')})`;
+      for (const e of els) {
+        if (!e.defs) continue;
+        if (e.tag === 'pattern') e.a = { ...e.a, patternTransform: mat(matMul(place, parseMatrix(e.a.patternTransform))) };
+        else if (/Gradient$/.test(e.tag)) e.a = { ...e.a, gradientTransform: mat(matMul(place, parseMatrix(e.a.gradientTransform))) };
+      }
+    }
+    // the patterns bend too: their tiles laid out over the object and bent (see bendPattern)
+    for (const e of els) {
+      if (!e.defs || e.tag !== 'pattern') continue;
+      // (a thick line's body reaches lineMargin beyond the box of its middle line: the tiles must cover it too)
+      const lb = localBox(o), lm = o.type === 'line' ? lineMargin(o) : 0;
+      const r = bendPattern(e.a, e.tree, lens.map, lens.b, lens.n, lm ? { x: lb.x - lm, y: lb.y - lm, w: lb.w + 2 * lm, h: lb.h + 2 * lm } : lb);
+      if (r) { e.a = r.a; e.tree = r.tree; e.bent = true; }
+    }
+  }
+  if (lumMask) {
+    // light and shade over a tiling: the shape again, above the pattern, filled with the white-black
+    // gradient and masked by the motif (the mask holds the shape filled with the white pattern)
+    const i = els.findIndex((e) => !e.defs);
+    if (i >= 0 && !els[i].lines) {
+      const e = els[i], geoA = { ...e.a, fill: `url(#hm-${o.id})`, stroke: 'none', 'stroke-width': null, 'stroke-dasharray': null };
+      els.splice(i, 0, { tag: 'mask', defs: true, geo: [], a: { id: `m-${o.id}`, maskUnits: 'userSpaceOnUse', x: -1e6, y: -1e6, width: 2e6, height: 2e6 }, tree: [[e.tag, geoA, e.tree || []]] });
+      const layer = { tag: e.tag, a: { ...e.a, fill: `url(#hl-${o.id})`, stroke: 'none', 'stroke-width': null, 'stroke-dasharray': null, mask: `url(#m-${o.id})` }, geo: e.geo, ...(e.tree ? { tree: e.tree } : {}), lum: true };
+      // a hatching's own tinted layer: it replaces the plain pattern, under the shape's outline
+      if (lumMask === 'own') { e.a.fill = 'none'; els.splice(i + 1, 0, layer); } else els.splice(i + 2, 0, layer);
+    }
+  }
   if (under) {
     // background and pattern together: the same shape twice, first the background (no stroke), then the pattern with the stroke
     // (a text with formulas: the letters and every formula path, all backgrounds first)
-    const i = els.findIndex((e) => !e.defs);
-    const base = i < 0 ? [] : o.type === 'text' ? els.filter((e) => !e.defs && (e.lines || e.mathPath)) : [els[i]];
+    const i = els.findIndex((e) => !e.defs), j = els.findIndex((e) => !e.defs && !e.lum);
+    const base = i < 0 ? [] : o.type === 'text' ? els.filter((e) => !e.defs && (e.lines || e.mathPath)) : [els[j]];
     if (i >= 0) els.splice(i, 0, ...base.map((e) => ({ tag: e.tag, a: { ...e.a, fill: under, stroke: 'none', 'stroke-width': null, 'stroke-dasharray': null }, geo: e.geo, ...(e.lines ? { lines: e.lines } : {}), ...(e.tree ? { tree: e.tree } : {}), ...(e.math ? { math: e.math } : {}), under: true })));
   }
   let transform;
@@ -1681,7 +2224,7 @@ export function sortedObjects(doc, members = false) {
   const by = new Map(doc.layers.map((l) => [l.id, []]));
   for (const id in doc.objects) {
     const o = doc.objects[id];
-    if (o.cmp && !members) continue;
+    if ((o.cmp || o.tl) && !members) continue;
     const arr = by.get(o.layer);
     if (arr) arr.push(o);
   }
@@ -1719,7 +2262,8 @@ export function drawingBox(doc, margin = 20) {
 
 // fontCSS: @font-face rules (with the files inside, as data:) for the fonts that come with the editor,
 // so the SVG shows the same letter anywhere (and in the PNG, which is painted from it)
-export function toSVG(doc, { margin = 20, fontCSS = '' } = {}) {
+export function toSVG(doc, opts = {}) { return withTileDoc(doc, () => toSVG0(doc, opts)); }
+function toSVG0(doc, { margin = 20, fontCSS = '' } = {}) {
   const by = sortedObjects(doc), img = imageLookup(doc);
   const { x, y, w, h } = drawingBox(doc, margin);
   const out = [

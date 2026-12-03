@@ -159,8 +159,12 @@ and version into `public/sw.js` (the offline copy).
 - `http://localhost:3000/api/room/<room>.json` — the document
 - the download button on the actions strip — saves the drawing on the device, in the format you pick (see below)
 
-The default room is `main`. It used to be called `principal`: a drawing saved under
-that name is still opened as `main`, and old `?sala=` / `?foco=` links keep working.
+Without `?room=`, the editor shows the start screen ("What are we drawing today?",
+`editor/home.js`): create a drawing (an empty name gives `draw` + 6 random digits, e.g.
+`draw483920`), continue a recent one, or open one from this device, GitHub / Dropbox or a
+file. "Close this drawing" (Open menu) comes back to it. No room is opened behind it.
+`main`, the old default room (once called `principal`), still opens with `?room=main`, and
+old `?sala=` / `?foco=` links keep working.
 
 ## Using it
 

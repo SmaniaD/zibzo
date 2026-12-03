@@ -329,8 +329,8 @@ Quando sai uma versão nova do zibzo, a próxima visita com internet a pega sozi
 \begin{enumerate}[leftmargin=*,label=\textbf{\arabic*.}]
   \item \textbf{Desenhe um círculo.} Toque em \btn{Ellipse}{Ellipse} (ou aperte \keys{O}) e arraste na tela.
         Segure \keys{Shift} para obter um círculo em vez de uma elipse.
-  \item \textbf{Dê a ele um degradê.} Com o círculo ainda selecionado, abra \ui{Fill} (preenchimento) no painel
-        \ui{Styles} e toque no quadrinho do degradê radial. Escolha as duas cores com as abas \ui{Start} e \ui{End}.
+  \item \textbf{Dê a ele um degradê.} Com o círculo ainda selecionado, toque em \ui{Type} no cartão
+        \ui{Fill} (preenchimento) do painel \ui{Styles} e escolha o quadrinho do degradê radial. Escolha as duas cores com os botões \ui{Start} e \ui{End}.
         Arraste os dois pontos que aparecem no círculo para mudar o lugar da luz.
   \item \textbf{Ponha uma seta.} Toque em \btn{Arrow}{Arrow} (\keys{A}) e arraste de onde ela começa até onde ela aponta.
         No painel \ui{Info}, escolha um caminho curvo e arraste a alça redonda do meio da seta para curvá-la.
@@ -500,7 +500,7 @@ e a moldura da seleção. A escolha é só sua e fica guardada no navegador.
 
 \section{Fundo do desenho}\label{sec:background}\index{cor de fundo}
 \btn{Background}{Background} abre as cores de fundo do desenho: \emph{transparente} (mostrado como
-xadrez), oito cores e o quadrinho de arco-íris para qualquer outra cor (Figura~\ref{fig:bg}). Ao contrário do tema,
+xadrez), oito cores e o quadrinho de arco-íris para qualquer outra cor, que abre o seletor de cor (Figura~\ref{fig:bg}, Seção~\ref{sec:colorpicker}). Ao contrário do tema,
 o fundo \emph{pertence ao desenho}: todos na sala o veem, ele é um passo de desfazer e vai
 para todas as exportações como um retângulo atrás de tudo (veja a Seção~\ref{sec:exportbg}). Num fundo escuro,
 a grade passa a ter linhas mais claras para continuar visível.
@@ -711,10 +711,10 @@ proporções} fechado, então as alças mantêm o formato dela; abra o cadeado p
 \keys{Ctrl+C}/\keys{Ctrl+V} leva a imagem junto, até para outro desenho.
 
 \paragraph{Moldura.}\index{imagem!moldura}\index{moldura de uma imagem} O painel \ui{Styles} dá à imagem uma \textbf{moldura}: a
-cor do \ui{Stroke} (a amostra riscada tira a moldura), \ui{Thickness}, \ui{Line type} e o espaçamento do tracejado.
-Numa imagem, \ui{Opacity} tem duas abas: \ui{Image} (a imagem e a moldura) e \ui{Frame} (só a moldura). A moldura fica
-centrada na borda da imagem, como o contorno de um retângulo. Imagens não têm preenchimento, então a seção \ui{Fill} some
-enquanto só há imagens selecionadas. \btn{Copy_style}{Copy style} copia a moldura e as duas opacidades.
+cor (a amostra riscada tira a moldura), \ui{Width}, tipo de linha (\ui{Line}) e o espaçamento do tracejado: o cartão
+\ui{Stroke} passa a se chamar \ui{Frame}. Numa imagem ele tem dois botões de opacidade: \ui{Opacity} (só a moldura) e
+\ui{Image} (a imagem e a moldura). A moldura fica centrada na borda da imagem, como o contorno de um retângulo. Imagens não
+têm preenchimento, então os cartões \ui{Fill} e \ui{Pattern} somem enquanto só há imagens selecionadas. \btn{Copy_style}{Copy style} copia a moldura e as duas opacidades.
 
 \paragraph{Painel Info.} Com imagens selecionadas, o painel \ui{Info} mostra o tamanho da imagem guardada, em pixels, e oferece
 \ui{Original proportions} (a altura volta a seguir a largura, o centro fica) e \ui{Save image file}, que baixa a imagem como ela
@@ -828,6 +828,17 @@ primeira vez, o navegador pede licença para ler a área de transferência (o Sa
 guardado até a seleção ou o desenho mudarem, então não pesa enquanto você trabalha. O menu do botão direito tem o mesmo para
 a seleção e para o desenho inteiro (o desenho inteiro é o mesmo PDF de \ui{Download} $\to$ \ui{PDF}).
 
+\paragraph{Escolher os atalhos de arrastar.}\index{atalhos de arrastar}\index{EPS!arrastar para outro programa}\index{PNG!arrastar para outro programa}\index{PSfrag!arrastar}
+As etiquetas podem ser de outros formatos também: \textbf{PDF}, \textbf{EPS}, \textbf{SVG}, \textbf{PNG} (3$\times$, fundo
+transparente), \textbf{JPG} (3$\times$), \textbf{TikZ}, \textbf{TeX} (\LaTeX\ autônomo), \textbf{PSfrag} (o zip \texttt{.tex} +
+\texttt{.eps} de \ui{LaTeX + PSfrag}) e \textbf{zibzo} (um arquivo de desenho só com a seleção). Escolha-os em
+\ui{Drag-out shortcuts\ldots}: no menu \btn{Theme}{Theme}, no menu do botão direito de uma seleção ou com o botão direito numa
+etiqueta. Cada toque marca ou desmarca um formato; no máximo \textbf{três} aparecem de uma vez, para a moldura não ficar
+lotada (desmarque um para escolher outro). Eles aparecem na ordem em que você os marcou, o primeiro fora do canto de cima à
+esquerda e os outros abaixo dele, ao longo do lado esquerdo. Desmarcar todos esconde as etiquetas. A escolha fica guardada
+no navegador. Cada etiqueta funciona como a do PDF: arrastar no Chrome e no Edge, clicar para baixar nos outros (veja a nota
+abaixo), e o arquivo é feito quando o ponteiro chega nela.
+
 \begin{note}[Arrastar o PDF só funciona no Chrome e no Edge, em aba normal]
 Os navegadores diferem aqui, então a etiqueta e o menu mudam conforme onde o zibzo está rodando:
 \begin{center}\small
@@ -874,6 +885,40 @@ mantêm todos os níveis, com grupos novos. Num SVG exportado, cada grupo é um 
 \btn{Flip_H}{Flip H} (\keys{Shift+H}) e \btn{Flip_V}{Flip V} (\keys{Shift+V}) espelham a seleção na horizontal ou na
 vertical, incluindo textos e fórmulas.
 
+\section{Lente: entortar uma forma}\label{sec:lens}\index{lente|textbf}\index{deformação|see{lente}}\index{envelope|see{lente}}
+\btn{Lens}{Lens} entorta o objeto selecionado através de uma grade de pontos, como uma folha de borracha: um arco, um
+bojo, uma bandeira, uma perspectiva ou qualquer forma puxada à mão. O objeto em si não muda: a lente fica por cima dele,
+então você continua podendo movê-lo, mudar o tamanho, girar e mudar o estilo, e pode aplainar a lente ou tirá-la quando quiser.
+
+Selecione uma forma, linha, seta, curva, traço da caneta, texto ou fórmula (ou um grupo, ou vários objetos) e toque em \btn{Lens}{Lens}. O quadro perde as alças e
+aparece uma grade violeta sobre a seleção (Figura~\ref{fig:lens}): a linha tracejada mostra para onde vai a borda da caixa, e
+cada bolinha é um ponto da lente. Arraste uma bolinha para entortar o objeto (com \keys{Shift}, só na horizontal ou na
+vertical); um toque duplo numa bolinha a devolve ao lugar. O menu que abre com o botão tem lentes prontas (\ui{Arc} arco,
+\ui{Bulge} bojo, \ui{Squeeze} aperto, \ui{Wave} onda, \ui{Perspective} perspectiva, \ui{Shear} inclinação), o tamanho da grade
+(\ui{2\,$\times$\,2}, que mantém as bordas retas e serve para perspectiva, \ui{3\,$\times$\,3} ou \ui{4\,$\times$\,4}, a mais
+fina), \ui{Flatten} (a grade fica, sem curvatura) e \ui{Remove the lens} (tira a lente). Toque de novo em \btn{Lens}{Lens}
+(ou em \ui{Done}) para voltar ao quadro de sempre. Cada arrasto é um passo do \btn{Undo}{Undo}, e as outras abas e pessoas
+da sala veem a lente enquanto ela muda.
+
+Com um grupo ou vários objetos selecionados, há \emph{uma} lente sobre todos: cada membro guarda o seu pedaço dela, então
+os pedaços sempre se encaixam, e a lente acompanha quando o grupo é movido, esticado, girado ou espelhado. Com um único
+objeto selecionado (também dentro de um grupo, depois de um toque duplo), a lente é a dele próprio, aplicada antes da do grupo.
+As lentes se empilham: agrupe coisas que já têm lentes (próprias ou dos seus grupos) e dê ao novo grupo uma lente própria;
+ela entorta tudo por cima do que as lentes de dentro fizeram. Selecionando de novo um grupo de dentro, volta a lente dele
+para editar; selecionando o grupo inteiro, a de fora. Até 8 lentes de grupo podem se empilhar num objeto.
+
+\begin{figure}[ht]\centering
+\includegraphics[width=0.55\linewidth]{img/lens.jpg}
+\caption{Uma lente \ui{Arc} sobre um grupo: um retângulo hachurado, uma elipse pontilhada e um texto. A hachura, os pontos e as letras também entortam.}\label{fig:lens}
+\end{figure}
+
+Por dentro, tudo o que está sob uma lente vira forma antes de entortar: o contorno do objeto, as letras de um texto ou
+fórmula, e as linhas, pontos ou motivos do seu padrão ou tiling. Na tela e em todas as exportações (SVG, PDF, EPS, TikZ, PNG)
+sai como caminhos comuns, então não é preciso nada de especial para abrir em outro programa; o seu objeto continua sendo
+um texto, um retângulo com padrão etc., e pode ser editado. O gradiente entra depois da lente: fica reto e cobre a forma
+entortada, então as pontas dele ficam onde você vê a forma (arraste-as como sempre). Uma imagem também entorta: ela é cortada numa malha fina de triângulos pequenos, cada um desenhado como um pedaço reto da imagem, então os pixels acompanham a lente em todas as exportações. \ui{Unite}, \ui{Subtract} e \ui{Intersect} usam o contorno entortado de uma forma com lente (o que você vê), e \ui{Pattern to shapes}, \ui{Tiling to shapes} e \ui{Text to shapes} mantêm a lente: as formas novas a dividem com a forma original, como uma lente só, que continua editável. \btn{Copy_style}{Copy style} também copia a lente própria do objeto (seção \ui{Lens} do botão de estilo). Um texto ou fórmula com lente é desenhado como contornos, então nem o TikZ
+nem o PSfrag o compõem de novo em \LaTeX. Um padrão muito fino num objeto grande (mais de umas 20\,000 peças) fica reto.
+
 \section{Travar objetos}\label{sec:lock}\index{travar!um objeto|textbf}
 \btn{Lock}{Lock} (\keys{Ctrl+Shift+L}) trava a seleção. Um objeto travado continua no desenho e nas exportações, e
 ainda pode ser \emph{selecionado} com um toque, mas nada nele muda: não pode ser movido, redimensionado, girado, ter o
@@ -905,19 +950,43 @@ toque de novo em \btn{Open_alone}{Open alone}.
 \chapter{Estilos}\label{ch:styles}
 
 O painel \ui{Styles} define a aparência do que você desenhar a seguir e, quando há algo selecionado, da seleção.
-Suas seções são \ui{Colors} (cores), \ui{Thickness} (espessura), \ui{Pen} (caneta, só com ela, seção~\ref{sec:pen}),
-\ui{Fill} (preenchimento), \ui{Line type} (tipo de linha) e \ui{Opacity} (opacidade). Um toque no título de uma seção
-a recolhe ou expande, e uma seção recolhida ainda mostra um resumo do seu valor (Figura~\ref{fig:styles}). O navegador
-lembra quais seções estão recolhidas.
+Ele tem uma seção para cada parte de um objeto que tem cor: \ui{Stroke} (traço: linhas e contornos), \ui{Fill}
+(preenchimento: o fundo de uma forma) e \ui{Pattern} (padrão: linhas, pontos ou um azulejamento por cima do fundo),
+além de \ui{Pen} (caneta), que só aparece com ela (seção~\ref{sec:pen}). Cada seção fica num cartão próprio e tem a
+mesma fileira de botões, cada um com uma legenda em cima (Figura~\ref{fig:styles}):
+\begin{description}
+  \item[Color] a cor atual (num degradê, dois botões, \ui{Start} e \ui{End});
+  \item[Width] a espessura, em pixels (\ui{Stroke}, e \ui{Pattern} quando ele tem linhas ou pontos);
+  \item[Opacity] a opacidade, de 5\% a 100\%;
+  \item[Type] o tipo: o tipo de linha em \ui{Stroke} (\ui{Line}), cor lisa ou degradê em \ui{Fill}, qual padrão ou
+        azulejamento em \ui{Pattern}.
+\end{description}
+Um toque num botão abre as opções num \term{popover} ao lado do painel (Figura~\ref{fig:stylespopover}): a grade de
+cores, um controle deslizante, ou os quadrinhos dos tipos de linha, de preenchimento ou de padrão. Escolher algo ali o
+fecha; um toque em qualquer outro lugar também. \ui{Fill} e \ui{Pattern} só aparecem quando a seleção (ou a ferramenta)
+pode ter preenchimento. Um toque no título de uma seção a recolhe ou expande; recolhida, ela ainda mostra um resumo dos
+seus valores. O navegador lembra quais seções estão recolhidas. Os ajustes que só fazem sentido para a escolha atual
+ficam abaixo dos botões: o espaçamento do tracejado, o espaçamento do padrão, o tamanho do azulejamento e a luz e sombra.
 
 \begin{figure}[!htbp]\centering
-\begin{subfigure}[b]{0.31\linewidth}\centering\framed{width=\linewidth}{styles-gradient}\caption{Degradê radial da esfera.}\end{subfigure}\hspace{8mm}
+\begin{subfigure}[b]{0.31\linewidth}\centering\framed{width=\linewidth}{styles-gradient}\caption{A esfera: degradê radial.}\end{subfigure}\hspace{8mm}
 \begin{subfigure}[b]{0.31\linewidth}\centering\framed{width=\linewidth}{styles-pattern}\caption{Hachura sobre fundo cinza.}\end{subfigure}
-\caption{O painel \ui{Styles}.}\label{fig:styles}
+\caption{O painel \ui{Styles}: os cartões \ui{Stroke}, \ui{Fill} e \ui{Pattern}.}\label{fig:styles}
 \end{figure}
 
+\begin{figure}[!htbp]\centering
+\framed{width=0.55\linewidth}{styles-popover}
+\caption{Um toque no botão \ui{Color} do traço abre a grade de cores num popover ao lado do painel.}\label{fig:stylespopover}
+\end{figure}
+
+\paragraph{Aumentar o painel.}\index{painel Styles!tamanho}\index{zoom!do painel Styles} Arraste a pequena alça no
+\textbf{canto inferior direito} do painel: o painel inteiro cresce ou diminui, de 75\% a 200\%, com os botões, os textos
+e os popovers, para os botões ficarem mais fáceis de ver e de tocar (num tablet, por exemplo). O canto superior esquerdo
+fica no lugar; um painel que passa da borda da janela volta para dentro quando você solta. O navegador lembra o tamanho
+de cada paleta Styles.
+
 \paragraph{Arrumar as seções.}\index{painel Styles!arrumar as seções}\index{paleta!Styles}
-O painel pode ficar comprido, então cada pessoa pode arrumá-lo do seu jeito (Figura~\ref{fig:stylesarrange}):
+Cada pessoa pode arrumar as seções do seu jeito (Figura~\ref{fig:stylesarrange}):
 \begin{itemize}
   \item \textbf{Arraste o título de uma seção} para cima ou para baixo para mudar a ordem das seções. Uma linha azul
         mostra onde ela vai entrar.
@@ -927,75 +996,221 @@ O painel pode ficar comprido, então cada pessoa pode arrumá-lo do seu jeito (F
   \item \textbf{Arraste uma paleta Styles pela barra do título até outra}: todas as seções dela se juntam à outra.
 \end{itemize}
 Todas as paletas Styles são iguais, e qualquer seção pode sair de qualquer uma delas. Cada uma tem o nome das suas
-seções, como \ui{Styles: Colors and Thickness} (só \ui{Styles} quando tem todas); a paleta que fica vazia some, e uma
+seções, como \ui{Styles: Fill and Pattern} (só \ui{Styles} quando tem todas); a paleta que fica vazia some, e uma
 paleta só com \ui{Pen} aparece só com a caneta. O arranjo fica guardado no navegador. \ui{Restore the default palettes}
 (no menu do \btn{Theme}{Theme} ou no menu do topo de uma paleta) põe todas as seções de volta num painel \ui{Styles} só,
 na ordem original.
 
 \begin{figure}[!htbp]\centering
-\framed{width=0.5\linewidth}{styles-arrange}
-\caption{\ui{Line type} e \ui{Opacity} foram soltas fora do painel e viraram uma paleta Styles própria;
-\ui{Thickness} está sendo arrastada para ela, e a linha azul mostra onde vai entrar.}\label{fig:stylesarrange}
+\framed{width=0.55\linewidth}{styles-arrange}
+\caption{\ui{Pattern} foi solta fora do painel e virou uma paleta Styles própria (à esquerda).}\label{fig:stylesarrange}
 \end{figure}
 
-\section{Cores e espessura}\index{traço}\index{espessura}\index{cor}
-\ui{Colors} tem uma grade de cores só (\emph{nenhuma}, o quadrinho com uma barra vermelha; preto, branco, sete cores,
-e o quadrinho de arco-íris com um \textbf{+} para qualquer outra cor) e abas que escolhem qual cor ela muda:
-\ui{Stroke}, a cor das linhas e contornos; \ui{Background}, a cor de preenchimento da forma; e \ui{Pattern}, a cor
-do padrão por cima, quando há um. Com degradê, \ui{Background} vira duas abas, \ui{Start} e \ui{End}, com o botão
-de trocar entre elas (Seção~\ref{sec:fill}). Cada aba mostra a cor atual, e o título da seção mostra todas. Com só
-linhas ou traços de caneta selecionados, há apenas a cor do traço, sem abas. \ui{Thickness} é a largura do traço,
-com uma linha de amostra ao lado. Quando há um padrão de linhas ou de bolinhas, \ui{Thickness} ganha duas abas, como
-\ui{Colors}: \ui{Stroke} e \ui{Pattern}, a largura das linhas do padrão (as bolinhas crescem junto)\index{padrão!espessura
-das linhas}. Por padrão as linhas do padrão acompanham o espaçamento; depois de mexer no controle, elas ficam com a
-largura escolhida, e \ui{Automatic}, logo abaixo do controle, volta ao padrão. O copiar estilo leva essa largura junto
-com o padrão. Para textos e fórmulas, a espessura é a largura do \emph{contorno} das letras
-(Seção~\ref{sec:textstyle}).
+\section{Traço: cor, espessura e tipo de linha}\index{traço}\index{espessura}\index{cor}
+\ui{Stroke} é a linha das linhas, setas, curvas e traços de caneta, e o contorno das formas. O botão \ui{Color} abre a
+grade de cores (\emph{nenhuma}, o quadrinho com uma barra vermelha; preto, branco, sete cores, e o quadrinho de
+arco-íris com um \textbf{+} para qualquer outra cor). \ui{Width} abre um controle para a espessura. As setinhas à direita dos botões \ui{Width} e \ui{Opacity}\index{setinhas} mudam o valor ali mesmo, sem abrir nada: 0,5\,px ou 1\,\% por clique; seguradas, continuam andando, cada vez mais rápido (um só desfazer para a pressão toda). \ui{Opacity} e
+\ui{Line} estão na Seção~\ref{sec:linetypes}. Para textos e fórmulas, a espessura é a largura do \emph{contorno} das
+letras (Seção~\ref{sec:textstyle}). Os cartões \ui{Fill} e \ui{Pattern} têm o mesmo botão \ui{Color} e a mesma grade,
+cada um para a sua cor, então não é preciso escolher antes o que a cor vai mudar.
+
+Acima da grade, três botões grandes escolhem quais cores ela mostra\index{cor!conjuntos}\index{cor!usadas no desenho}\index{cor!minhas cores}:
+\ui{Default}, as cores padrão; \ui{Drawing}, as oito cores mais usadas no desenho (a mais usada primeiro), para repetir
+facilmente as cores de uma figura; e \ui{Mine}, as suas cores salvas (até oito, guardadas neste navegador). A grade mantém o
+tamanho: \emph{nenhuma} primeiro, o \textbf{+} por último, e quadrados vazios (tracejados) quando o conjunto tem menos cores. Em
+\ui{Mine}, tocar num quadrado vazio salva ali a cor atual; \ui{Save to My colors} e \ui{Remove from My colors}, na paleta Color, fazem o mesmo.
+
+\subsection*{O seletor de cor}\label{sec:colorpicker}\index{cor!seletor|textbf}\index{seletor de cor|see{cor}}
+O quadrinho de arco-íris com o \textbf{+} abre a paleta \emph{Color} (Figura~\ref{fig:colorpicker}). Ela é uma paleta
+como as outras: arraste-a pelo título, toque no título para recolhê-la ou empurre-a até uma borda para virar aba
+(Seção~\ref{sec:palettes}). O título diz qual cor ela muda: a do botão \ui{Color} que a abriu (traço, preenchimento, fim do degradê ou
+padrão); escolha outro objeto e a paleta acompanha. Arraste no quadrado grande para escolher a saturação
+(esquerda--direita) e o brilho (cima--baixo), e na barra abaixo dele para escolher o matiz: o objeto muda enquanto você
+arrasta, e cada arrasto é um passo só para o \ui{Undo}. Os dois quadrados à esquerda do código mostram a cor de antes
+(toque neles para voltar a ela) e a de agora. Toque no código, nos campos \ui{RGB} (0--255) ou \ui{HSL} (matiz 0--360,
+saturação e luminosidade 0--100) para digitar um valor, como \texttt{\#1971c2} ou a forma curta \texttt{\#17c}.
+\ui{In this drawing} lista as cores que o desenho já usa, e \ui{Recent} as últimas escolhidas. \ui{Save to My colors}
+guarda a cor atual no conjunto \ui{Mine} (o botão vira \ui{Remove from My colors} quando ela já está lá). No Chrome e no Edge do
+computador, \ui{Eyedropper} pega uma cor de qualquer lugar da tela. \ui{Close} esconde a paleta. O menu do fundo
+(Seção~\ref{sec:background}) abre a mesma paleta, aí para o fundo do desenho.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.45\linewidth]{img/color-picker.jpg}
+\caption{A paleta Color, aberta pelo \textbf{+} da cor \ui{End} do degradê, ao lado de Styles.}\label{fig:colorpicker}
+\end{figure}
 
 \section{Preenchimento: cor e degradês}\label{sec:fill}\index{preenchimento|textbf}\index{degradê|textbf}
 Formas fechadas (retângulos, elipses, polígonos, estrelas, curvas fechadas, setas grossas) e também textos e fórmulas
 têm um preenchimento em duas camadas: um \emph{fundo} e, por cima dele, um \emph{padrão}.
 
-O fundo é um de três quadrinhos: uma cor sólida, um \term{degradê linear} ou um \term{degradê radial}.
-Num degradê, as abas \ui{Start} e \ui{End} de \ui{Colors} escolhem qual das duas cores a grade muda, e
-o botão com duas setas entre elas as troca. No objeto selecionado, \textbf{dois pontos} definem o degradê: no linear,
+O fundo fica no cartão \ui{Fill}. O botão \ui{Type} oferece três quadrinhos: uma cor sólida, um \term{degradê linear}
+ou um \term{degradê radial} e, num degradê, \ui{Swap start and end colors}, que troca as duas cores. Com degradê, o
+cartão tem dois botões de cor, \ui{Start} e \ui{End}, um para cada cor, e logo abaixo \ui{Reverse colors}\index{degradê!inverter},
+que inverte o degradê (linear ou radial) com um toque, trocando as duas cores (um \btn{Undo}{Undo} as traz de volta). No objeto selecionado, \textbf{dois pontos} definem o degradê: no linear,
 onde ele começa e onde termina; no radial, o centro e um ponto na borda. Arraste-os para pôr a
 luz onde quiser (Figura~\ref{fig:select}).
 
 \section{Padrões}\label{sec:patterns}\index{padrão|textbf}\index{hachura|see{padrão}}
-\ui{Pattern on top} acrescenta linhas ou pontos sobre o fundo: hachuras inclinadas para um lado ou para o outro, horizontais, verticais,
-hachura cruzada, grade, xadrez, pontos ou zigue-zague. O padrão tem cor própria (a aba \ui{Pattern} de \ui{Colors}) e um controle \ui{Pattern spacing} de 3 a 60\,px. Ele se move e gira com o objeto, e é exportado como
+O botão \ui{Type} do cartão \ui{Pattern} abre \ui{Pattern on top}, que acrescenta linhas ou pontos sobre o fundo: hachuras inclinadas para um lado ou para o outro, horizontais, verticais,
+hachura cruzada, grade, xadrez, pontos ou zigue-zague, e, abaixo deles, os azulejamentos (Seção~\ref{sec:tilings}). Quando há
+um padrão, o cartão mostra a sua \ui{Color}, a sua \ui{Opacity} e, para linhas e pontos, \ui{Width}: a largura das linhas do
+padrão (as bolinhas crescem junto)\index{padrão!espessura das linhas}. Por padrão as linhas acompanham o espaçamento; depois de
+mexer no controle de \ui{Width}, elas ficam com a largura escolhida, e \ui{Automatic}, logo abaixo do controle, volta ao padrão
+(o copiar estilo leva essa largura junto com o padrão). Abaixo dos botões, o botão \ui{Spacing} define o espaçamento do padrão, de 3 a 1000\,px: as setinhas mudam 1\,px (seguradas, cada vez mais rápido), e um toque no número abre o controle deslizante (mais fino na ponta pequena, para hachuras finas; espaçamentos grandes fazem listras largas, e as linhas do padrão podem então ser tão grossas quanto o espaçamento). Ele se move e gira com o objeto, e é exportado como
 um padrão de verdade em SVG e PDF.
 
-\section{Tipos de linha e opacidade}\index{tipo de linha}\index{tracejado}\index{opacidade}
-\ui{Line type} oferece contínua; tracejada normal, longa, curta e espaçada; pontilhada normal e espaçada; traço-ponto;
+\paragraph{Tamanho do padrão ao esticar.}\index{padrão!escala com a forma}\index{azulejamento!escala com a forma} Quando
+você estica uma forma (pelas alças, por \ui{W} e \ui{H} no \ui{Info}, ou esticando o seu grupo), o padrão cresce ou diminui
+junto: o espaçamento, a largura das linhas do padrão, o \ui{Tiling size} e o deslocamento do padrão acompanham, e a forma
+fica com a mesma cara, só maior ou menor. Se a forma é esticada mais numa direção do que na outra, o padrão usa a média das
+duas (ele nunca fica deformado). O cadeado à direita de \ui{Spacing} (ou do \ui{Size} do azulejamento) no cartão \ui{Pattern} desliga isso: fechado (\ui{Size locked}), esticar a forma
+deixa o padrão como está na página, com o mesmo tamanho e no mesmo lugar. O cadeado vai junto com a forma e com
+\btn{Copy_style}{Copy style}, e as formas novas pegam o do cartão. O degradê sempre acompanha a forma, e a espessura do
+contorno nunca muda ao esticar. (Desenhos feitos antes disso continuam iguais; o cadeado só conta na próxima vez que a forma
+for esticada.)
+
+\paragraph{Pattern to shapes.}\index{padrão!em formas} Com uma forma preenchida com padrão selecionada, \ui{Pattern to shapes}
+(\ui{Styles} $\to$ \ui{Pattern}, abaixo de \ui{Spacing}) transforma o padrão em formas comuns: cada linha, ponto ou
+quadrado do padrão vira uma forma própria, na cor do padrão (um ponto continua um círculo, e um quadrado ou uma linha,
+um retângulo, a não ser que a borda da forma o corte), todas num grupo junto com a forma, que mantém o fundo e o
+contorno. Toque no grupo e depois dê um toque duplo num elemento para pegar só ele, e apague ou mude. A luz e sombra
+continua: cada elemento leva a sua parte dela como um degradê próprio (para acompanhá-la, uma linha é cortada onde
+a luz passa pelo meio e, com uma radial, em pedaços curtos). \btn{Undo}{Undo} traz o padrão de volta.
+
+\section{Azulejamentos: padrões com simetria}\label{sec:tilings}\index{azulejamento|textbf}\index{grupo de papel de parede|see{azulejamento}}\index{simetria|see{azulejamento}}
+Um \term{azulejamento} é um padrão que você mesmo desenha, repetido pelo plano por um dos 17 \emph{grupos de papel de parede}:
+as 17 maneiras de um padrão se repetir numa superfície plana, com translações, rotações, espelhos e reflexões deslizantes
+(um espelho seguido de um deslocamento ao longo dele). Você desenha só um pedaço, o \term{domínio fundamental}, e as
+simetrias fazem o resto.
+
+\begin{enumerate}
+  \item Toque em \btn{Tiling}{Tiling} (em \ui{Objects}, depois de \ui{Image}) ou no \ui{+} no fim da linha
+        \ui{Tilings} no popover de \ui{Styles} $\to$ \ui{Pattern} $\to$ \ui{Type}. Uma janela mostra os 17 grupos (Figura~\ref{fig:tilechooser}): cada
+        figura repete um passarinho (ele não tem simetria própria, então cada cópia mostra como foi movida), o
+        domínio fundamental em laranja, os espelhos em linhas vermelhas, as reflexões deslizantes em verde tracejado e os centros de rotação em pequenas
+        marcas roxas (uma lente para meia volta; triângulo, quadrado ou hexágono para um terço, um quarto e um
+        sexto de volta). Cada cartão tem o nome cristalográfico (\ui{p4m}), a notação de Conway (\ui{*442}), um apelido e a rede.
+        Os grupos mais usados vêm primeiro.
+  \item Escolha um. O azulejamento nasce com um passarinho como motivo (corpo, asa e olho: três formas comuns), as formas selecionadas o recebem como padrão e
+        abre a \term{aba do azulejamento} (Figura~\ref{fig:tiletab}).
+  \item Nessa aba, desenhe com as ferramentas de sempre dentro do pedaço laranja. Todo traço, forma, texto ou fórmula feito
+        ali pertence ao motivo, e as cópias em volta acompanham ao vivo. Apague o passarinho quando não precisar mais dele.
+        Todo o resto funciona ali também: mover, girar, espelhar, agrupar (inclusive grupos dentro de grupos), \btn{Unite}{Unite}, \btn{Subtract}{Subtract},
+        \btn{Intersect}{Intersect}, converter em forma, copiar e colar. O que você cola na aba entra no motivo; um pedaço do motivo
+        colado no desenho vira uma forma comum. Um grupo do motivo aberto com \btn{Open_alone}{Open alone} continua
+        pertencendo a ele, e o seu chip volta para a aba do azulejamento.
+\end{enumerate}
+
+\shot[0.9\linewidth]{tiling-chooser}{Escolhendo um dos 17 grupos de simetria.}{fig:tilechooser}
+\shot{tiling-tab}{A aba de um azulejamento: o motivo (aqui o passarinho e um ponto vermelho) desenhado no pedaço laranja, as cópias
+em volta, as linhas de simetria, o painel \ui{Tiling} e o ponto azul que define o tamanho da célula.}{fig:tiletab}
+
+\paragraph{A rede.}\index{azulejamento!rede} O ponto azul na ponta do primeiro lado da célula define o
+tamanho dela. Onde o grupo deixa, um segundo ponto muda o outro lado: em \ui{p1} e \ui{p2} (rede oblíqua), o
+comprimento e o ângulo; nos grupos retangulares, só o comprimento. Os grupos quadrados e hexagonais têm um ponto só,
+porque a célula deles só pode crescer ou diminuir. O painel \ui{Tiling} mostra o grupo, troca o grupo
+(\ui{Change symmetry\dots}: o motivo fica, a rede se ajusta ao novo grupo) e liga ou desliga as linhas de simetria.
+\ui{Clip to the domain} (ligado de início) repete só o que está desenhado dentro do pedaço laranja: o que passa da
+borda é cortado em todas as cópias, e elas se encaixam sem sobreposição (uma forma que atravessa um espelho é cortada
+nele e encontra ali o seu reflexo). Desligado, o motivo inteiro se repete, e o que passa da borda fica por cima das
+cópias vizinhas.
+\ui{Zoom to the domain} (e \btn{Fit}{Fit} nesta aba) mostra o pedaço laranja grande, para desenhar nele. Um
+azulejamento novo nasce com o pedaço laranja com cerca de 500~px, e nas formas ele começa menor (\ui{Tiling size}).
+\ui{Domain smaller} e \ui{Domain larger} mudam o pedaço e o motivo juntos, num passo só; as formas que usam o
+azulejamento continuam com a mesma aparência.
+\ui{Highlight the domain} apaga aos poucos as cópias em volta, só na tela: em 0\% o azulejamento aparece inteiro;
+subindo, as cópias ficam mais claras e perdem a cor; em 100\% sobra só o motivo que você está desenhando.
+Na aba do azulejamento, \btn{Tiling}{Tiling} faz o mesmo que \ui{Change symmetry\dots}. A etiqueta embaixo
+volta para o desenho inteiro.
+
+\paragraph{Usando.}\index{azulejamento!como padrão} Qualquer forma com preenchimento usa um azulejamento como
+\emph{padrão por cima}: em \ui{Styles} $\to$ \ui{Pattern}, o botão \ui{Type} abre os padrões, e abaixo deles a linha \ui{Tilings} mostra os azulejamentos deste desenho usados por último (ela fica numa linha só: com muitos azulejamentos,
+\ui{\ldots} abre uma janela com todos em figuras grandes, onde um toque usa um deles e \ui{Edit motif} e \ui{Delete} ficam embaixo de cada um); toque
+num deles para dá-lo à seleção (a linha não muda de ordem, então tocar de novo acerta o mesmo). Segure a figura de um azulejamento para abrir o menu dele,
+que abre a aba dele (\ui{Edit its motif}; cada azulejamento tem uma aba só: se ela já estiver aberta, o zibzo avisa em vez
+de abrir outra) e também apaga o azulejamento (o motivo vai junto, e as formas que o usavam perdem esse padrão; \btn{Undo}{Undo} traz tudo de volta). O fundo continua embaixo (cor ou degradê), e
+a \ui{Opacity} do cartão \ui{Pattern} o deixa mais claro (o azulejamento mantém as cores do motivo, então o cartão não tem botão \ui{Color}). O botão \ui{Size} (o \ui{Tiling size}) muda a escala só naquela forma (10\% a 400\%; setinhas de 5\% em 5\%, um toque no número abre o controle deslizante), então
+o mesmo azulejamento pode ser miúdo numa forma e grande em outra.
+
+\paragraph{Movendo o padrão.}\index{padrão!mover dentro da forma} Com uma forma que tem padrão selecionada, aparece no meio
+dela uma pequena cruz num círculo: arraste-a para deslizar o padrão (hachura ou azulejamento) dentro da forma, sem mover a
+forma. Um toque duplo na cruz volta o padrão para onde começou. Mover os pontos da forma deixa o padrão no mesmo lugar da
+página; esticar a forma ou o grupo muda a escala do padrão junto (ou, com o cadeado do padrão fechado, deixa-o onde está:
+veja \emph{Tamanho do padrão ao esticar}); mover ou girar a forma inteira leva o padrão junto. O deslocamento acompanha a forma quando ela se move ou
+gira, vai junto com \btn{Copy_style}{Copy style} e sai em todas as exportações.
+
+\paragraph{Luz e sombra.}\index{azulejamento!luz e sombra}\index{luz e sombra}\index{padrão!luz e sombra}
+\ui{Light and shade} vale para qualquer padrão por cima, azulejamento ou hachura. Ele mantém as cores do padrão e põe
+sobre elas um degradê que vai do branco, passa por nada no meio e chega ao preto: só muda a luminosidade, não o
+matiz, e não há cor para escolher. Os três botões são desligado, \ui{linear} (do lado claro para o lado escuro)
+e \ui{radial} (claro num ponto central, escuro na borda). Ele começa com a força máxima: o branco e o preto aparecem nas
+pontas do segmento, então um segmento mais longo dá uma mudança mais suave e um mais curto, uma mudança mais forte. O botão
+\ui{Strength}, à direita dos três, deixa mais suave (5\% a 100\%: setinhas de 1\% em 1\%, um toque no número abre o controle
+deslizante); trocar entre linear e radial mantém a força. Com a forma
+selecionada, o desenho mostra um segmento laranja chamado \ui{pattern gradient}, com um ponto branco (a ponta clara, ou
+o centro) e um preto (a ponta escura, ou a borda): arraste-os para mudar a direção e o tamanho, como no degradê do
+fundo, cujo segmento azul se chama \ui{background gradient} (Figura~\ref{fig:tilefill}). Um degradê dentro de cada ladrilho
+é mais simples: dê degradê às formas do motivo na aba do azulejamento, e cada cópia o repete.
+
+\shot{tiling-fill}{Um retângulo com um azulejamento \ui{p4m} e luz e sombra linear da esquerda para a direita (com o segmento laranja \ui{pattern gradient} no desenho), e um círculo com um azulejamento
+\ui{p3}. À direita, o cartão \ui{Pattern}, com \ui{Tiling size}, \ui{Tiling to shapes} e \ui{Light and shade}, e o popover
+do seu \ui{Type} com a linha \ui{Tilings}.}{fig:tilefill}
+
+\paragraph{Azulejamento em formas.}\index{azulejamento!em formas} Com uma forma preenchida por um azulejamento selecionada,
+\ui{Tiling to shapes} (\ui{Styles} $\to$ \ui{Pattern}, abaixo do tamanho do azulejamento) transforma o padrão em formas comuns: cada cópia
+do motivo vira um grupo, e todas ficam num grupo junto com a forma, que mantém o fundo e o contorno. As cópias saem
+cortadas como o padrão as mostrava (no domínio do motivo e na borda da forma; num texto, nas letras), e a luz e sombra
+continua contínua: cada pedaço preenchido leva a sua parte do degradê da forma como um degradê próprio (exato
+quando a luz e sombra é linear, muito próximo quando é radial), e cada linha, a tonalidade do lugar onde está. Toque no grupo e depois dê um toque duplo numa cópia para pegar só ela: apague as cópias
+que não quer, ou mova ou mude a cor de uma delas. O azulejamento continua no desenho, e \btn{Undo}{Undo} traz o padrão
+de volta.
+
+\paragraph{Nos arquivos e nas exportações.} O azulejamento (grupo, rede e motivo) fica no desenho: vai
+junto no arquivo \file{.zibzo}, para as outras abas e pessoas no mesmo desenho, e com
+\btn{Copy_style}{Copy style}: um botão de estilo feito de uma forma com azulejamento leva o azulejamento junto, e funciona em qualquer
+desenho; quando você muda o motivo, a cópia do botão acompanha a mudança. SVG, PNG e JPG mostram exatamente. PDF e EPS repetem como um padrão de verdade; o TikZ desenha a célula de novo em cada
+lugar onde ela se repete, recortada na forma. Com luz e sombra, SVG e PNG são contínuos; PDF, EPS e TikZ dão a cada célula
+o tom do lugar onde ela cai, então a mudança vai em pequenos degraus. Na aba de um azulejamento, \ui{Export} exporta uma amostra, um
+retângulo de três células de largura.
+
+\begin{note}
+Por enquanto, o que passa da borda do pedaço laranja é copiado como está (não é cortado na borda), então um motivo que
+transborda se sobrepõe aos vizinhos. Imagens ainda não entram nos motivos.
+\end{note}
+
+\section{Tipos de linha e opacidade}\label{sec:linetypes}\index{tipo de linha}\index{tracejado}\index{opacidade}
+O botão \ui{Line} do cartão \ui{Stroke} oferece contínua; tracejada normal, longa, curta e espaçada; pontilhada normal e espaçada; traço-ponto;
 traço-ponto-ponto; e traços longos e curtos. Quando a linha não é contínua, dois controles definem o espaçamento\index{tracejado!espaçamento}:
 \ui{Dash length} estica ou encurta cada traço (não aparece nas linhas pontilhadas, cujos pontos continuam redondos) e
 \ui{Gap} o espaço vazio entre eles. Os dois vão de $\times0{,}2$ a $\times5$ do padrão do próprio tipo de linha,
 com $\times1$ no meio do controle; o título da seção mostra os valores diferentes de $\times1$. O
 padrão é medido em múltiplos da espessura, então mantém as proporções quando a linha fica mais grossa, e
-todas as exportações (SVG, PNG, PDF, EPS, TikZ, PSfrag) usam os mesmos traços. \ui{Opacity}\index{opacidade!traço, preenchimento, padrão} tem um controle só e até três abas, como as abas de
-\ui{Colors}: \ui{Stroke} (o traço), \ui{Fill} (o fundo: cor lisa ou degradê) e \ui{Pattern} (o padrão por cima). Cada parte
-tem a sua opacidade, de 5\% a 100\%: um contorno opaco em volta de um preenchimento transparente, ou um padrão suave sobre um
-fundo cheio. As abas \ui{Fill} e \ui{Pattern} só aparecem quando há preenchimento ou padrão; o título da seção mostra um valor
-só quando são todos iguais (\ui{50\%}) e cada um quando não são (\ui{S 100\% · F 40\% · P 70\%}). Uma linha, uma seta, um
+todas as exportações (SVG, PNG, PDF, EPS, TikZ, PSfrag) usam os mesmos traços.
+
+\ui{Opacity}\index{opacidade!traço, preenchimento, padrão} é um botão em cada cartão: \ui{Stroke} (o traço), \ui{Fill} (o
+fundo: cor lisa ou degradê) e \ui{Pattern} (o padrão por cima). Cada parte tem a sua opacidade, de 5\% a 100\%: um contorno
+opaco em volta de um preenchimento transparente, ou um padrão suave sobre um fundo cheio. Uma linha, uma seta, um
 traço de caneta ou um texto simples só têm o traço: a opacidade vale para o objeto inteiro, e a ponta da seta não escurece onde
 encontra a linha. Onde as partes se sobrepõem, cada uma é pintada com a sua opacidade, o traço por cima, como no SVG.
-Desenhos feitos antes das abas tinham uma opacidade só para o objeto inteiro; eles continuam iguais, e mexer numa aba
-transforma esse valor nas três. Todas as exportações acompanham: PDF e TikZ usam um grupo de transparência por parte; o EPS,
+Desenhos feitos antes das opacidades separadas tinham uma opacidade só para o objeto inteiro; eles continuam iguais, e mudar
+uma das três transforma esse valor nas três. Todas as exportações acompanham: PDF e TikZ usam um grupo de transparência por parte; o EPS,
 que não tem transparência, mistura cada parte com a cor de fundo. \btn{Copy_style}{Copy style} e os botões de estilo levam as
 três opacidades juntas (aspecto \ui{Opacity}).
 
 \section{Botões de estilo (copiar estilo)}\label{sec:copystyle}\index{copiar estilo|textbf}\index{botões de estilo}
 \btn{Copy_style}{Copy style} transforma a aparência de um objeto num botão. Toque nele e depois numa figura (ou arraste o
-conta-gotas até a figura): um novo botão aparece ao lado, pintado com aquele estilo (Figura~\ref{fig:copystyle}).
+conta-gotas até a figura): um novo botão aparece na paleta \ui{My Stuff}, pintado com aquele estilo (Figura~\ref{fig:copystyle}).
 \begin{itemize}
   \item \textbf{toque} num botão de estilo para aplicar o estilo à seleção;
   \item \textbf{arraste-o} até uma figura para aplicar o estilo a ela (ao grupo inteiro);
-  \item \textbf{segure-o} para escolher quais aspectos ele leva (cor do traço, espessura, tipo de linha com o espaçamento do tracejado, opacidade, preenchimento, degradê,
-        padrão, pontas de seta, largura do corpo da seta grossa, cantos arredondados, fonte, ponta da caneta), para movê-lo para outra paleta ou para removê-lo.
+  \item \textbf{segure-o} para escolher o que ele leva (\ui{Choose what it changes}), para movê-lo para outra paleta ou para removê-lo.
+        A escolha é organizada como o painel \ui{Styles}: \ui{Stroke} (cor, espessura, opacidade, tipo de linha com o espaçamento do tracejado, ponta da caneta),
+        \ui{Fill} (cor, opacidade, degradê), \ui{Pattern} (o padrão com a cor e o tamanho dele, opacidade), e os ajustes próprios da forma e do texto
+        (pontas de seta, largura do corpo da seta grossa, cantos arredondados; fonte). Toque num item para ligá-lo ou desligá-lo, ou no título de uma seção
+        para trocar todos os itens dela --- por exemplo, um botão que passa só a cor e a espessura do traço.
 \end{itemize}
-Os botões de estilo ficam guardados no navegador, como as paletas, e não no desenho, então estão disponíveis em todos os desenhos.
+Os botões de estilo ficam guardados no navegador, como as paletas, então estão disponíveis em todos os desenhos; eles também
+são salvos dentro dos desenhos, e abrir um desenho em outro navegador os traz junto (Seção~\ref{sec:kit}).
 
 \begin{figure}[!htbp]\centering\framed{width=0.5\linewidth}{copystyle}
 \caption{Dois botões de estilo tirados da esfera e da caixa verde, ao lado de uma paleta.}\label{fig:copystyle}\end{figure}
@@ -1003,7 +1218,7 @@ Os botões de estilo ficam guardados no navegador, como as paletas, e não no de
 \section{Botões de objeto (copiar objeto)}\label{sec:copyobject}\index{copiar objeto|textbf}\index{botões de objeto}
 \btn{Copy_object}{Copy object} guarda uma cópia de objetos num botão, para carimbá-la de novo depois. Selecione um ou
 mais objetos e toque nele; ou, sem nada selecionado, toque nele e depois numa figura, ou arraste-o até uma figura (uma
-figura num grupo leva o grupo inteiro). Um novo botão chamado \ui{Object} aparece numa paleta própria, com a miniatura
+figura num grupo leva o grupo inteiro). Um novo botão chamado \ui{Object} aparece na paleta \ui{My Stuff}, com a miniatura
 dos objetos (Figura~\ref{fig:copyobject}).
 \begin{itemize}
   \item \textbf{toque} num botão de objeto para pôr uma cópia idêntica no meio da tela;
@@ -1012,12 +1227,40 @@ dos objetos (Figura~\ref{fig:copyobject}).
 \end{itemize}
 A cópia é idêntica ao que foi guardado, com o próprio estilo (cores, linha, preenchimento, fonte), seja qual for o estilo
 mostrado no painel \ui{Styles}; um grupo vira um grupo novo, e a cópia já sai selecionada. Cada cópia é um passo só no
-\ui{Undo}. Como os botões de estilo, os botões de objeto ficam guardados neste navegador, e não no desenho, então valem em
-todos os desenhos; as imagens que eles usam também ficam no armazenamento do navegador.
+\ui{Undo}. Como os botões de estilo, os botões de objeto ficam guardados neste navegador, então valem em
+todos os desenhos; as imagens que eles usam também ficam no armazenamento do navegador. Eles também são salvos dentro
+dos desenhos, com as imagens (Seção~\ref{sec:kit}). Um objeto cujo padrão é um azulejamento (tiling) guarda esse
+azulejamento no botão: enquanto você edita o motivo, a figura do botão acompanha, e uma cópia posta num desenho que não
+tem o azulejamento o traz junto.
 
 \begin{figure}[!htbp]\centering\framed{width=0.6\linewidth}{copyobject}
 \caption{Dois botões de objeto, tirados da caixa agrupada e do círculo verde, embaixo do \ui{Copy object}; o botão do
 círculo está sendo arrastado até o desenho.}\label{fig:copyobject}\end{figure}
+
+\section{My Stuff: seus botões, e botões de azulejamento}\label{sec:mystuff}\index{paleta My Stuff|textbf}\index{botão de azulejamento}\index{azulejamento!botão}
+Todo botão que você cria --- com \btn{Copy_style}{Copy style}, com \btn{Copy_object}{Copy object} ou para um azulejamento ---
+vai para uma paleta chamada \ui{My Stuff}, embaixo da \ui{Modify} (Figura~\ref{fig:mystuff}). Ela é criada quando aparece o
+primeiro botão; se você a apagar, o próximo botão a cria de novo. Como qualquer botão, os seus podem depois ir para outro
+lugar: segure um e arraste-o para outra paleta (ou para um espaço vazio, para uma paleta nova), ou use \ui{Move to another palette}
+no menu dele. Se as suas paletas vêm de uma versão anterior, a paleta que já tinha só os seus botões de estilo e de objeto
+vira a \ui{My Stuff}.
+
+Um \textbf{botão de azulejamento} é um atalho para um azulejamento do desenho (Seção~\ref{sec:tilings}), não uma cópia dele.
+Para criar um, segure a miniatura do azulejamento em \ui{Styles} $\to$ \ui{Pattern} $\to$ \ui{Tilings} e escolha
+\ui{Make a button (My Stuff)}, ou toque em \ui{Button} embaixo dela na janela com todos os azulejamentos. Cada
+azulejamento tem no máximo um botão.
+\begin{itemize}
+  \item \textbf{toque} nele para pôr o azulejamento como padrão das formas selecionadas (sem nada selecionado, das próximas que você desenhar);
+  \item \textbf{arraste-o} até uma figura para dar o azulejamento a ela (e ao grupo dela);
+  \item \textbf{segure-o} sem mexer para ver o menu: usar na seleção, \ui{Edit its motif}, mover para outra paleta ou remover o botão (o azulejamento continua no desenho).
+\end{itemize}
+\ui{Edit its motif} abre a aba do próprio azulejamento, a mesma que a linha \ui{Tilings} abre: você está editando o
+azulejamento do desenho, então todas as formas que o usam --- e a figura do botão --- mudam junto. Cada uso é um passo só
+no \ui{Undo}. Em outro desenho o botão continua funcionando: ele guarda uma cópia do azulejamento só para isso, e usá-lo
+lá traz o azulejamento para aquele desenho.
+
+\begin{figure}[!htbp]\centering\framed{width=0.45\linewidth}{mystuff}
+\caption{A paleta \ui{My Stuff} com um botão de estilo, um botão de azulejamento e um botão de objeto.}\label{fig:mystuff}\end{figure}
 
 
 % ================================================================ 7
@@ -1100,7 +1343,7 @@ nas outras.
   como letras até serem editados.
   \item Uma fórmula com erro fica como código, entre cifrões, e uma mensagem mostra o erro do \LaTeX.
   \item As fórmulas são pintadas como as letras. Um texto simples fica todo na cor do traço. Dê ao texto um
-  preenchimento, degradê ou padrão, e uma \ui{Thickness} para o contorno (Seção~\ref{sec:textstyle}), e a frase inteira
+  preenchimento, degradê ou padrão, e uma espessura (\ui{Width} do traço) para o contorno (Seção~\ref{sec:textstyle}), e a frase inteira
   recebe o estilo, fórmulas incluídas: o degradê e o padrão passam pelas palavras e pelas fórmulas, sem precisar
   converter o texto em formas.
 \end{itemize}
@@ -1123,7 +1366,7 @@ A regra completa está na Seção~\ref{sec:psfrag}.
 
 \subsection{Texto estilizado}\label{sec:textstyle}\index{texto!estilizado}\index{contorno das letras}
 Um texto aceita o painel \ui{Styles} como uma forma. Um texto simples é pintado na cor do traço. Dê a ele um preenchimento, um
-degradê ou um padrão, e as letras são pintadas com isso; o controle \ui{Thickness} passa então a desenhar um \emph{contorno}
+degradê ou um padrão, e as letras são pintadas com isso; a espessura do traço (\ui{Width}) passa então a desenhar um \emph{contorno}
 em volta das letras, na cor e no tipo de linha do traço. O contorno cresce junto com o texto quando ele é redimensionado. As duas
 palavras grandes embaixo na Figura~\ref{fig:fonts} são um degradê linear com contorno e um padrão de hachura.
 
@@ -1202,6 +1445,15 @@ qualquer profundidade abre aquele nível para edição (a linha ganha uma borda 
 \textbf{Arraste uma forma pela alça pontilhada até outra} para juntá-las num novo ramo. O painel \ui{Result} mostra o
 resultado inteiro em miniatura; os dois painéis mudam de tamanho pelas bordas e pelo canto.
 
+Uma forma entortada por uma lente (Seção~\ref{sec:lens})\index{lente!no painel Shapes} mostra uma etiqueta violeta \ui{Lens} na sua linha.
+Toque na etiqueta para selecionar a forma e abrir a sua lente: a grade de pontos aparece sobre ela e o menu da lente abre ao lado
+da etiqueta, como no botão \ui{Lens}. \ui{Result} sempre tem a etiqueta (só o contorno enquanto não tem lente): toque nela para
+entortar a forma combinada inteira, ou editar a sua lente, sem sair da aba; as formas de dentro ficam como estão. O botão
+\ui{Lens} faz o mesmo quando nada está selecionado na aba, e tocar na linha \ui{Result} também seleciona a forma inteira (para a
+lente, os estilos ou o tamanho; ela se apaga no desenho, não aqui). O menu da lente abre colado na etiqueta ou no botão tocado.
+\ui{Make plain curve} mantém todas as lentes como aparecem: as lentes das formas de dentro já fazem parte da curva, e a lente da
+forma inteira continua nela. \ui{Separate shapes} passa a lente da forma inteira para cada forma, que continuam entortadas do mesmo jeito.
+
 \shot{bool-tab}{Editando uma forma combinada na própria aba: o painel \ui{Shapes} com a árvore (um círculo subtraído de uma
 forma combinada) e o painel \ui{Result}.}{fig:booltab}
 
@@ -1240,6 +1492,20 @@ Não existe um comando \emph{Salvar} para o desenho: cada mudança é guardada n
 fica no armazenamento do navegador neste dispositivo; com o servidor, na pasta \file{data} do servidor. O que este
 capítulo acrescenta são formas de guardar \emph{cópias} em outros lugares e de levar desenhos de um lado para o outro.
 
+\section{Os botões vão junto com o desenho}\label{sec:kit}\index{botões de estilo!salvos com o desenho}\index{botões de objeto!salvos com o desenho}
+Os botões de estilo e de objeto que você cria ficam no seu navegador, e o zibzo também grava todos eles no desenho que
+está aberto. Assim, tudo o que salva o desenho --- a biblioteca deste aparelho, o arquivo \file{.zibzo}, o GitHub ou o
+Dropbox, o servidor --- salva os botões junto, e abrir esse desenho em outro navegador (ou em outro computador, ou depois
+de limpar o navegador) os traz de volta para as paletas. Os azulejamentos já fazem parte do desenho, e um botão de estilo
+que usa um azulejamento leva o azulejamento dentro dele. Um botão de azulejamento (Seção~\ref{sec:mystuff}) vai para o desenho só como uma referência ao
+azulejamento do próprio desenho.
+
+Não há duplicatas: cada botão é reconhecido pelo conteúdo, então um botão que já está nas paletas não é acrescentado de
+novo, não importa quantas vezes você abra o desenho ou o acrescente a outro com \ui{Add a file into this drawing}.
+Remover um botão o remove do desenho aberto e das outras abas que mostram esse mesmo desenho; um outro desenho salvo antes
+ainda o tem, e o traz de volta quando for aberto. Se outra pessoa edita o mesmo desenho com você, os botões que cada um
+cria chegam ao outro também. Nada disso conta como passo do \ui{Undo}.
+
 \section{O arquivo zibzo}\label{sec:zibzofile}\index{zibzo file@arquivo \file{.zibzo}|textbf}
 Um arquivo \file{.zibzo} é o próprio desenho, completo e editável: todos os objetos, níveis, grupos e fórmulas. É o
 formato para guardar uma cópia ou mandar um desenho para outra pessoa que usa o zibzo. Gere um com \btn{Export}{Export} $\to$
@@ -1254,7 +1520,11 @@ Para abrir um, toque em \btn{Open}{Open}\index{abrir um desenho} e escolha:
         navegador barrar a aba nova, o zibzo oferece mais um toque para abri-la;
   \item \ui{Add a file into this drawing}: o desenho do arquivo é \emph{acrescentado} ao atual (veja abaixo);
   \item \ui{Drawings on this device} (no aplicativo) abre a biblioteca, e \ui{Saved on GitHub/Dropbox} (com a nuvem
-        configurada) lista as figuras guardadas lá.
+        configurada) lista as figuras guardadas lá;
+  \item \ui{Close this drawing (start screen)} salva o desenho (também no GitHub ou Dropbox, com o salvamento
+        automático ligado), fecha as outras abas dele neste navegador (azulejamentos, objetos sozinhos, grupos) e leva
+        esta aba à tela inicial. Uma aba do desenho aberta à mão não pode ser fechada pelo zibzo (o navegador só deixa
+        fechar as abas que ele mesmo abriu): ela também fecha o desenho e vai para a tela inicial.
 \end{itemize}
 Um arquivo aberto como desenho próprio leva o nome do arquivo (\verb|?room=<nome>|); se o nome já estiver em uso, ganha
 \verb|-2|, \verb|-3|\ldots{} Arrastar um arquivo \file{.zibzo} para a tela também o acrescenta ao desenho atual.
@@ -1277,7 +1547,11 @@ No aplicativo, \btn{Library}{Library} abre os desenhos guardados neste dispositi
   \item \ui{Open files as new drawings} importa arquivos \file{.zibzo}, cada um como um desenho próprio;
   \item \ui{Back up all} baixa um \file{.zip} com todos os desenhos como arquivos \file{.zibzo}.
 \end{itemize}
-Cada desenho tem um endereço, \verb|?room=<nome>|, que pode ser salvo nos favoritos.
+Cada desenho tem um endereço, \verb|?room=<nome>|, que pode ser salvo nos favoritos. O endereço sem \verb|?room=| mostra a
+tela inicial, \ui{What are we drawing today?}: crie um desenho (sem nome digitado ele se chama \file{draw} e seis
+dígitos aleatórios, como \file{draw483920}; o mesmo vale para \ui{New drawing} na biblioteca), continue um recente ou
+abra um deste aparelho, do GitHub ou Dropbox, ou de um arquivo. \ui{Close this drawing}, no menu \ui{Open}, volta a
+ela; o desenho continua salvo.
 
 \shot[0.8\linewidth]{library-crop}{A biblioteca: os desenhos neste dispositivo.}{fig:library}
 
@@ -1315,7 +1589,10 @@ Depois de configurado, \btn{Cloud}{Cloud} abre um menu:
         Com várias abas abertas, só uma delas salva.
   \item[Versions of this figure]\index{versões} lista os dez últimos commits; tocar num deles abre aquela versão em outra aba,
         sem mexer no desenho atual.
-  \item[Open a figure from GitHub] lista as figuras da pasta e abre uma.
+  \item[Open a figure or organize folders on GitHub] mostra a pasta como um navegador de arquivos: toque numa subpasta
+        para entrar (o caminho no alto volta), toque numa figura para abri-la. \ui{New folder…} cria uma subpasta, e
+        \ui{Move this drawing here} move a figura aberta (e a cópia SVG) para a pasta na tela; os próximos salvamentos
+        vão para lá. No Dropbox é igual.
 \end{description}
 
 \paragraph{O ponto de estado.} Um pontinho no botão da nuvem mostra a situação da figura: \textcolor{green!55!black}{\textbf{verde}},
@@ -1351,7 +1628,10 @@ Dropbox guarda por 30 dias ou mais, dependendo do plano.
 \section{Várias abas do mesmo desenho}\index{abas do navegador}
 No aplicativo, duas abas ou janelas que mostram o mesmo desenho o editam juntas: o que você faz numa aparece na hora na
 outra. Uma aba é a \emph{líder} e guarda o desenho; se ela fechar, outra assume. Isso precisa de um endereço
-\verb|https| ou \verb|localhost|; nos outros casos cada aba trabalha sozinha, e o zibzo avisa.
+\verb|https| ou \verb|localhost|; nos outros casos cada aba trabalha sozinha, e o zibzo avisa. Nesses endereços a aba de
+um azulejamento, um objeto aberto sozinho e as formas de uma forma combinada abrem na mesma aba, e não numa nova, para que
+nenhuma segunda cópia do desenho seja editada à parte. Atenção: \verb|http://[::]:8000| (o endereço que o
+\verb|python3 -m http.server| mostra) não é \verb|localhost|: abra \verb|http://localhost:8000|.
 
 Desenhos diferentes podem ficar abertos em abas diferentes ao mesmo tempo, cada um editado por conta própria: cada
 desenho tem a sua aba líder, e as abas de um desenho não mexem nos outros. Abra outro desenho numa aba nova com
@@ -1437,6 +1717,10 @@ desenho. Nos dois, \textbf{as fórmulas vão como código \LaTeX\ e o texto como
 seu documento. As coordenadas são os px do desenho (\verb|x=0.75bp, y=-0.75bp|).
 Um desenho com \textbf{imagens}\index{imagem!no TikZ} é baixado como \file{.zip}: o arquivo \file{.tikz} ou \file{.tex} e as imagens
 (\file{<nome>-1.png}, \file{<nome>-2.jpg}, \ldots), postas com \verb|\includegraphics|; deixe tudo na mesma pasta.
+Um \textbf{desenho grande}\index{LuaLaTeX} (uma forma grande preenchida com um azulejamento, sobretudo com luz e sombra, que é desenhada célula
+por célula) gera uma figura grande, e o pdf\LaTeX\ e o Xe\LaTeX\ param com ``TeX capacity exceeded''. Compile com \textbf{Lua\LaTeX}
+(no Overleaf: Menu $\to$ Compiler $\to$ LuaLaTeX), que usa a memória de que precisar; o arquivo avisa isso nas primeiras linhas, e a
+mensagem do download também.
 
 \begin{lstlisting}[language={[LaTeX]TeX},morekeywords={input,usepackage,includegraphics}]
 \documentclass{article}
@@ -1467,7 +1751,7 @@ latex figura.tex && dvips figura.dvi && ps2pdf figura.ps    # evite dvips -E
 Um texto (\btn{Text}{Text}) ou uma fórmula (\btn{Formula}{Formula}) vira etiqueta, trocada pelo \LaTeX\ via
 \verb|\psfrag|, só quando valem as duas coisas:
 \begin{itemize}
-  \item \emph{não} tem preenchimento, degradê, padrão nem contorno (\ui{Thickness} do contorno em zero). A cor do traço
+  \item \emph{não} tem preenchimento, degradê, padrão nem contorno (\ui{Width} do contorno em zero). A cor do traço
   e a opacidade são mantidas: a linha \verb|\psfrag| as escreve;
   \item \emph{não} foi convertido em formas (formas são sempre desenhadas).
 \end{itemize}
@@ -1558,12 +1842,13 @@ Segurar a última tampa e arrastar & Deixar a paleta mais comprida ou mais curta
 Empurrar uma paleta até a borda & Arrastar uma paleta ou painel contra a borda da tela e esperar: ela vira uma aba \\
 Tocar numa aba & Abrir ou fechar a paleta, como uma gaveta \\
 Arrastar o título de uma seção do Styles & Mudar a ordem das seções; solto fora dos painéis, vira uma paleta Styles própria; solto em outra paleta Styles, junta-se a ela \\
+Arrastar o canto inferior direito de uma paleta Styles & Aumentar ou diminuir a paleta, os botões e os popovers (75\%--200\%) \\
 Soltar uma paleta Styles em outra & Arrastá-la pela barra do título: as seções das duas ficam numa paleta só \\
 Segurar uma aba & Transformá-la de novo numa paleta flutuante e arrastá-la para onde quiser \\
 \keys{Shift} ao arrastar & Manter proporções, mover num eixo só, girar em passos de 15° \\
 Cadeado na moldura & Travar as proporções da seleção \\
 Alça redonda de uma linha & Curvá-la \\
-Pontos do degradê & Mover o início, o fim ou o centro de um degradê \\
+Pontos do degradê & Mover o início, o fim ou o centro de um degradê (azul: fundo; laranja: luz e sombra do padrão) \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -1572,7 +1857,8 @@ Pontos do degradê & Mover o início, o fim ou o centro de um degradê \\
 
 \section{Rodar a sua própria cópia}\index{publicar}\index{GitHub Pages}
 O aplicativo é um conjunto de arquivos estáticos, a pasta \file{colab/public}. Qualquer servidor web estático em \verb|https| ou \verb|localhost|
-pode servi-lo; para um teste local rápido, \verb|python3 -m http.server| dentro dessa pasta basta. O repositório tem um
+pode servi-lo; para um teste local rápido, \verb|python3 -m http.server| dentro dessa pasta basta (depois abra
+\verb|http://localhost:8000|, e não o \verb|http://[::]:8000| que ele mostra). O repositório tem um
 workflow do GitHub Actions que publica \file{colab/public} no GitHub Pages a cada push que mexe nela; antes de
 publicar, ele roda \verb|node colab/tools/build-sw.mjs|, que escreve a lista de arquivos e a versão da cópia offline.
 

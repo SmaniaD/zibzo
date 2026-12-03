@@ -87,7 +87,7 @@ function keepAway(P, drag = null) {
     return;
   }
   const u = P.user || { x: P.x, y: P.y };
-  const w = P.width, h = P.t > 0.5 ? P.height + 32 : 25;
+  const w = P.width, h = P.t > 0.5 ? P.fullSize()[1] : 25; // (a scrolled panel: only what shows)
   const fit = (x, y) => ({ x: clamp(x, 0, Math.max(0, W - w)), y: clamp(y, 0, Math.max(0, H - h)), w, h });
   if (drag && !overlap(fit(P.x, P.y), hit)) return; // not in the way: stays where it is
   const ref = drag ? { x: P.x, y: P.y } : u; // during a drag, the smallest jump from where it is

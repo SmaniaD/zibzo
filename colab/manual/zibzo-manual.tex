@@ -328,8 +328,8 @@ When a new version of zibzo is published, the next visit with internet picks it 
 \begin{enumerate}[leftmargin=*,label=\textbf{\arabic*.}]
   \item \textbf{Draw a circle.} Tap \btn{Ellipse}{Ellipse} (or press \keys{O}) and drag on the canvas.
         Hold \keys{Shift} to get a circle instead of an ellipse.
-  \item \textbf{Give it a gradient.} With the circle still selected, open \ui{Fill} in the \ui{Styles}
-        panel and tap the radial gradient tile. Pick the two colors with the \ui{Start} and \ui{End} tabs.
+  \item \textbf{Give it a gradient.} With the circle still selected, tap \ui{Type} in the \ui{Fill} card of the
+        \ui{Styles} panel and choose the radial gradient tile. Pick the two colors with the \ui{Start} and \ui{End} buttons.
         Drag the two dots that appear on the circle to move the light spot.
   \item \textbf{Add an arrow.} Tap \btn{Arrow}{Arrow} (\keys{A}) and drag from where it starts to where it points.
         In the \ui{Info} panel choose a curved path, and drag the round handle in the middle of the arrow to bend it.
@@ -501,7 +501,7 @@ the browser.
 
 \section{Background of the drawing}\label{sec:background}\index{background color}
 \btn{Background}{Background} opens the background colors of the drawing: \emph{transparent} (shown as a
-checkerboard), eight colors, and the rainbow tile for any other color (Figure~\ref{fig:bg}). Unlike the theme,
+checkerboard), eight colors, and the rainbow tile for any other color, which opens the color picker (Figure~\ref{fig:bg}, Section~\ref{sec:colorpicker}). Unlike the theme,
 the background \emph{belongs to the drawing}: everyone in the room sees it, it is one undo step, and it goes
 into every export as a rectangle behind everything (see Section~\ref{sec:exportbg}). On a dark background
 the grid switches to lighter lines so it stays visible.
@@ -708,9 +708,10 @@ closed, so the handles keep its shape; open the padlock to stretch it. Copy and 
 the image too, even into another drawing.
 
 \paragraph{Frame.}\index{image!frame}\index{frame of an image} The \ui{Styles} panel gives an image a \textbf{frame}: its
-\ui{Stroke} color (the crossed-out swatch removes it), \ui{Thickness}, \ui{Line type} and dash spacing. \ui{Opacity} has two
-tabs for an image: \ui{Image} (the image and its frame) and \ui{Frame} (only the frame). The frame is centred on the edge of the
-image, like the outline of a rectangle. Images have no fill, so the \ui{Fill} section is hidden while only images are selected.
+color (the crossed-out swatch removes it), \ui{Width}, \ui{Line} type and dash spacing: the \ui{Stroke} card is then called
+\ui{Frame}. It has two opacity buttons for an image: \ui{Opacity} (only the frame) and \ui{Image} (the image and its frame).
+The frame is centred on the edge of the image, like the outline of a rectangle. Images have no fill, so the \ui{Fill} and
+\ui{Pattern} cards are hidden while only images are selected.
 \btn{Copy_style}{Copy style} copies the frame and both opacities.
 
 \paragraph{Info panel.} With images selected, the \ui{Info} panel shows the size of the stored image in pixels and offers
@@ -823,6 +824,16 @@ left corner of its frame. The PDF is made only when the pointer reaches the labe
 drawing changes, so it costs nothing while you work. The right-click menu has the same for the selection and for the whole
 drawing (the whole drawing is the same PDF as \ui{Download} $\to$ \ui{PDF}).
 
+\paragraph{Choosing the drag-out shortcuts.}\index{drag-out shortcuts}\index{EPS!drag to another program}\index{PNG!drag to another program}\index{PSfrag!drag out}
+The labels can be other formats too: \textbf{PDF}, \textbf{EPS}, \textbf{SVG}, \textbf{PNG} (3$\times$, transparent background),
+\textbf{JPG} (3$\times$), \textbf{TikZ}, \textbf{TeX} (standalone \LaTeX), \textbf{PSfrag} (the \texttt{.tex} + \texttt{.eps} zip of
+\ui{LaTeX + PSfrag}) and \textbf{zibzo} (a drawing file with only the selection). Choose them in \ui{Drag-out shortcuts\ldots}:
+in the \btn{Theme}{Theme} menu, in the right-click menu of a selection, or with a right-click on a label. Each tap ticks or
+unticks a format; at most \textbf{three} show at once, so the frame doesn't get crowded (untick one to pick another). They
+appear in the order you ticked them, the first outside the top left corner and the others below it, along the left side.
+Unticking all of them hides the labels. The choice is kept in the browser. Each label behaves like the PDF one: drag in
+Chrome and Edge, click to download elsewhere (see the note below), the file is made when the pointer reaches it.
+
 \begin{note}[Dragging the PDF works only in Chrome and Edge, in a normal tab]
 Browsers differ here, so the label and the menu change with where zibzo is running:
 \begin{center}\small
@@ -869,6 +880,39 @@ groups. In an exported SVG, each group is a \verb|<g>| element, nested like the 
 \btn{Flip_H}{Flip H} (\keys{Shift+H}) and \btn{Flip_V}{Flip V} (\keys{Shift+V}) mirror the selection horizontally or
 vertically, text and formulas included.
 
+\section{Lens: bending a shape}\label{sec:lens}\index{lens|textbf}\index{deformation|see{lens}}\index{envelope|see{lens}}
+\btn{Lens}{Lens} bends the selected object through a grid of points, like a sheet of rubber: an arc, a bulge, a
+flag, a perspective, or any shape you pull by hand. The object itself does not change: the lens sits on top of it, so
+you can keep moving, resizing, rotating and restyling it, flatten the lens or take it away at any time.
+
+Select a shape, line, arrow, curve, pen stroke, text or formula (or a group, or several objects) and tap \btn{Lens}{Lens}. The frame loses its handles and a
+violet grid appears over the selection (Figure~\ref{fig:lens}): the dashed line is where the edge of the box goes, and
+each dot is a point of the lens. Drag a dot to bend the object (with \keys{Shift}, only across or along); a double tap
+on a dot puts it back. The menu that opens with the button has ready-made lenses (\ui{Arc}, \ui{Bulge}, \ui{Squeeze},
+\ui{Wave}, \ui{Perspective}, \ui{Shear}), the size of the grid (\ui{2\,$\times$\,2}, which keeps the edges straight
+and is good for perspective, \ui{3\,$\times$\,3} or \ui{4\,$\times$\,4}, the finest), \ui{Flatten} (the grid stays,
+with no bend) and \ui{Remove the lens}. Tap \btn{Lens}{Lens} again (or \ui{Done}) to get the usual frame back. Each
+drag is one step of \btn{Undo}{Undo}, and the other tabs and people in the room see the lens as it changes.
+
+With a group or several objects selected, there is \emph{one} lens over all of them: each member keeps its piece of it, so
+the pieces always fit together, and the lens goes along when the group moves, stretches, turns or flips. With a single
+object selected (also inside a group, after a double tap), the lens is that object's own, applied before the group's.
+Lenses stack: group things that already have lenses (their own, or their groups') and give the new group a lens of
+its own; it bends everything on top of what the inner lenses did. Selecting an inner group again brings back its own
+lens to edit; selecting the whole group, the outer one. Up to 8 group lenses can stack on one object.
+
+\begin{figure}[ht]\centering
+\includegraphics[width=0.55\linewidth]{img/lens.jpg}
+\caption{One \ui{Arc} lens over a group: a hatched rectangle, a dotted ellipse and a text. The hatching, the dots and the letters bend too.}\label{fig:lens}
+\end{figure}
+
+Behind the scenes, everything under a lens becomes shapes before it bends: the outline of the object, the letters of a
+text or formula, and the lines, dots or motifs of its pattern or tiling. On the screen and in every export (SVG, PDF, EPS,
+TikZ, PNG) it comes out as ordinary paths, so nothing special is needed to open it elsewhere; your object stays a text,
+a rectangle with a pattern, and so on, and can still be edited. A gradient goes on after the lens: it stays straight and
+spans the bent shape, so its ends sit where you see the shape (drag them as usual). An image bends too: it is cut into a fine mesh of small triangles, each one drawn as a straight piece of the image, so the pixels follow the lens in every export. \ui{Unite}, \ui{Subtract} and \ui{Intersect} use the bent outline of a shape with a lens (what you see), and \ui{Pattern to shapes}, \ui{Tiling to shapes} and \ui{Text to shapes} keep the lens: the new shapes share it with the original shape, as one lens you can still edit. \btn{Copy_style}{Copy style} also copies an object's own lens (section \ui{Lens} of the style button). A text or formula with a lens is drawn as outlines, so neither
+TikZ nor PSfrag sets it again in \LaTeX. A very fine pattern on a large object (more than about 20\,000 pieces) stays straight.
+
 \section{Locking objects}\label{sec:lock}\index{lock!an object|textbf}
 \btn{Lock}{Lock} (\keys{Ctrl+Shift+L}) locks the selection. A locked object stays in the drawing and in the exports,
 and you can still \emph{select} it with a tap, but nothing about it can change: it cannot be moved, resized, rotated,
@@ -898,18 +942,43 @@ and \btn{Ungroup}{Ungroup} work at that level. To go one level further down, sel
 \chapter{Styles}\label{ch:styles}
 
 The \ui{Styles} panel sets the look of what you draw next and, when something is selected, of the selection.
-Its sections are \ui{Colors}, \ui{Thickness}, \ui{Pen} (only with the pen, Section~\ref{sec:pen}), \ui{Fill},
-\ui{Line type} and \ui{Opacity}. A tap on a section title collapses or expands it, and a collapsed section still shows a
-summary of its value (Figure~\ref{fig:styles}). Which sections are collapsed is remembered in the browser.
+It has one section for each part of an object that has a color: \ui{Stroke} (lines and outlines), \ui{Fill} (the
+background of a shape) and \ui{Pattern} (lines, dots or a tiling on top of the background), plus \ui{Pen}, only with
+the pen (Section~\ref{sec:pen}). Each section sits on a card of its own and has the same row of buttons, each with a
+caption above it (Figure~\ref{fig:styles}):
+\begin{description}
+  \item[Color] the current color (for a gradient, two buttons, \ui{Start} and \ui{End});
+  \item[Width] the thickness, in pixels (\ui{Stroke}, and \ui{Pattern} when it has lines or dots);
+  \item[Opacity] from 5\% to 100\%;
+  \item[Type] the kind: the line type for \ui{Stroke} (\ui{Line}), solid or gradient for \ui{Fill}, which pattern or
+        tiling for \ui{Pattern}.
+\end{description}
+A tap on a button opens its choices in a \term{popover} next to the panel (Figure~\ref{fig:stylespopover}): the color
+grid, a slider, or the tiles of the line types, fill types or patterns. Choosing something there closes it; a tap
+anywhere else closes it too. \ui{Fill} and \ui{Pattern} appear only when the selection (or the tool) can have a fill.
+A tap on a section title collapses or expands it; collapsed, it still shows a summary of its values. Which sections are
+collapsed is remembered in the browser. The settings that only make sense for the current choice sit under the buttons:
+the dash spacing of a dashed line, the pattern spacing, the tiling size and the light and shade.
 
 \begin{figure}[!htbp]\centering
-\begin{subfigure}[b]{0.31\linewidth}\centering\framed{width=\linewidth}{styles-gradient}\caption{Radial gradient of the sphere.}\end{subfigure}\hspace{8mm}
-\begin{subfigure}[b]{0.31\linewidth}\centering\framed{width=\linewidth}{styles-pattern}\caption{Hatch pattern on a grey background.}\end{subfigure}
-\caption{The \ui{Styles} panel.}\label{fig:styles}
+\begin{subfigure}[b]{0.31\linewidth}\centering\framed{width=\linewidth}{styles-gradient}\caption{The sphere: a radial gradient.}\end{subfigure}\hspace{8mm}
+\begin{subfigure}[b]{0.31\linewidth}\centering\framed{width=\linewidth}{styles-pattern}\caption{A hatch pattern on a grey background.}\end{subfigure}
+\caption{The \ui{Styles} panel: the \ui{Stroke}, \ui{Fill} and \ui{Pattern} cards.}\label{fig:styles}
 \end{figure}
 
+\begin{figure}[!htbp]\centering
+\framed{width=0.55\linewidth}{styles-popover}
+\caption{A tap on the stroke \ui{Color} button opens the color grid in a popover next to the panel.}\label{fig:stylespopover}
+\end{figure}
+
+\paragraph{Making it bigger.}\index{Styles panel!size}\index{zoom!of the Styles panel} Drag the small grip at the
+\textbf{bottom right corner} of the panel: the whole panel grows or shrinks, from 75\% to 200\%, with its buttons,
+its texts and its popovers, so the buttons are easier to see and to hit (on a tablet, for instance). The top left corner
+stays in place; a panel that grows past the edge of the window comes back in when you let go. The size is remembered
+in the browser, for each Styles palette.
+
 \paragraph{Arranging the sections.}\index{Styles panel!arranging sections}\index{palette!Styles}
-The panel can get tall, so each person can arrange it (Figure~\ref{fig:stylesarrange}):
+Each person can arrange the sections (Figure~\ref{fig:stylesarrange}):
 \begin{itemize}
   \item \textbf{Drag a section title} up or down to change the order of the sections. A blue line shows where it
         will go.
@@ -919,75 +988,220 @@ The panel can get tall, so each person can arrange it (Figure~\ref{fig:stylesarr
   \item \textbf{Drag a Styles palette by its title bar onto another one}: all its sections join the other palette.
 \end{itemize}
 All Styles palettes are equal, and any section can leave any of them. Each is named after its sections, such as
-\ui{Styles: Colors and Thickness} (just \ui{Styles} when it has all of them); a palette left empty disappears, and a
+\ui{Styles: Fill and Pattern} (just \ui{Styles} when it has all of them); a palette left empty disappears, and a
 palette that only has \ui{Pen} appears only with the pen. The arrangement is stored in the browser.
 \ui{Restore the default palettes} (in the \btn{Theme}{Theme} menu or in the menu of a palette cap) puts every section
 back in one \ui{Styles} panel, in the original order.
 
 \begin{figure}[!htbp]\centering
-\framed{width=0.5\linewidth}{styles-arrange}
-\caption{\ui{Line type} and \ui{Opacity} were dropped outside the panel and became a Styles palette of their own;
-\ui{Thickness} is being dragged into it, and the blue line shows where it will go.}\label{fig:stylesarrange}
+\framed{width=0.55\linewidth}{styles-arrange}
+\caption{\ui{Pattern} was dropped outside the panel and became a Styles palette of its own (left).}\label{fig:stylesarrange}
 \end{figure}
 
-\section{Colors and thickness}\index{stroke}\index{thickness}\index{color}
-\ui{Colors} has one color grid --- \emph{none} (the tile with a red bar), black, white, seven colors, and the
-rainbow tile with a \textbf{+} for any other color --- and tabs that choose which color it changes:
-\ui{Stroke}, the color of lines and outlines; \ui{Background}, the fill color of the shape; and \ui{Pattern},
-the color of the pattern on top, when there is one. With a gradient, \ui{Background} becomes two tabs,
-\ui{Start} and \ui{End}, with the swap button between them (Section~\ref{sec:fill}). Each tab shows its current
-color, and the section title shows all of them. When only lines or pen strokes are selected, there is just the
-stroke color, without tabs. \ui{Thickness} is the width of the stroke, with a sample line beside it. When there
-is a pattern of lines or dots, \ui{Thickness} gets two tabs, like \ui{Colors}: \ui{Stroke} and \ui{Pattern}, the width
-of the pattern lines (the dots grow with it)\index{pattern!line thickness}. By default the pattern lines follow the
-pattern spacing; once you move the slider they keep the width you chose, and \ui{Automatic} below the slider brings
-back the default. Copy style carries it with the pattern. For text and formulas, the thickness is the width of the \emph{outline} of the letters
-(Section~\ref{sec:textstyle}).
+\section{Stroke: color, width and line type}\index{stroke}\index{thickness}\index{color}
+\ui{Stroke} is the line of lines, arrows, curves and pen strokes, and the outline of shapes. Its \ui{Color} button
+opens the color grid --- \emph{none} (the tile with a red bar), black, white, seven colors, and the rainbow tile with
+a \textbf{+} for any other color. \ui{Width} opens a slider for the thickness. The small arrows on the right of the \ui{Width} and \ui{Opacity} buttons\index{step arrows} change the value right there, without opening anything: 0.5\,px or 1\,\% a click; held down, they keep going, faster and faster (one undo step for the whole press). \ui{Opacity} and \ui{Line} are in
+Section~\ref{sec:linetypes}. For text and formulas, the width is the width of the \emph{outline} of the letters
+(Section~\ref{sec:textstyle}). The \ui{Fill} and \ui{Pattern} cards have the same \ui{Color} button and grid, each
+for its own color, so there is no need to choose first what a color will change.
+
+Above the grid, three large buttons choose which colors it shows\index{color!sets}\index{color!used in the drawing}\index{color!my colors}:
+\ui{Default}, the standard colors; \ui{Drawing}, the eight colors most used in the drawing (the most used first), so the
+colors of a figure are easy to reuse; and \ui{Mine}, your own saved colors (up to eight, kept in this browser). The grid keeps
+its size: \emph{none} first, the \textbf{+} last, and empty squares (dashed) where a set has fewer colors. In \ui{Mine}, tapping an
+empty square saves the current color there; \ui{Save to My colors} and \ui{Remove from My colors} in the Color palette do the same.
+
+\subsection*{The color picker}\label{sec:colorpicker}\index{color!picker|textbf}\index{color picker|see{color}}
+The rainbow tile with the \textbf{+} opens the \emph{Color} palette (Figure~\ref{fig:colorpicker}). It is a palette like
+the others: drag it by its title, tap the title to collapse it, or push it to an edge to make a tab
+(Section~\ref{sec:palettes}). Its title says which color it changes: the one whose \ui{Color} button opened it (stroke,
+fill, gradient end or pattern); pick another object and the palette follows it.
+Drag in the large square to choose saturation (left--right) and brightness (up--down), and on the bar below it to
+choose the hue: the object changes while you drag, and each drag is a single step for \ui{Undo}. The two squares on the left
+of the code show the color before (tap them to go back to it) and now. Tap the code, the \ui{RGB} fields (0--255) or the
+\ui{HSL} fields (hue 0--360, saturation and lightness 0--100) to type a value, like \texttt{\#1971c2} or the short form
+\texttt{\#17c}. \ui{In this drawing} lists the colors the drawing already uses, and \ui{Recent} the last ones chosen.
+\ui{Save to My colors} keeps the current color in the \ui{Mine} set (the button becomes \ui{Remove from My colors} when it is already there).
+In Chrome and Edge on a computer, \ui{Eyedropper} takes a color from anywhere on the screen. \ui{Close} hides the
+palette. The background menu (Section~\ref{sec:background}) opens the same palette, then for the drawing background.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.45\linewidth]{img/color-picker.jpg}
+\caption{The Color palette, opened by the \textbf{+} of the gradient's \ui{End} color, next to Styles.}\label{fig:colorpicker}
+\end{figure}
 
 \section{Fill: color and gradients}\label{sec:fill}\index{fill|textbf}\index{gradient|textbf}
 Closed shapes --- rectangles, ellipses, polygons, stars, closed curves, thick arrows --- and also text and formulas
 have a fill in two layers: a \emph{background} and, on top of it, a \emph{pattern}.
 
-The background is one of three tiles: a solid color, a \term{linear gradient} or a \term{radial gradient}.
-For a gradient, the tabs \ui{Start} and \ui{End} of \ui{Colors} choose which of the two colors the color grid
-changes, and the button with two arrows between them swaps them. On the selected object, \textbf{two dots} set the gradient: for a linear one,
+The background is set in the \ui{Fill} card. Its \ui{Type} button offers three tiles: a solid color, a
+\term{linear gradient} or a \term{radial gradient}, and, for a gradient, \ui{Swap start and end colors}. With a
+gradient, the card has two color buttons, \ui{Start} and \ui{End}, one for each color, and below them
+\ui{Reverse colors}\index{gradient!reverse}, which reverses the gradient (linear or radial) in one tap by swapping the two colors
+(one \btn{Undo}{Undo} brings them back). On the selected object, \textbf{two dots} set the gradient: for a linear one,
 where it starts and where it ends; for a radial one, the centre and a point on the edge. Drag them to place the
 light where you want it (Figure~\ref{fig:select}).
 
 \section{Patterns}\label{sec:patterns}\index{pattern|textbf}\index{hatching|see{pattern}}
-\ui{Pattern on top} adds lines or dots over the background: hatching leaning either way, horizontal, vertical,
-cross hatch, grid, checkerboard, dots or zigzag. The pattern has its own color (the \ui{Pattern} tab of \ui{Colors}) and a \ui{Pattern spacing} slider from 3 to 60\,px. It moves and rotates with the object, and it is exported as
+The \ui{Type} button of the \ui{Pattern} card opens \ui{Pattern on top}, which adds lines or dots over the background: hatching leaning either way, horizontal, vertical,
+cross hatch, grid, checkerboard, dots or zigzag, and, below them, the tilings (Section~\ref{sec:tilings}). Once there is a
+pattern, the card shows its own \ui{Color}, \ui{Opacity} and, for lines and dots, \ui{Width}: the width of the pattern
+lines (the dots grow with it)\index{pattern!line thickness}. By default the pattern lines follow the pattern spacing; once
+you move the \ui{Width} slider they keep the width you chose, and \ui{Automatic} below the slider brings back the default
+(copy style carries it with the pattern). Under the buttons, a \ui{Spacing} button sets the pattern spacing, from 3 to 1000\,px: its arrows change it by 1\,px (held, faster and faster), and a tap on the number opens its slider (finer at the small end, for thin hatching; wide spacings make wide stripes, and the pattern lines can then be as thick as the spacing). It moves and rotates with the object, and it is exported as
 a real pattern in SVG and PDF.
 
-\section{Line types and opacity}\index{line type}\index{dashes}\index{opacity}
-\ui{Line type} offers solid; dashed normal, long, short and spaced; dotted normal and spaced; dash-dot;
+\paragraph{Pattern size when stretching.}\index{pattern!scaling with the shape}\index{tiling!scaling with the shape} When you
+stretch a shape (by its handles, by \ui{W} and \ui{H} in \ui{Info}, or by stretching its group), its pattern grows or shrinks
+with it: the spacing, the pattern line width, the \ui{Tiling size} and the pattern's shift all follow, so the shape looks
+the same, only bigger or smaller. If the shape is stretched more one way than the other, the pattern takes the mean of the two
+(it is never distorted). The padlock right of \ui{Spacing} (or of the tiling's \ui{Size}) in the \ui{Pattern} card switches this off: closed (\ui{Size locked}), stretching the shape
+keeps the pattern as it is on the page, at the same size and in the same place. The padlock goes with the shape and with
+\btn{Copy_style}{Copy style}, and new shapes take the one in the card. A gradient always follows the shape, and the stroke
+width never changes when stretching. (Drawings made before this keep their look; the padlock only matters the next time a
+shape is stretched.)
+
+\paragraph{Pattern to shapes.}\index{pattern!to shapes} With a shape filled with a pattern selected, \ui{Pattern to shapes}
+(\ui{Styles} $\to$ \ui{Pattern}, under \ui{Spacing}) turns the pattern into ordinary shapes: each line, dot or square
+of the pattern becomes a shape of its own, in the pattern's color (a dot stays a circle, and a square or a line a
+rectangle, unless the shape's edge cuts it), all in one group with the shape, which keeps its background and its
+outline. Tap the group, then double-tap an element to pick just it, and delete or change it. The light and shade
+stays: each element takes its part of it as its own gradient (to follow it, a line is cut where the light passes
+its middle and, with a radial one, into short pieces). \btn{Undo}{Undo} brings the pattern back.
+
+\section{Tilings: patterns with symmetry}\label{sec:tilings}\index{tiling|textbf}\index{wallpaper group|see{tiling}}\index{symmetry|see{tiling}}
+A \term{tiling} is a pattern you draw yourself, repeated over the plane by one of the 17 \emph{wallpaper groups}:
+the 17 ways a pattern can repeat on a flat surface, with translations, turns, mirrors and glides
+(a glide is a mirror followed by a shift along it). You draw only one piece, the \term{fundamental domain}, and the
+symmetries make the rest.
+
+\begin{enumerate}
+  \item Tap \btn{Tiling}{Tiling} (in \ui{Objects}, after \ui{Image}), or the \ui{+} at the end of the row
+        \ui{Tilings} in the popover of \ui{Styles} $\to$ \ui{Pattern} $\to$ \ui{Type}. A window shows the 17 groups (Figure~\ref{fig:tilechooser}): each
+        picture tiles a little bird (it has no symmetry of its own, so every copy shows how it was moved), the
+        fundamental domain in orange, mirrors as red lines, glides as dashed green lines and the turn centres as small
+        purple marks (a lens for a half turn, a triangle, a square or a hexagon for turns of a third, a quarter and a
+        sixth). Each card has the crystallographic name (\ui{p4m}), Conway's notation (\ui{*442}), a nickname and the lattice.
+        The most used groups come first.
+  \item Pick one. The tiling is born with a little bird as its motif (a body, a wing and an eye: three ordinary shapes), the selected shapes get it as their pattern, and
+        the \term{tiling's tab} opens (Figure~\ref{fig:tiletab}).
+  \item In that tab, draw with the usual tools inside the orange piece. Every stroke, shape, text or formula you add
+        there belongs to the motif, and the copies all around follow it live. Erase the bird when you no longer need it.
+        Everything else works there too: move, rotate, flip, group (also groups inside groups), \btn{Unite}{Unite}, \btn{Subtract}{Subtract},
+        \btn{Intersect}{Intersect}, convert to shape, copy and paste. What you paste in the tab joins the motif; a piece of the motif
+        pasted in the drawing becomes an ordinary shape. A group of the motif opened with \btn{Open_alone}{Open alone} keeps
+        belonging to it, and its chip goes back to the tiling's tab.
+\end{enumerate}
+
+\shot[0.9\linewidth]{tiling-chooser}{Choosing one of the 17 symmetry groups.}{fig:tilechooser}
+\shot{tiling-tab}{A tiling's tab: the motif (here the bird and a red dot) drawn in the orange piece, the copies
+around it, the symmetry lines, the \ui{Tiling} panel and the blue dot that sets the size of the cell.}{fig:tiletab}
+
+\paragraph{The lattice.}\index{tiling!lattice} The blue dot at the end of the first side of the cell sets its
+size. Where the group allows, a second dot changes the other side: in \ui{p1} and \ui{p2} (oblique lattice) its
+length and its angle; in the rectangular groups only its length. The square and hexagonal groups have one dot,
+because their cell can only grow or shrink. The \ui{Tiling} panel shows the group, changes it
+(\ui{Change symmetry\dots}: the motif stays, the lattice is fitted to the new group) and turns the symmetry lines on
+and off. \ui{Clip to the domain} (on by default) repeats only what is drawn inside the orange piece: whatever goes
+past its edge is cut off in every copy, so the copies fit together without overlapping (a shape that crosses a mirror
+is cut along it and meets its reflection there). Turned off, the whole motif is repeated, and what goes past the edge
+overlaps the neighbouring copies. \ui{Zoom to the domain} (and \btn{Fit}{Fit} in this tab) shows the orange piece large, to draw in it. A new
+tiling starts with its orange piece about 500~px across, and on the shapes it starts smaller (\ui{Tiling size}).
+\ui{Domain smaller} and \ui{Domain larger} change the piece and the motif together, in one step; the shapes that use
+the tiling keep their look.
+\ui{Highlight the domain} fades the copies around it, only on the screen: at 0\% the whole tiling shows as it is;
+going up, the copies get paler and lose their color; at 100\% only the motif you are drawing is left. In the tiling's tab, \btn{Tiling}{Tiling} does the same as \ui{Change symmetry\dots}. The chip at the bottom
+goes back to the whole drawing.
+
+\paragraph{Using it.}\index{tiling!as a pattern} Any shape that has a fill uses a tiling as its \emph{pattern on
+top}: in \ui{Styles} $\to$ \ui{Pattern}, the \ui{Type} button opens the patterns, and below them the row \ui{Tilings} shows the tilings of this drawing used last (it stays one line: with many tilings, \ui{\ldots} opens a window
+with all of them in big pictures, where a tap uses one and \ui{Edit motif} and \ui{Delete} sit under each); tap one to give it to
+the selection (the row keeps its order, so tapping again hits the same one). Hold a tiling's picture for its menu, which opens its tab (\ui{Edit its motif}; a tiling has one tab at a time: if its tab is already open,
+zibzo says so instead of opening another) and can also delete the
+tiling (its motif goes with it, and the shapes that used it lose that pattern; \btn{Undo}{Undo} brings it all back). The background stays below it (a color or a gradient), and
+the \ui{Opacity} of the \ui{Pattern} card makes it lighter (a tiling keeps the colors of its motif, so the card has no \ui{Color} button). Its \ui{Size} button (the \ui{Tiling size}) scales it on that shape only (10\% to 400\%; arrows in steps of 5\%, a tap on the number opens the slider), so
+one tiling can be fine on one shape and large on another.
+
+\paragraph{Moving the pattern.}\index{pattern!moving inside the shape} With a shape that has a pattern selected, a small
+cross in a circle sits in its middle: drag it to slide the pattern (a hatching or a tiling) inside the shape, without
+moving the shape. A double tap on the cross puts the pattern back where it started. Moving the shape's points leaves the
+pattern where it is on the page; stretching the shape or its group scales the pattern along (or, with the pattern's padlock
+closed, leaves it where it is: see \emph{Pattern size when stretching}); moving or turning the whole shape carries it along. The shift goes with the shape
+when it moves or turns, with \btn{Copy_style}{Copy style}, and into every export.
+
+\paragraph{Light and shade.}\index{tiling!light and shade}\index{light and shade}\index{pattern!light and shade}
+\ui{Light and shade} works on any pattern on top, a tiling or a hatching. It keeps the pattern's colors and lays over
+them a gradient that goes from white, through nothing in the middle, to black: only the lightness changes, not the
+hue, and there is no color to choose. Its three buttons are off, \ui{linear} (from the light side to the dark
+side) and \ui{radial} (light in a center point, dark at the edge). It starts at full strength: white and black are
+reached at the ends of its segment, so a longer segment gives a gentler change and a shorter one a stronger change. The \ui{Strength}
+button right of the three makes it softer (5\% to 100\%: arrows in steps of 1\%, a tap on the number opens the slider);
+switching between linear and radial keeps it. With the
+shape selected, the drawing shows an orange segment named \ui{pattern gradient} with a white dot (the light end, or
+the center) and a black dot (the dark end, or the edge): drag them to set its direction and size, like the background
+gradient, whose blue segment is named \ui{background gradient} (Figure~\ref{fig:tilefill}). A gradient inside a single tile
+is simpler: give the motif's shapes a gradient in the tiling's tab, and every copy repeats it.
+
+\shot{tiling-fill}{A rectangle with a \ui{p4m} tiling and linear light and shade from left to right (its orange \ui{pattern gradient} segment on the drawing), and a circle with a
+\ui{p3} tiling. On the right, the \ui{Pattern} card, with \ui{Tiling size}, \ui{Tiling to shapes} and \ui{Light and shade}, and its
+\ui{Type} popover with the row \ui{Tilings}.}{fig:tilefill}
+
+\paragraph{Tiling to shapes.}\index{tiling!to shapes} With a shape filled with a tiling selected, \ui{Tiling to shapes}
+(\ui{Styles} $\to$ \ui{Pattern}, under the tiling's size) turns the pattern into ordinary shapes: each copy of the motif becomes a group,
+and all of them sit in one group with the shape, which keeps its background and its outline. The copies are cut
+as the pattern showed them (at the motif's domain and at the shape's edge; a text's at its letters), and the light
+and shade stays continuous: each filled piece takes its part of the shape's gradient as a gradient of its own
+(exact when the light and shade is linear, very close when it is radial), and each line the tint of where it lies. Tap the group, then double-tap a copy to pick just it: delete the copies
+you don't want, or move or recolor one of them. The tiling itself stays in the drawing, and \btn{Undo}{Undo} brings
+the pattern back.
+
+\paragraph{In the files and the exports.} The tiling (its group, its lattice and its motif) lives in the drawing: it
+goes with the \file{.zibzo} file, with the other tabs and people in the same drawing, and with
+\btn{Copy_style}{Copy style}: a style button made from a shape with a tiling carries the tiling, so it works in any
+drawing; when you change the motif, the button's copy follows the change. SVG, PNG and JPG show it exactly. PDF and EPS repeat it as a real pattern; TikZ draws the cell again in each place
+it repeats, clipped to the shape. With light and shade, SVG and PNG are continuous; PDF, EPS and TikZ give each cell
+the shade of where it falls, so the change goes in small steps. In a tiling's tab, \ui{Export} exports a sample, a
+rectangle three cells wide.
+
+\begin{note}
+For now, what crosses the edge of the orange piece is copied as it is (it is not cut at the edge), so a motif that
+spills over overlaps its neighbours. Images are not used in motifs yet.
+\end{note}
+
+\section{Line types and opacity}\label{sec:linetypes}\index{line type}\index{dashes}\index{opacity}
+The \ui{Line} button of the \ui{Stroke} card offers solid; dashed normal, long, short and spaced; dotted normal and spaced; dash-dot;
 dash-dot-dot; and long-short dashes. When the line is not solid, two sliders set its spacing\index{dashes!spacing}:
 \ui{Dash length} stretches or shortens each dash (it is absent for dotted lines, whose dots stay round) and
 \ui{Gap} the empty space between them. Both go from $\times0.2$ to $\times5$ of the line type's own pattern,
 with $\times1$ in the middle of the slider; the section title shows the values that are not $\times1$. The
 pattern is measured in multiples of the thickness, so it keeps its proportions when the line gets thicker, and
-every export (SVG, PNG, PDF, EPS, TikZ, PSfrag) uses the same dashes. \ui{Opacity}\index{opacity!stroke, fill, pattern} has one slider and up to three tabs, like the tabs of
-\ui{Colors}: \ui{Stroke}, \ui{Fill} (the background: solid color or gradient) and \ui{Pattern} (the pattern on top). Each
-part gets its own opacity, from 5\% to 100\%: a fully opaque outline around a see-through fill, or a faint pattern over a
-solid background. The \ui{Fill} and \ui{Pattern} tabs appear only when there is a fill or a pattern; the section title shows
-one value when all are equal (\ui{50\%}) and each one otherwise (\ui{S 100\% · F 40\% · P 70\%}). A line, an arrow, a pen
+every export (SVG, PNG, PDF, EPS, TikZ, PSfrag) uses the same dashes.
+
+\ui{Opacity}\index{opacity!stroke, fill, pattern} is a button on each card: \ui{Stroke}, \ui{Fill} (the background: solid
+color or gradient) and \ui{Pattern} (the pattern on top). Each part gets its own opacity, from 5\% to 100\%: a fully opaque
+outline around a see-through fill, or a faint pattern over a solid background. A line, an arrow, a pen
 stroke or a plain text has only the stroke: its opacity applies to the whole object, so the arrowhead does not darken where it
 meets the line. Where the parts overlap, each one is painted with its own opacity, the stroke on top, as in SVG.
-Drawings made before the tabs had one opacity for the whole object; they look the same, and touching a tab turns that value
-into the three. Every export follows: PDF and TikZ use one transparency group per part; EPS, which has no transparency, mixes
+Drawings made before separate opacities had one opacity for the whole object; they look the same, and changing one of the
+three turns that value into the three. Every export follows: PDF and TikZ use one transparency group per part; EPS, which has no transparency, mixes
 each part with the background color. \btn{Copy_style}{Copy style} and style buttons carry the three opacities together
 (aspect \ui{Opacity}).
 
 \section{Style buttons (copy style)}\label{sec:copystyle}\index{copy style|textbf}\index{style buttons}
 \btn{Copy_style}{Copy style} turns the look of an object into a button. Tap it, then tap a figure (or drag the
-eyedropper onto the figure): a new button appears next to it, painted with that style (Figure~\ref{fig:copystyle}).
+eyedropper onto the figure): a new button appears in the \ui{My Stuff} palette, painted with that style (Figure~\ref{fig:copystyle}).
 \begin{itemize}
   \item \textbf{tap} a style button to apply the style to the selection;
   \item \textbf{drag} it onto a figure to apply it to that figure (to the whole group);
-  \item \textbf{hold} it to choose which aspects it carries --- stroke color, thickness, line type (with its dash spacing), opacity, fill, gradient,
-        pattern, arrowheads, thick arrow body width, rounded corners, font, pen tip --- to move it to another palette, or to remove it.
+  \item \textbf{hold} it to choose what it carries (\ui{Choose what it changes}), to move it to another palette, or to remove it.
+        The choice is laid out like the \ui{Styles} panel: \ui{Stroke} (color, thickness, opacity, line type with its dash spacing, pen tip),
+        \ui{Fill} (color, opacity, gradient), \ui{Pattern} (the pattern with its color and size, opacity), and the shape's and text's own
+        settings (arrowheads, thick arrow body width, rounded corners; font). Tap an item to switch it on or off, or a section's title to switch
+        all of its items --- for instance, a button that passes only the stroke's color and thickness.
 \end{itemize}
-Style buttons are stored in the browser, like the palettes, not in the drawing, so they are there for every drawing.
+Style buttons are stored in the browser, like the palettes, so they are there for every drawing; they are also saved
+inside the drawings, so opening a drawing in another browser brings them along (Section~\ref{sec:kit}).
 
 \begin{figure}[!htbp]\centering\framed{width=0.5\linewidth}{copystyle}
 \caption{Two style buttons taken from the sphere and from the green box, next to a palette.}\label{fig:copystyle}\end{figure}
@@ -995,7 +1209,7 @@ Style buttons are stored in the browser, like the palettes, not in the drawing, 
 \section{Object buttons (copy object)}\label{sec:copyobject}\index{copy object|textbf}\index{object buttons}
 \btn{Copy_object}{Copy object} keeps a copy of objects in a button, to stamp it again later. Select one or more objects
 and tap it; or, with nothing selected, tap it and then a figure, or drag it onto a figure (a figure in a group brings the
-whole group). A new button named \ui{Object} appears in a palette of its own, showing the objects in miniature
+whole group). A new button named \ui{Object} appears in the \ui{My Stuff} palette, showing the objects in miniature
 (Figure~\ref{fig:copyobject}).
 \begin{itemize}
   \item \textbf{tap} an object button to add an identical copy in the middle of the screen;
@@ -1004,12 +1218,38 @@ whole group). A new button named \ui{Object} appears in a palette of its own, sh
 \end{itemize}
 The copy is identical to what was kept, with its own style (colors, line, fill, font), whatever the \ui{Styles} panel shows;
 a group comes out as a new group, and the copy comes out selected. Each copy is one step for \ui{Undo}. Like style buttons,
-object buttons are stored in this browser, not in the drawing, so they work in every drawing; images they use are kept in the
-browser's storage too.
+object buttons are stored in this browser, so they work in every drawing; images they use are kept in the
+browser's storage too. They are also saved inside the drawings, images included (Section~\ref{sec:kit}). An object whose
+pattern is a tiling keeps that tiling in its button: while you edit the tiling's motif, the button's picture follows it, and a
+copy placed in a drawing that doesn't have the tiling brings it along.
 
 \begin{figure}[!htbp]\centering\framed{width=0.6\linewidth}{copyobject}
 \caption{Two object buttons, taken from the grouped box and from the green circle, under \ui{Copy object}; the circle's
 button is being dragged onto the drawing.}\label{fig:copyobject}\end{figure}
+
+\section{My Stuff: your own buttons, and tiling buttons}\label{sec:mystuff}\index{My Stuff palette|textbf}\index{tiling button}\index{tiling!button}
+Every button you make --- with \btn{Copy_style}{Copy style}, with \btn{Copy_object}{Copy object}, or for a tiling --- goes
+into a palette named \ui{My Stuff}, below \ui{Modify} (Figure~\ref{fig:mystuff}). It is made when the first button
+appears; if you delete it, the next button makes it again. Like any button, yours can then be moved elsewhere: hold one
+and drag it to another palette (or to an empty spot, for a new palette), or use \ui{Move to another palette} in its menu.
+If your palettes come from an older version, the palette that already held only your style and object buttons becomes
+\ui{My Stuff}.
+
+A \textbf{tiling button} is a shortcut to a tiling of the drawing (Section~\ref{sec:tilings}), not a copy of it. To make
+one, hold the tiling's thumbnail in \ui{Styles} $\to$ \ui{Pattern} $\to$ \ui{Tilings} and choose \ui{Make a button (My Stuff)},
+or tap \ui{Button} under it in the window with all the tilings. Each tiling has at most one button.
+\begin{itemize}
+  \item \textbf{tap} it to make the tiling the pattern of the selected shapes (with nothing selected, of the next shapes you draw);
+  \item \textbf{drag} it onto a figure to give that figure (and its group) the tiling;
+  \item \textbf{hold} it without moving for a menu: use it on the selection, \ui{Edit its motif}, move it to another palette, or remove the button (the tiling stays in the drawing).
+\end{itemize}
+\ui{Edit its motif} opens the tiling's own tab, the same one the \ui{Tilings} row opens: you are editing the drawing's
+tiling, so every shape using it --- and the button's picture --- changes with it. Each use is one step for \ui{Undo}.
+In another drawing, the button still works: it keeps a copy of the tiling only for that, and using it there brings the
+tiling into that drawing.
+
+\begin{figure}[!htbp]\centering\framed{width=0.45\linewidth}{mystuff}
+\caption{The \ui{My Stuff} palette with a style button, a tiling button and an object button.}\label{fig:mystuff}\end{figure}
 
 % ================================================================ 7
 \chapter{Text and formulas}\label{ch:text}
@@ -1090,7 +1330,7 @@ stays with it. A tall formula, a fraction for example, moves its line down a lit
   letters until you edit them.
   \item A formula with an error stays as its code, between dollar signs, and a message shows the \LaTeX\ error.
   \item The formulas are painted like the letters. A plain text is all in the stroke color. Give the text a fill,
-  gradient or pattern, and a \ui{Thickness} for the outline (Section~\ref{sec:textstyle}), and the whole sentence takes
+  gradient or pattern, and a stroke \ui{Width} for the outline (Section~\ref{sec:textstyle}), and the whole sentence takes
   it, formulas included: the gradient and the pattern run across the words and the formulas, with no need to convert
   the text to shapes.
 \end{itemize}
@@ -1114,7 +1354,7 @@ The full rule is in Section~\ref{sec:psfrag}.
 
 \subsection{Styled text}\label{sec:textstyle}\index{text!styled}\index{outline of letters}
 A text takes the \ui{Styles} panel like a shape. A plain text is painted in the stroke color. Give it a fill, a
-gradient or a pattern and the letters are painted with it; the \ui{Thickness} slider then draws an \emph{outline}
+gradient or a pattern and the letters are painted with it; the stroke \ui{Width} then draws an \emph{outline}
 around the letters, in the stroke color and line type. The outline grows with the text when it is resized. The two
 large words at the bottom of Figure~\ref{fig:fonts} are a linear gradient with an outline, and a hatch pattern.
 
@@ -1193,6 +1433,15 @@ any depth opens that level for editing (its row gets an orange edge; \ui{Result}
 \textbf{Drag a shape by its dotted handle onto another one} to pair them in a new branch. The \ui{Result} panel shows the
 whole result in miniature; both panels resize from their edges and corner.
 
+A shape bent by a lens (Section~\ref{sec:lens})\index{lens!in the Shapes panel} shows a violet \ui{Lens} tag on its row.
+Tap the tag to select that shape and open its lens: the grid of points appears over it and the lens menu opens next to
+the tag, as with the \ui{Lens} button. \ui{Result} always has the tag (outlined while it has no lens): tap it to bend the
+whole combined shape, or to edit its lens, without leaving the tab; the shapes inside stay as they are. The \ui{Lens}
+button does the same when nothing is selected in the tab, and tapping the \ui{Result} row selects the whole shape too (for its
+lens, styles or size; it is deleted in the drawing, not here). The lens menu opens right next to the tag or button tapped.
+\ui{Make plain curve} keeps every lens as it looks: the lenses of the shapes inside are part of the curve, and the whole
+shape's lens stays on it. \ui{Separate shapes} gives the whole shape's lens to each shape, so they stay bent the same way.
+
 \shot{bool-tab}{Editing a combined shape in its own tab: the \ui{Shapes} panel with the tree (a circle subtracted from a
 combined shape), and the \ui{Result} panel.}{fig:booltab}
 
@@ -1231,6 +1480,20 @@ There is no \emph{Save} command for the drawing: every change is kept as you mak
 kept in the browser's storage on this device; with the server, in the server's \file{data} folder. What this
 chapter adds are ways to keep \emph{copies} elsewhere and to move drawings around.
 
+\section{Buttons travel with the drawing}\label{sec:kit}\index{style buttons!saved with the drawing}\index{object buttons!saved with the drawing}
+The style buttons and object buttons you make live in your browser, and zibzo also writes all of them into the drawing
+that is open. So whatever saves the drawing --- the library on this device, the \file{.zibzo} file, GitHub or Dropbox,
+the server --- saves the buttons with it, and opening that drawing in another browser (or on another computer, or after
+clearing the browser) brings them back into the palettes. Tilings are part of the drawing already, and a style button
+that uses a tiling carries the tiling inside it. A tiling button (Section~\ref{sec:mystuff}) goes into the drawing only as a
+reference to the drawing's own tiling.
+
+There are no duplicates: each button is recognized by its content, so a button that is already in the palettes is not
+added again, however many times you open the drawing or add it into another one with \ui{Add a file into this drawing}.
+Removing a button removes it from the drawing that is open, and from the other tabs showing that same drawing; another
+drawing saved earlier still has it, and brings it back when opened. If someone else edits the same drawing with you, the
+buttons you each make reach the other too. None of this is a step for \ui{Undo}.
+
 \section{The zibzo file}\label{sec:zibzofile}\index{zibzo file@\file{.zibzo} file|textbf}
 A \file{.zibzo} file is the drawing itself, complete and editable: every object, level, group and formula. It is the
 format for keeping a copy or sending a drawing to another zibzo user. Get one with \btn{Export}{Export} $\to$
@@ -1245,7 +1508,11 @@ To open one, tap \btn{Open}{Open}\index{opening a drawing} and choose:
         blocks the new tab, zibzo offers one more tap to open it;
   \item \ui{Add a file into this drawing}: the file's drawing is \emph{added} to the current one (see below);
   \item \ui{Drawings on this device} (in the app) opens the library, and \ui{Saved on GitHub/Dropbox} (when the cloud
-        is set up) lists the figures saved there.
+        is set up) lists the figures saved there;
+  \item \ui{Close this drawing (start screen)} saves the drawing (also to GitHub or Dropbox when autosave is on),
+        closes its other tabs in this browser (tilings, objects alone, groups) and takes this tab to the start screen.
+        A tab of the drawing that you opened by hand can't be closed by zibzo (browsers only let it close the tabs it
+        opened itself): it closes the drawing too and goes to the start screen.
 \end{itemize}
 A file opened as a drawing of its own takes the file's name (\verb|?room=<name>|); if that name is taken, it gets
 \verb|-2|, \verb|-3|\ldots{} Dragging a \file{.zibzo} file onto the canvas also adds it to the current drawing.
@@ -1268,7 +1535,11 @@ In the app, \btn{Library}{Library} opens the drawings kept on this device, each 
   \item \ui{Open files as new drawings} imports \file{.zibzo} files, each as a drawing of its own;
   \item \ui{Back up all} downloads a \file{.zip} with all the drawings as \file{.zibzo} files.
 \end{itemize}
-Each drawing has an address, \verb|?room=<name>|, that can be bookmarked.
+Each drawing has an address, \verb|?room=<name>|, that can be bookmarked. The address without \verb|?room=| shows the
+start screen, \ui{What are we drawing today?}: create a drawing (with no name typed it is called \file{draw} and six
+random digits, such as \file{draw483920}; so is \ui{New drawing} in the library), continue a recent one, or open one
+from this device, from GitHub or Dropbox, or from a file. \ui{Close this drawing}, in the \ui{Open} menu, brings you
+back to it; the drawing stays saved.
 
 \shot[0.8\linewidth]{library-crop}{The library: the drawings on this device.}{fig:library}
 
@@ -1306,7 +1577,10 @@ Once set up, \btn{Cloud}{Cloud} opens a menu:
         With several tabs open, only one of them saves.
   \item[Versions of this figure]\index{versions} lists the last ten commits; tapping one opens that version in another tab,
         without touching the current drawing.
-  \item[Open a figure from GitHub] lists the figures in the folder and opens one.
+  \item[Open a figure or organize folders on GitHub] shows the folder like a file browser: tap a subfolder to go in
+        (the path on top goes back up), tap a figure to open it. \ui{New folder…} creates a subfolder, and
+        \ui{Move this drawing here} moves the open figure (and its SVG copy) into the folder on screen; its next saves
+        go there. Dropbox works the same way.
 \end{description}
 
 \paragraph{The status dot.} A small dot on the cloud button tells where the figure stands: \textcolor{green!55!black}{\textbf{green}},
@@ -1342,7 +1616,10 @@ Dropbox keeps for 30 days or more, depending on the plan.
 \section{Several tabs of the same drawing}\index{tabs}
 In the app, two tabs or windows that show the same drawing edit it together: what you do in one appears at once in the
 other. One tab is the \emph{leader} and keeps the drawing; if it closes, another takes over. This needs an
-\verb|https| or \verb|localhost| address; elsewhere each tab works on its own, and zibzo says so.
+\verb|https| or \verb|localhost| address; elsewhere each tab works on its own, and zibzo says so. There a tiling's tab,
+an object opened alone and a combined shape's shapes open in the same tab instead of a new one, so no second copy of the
+drawing is edited apart. Note that \verb|http://[::]:8000| (the address \verb|python3 -m http.server| prints) is not
+\verb|localhost|: open \verb|http://localhost:8000| instead.
 
 Different drawings can be open in different tabs at the same time, each edited on its own: every drawing has its own
 leader tab, and the tabs of one drawing never touch the others. Open another drawing in a new tab with
@@ -1428,6 +1705,10 @@ drawing. In both, \textbf{formulas go as their \LaTeX\ code and text as text}, s
 your document. Coordinates are the px of the drawing (\verb|x=0.75bp, y=-0.75bp|).
 A drawing with \textbf{images}\index{image!in TikZ} downloads as a \file{.zip}: the \file{.tikz} or \file{.tex} file and the images
 (\file{<name>-1.png}, \file{<name>-2.jpg}, \ldots), placed with \verb|\includegraphics|; keep them in the same folder.
+A \textbf{big drawing}\index{LuaLaTeX} (a large shape filled with a tiling, above all with light and shade, which is drawn cell by cell)
+makes a big picture, and pdf\LaTeX\ and Xe\LaTeX\ stop with ``TeX capacity exceeded''. Compile it with \textbf{Lua\LaTeX}
+(in Overleaf: Menu $\to$ Compiler $\to$ LuaLaTeX), which takes the memory it needs; the file says so in its first lines, and so
+does the message when it is downloaded.
 
 \begin{lstlisting}[language={[LaTeX]TeX},morekeywords={input,usepackage,includegraphics}]
 \documentclass{article}
@@ -1458,7 +1739,7 @@ latex figure.tex && dvips figure.dvi && ps2pdf figure.ps    # avoid dvips -E
 A text (\btn{Text}{Text}) or a formula (\btn{Formula}{Formula}) becomes a tag, replaced by \LaTeX\ through
 \verb|\psfrag|, only when both hold:
 \begin{itemize}
-  \item it has \emph{no} fill, gradient, pattern or outline (\ui{Thickness} of the outline at zero). The stroke color
+  \item it has \emph{no} fill, gradient, pattern or outline (stroke \ui{Width} of the outline at zero). The stroke color
   and the opacity are kept: the \verb|\psfrag| line writes them;
   \item it was \emph{not} converted to shapes (shapes are always drawn).
 \end{itemize}
@@ -1549,12 +1830,13 @@ Hold the last cap and drag & Make a palette longer or shorter; its buttons rearr
 Push a palette to an edge & Drag a palette or panel against a screen edge and wait: it becomes a tab \\
 Tap a tab & Open or close its palette, like a drawer \\
 Drag a Styles section title & Change the order of the sections; drop it outside the panels for a Styles palette of its own, or on another Styles palette to join them \\
+Drag the bottom right corner of a Styles palette & Make the palette, its buttons and its popovers bigger or smaller (75\%--200\%) \\
 Drop a Styles palette on another & Drag it by its title bar: their sections join in one palette \\
 Hold a tab & Turn it back into a floating palette and drag it where you want \\
 \keys{Shift} while dragging & Keep proportions, move on one axis, rotate in 15° steps \\
 Padlock on the frame & Lock the proportions of the selection \\
 Round handle of a line & Bend it into a curve \\
-Gradient dots & Move the start, end or centre of a gradient \\
+Gradient dots & Move the start, end or centre of a gradient (blue: background; orange: the pattern's light and shade) \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -1563,7 +1845,8 @@ Gradient dots & Move the start, end or centre of a gradient \\
 
 \section{Running your own copy}\index{publishing}\index{GitHub Pages}
 The app is a set of static files, the folder \file{colab/public}. Any static web server on \verb|https| or \verb|localhost|
-can serve it; for a quick local test, \verb|python3 -m http.server| inside that folder is enough. The repository has a
+can serve it; for a quick local test, \verb|python3 -m http.server| inside that folder is enough (then open
+\verb|http://localhost:8000|, not the \verb|http://[::]:8000| it prints). The repository has a
 GitHub Actions workflow that publishes \file{colab/public} to GitHub Pages on every push that touches it; before
 publishing, it runs \verb|node colab/tools/build-sw.mjs|, which writes the file list and version of the offline copy.
 

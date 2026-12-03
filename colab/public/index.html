@@ -155,6 +155,10 @@
   #splash img { display: block; width: 240px; max-width: 100%; height: auto; margin: 0 auto 14px; }
   #splash p { margin: 4px 0 0; color: #52606d; }
   #splash .tip { margin-top: 12px; font-size: 12px; color: #7b8794; }
+  #splash .tag { margin: -6px 0 10px; font-size: 14px; font-style: italic; color: #7b8794; }
+  /* before the start screen the splash shows alone, on the start screen's own background */
+  #splash.alone { background: linear-gradient(135deg, #1f2933, #0b3b66); opacity: 1; }
+  #splash.alone.gone { opacity: 0; }
   @media (prefers-reduced-motion: reduce) { #splash { transition: none; } }
   .hbtns { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 6px 16px; }
   .hbtn { display: flex; gap: 9px; align-items: flex-start; font-size: 12.5px; line-height: 1.35; color: #3e4c59; }
@@ -164,6 +168,38 @@
   #helpDialog td { padding: 3px 8px 3px 0; vertical-align: top; color: #3e4c59; }
   #helpDialog td:first-child { white-space: nowrap; font-weight: bold; color: #1f2933; width: 1%; }
   #ghStatus.bad { color: #c92a2a; }
+  /* GitHub / Dropbox folder browser (cloud.js) */
+  #cloudDialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 40px); }
+  #cbPath { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 4px 0 8px; font-size: 13px; color: #7b8794; }
+  dialog #cbPath button.crumb { padding: 3px 7px; font-weight: normal; background: none; border-color: transparent; color: #0667C2; }
+  dialog #cbPath button.crumb.here { font-weight: bold; color: #1f2933; }
+  #cbList { display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow: auto; font-size: 13px; color: #7b8794; }
+  dialog #cbList button.cbitem { display: flex; gap: 10px; align-items: center; text-align: left; font-weight: normal; background: #f5f7fa; border-color: #cbd2d9; }
+  dialog #cbList button.cbitem.folder { font-weight: bold; }
+  .cbicon { width: 1.4em; text-align: center; }
+  #cbStatus.bad { color: #c92a2a; }
+  /* start screen (editor/home.js): no ?room in the address */
+  #home { position: fixed; inset: 0; z-index: 900; overflow: auto; display: flex; align-items: flex-start; justify-content: center;
+    background: linear-gradient(135deg, #1f2933, #0b3b66); font: 14px Helvetica, Arial, sans-serif; color: #1f2933; }
+  #home[hidden] { display: none; }
+  html.zhome #home[hidden] { display: flex; } /* the start screen covers the editor from the first paint (no flash) */
+  #home .hbox { background: #fff; border-radius: 18px; margin: max(24px, 7vh) 16px 24px; padding: 28px 30px 22px; width: min(680px, 100%);
+    box-sizing: border-box; box-shadow: 0 16px 50px rgba(0,0,0,0.4); }
+  #home .hlogo { display: block; width: 200px; max-width: 70%; height: auto; margin: 0 auto 6px; }
+  #home h1 { text-align: center; font-size: 24px; margin: 10px 0 22px; }
+  #home h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: #7b8794; margin: 20px 0 8px; }
+  #home .hrow { display: flex; gap: 8px; flex-wrap: wrap; }
+  #home input { flex: 1; min-width: 160px; padding: 10px 12px; font: 15px Helvetica, Arial, sans-serif; border: 1px solid #9aa5b1; border-radius: 9px; }
+  #home button.hbig { font: bold 14px Helvetica, Arial, sans-serif; padding: 10px 16px; border-radius: 9px; border: 1px solid #7b8794; background: #e4e7eb; color: #1f2933; cursor: pointer; }
+  #home button.hbig.main { background: #0667C2; border-color: #0667C2; color: #fff; }
+  #home .hcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+  #home .hcard { display: flex; flex-direction: column; text-align: left; padding: 0 0 8px; border: 1px solid #cbd2d9; border-radius: 10px; background: #f5f7fa; overflow: hidden; cursor: pointer; font: 12px Helvetica, Arial, sans-serif; color: #616e7c; }
+  #home .hcard:hover { border-color: #0667C2; }
+  #home .hthumb { display: block; aspect-ratio: 4 / 3; background: #fff center / contain no-repeat; border-bottom: 1px solid #e4e7eb; margin-bottom: 6px; }
+  #home .hcard b { font-size: 13px; color: #1f2933; padding: 0 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #home .hcard span:last-child { padding: 0 9px; }
+  #homeStatus { min-height: 1.3em; margin: 14px 0 0; font-size: 12.5px; color: #52606d; }
+  #home .hfoot { margin-top: 8px; font-size: 11.5px; color: #9aa5b1; text-align: center; }
 
   /* typing box (text on the canvas, renaming a layer) */
   #editor {
@@ -172,7 +208,7 @@
     background: rgba(255,255,255,0.85); resize: none; overflow: hidden;
     font-family: Helvetica, Arial, sans-serif; line-height: 1.25; white-space: pre;
   }
-  #colorpick, #filepick { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; }
+  #filepick { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; }
 </style>
 </head>
 <body>
@@ -182,6 +218,7 @@
 <div id="splash" hidden>
   <div class="card">
     <img src="icons/zibzo-logo.svg" alt="zibzo" width="240" height="76">
+    <p class="tag">for desktop and tablets.</p>
     <p id="splashVersion" hidden>Version <b></b></p>
     <p>© 2026 Daniel Smania · MIT License</p>
     <p class="tip">Press ? or the help button for help and the user manual</p>
@@ -200,7 +237,8 @@
     const hide = () => {
       if (gone) return; gone = true;
       el.classList.remove('on');
-      setTimeout(() => el.remove(), 350);
+      el.classList.add('gone');
+      setTimeout(() => { el.remove(); dispatchEvent(new Event('zibzo-splash-done')); }, 350);
     };
     const show = () => {
       if (gone) return;
@@ -211,6 +249,15 @@
       for (const t of ['pointerdown', 'mousedown', 'touchstart']) el.addEventListener(t, (e) => { e.preventDefault(); e.stopPropagation(); hide(); }, { passive: false });
       addEventListener('keydown', hide, { once: true, capture: true });
     };
+    // the start screen (no ?room): the splash always comes first, alone, and the start screen only after it
+    const q = new URLSearchParams(location.search);
+    if (!q.get('room') && !q.get('sala')) {
+      el.classList.add('alone'); window.zibzoSplash = true;
+      document.documentElement.classList.add('zhome');
+      // (holds the lock too, so the drawing tabs opened next know they are not the first)
+      if (navigator.locks && navigator.locks.request) navigator.locks.request('zibzo-open', { mode: 'shared' }, () => new Promise(() => {})).catch(() => {});
+      return show();
+    }
     const L = navigator.locks;
     if (!L || !L.query) return show();
     L.query().then((q) => {
@@ -279,7 +326,6 @@
 </svg>
 
 <textarea id="editor" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
-<input type="color" id="colorpick" tabindex="-1" aria-hidden="true">
 <input type="file" id="filepick" accept=".zibzo,.mexendo,.json,application/json" tabindex="-1" aria-hidden="true">
 
 <dialog id="ghDialog">
@@ -323,6 +369,21 @@
       <button type="button" data-do="cancel">Cancel</button>
       <button type="button" data-do="test">Test</button>
       <button type="button" data-do="ok" class="main">Save settings</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="cloudDialog">
+  <form id="cloudForm" autocomplete="off">
+    <h2 id="cbTitle">Drawings in the cloud</h2>
+    <div id="cbPath"></div>
+    <div id="cbList"></div>
+    <p id="cbStatus"></p>
+    <div class="row">
+      <button type="button" data-do="mkdir">New folder…</button>
+      <button type="button" data-do="move" id="cbMove">Move this drawing here</button>
+      <span class="gap"></span>
+      <button type="button" data-do="close" class="main">Close</button>
     </div>
   </form>
 </dialog>
@@ -372,6 +433,31 @@
     <div class="row"><span class="gap"></span><button type="button" data-do="close" class="main">Close</button></div>
   </form>
 </dialog>
+
+<!-- start screen (editor/home.js): only when the address has no ?room -->
+<div id="home" hidden>
+  <div class="hbox">
+    <img class="hlogo" src="icons/zibzo-logo.svg" alt="zibzo" width="200" height="63">
+    <h1>What are we drawing today?</h1>
+    <h2>Create a new drawing</h2>
+    <div class="hrow">
+      <input type="text" id="homeName" maxlength="80" spellcheck="false" autocomplete="off" aria-label="Name of the new drawing">
+      <button type="button" class="hbig main" id="homeCreate">Create</button>
+    </div>
+    <div id="homeRecentBox" hidden>
+      <h2>Continue a recent drawing</h2>
+      <div class="hcards" id="homeRecent"></div>
+    </div>
+    <h2>Open a drawing</h2>
+    <div class="hrow">
+      <button type="button" class="hbig" id="homeLibrary">On this device</button>
+      <button type="button" class="hbig" id="homeCloud">From GitHub or Dropbox</button>
+      <button type="button" class="hbig" id="homeFile">A file from this computer</button>
+    </div>
+    <p id="homeStatus"></p>
+    <p class="hfoot">Leave the name empty to get one like the grey suggestion. “Close this drawing” (Open menu) brings you back here.</p>
+  </div>
+</div>
 
 <script type="module" src="app.js"></script>
 </body>

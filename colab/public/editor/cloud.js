@@ -5,7 +5,8 @@ import { el, store, STORE_PREFIX } from '../ui.js';
 import { DROPBOX_APP_KEY, dropbox, dropboxCanRedirect, dropboxLogin, dropboxLoginUrl } from '../dropbox.js';
 import { canonical, cleanDir, github, parseRepo, repoFile } from '../github.js';
 import { toSVG } from '../shared.js';
-import { $, MODE, S, actionButtons, focus, pageUrl, room, roomName } from './state.js';
+import { $, LOCAL, MODE, S, actionButtons, focus, home, pageUrl, room, roomName } from './state.js';
+import { updateDrawing } from '../library.js';
 import { net } from './net.js';
 import { toast } from './chips.js';
 import { openPopup } from './palettes.js';
@@ -33,7 +34,43 @@ export const cloudCfg = () => (isDbx() ? dbx.cfg : gh.cfg);
 export const cloudName = () => (isDbx() ? 'Dropbox' : 'GitHub');
 const cloudApi = () => (isDbx() ? dropbox(dbx.cfg, dbxStore) : github(gh.cfg));
 export const ghReady = () => (isDbx() ? !!(dbx.cfg.appKey && dbx.cfg.refresh) : !!(gh.cfg.repo && gh.cfg.token));
-const ghPath = (ext, name = room) => (cloudCfg().dir ? cloudCfg().dir + '/' : '') + name + '.' + ext;
+// The file is named after the drawing's name in the library (Daniel, 2026-12-02: a renamed drawing saves under
+// its new name from then on; the old file stays); without a name, after the room code
+export const cloudBase = (title = S.title, id = room) => {
+  const t = String(title || '').replace(/[\u0000-\u001f/\\:*?"<>|]+/g, '-').replace(/\s+/g, ' ').replace(/^[\s.-]+|[\s.-]+$/g, '').slice(0, 80);
+  return t || cloudFile(id) || id;
+};
+// A drawing was renamed in the library: its file (and its SVG copy) is moved on GitHub or Dropbox to the
+// new name, so the next saves continue it (Daniel, 2026-12-02). Dropbox carries the revisions along; GitHub
+// keeps the old commits in the repository. Nothing there yet: nothing to move.
+export async function cloudRename(id, oldTitle, newTitle) {
+  if (!ghReady()) return;
+  const from = cloudBase(oldTitle, id), to = cloudBase(newTitle, id);
+  if (from === to) return;
+  const api = cloudApi(), mine = id === room;
+  if (mine) gh.busy = true; // (this tab doesn't save while the file moves)
+  try {
+    const sub = cloudSub(id);
+    const m = await api.move(ghPath(FILE_EXT, from, sub), ghPath(FILE_EXT, to, sub), `${id}: renamed to "${to}"`);
+    if (!m) return;
+    if (m.sha) ghRemember(ghPath(FILE_EXT, to, sub), m.sha);
+    try { await api.move(ghPath('svg', from, sub), ghPath('svg', to, sub), `${id}: SVG copy renamed`); } catch { /* the SVG copy is rewritten at the next save */ }
+    toast(`Renamed on ${cloudName()}: ${to}.${FILE_EXT}`);
+  } catch (e) {
+    toast(`${cloudName()}: could not rename the file (${e.message}); the next save goes to "${to}.${FILE_EXT}"`);
+  } finally {
+    if (mine) gh.busy = false;
+  }
+}
+// Each drawing may live in a subfolder of the cloud folder (Daniel, 2026-12-02: folders to organize the
+// drawings). Kept per room in this browser: zibzo.cloudsub = { room: 'sub/folder' } ('' = the top folder).
+export const cloudSub = (id = room) => String((store.get('cloudsub', null) || {})[id] || '');
+const setCloudSub = (id, sub) => { const m = { ...store.get('cloudsub', null) }; if (sub) m[id] = sub; else delete m[id]; store.set('cloudsub', m); };
+// the file name a drawing opened from the cloud came with (its room is "sub-name"): it keeps saving under it
+const cloudFile = (id) => String((store.get('cloudfile', null) || {})[id] || '');
+const setCloudFile = (id, name) => store.set('cloudfile', { ...store.get('cloudfile', null), [id]: name });
+const cloudJoin = (...parts) => parts.filter(Boolean).join('/');
+const ghPath = (ext, name = cloudBase(), sub = cloudSub()) => cloudJoin(cloudCfg().dir, sub, name + '.' + ext);
 const ghKey = (path) => (isDbx() ? `dropbox:${dbx.cfg.account}/${path}` : `${gh.cfg.repo}@${gh.cfg.branch}/${path}`);
 // Always read and written in storage (not only in memory): another tab of the same browser
 // may have saved in the meantime, and the tab that takes over autosave needs to know.
@@ -122,6 +159,13 @@ export async function ghCheck() {
 
 const ghSpot = () => { const r = actionButtons.github.g.getBoundingClientRect(); return [r.left, r.bottom + 8]; };
 
+// On closing the drawing: saves it to the cloud now, if autosave is on and it changed (resolves when done)
+export async function cloudSaveNow() {
+  if (!ghReady() || !cloudCfg().auto || focus || home) return;
+  for (let i = 0; gh.busy && i < 100; i++) await new Promise((ok) => setTimeout(ok, 100)); // a save in progress
+  if (canonical(S.doc) !== gh.lastText) await saveToGitHub({ auto: true }).catch(() => {});
+}
+
 // Saves the figure. `auto`: called by the clock (asks nothing, doesn't insist);
 // `replace`: the person already answered that they want to replace the version there.
 async function saveToGitHub({ auto = false, replace = false } = {}) {
@@ -186,13 +230,16 @@ function ghAskReplace() {
 // The tab is opened right at the tap (otherwise the browser blocks it) and gets the address when the file arrives.
 // `tag` tells apart the room of each version (Dropbox revisions all start alike: the date goes there).
 // `ext`: old files (.mexendo) open too; the figure is then saved as .zibzo.
-function ghOpen(name, sha, tag = sha ? sha.slice(0, 7) : '', ext = FILE_EXT) {
-  const target = roomName(sha ? `${name}-${tag}` : name);
-  const tab = window.open('', '_blank');
-  cloudApi().read(ghPath(ext, name), sha).then((f) => {
+// `sub`: the subfolder the file is in (the new room keeps saving there). `here`: open in this tab (start screen).
+function ghOpen(name, sha, tag = sha ? sha.slice(0, 7) : '', ext = FILE_EXT, sub = cloudSub(), here = false) {
+  const base = sub ? `${sub}-${name}` : name;
+  const target = roomName(sha ? `${base}-${tag}` : base);
+  const tab = here ? null : window.open('', '_blank');
+  cloudApi().read(ghPath(ext, name, sub), sha).then((f) => {
     if (!f) throw new Error(`That file is no longer on ${cloudName()}`);
+    if (!sha) { setCloudSub(target, sub); if (name !== target) setCloudFile(target, name); }
     // the new room takes the file from here when it opens; if it is the figure itself (not a version), its history continues
-    const pend = { text: f.text, path: sha || ext !== FILE_EXT ? null : ghPath(FILE_EXT, name), sha: f.sha };
+    const pend = { text: f.text, path: sha || ext !== FILE_EXT ? null : ghPath(FILE_EXT, name, sub), sha: f.sha };
     store.set('pending.' + target, pend);
     // too big for localStorage (with images): the new tab asks this one for the file by message
     let big = false;
@@ -233,7 +280,15 @@ export function ghPending() {
 }
 function usePending(p) {
   if (Object.keys(S.doc.objects).length) return toast('This room already has a drawing: the saved figure was not loaded');
-  importDrawing(p.text);
+  importDrawing(p.text, { keep: true });
+  // a figure from a subfolder: its library name is the file's name, not the room code "sub-name"
+  if (LOCAL && cloudFile(room)) {
+    updateDrawing(room, { title: cloudFile(room) }).then((r) => {
+      if (!r) return;
+      S.title = r.title; // (the library tells only the other tabs)
+      if (!focus) document.title = `${r.title} — zibzo`;
+    }).catch(() => {});
+  }
   if (p.path) { ghRemember(p.path, p.sha); gh.lastText = canonical(S.doc); ghSaved(S.rev); }
 }
 
@@ -245,24 +300,92 @@ async function ghHistory() {
     const list = await cloudApi().history(ghPath(FILE_EXT), 10);
     if (!list.length) return toast(`This figure has no versions on ${cloudName()} yet`);
     toast('Tap a version to open it in another tab');
-    return openPopup(...at, list.map((c) => [`${ghWhen(c.date)}  ·  ${c.message.replace(room + ': ', '')}`, () => ghOpen(room, c.sha, isDbx() ? c.date.replace(/\D/g, '').slice(0, 14) : undefined)]), 340);
+    return openPopup(...at, list.map((c) => [`${ghWhen(c.date)}  ·  ${c.message.replace(room + ': ', '')}`, () => ghOpen(cloudBase(), c.sha, isDbx() ? c.date.replace(/\D/g, '').slice(0, 14) : undefined)]), 340);
   } catch (e) { return toast(e.message); }
 }
 
+// ---- The cloud folder as a browser: subfolders and figures; open one, make a folder, move this figure into one
+let cbDialog, cbSub = '';
+// an HTML element (ui.js el() makes SVG ones)
+const hel = (tag, attrs = {}, text = '') => { const n = document.createElement(tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text) n.textContent = text; return n; };
+const cbSay = (text, bad = false) => { const p = $('cbStatus'); p.textContent = text; p.className = bad ? 'bad' : ''; };
 export async function ghList() {
-  const at = ghSpot();
+  if (!ghReady()) return openGitHubDialog();
+  cbSub = home ? '' : cloudSub();
+  cbSay('');
+  if (!cbDialog.open) cbDialog.showModal();
+  return cbRender();
+}
+async function cbRender() {
+  $('cbTitle').textContent = `Drawings on ${cloudName()}`;
+  $('cbMove').hidden = home || !!focus;
+  $('cbMove').textContent = cbSub === cloudSub() ? 'This drawing is saved here' : 'Move this drawing here';
+  $('cbMove').disabled = cbSub === cloudSub();
+  // the path: the top folder and each subfolder, tap to go up
+  const path = $('cbPath');
+  path.textContent = '';
+  const crumbs = [['Top folder', '']];
+  cbSub.split('/').filter(Boolean).forEach((n, i, all) => crumbs.push([n, all.slice(0, i + 1).join('/')]));
+  crumbs.forEach(([n, sub], i) => {
+    if (i) path.append(' / ');
+    const b = hel('button', { type: 'button', class: 'crumb' + (sub === cbSub ? ' here' : '') });
+    b.textContent = n;
+    b.onclick = () => { cbSub = sub; cbRender(); };
+    path.append(b);
+  });
+  const list = $('cbList');
+  list.textContent = 'Asking ' + cloudName() + '…';
+  let items;
+  try { items = await cloudApi().list(cloudJoin(cloudCfg().dir, cbSub)); } catch (e) { list.textContent = ''; return cbSay(e.message, true); }
+  // .zibzo, and the old .mexendo files that don't yet have a .zibzo with the same name
+  const files = new Map(), folders = [];
+  for (const f of items) {
+    if (f.folder) { if (!f.name.startsWith('.')) folders.push(f.name); continue; }
+    const m = /^(.+)\.(zibzo|mexendo)$/.exec(f.name);
+    if (m && (m[2] === FILE_EXT || !files.has(m[1]))) files.set(m[1], m[2]);
+  }
+  list.textContent = '';
+  const row = (icon, text, fn, cls) => {
+    const b = hel('button', { type: 'button', class: 'cbitem ' + cls });
+    b.append(hel('span', { class: 'cbicon' }, icon), hel('span', {}, text));
+    b.onclick = fn;
+    list.append(b);
+  };
+  for (const n of folders.sort((x, y) => x.localeCompare(y))) row('📁', n, () => { cbSub = cloudJoin(cbSub, n); cbRender(); }, 'folder');
+  const mine = !home && cbSub === cloudSub();
+  for (const n of [...files.keys()].sort((x, y) => x.localeCompare(y))) {
+    row('🖉', n + (mine && n === cloudBase() ? '  (this one)' : files.get(n) === OLD_EXT ? '  (.mexendo)' : ''),
+      () => { if (!home) cbDialog.close(); ghOpen(n, undefined, '', files.get(n), cbSub, home); if (home) cbSay('Opening…'); }, 'file');
+  }
+  if (!folders.length && !files.size) list.textContent = 'This folder is empty.';
+}
+async function cbNewFolder() {
+  const t = prompt('Name of the new folder');
+  const n = String(t || '').replace(/[\u0000-\u001f/\\:*?"<>|]+/g, '-').trim().replace(/^\.+/, '').slice(0, 60);
+  if (!n) return;
+  cbSay('Creating the folder…');
+  try { await cloudApi().mkdir(cloudJoin(cloudCfg().dir, cbSub, n)); } catch (e) { return cbSay(e.message, true); }
+  cbSub = cloudJoin(cbSub, n);
+  cbSay(`Folder "${n}" created`);
+  return cbRender();
+}
+// moves this figure's file (and its SVG copy) into the folder on screen; the next saves go there
+async function cbMoveHere() {
+  const sub = cbSub, from = ghPath(FILE_EXT), to = ghPath(FILE_EXT, cloudBase(), sub);
+  if (from === to) return;
+  gh.busy = true;
+  cbSay('Moving…');
   try {
-    // .zibzo, and the old .mexendo files that don't yet have a .zibzo with the same name
-    const files = new Map();
-    for (const f of await cloudApi().list(cloudCfg().dir)) {
-      const m = /^(.+)\.(zibzo|mexendo)$/.exec(f.name);
-      if (m && (m[2] === FILE_EXT || !files.has(m[1]))) files.set(m[1], m[2]);
-    }
-    const all = [...files.keys()].sort();
-    if (!all.length) return toast(`No figures in that folder on ${cloudName()} yet`);
-    if (all.length > 12) toast(`Showing 12 of the ${all.length} figures`);
-    return openPopup(...at, all.slice(0, 12).map((name) => [name + (name === room ? '  (this one)' : files.get(name) === OLD_EXT ? '  (.mexendo)' : ''), () => ghOpen(name, undefined, '', files.get(name))]), 300);
-  } catch (e) { return toast(e.message); }
+    const api = cloudApi();
+    const m = await api.move(from, to, `${room}: moved to ${sub || 'the top folder'}`);
+    if (m?.sha) ghRemember(to, m.sha);
+    if (m) { try { await api.move(ghPath('svg'), ghPath('svg', cloudBase(), sub), `${room}: SVG copy moved`); } catch { /* rewritten at the next save */ } }
+    setCloudSub(room, sub);
+    cbSay(m ? `Moved to ${sub || 'the top folder'}` : `Not saved on ${cloudName()} yet: it will be saved in ${sub || 'the top folder'}`);
+  } catch (e) {
+    cbSay(e.message, true);
+  } finally { gh.busy = false; }
+  return cbRender();
 }
 
 export function ghMenu() {
@@ -270,7 +393,7 @@ export function ghMenu() {
   return openPopup(...ghSpot(), [
     [`Save to ${cloudName()} now`, () => saveToGitHub()],
     ['Versions of this figure…', ghHistory],
-    [`Open a figure from ${cloudName()}…`, ghList],
+    [`Open a figure or organize folders on ${cloudName()}…`, ghList],
     [`Auto-save every 5 min: ${cloudCfg().auto ? 'on' : 'off'}`, () => { const c = cloudCfg(); c.auto = !c.auto; ghStore(); toast(c.auto ? 'Auto-save on: every 5 minutes, when the drawing has changed' : 'Auto-save off'); }],
     ['Settings (GitHub or Dropbox)…', openGitHubDialog],
   ], 290);
@@ -440,10 +563,18 @@ export function initCloud() {
   // every 5 minutes, if the option is on and the drawing has changed; only in the tab holding the turn
   setInterval(() => {
     const every = Math.max(0.01, +cloudCfg().every || 5) * 60000;
-    if (ghLead() && S.online && Date.now() - gh.lastTry >= every) saveToGitHub({ auto: true });
+    if (!home && ghLead() && S.online && Date.now() - gh.lastTry >= every) saveToGitHub({ auto: true });
   }, Math.min(30000, Math.max(250, ((+cloudCfg().every || 5) * 60000) / 4)));
 
   // the settings dialog (HTML): which cloud, the fields of each one and the two options
+  cbDialog = $('cloudDialog');
+  $('cloudForm').addEventListener('submit', (e) => e.preventDefault());
+  $('cloudForm').addEventListener('click', (e) => {
+    const what = e.target.closest('button')?.getAttribute('data-do');
+    if (what === 'close') cbDialog.close();
+    else if (what === 'mkdir') cbNewFolder();
+    else if (what === 'move') cbMoveHere();
+  });
   ghDialog = $('ghDialog');
   ghForm = $('ghForm');
   ghStatus = $('ghStatus');

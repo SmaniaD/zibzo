@@ -1,10 +1,12 @@
 // theme.js — interface theme and drawing background color
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
+import { dragOutMenu } from './drag-out.js';
 import { clamp, el, store, ui } from '../ui.js';
 import { setLabels } from './lock-help.js';
 import { aabb, bezBox, docBg } from '../shared.js';
-import { $, G, S, actionButtons, colorpick, focus, r2, toWorld, uid } from './state.js';
+import { $, G, S, actionButtons, focus, r2, toWorld, uid } from './state.js';
+import { openColorPicker } from './color-picker.js';
 import { addNew, drawObject, newProps } from './render.js';
 import { exec, pushUndo, regularNodes, transient } from './ops.js';
 import { net } from './net.js';
@@ -13,7 +15,7 @@ import { activeLayerOK } from './commands.js';
 import { toast } from './chips.js';
 import { lineStyle } from './shape-options.js';
 import { GRID, alignPoint, alignTargets, clearGuides, drawGuides, snapPt } from './snap.js';
-import { openPopup, restoreLayout } from './palettes.js';
+import { closePopup, openPopup, restoreLayout } from './palettes.js';
 
 // ---- interface theme (the colors are variables in index.html; here only the name is swapped).
 // The theme changes buttons, panels and labels; paper, grid and drawing are the same in all of them.
@@ -31,6 +33,7 @@ export function themeMenu() {
   const r = actionButtons.theme.g.getBoundingClientRect();
   const items = THEMES.map(([id, name]) => [`${id === S.theme ? '●' : '○'}  ${name}`, () => setTheme(id)]);
   items.push([`${S.labels ? '☑' : '☐'}  Show button names`, () => setLabels(!S.labels)]);
+  items.push(['⇲  Drag-out shortcuts on the selection…', () => dragOutMenu(r.left, r.bottom + 8)]);
   items.push(['↺  Restore the default palettes', restoreLayout]);
   openPopup(r.left, r.bottom + 8, items);
 }
@@ -58,12 +61,26 @@ export function applyBg() {
   if (bgPop) drawBgPop();
 }
 
-let bgPop = null, bgPick = null; // the open menu; the color it had before opening the system picker
+let bgPop = null, bgPick = null; // the open menu; the color it had before a drag in the color picker
 
 function setBg(bg) {
   if (focus?.shape) return toast('Go back to the whole drawing to change its background');
   if (docBg(S.doc) === bg) return;
   exec([{ k: 'dset', p: { bg } }]);
+}
+
+// the drawing background from the Color palette: while dragging the color is only shown (and sent to the
+// others); on release, the drag becomes a single undo step
+export function applyBgColor(hex, phase) {
+  if (phase === 'set') return setBg(hex);
+  if (focus?.shape) return;
+  if (bgPick === null) bgPick = docBg(S.doc);
+  transient([{ k: 'dset', p: { bg: hex } }]);
+  if (phase !== 'end') return;
+  const from = bgPick;
+  bgPick = null;
+  net.flush();
+  if (from !== hex) pushUndo({ undo: [{ k: 'dset', p: { bg: from } }], redo: [{ k: 'dset', p: { bg: hex } }] });
 }
 
 export function bgMenu() {
@@ -89,25 +106,17 @@ function drawBgPop() {
     el('rect', { width: SZ, height: SZ, rx: 7, fill: c === 'none' ? 'url(#checker)' : c === 'custom' ? (isCustom ? cur : 'url(#rainbow)') : c }, g);
     el('rect', { width: SZ, height: SZ, rx: 7, fill: 'none', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
     if (on) el('rect', { x: 3, y: 3, width: SZ - 6, height: SZ - 6, rx: 5, fill: 'none', stroke: 'white', 'stroke-width': 1.5 }, g);
-    if (c === 'custom' && !isCustom) el('path', { d: 'M18 11 V25 M11 18 H25', stroke: 'white', 'stroke-width': 3, 'stroke-linecap': 'round' }, g);
+    if (c === 'custom') {
+      // the "+" stays on a custom color too, with a dark edge so it shows on light colors
+      if (isCustom) el('path', { d: 'M18 11 V25 M11 18 H25', stroke: 'rgba(0,0,0,0.45)', 'stroke-width': 5, 'stroke-linecap': 'round' }, g);
+      el('path', { d: 'M18 11 V25 M11 18 H25', stroke: 'white', 'stroke-width': 3, 'stroke-linecap': 'round' }, g);
+    }
     ui(g, {
       tap() {
         if (c !== 'custom') return setBg(c);
         if (focus?.shape) return toast('Go back to the whole drawing to change its background');
-        // while the system picker is open the color is only shown (and sent to the others);
-        // on closing, it all becomes a single undo step
-        bgPick = docBg(S.doc);
-        colorpick.value = isCustom ? cur : '#d0ebff';
-        colorpick.oninput = () => transient([{ k: 'dset', p: { bg: colorpick.value } }]);
-        colorpick.onchange = () => {
-          const from = bgPick, to = colorpick.value;
-          bgPick = null;
-          transient([{ k: 'dset', p: { bg: to } }]);
-          net.flush();
-          colorpick.onchange = null;
-          if (from !== to) pushUndo({ undo: [{ k: 'dset', p: { bg: from } }], redo: [{ k: 'dset', p: { bg: to } }] });
-        };
-        colorpick.click();
+        closePopup();
+        openColorPicker('bg');
       },
     });
   });

@@ -5,6 +5,7 @@
 // offset) and the list of tools. It only defines things: app.js wires it all together.
 
 import { aabb, newDoc, unionBox } from '../shared.js';
+import { domain, fixDef } from '../wallpaper.js';
 import { clamp, store } from '../ui.js';
 import { updateChips } from './chips.js';
 import { queueOverlay } from './selection.js';
@@ -14,7 +15,6 @@ export const $ = (id) => document.getElementById(id);
 export const svg = $('everything');
 export const G = { canvas: $('Canvas'), layers: $('Layers'), drafts: $('Drafts'), overlay: $('Overlay'), menu: $('Menu'), top: $('Top') };
 export const editor = $('editor');
-export const colorpick = $('colorpick');
 export const filepick = $('filepick');
 
 export const COLORS = ['#1e1e1e', '#ffffff', '#e03131', '#f08c00', '#ffd43b', '#2f9e44', '#1971c2', '#9c36b5'];
@@ -52,13 +52,23 @@ export const LOCAL = MODE === 'local' || (MODE !== 'server' && !window.ZIBZO_SER
 export const pageUrl = (q) => `${location.pathname}?${new URLSearchParams({ ...q, ...(MODE ? { mode: MODE } : {}) })}`;
 // ?room=name (old links used ?sala= and the default room was called "principal")
 const legacyRoom = params.get('room') === null ? params.get('sala') : null;
+// a fresh drawing's name: "draw" + 6 random digits (e.g. draw483920), never "main"
+export const randomRoom = () => 'draw' + String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
 // room name: lowercase, no accents, only letters, numbers, - and _
 export const roomName = (text) => String(text).toLowerCase().normalize('NFD')
-  .replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64) || 'main';
-export const room = roomName(params.get('room') || (legacyRoom === 'principal' ? 'main' : legacyRoom) || 'main');
+  .replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64) || randomRoom();
+// No ?room in the address (first launch, the installed app, or after "Close this drawing"): the start
+// screen shows (editor/home.js) and no drawing is opened. Old links (?sala=) still open their room.
+export const home = !params.get('room') && !legacyRoom;
+export const room = roomName(params.get('room') || (legacyRoom === 'principal' ? 'main' : legacyRoom) || randomRoom());
+// the drawings opened in this browser, newest first (the start screen lists them when there is no library)
+if (!home) {
+  const seen = store.get('recent', []);
+  store.set('recent', [{ id: room, t: Date.now() }, ...(Array.isArray(seen) ? seen : []).filter((r) => r && r.id !== room)].slice(0, 12));
+}
 const legacyFocus = params.get('focus') === null ? params.get('foco') : null;
 if (legacyFocus) params.set('focus', legacyFocus);
-if (params.get('room') !== room || params.has('sala') || params.has('foco')) {
+if (!home && (params.get('room') !== room || params.has('sala') || params.has('foco'))) {
   const f = params.get('focus'), sh = params.get('shape');
   for (const k of ['sala', 'foco', 'room', 'focus', 'shape']) params.delete(k);
   params.set('room', room);
@@ -77,8 +87,12 @@ export const focus = focusParam && /^[A-Za-z0-9_-]{1,40}$/.test(focusParam)
 // path down to it becomes focus.gid); without it, the outer one.
 // focus.shape: the tab opens the shapes kept inside a combined shape (?shape=1), to
 // edit each one; the result shows faintly below and is rebuilt on every change
-const viewKey = 'view.' + room + (focus ? '.' + focus.key : '');
-document.title = focus ? `zibzo — ${room} › ${focus.shape ? 'shapes' : 'object'}` : `zibzo — ${room}`;
+// Tiling tab (?tile=<tiling id>): shows and edits only the motif of that tiling (the objects with
+// `tl` = its id), with the copies its symmetries make all around (editor/tiling.js).
+const tileParam = params.get('tile');
+export const tiling = !focus && tileParam && /^[A-Za-z0-9_-]{1,40}$/.test(tileParam) ? { id: tileParam } : null;
+const viewKey = 'view.' + room + (focus ? '.' + focus.key : tiling ? '.tile.' + tiling.id : '');
+document.title = focus ? `zibzo — ${room} › ${focus.shape ? 'shapes' : 'object'}` : tiling ? `zibzo — ${room} › tiling` : `zibzo — ${room}`;
 
 // ----------------------------------------------------------------- estado
 
@@ -89,6 +103,7 @@ export const S = {
   tool: 'select', // always opens on the select-and-move tool
   style: { stroke: '#1e1e1e', fill: 'none', sw: 4, dash: 'solid', dl: 1, dg: 1, op: 1, so: 1, fa: 1, pa: 1, hw: 0, hatch: 'solid', hgap: 10, hcol: '#1e1e1e', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], ...store.get('style', null) },
   layer: 'base',
+  title: null, // the drawing's name in this browser's library (no server); GitHub and Dropbox save under it
   sel: new Set(),
   peers: new Map(),
   me: { id: null, name: store.get('name', '') || 'Guest ' + Math.floor(100 + Math.random() * 900), color: '#888' },
@@ -117,6 +132,7 @@ export const S = {
     uiDrag: null, // a button or palette cover being held/dragged
     spaceDown: false, // space bar pressed: dragging pans
     editing: null, // the open text box (see openEditor); null = nobody typing
+    lens: false, // lens editing: the selected object shows its lens grid (see lens.js)
     bez: null, // curve being built: { nodes, g, path, hover }
     nodeEdit: null, // editing a curve's points: { id, active: index of the highlighted node }
     liveFrame: null, // while a loose selection rotates, the frame rotates along (it has nowhere to store the angle)
@@ -124,6 +140,7 @@ export const S = {
     rectTx: null, // corner radius change in progress (a single undo step)
     clipboard: [], // copies kept by Ctrl+C (internal clipboard)
     popup: null, // the open menu (holding a cover, right click...)
+    popupUnder: null, // a Styles popover kept open under a menu opened from inside it (holding a tiling)
     pickingStyle: false, // eyedropper on: the next tap on a figure copies its style
     styleMove: null, // style button waiting for the tap on the palette it goes to
     pickingObject: false, // "Copy object" on with no selection: the next tap on a figure stores it
@@ -170,6 +187,17 @@ export function fitView() {
     const o = S.doc.objects[id];
     if (layerOf(o.layer)?.visible && inFocus(o)) b = unionBox(b, aabb(o));
   }
+  // tiling tab: the fundamental domain (where the motif is drawn) large in the middle, with a little of
+  // the copies around it; the motif counts only where it is near the domain
+  const td = tiling && S.doc['t_' + tiling.id];
+  let kMax = 4;
+  if (td) {
+    const D = domain(fixDef(td)), xs = D.map((p) => p[0]), ys = D.map((p) => p[1]);
+    const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, m = Math.max(w, h) * 0.45;
+    const near = { x: x0 - m, y: y0 - m, w: w + 2 * m, h: h + 2 * m };
+    b = b && b.x >= near.x - w && b.y >= near.y - h && b.x + b.w <= near.x + near.w + w && b.y + b.h <= near.y + near.h + h ? unionBox(b, near) : near;
+    kMax = 12;
+  }
   // the free area: minus the palettes against the edges and the panels open on the right
   const W = window.innerWidth, H = window.innerHeight;
   let left = 0, top = 0, right = W, bottom = H - 50;
@@ -179,10 +207,12 @@ export function fitView() {
     if (s.horizontal && s.y > (H * 2) / 3) bottom = Math.min(bottom, s.y);
   }
   for (const p of Object.values(panels)) if (p.open && p.shown && p.x > W / 2) right = Math.min(right, p.x);
+  // in the tiling's tab, also the panels open on the left (the Tiling panel)
+  if (tiling) for (const p of Object.values(panels)) if (p.open && p.shown && p.x < W / 3 && p.width) left = Math.max(left, p.x + p.width);
   if (right - left < 300) { left = 0; right = W; } // screen too small to subtract
   const cx = (left + right) / 2, cy = (top + bottom) / 2, fw = right - left - 80, fh = bottom - top - 80;
   if (!b) return setView({ x: cx, y: cy, k: 1 });
-  const k = clamp(Math.min(fw / Math.max(b.w, 1), fh / Math.max(b.h, 1)), 0.05, 4);
+  const k = clamp(Math.min(fw / Math.max(b.w, 1), fh / Math.max(b.h, 1)), 0.05, kMax);
   setView({ k, x: cx - (b.x + b.w / 2) * k, y: cy - (b.y + b.h / 2) * k });
 }
 

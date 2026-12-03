@@ -4,13 +4,15 @@
 import { queueOverlay, select, selected, selectionChanged } from './selection.js';
 import { applyBg } from './theme.js';
 import { showInfo } from './shape-options.js';
-import { GEO, applyOp, bezBox, bezierNodes, boxCenter, imageOf, layerIndex, localBox, rectRadius, rotatePoint } from '../shared.js';
+import { GEO, applyOp, bezBox, bezierNodes, boxCenter, imageOf, layerIndex, lensCarry, localBox, rectRadius, rotatePoint } from '../shared.js';
 import { ghDot } from './cloud.js';
 import { queueShapesPanel } from './shapes-panel.js';
 import { dataURLBlob } from '../images.js';
 import { linkOps, relinkMoved } from './connectors-ui.js';
 import { net } from './net.js';
-import { toast } from './chips.js';
+import { queueButtonStates } from './button-state.js';
+import { redrawTiles, tilesTouched } from './tiling.js';
+import { openSameDrawing, toast } from './chips.js';
 import { clamp } from '../ui.js';
 import { nodesPatch } from './bezier.js';
 import { compoundShape, loadPaper, membersOf } from '../boolean.js';
@@ -18,6 +20,10 @@ import { S, focus, pageUrl, r2, room } from './state.js';
 import { curLevel, drawObject, inFocus, layerOf, metrics, nodeFor, nodes, placeObject, setLevel, showHide, syncFocus, syncLayers } from './render.js';
 
 // ------------------------------------------------------------- operations
+
+// the Info panel follows once per change, not once per object (locking thousands rebuilt it thousands of times)
+let infoQueued = false;
+const queueInfo = () => { if (!infoQueued) { infoQueued = true; queueMicrotask(() => { infoQueued = false; showInfo(); }); } };
 
 // reflects on screen an op already applied to the document
 
@@ -43,7 +49,7 @@ function reflect(op) {
         if (focus && o.id === focus.id) syncFocus();
         else if (!showHide(o, g) && !inFocus(o)) S.sel.delete(o.id);
       }
-      if ('lock' in op.p && S.sel.has(o.id)) showInfo(); // the Info panel padlock follows
+      if ('lock' in op.p && S.sel.has(o.id)) queueInfo(); // the Info panel padlock follows
       drawObject(o, g);
       break;
     }
@@ -75,9 +81,11 @@ function reflect(op) {
 }
 
 export function apply(op) {
+  const tiles = tilesTouched(op); // (before: a deleted motif piece still says which tiling it was in)
   if (applyOp(S.doc, op) !== 'ok') return false;
   S.rev++; // the drawing changed (my change or someone else's): the GitHub dot gets to know
   reflect(op);
+  redrawTiles(tiles);
   ghDot();
   if (focus?.shape) queueShapesPanel();
   return true;
@@ -110,7 +118,7 @@ export function imgOps(objs) {
 }
 // current value of a property, with the optional ones' default (arrow in the old format: open head at the end)
 export const current = (o, k) => o[k] ?? (k === 'h2' && o.arrow ? 'open' : UNSET[k]);
-const UNSET = { flip: false, fo: 1, so: 1, fa: 1, pa: 1, hw: 0, dl: 1, dg: 1, rot: 0, grot: 0, grots: [], slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', c1: '', c2: '', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false, al: 'l', tw: 0, tm: 0, nib: 'round', nang: 45 }; // value of an optional property the object doesn't have yet
+const UNSET = { wp: [], gw: [], htl: '', hts: 1, pfix: false, hlum: 0, hlang: 0, hlk: 'linear', hlpts: [], hox: 0, hoy: 0, tl: '', flip: false, fo: 1, so: 1, fa: 1, pa: 1, hw: 0, dl: 1, dg: 1, rot: 0, grot: 0, grots: [], slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', c1: '', c2: '', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false, al: 'l', tw: 0, tm: 0, nib: 'round', nang: 45 }; // value of an optional property the object doesn't have yet
 
 // the op that undoes `op`, computed BEFORE applying it
 function inverse(op) {
@@ -158,10 +166,20 @@ function inverse(op) {
 }
 
 const undoStack = [], redoStack = [];
+// History limit: 300 steps, and also by size. With thousands of objects, each "move them all" step
+// kept about 1 MB, so 300 such steps held hundreds of MB. The oldest steps go first; the last one stays.
+const UNDO_STEPS = 300, UNDO_BUDGET = 500000; // in ops (an op with a long list of points counts for more)
+const opWeight = (op) => { const v = op.o || op.p; return 1 + ((v?.nodes?.length || 0) + (v?.pts?.length || 0)) / 16; };
+const weightOf = (e) => (e.w ??= e.undo.reduce((n, op) => n + opWeight(op), 0) + e.redo.reduce((n, op) => n + opWeight(op), 0));
+let undoWeight = 0; // of what is in undoStack
 
+export const canUndo = () => undoStack.length > 0;
+export const canRedo = () => redoStack.length > 0;
 export function pushUndo(entry) {
+  queueButtonStates();
   undoStack.push(entry);
-  if (undoStack.length > 300) undoStack.shift();
+  undoWeight += weightOf(entry);
+  while (undoStack.length > UNDO_STEPS || (undoStack.length > 1 && undoWeight > UNDO_BUDGET)) undoWeight -= weightOf(undoStack.shift());
   redoStack.length = 0;
 }
 
@@ -175,24 +193,23 @@ const lockedSel = () => S.sel.size > 0 && selected().every((o) => o.lock);
 
 export function exec(ops, { undoable = true, members = true } = {}) {
   if (touchesLocked(ops)) { toast('Locked: tap the padlock to unlock it first'); return false; }
-  ops = relinkMoved(ops);
+  ops = keepPatterns(relinkMoved(ops));
   if (members) ops = withMembers(ops);
-  let inv = [];
-  const done = [], d = derived(ops);
+  const invs = [], done = [], d = derived(ops);
   for (const op of ops) {
     const i = inverse(op);
-    if (d.apply(op)) { done.push(op); inv = [...i, ...inv]; }
+    if (d.apply(op)) { done.push(op); invs.push(i); }
   }
   if (!done.length) return false;
   net.send([...done, ...d.finish()], true);
-  if (undoable) pushUndo({ undo: inv, redo: done });
+  if (undoable) pushUndo({ undo: invs.reverse().flat(), redo: done }); // undone last op first
   return true;
 }
 
 // continuous change (dragging): apply and send, without going into history
 export function transient(ops) {
   if (touchesLocked(ops)) return;
-  ops = relinkMoved(ops);
+  ops = keepPatterns(relinkMoved(ops));
   const d = derived(ops), done = ops.filter(d.apply);
   net.send([...done, ...d.finish()], false);
 }
@@ -206,13 +223,17 @@ function replay(ops) {
 export function undo() {
   const e = undoStack.pop();
   if (!e) return toast('Nothing to undo');
+  queueButtonStates();
+  undoWeight -= weightOf(e);
   redoStack.push(e);
   replay(e.undo);
 }
 export function redo() {
   const e = redoStack.pop();
   if (!e) return toast('Nothing to redo');
+  queueButtonStates();
   undoStack.push(e);
+  undoWeight += weightOf(e);
   replay(e.redo);
 }
 
@@ -440,9 +461,7 @@ function refreshOp(rid) {
 
 // opens the shapes tab of a combined shape
 export function openShapeTab(id) {
-  const url = pageUrl({ room, focus: id, shape: '1' });
-  net.flush();
-  if (!window.open(url, '_blank')) location.href = url;
+  openSameDrawing(pageUrl({ room, focus: id, shape: '1' }));
 }
 
 // place in the stack for a new shape in the shapes tab: on top of those already there
@@ -464,14 +483,36 @@ export function breakCompound(rid, how) {
     return;
   }
   // inside another combined shape, the shapes go up one level (the bottom one inherits its operation)
-  const n = ms.length, step = 1 / (n + 1), up = R.cmp || '';
+  // the combined shape's own lenses (wp and gw) go onto each shape as gw pieces, so they stay bent as before
+  // (a lens bends point by point: bending the union = the union of the bent shapes)
+  const n = ms.length, step = 1 / (n + 1), up = R.cmp || '', lens = lensCarry(R);
   exec([
-    ...ms.map((m, i) => ({ k: 'set', id: m.id, p: { cmp: up, layer: R.layer, z: R.z - (n - 1 - i) * step, group: up ? '' : R.group || '', grot: up ? 0 : current(R, 'grot'), grots: up ? [] : current(R, 'grots'), ...(up && i === 0 ? { bop: current(R, 'bop') } : {}) } })),
+    ...ms.map((m, i) => ({ k: 'set', id: m.id, p: { ...(lens ? { gw: lens.put(m) } : {}), cmp: up, layer: R.layer, z: R.z - (n - 1 - i) * step, group: up ? '' : R.group || '', grot: up ? 0 : current(R, 'grot'), grots: up ? [] : current(R, 'grots'), ...(up && i === 0 ? { bop: current(R, 'bop') } : {}) } })),
     { k: 'del', id: rid },
   ], { members: false });
   if (focus?.shape && up) setLevel(up);
   if (!focus) select(ms.map((m) => m.id));
   toast('The shapes are separate again');
+}
+
+// Editing a shape (stretching it, moving its points; also a group being stretched) doesn't move its pattern:
+// the pattern starts at the object's corner, so when the shape changes the offset (hox, hoy) is adjusted
+// to keep the pattern where it was on the page. Moving or turning the whole object still carries it along.
+const SHAPE_KEYS = ['w', 'h', 'nodes', 'parts', 'pts', 'rr', 'sides', 'star'];
+const hasPattern = (o) => o && o.hatch && o.hatch !== 'solid' && (o.type === 'rect' || o.type === 'ellipse' || o.type === 'bezier');
+function keepPatterns(ops) {
+  return ops.map((op) => {
+    if (op.k !== 'set' || !op.p || 'hox' in op.p || 'hoy' in op.p) return op;
+    const o = S.doc.objects[op.id];
+    if (!hasPattern(o) || !SHAPE_KEYS.some((k) => k in op.p)) return op;
+    const n = { ...o, ...op.p };
+    if (!(n.w >= 0) || !(n.h >= 0)) return op;
+    const q = rotatePoint({ x: o.x + (o.hox || 0), y: o.y + (o.hoy || 0) }, boxCenter(localBox(o)), o.rot || 0);
+    const a = rotatePoint(q, boxCenter(localBox(n)), -(n.rot || 0));
+    const hox = r2(a.x - n.x), hoy = r2(a.y - n.y);
+    if (Math.abs(hox - (o.hox || 0)) < 0.005 && Math.abs(hoy - (o.hoy || 0)) < 0.005) return op;
+    return { ...op, p: { ...op.p, hox, hoy } };
+  });
 }
 
 export const pick = (o, keys) => {
@@ -486,7 +527,7 @@ export function beginTx(ids, keysOf = (o) => GEO[o.type]) {
   const before = new Map();
   for (const id of ids) {
     const o = S.doc.objects[id];
-    if (o) before.set(id, pick(o, keysOf(o)));
+    if (o) before.set(id, pick(o, hasPattern(o) ? [...new Set([...keysOf(o), 'hox', 'hoy'])] : keysOf(o)));
   }
   return {
     before,

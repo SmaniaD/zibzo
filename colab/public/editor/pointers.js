@@ -10,7 +10,7 @@ import { bezierAction, drawBezier } from './bezier.js';
 import { shapeAction } from './theme.js';
 import { closeEditor } from './textbox.js';
 import { clamp, findUI } from '../ui.js';
-import { closePopup } from './palettes.js';
+import { closeMenuOnly, closePopup } from './palettes.js';
 import { toast } from './chips.js';
 import { refreshCursor } from './cursor.js';
 import { keepAllAway } from './keep-away.js';
@@ -116,7 +116,8 @@ export function initPointers() {
     if (S.ui.popup && !S.ui.popup.contains(e.target)) {
       // a tap outside the menu only closes the menu (doesn't scribble on the drawing)
       e.preventDefault();
-      closePopup();
+      if (S.ui.popupUnder?.contains(e.target)) closeMenuOnly(); // (back to the Styles popover under it)
+      else closePopup();
       return;
     }
     if (S.ui.styleMove) { e.preventDefault(); finishStyleMove(e); return; }

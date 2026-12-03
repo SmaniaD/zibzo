@@ -15,6 +15,7 @@ import { APP_VERSION_LABEL } from '../version.js';
 import { CURSORS, refreshCursor, setCursor, setTool } from './cursor.js';
 import { dragFigure, figureAt, outlineOn, setPickStyle, styleDefs, styleLabel } from './style-buttons.js';
 import { objDefs, objectLabel, setPickObject } from './object-buttons.js';
+import { tileBtnDefs, tileLabel } from './tile-buttons.js';
 
 // ------------------------------------------------------- travar objetos
 // Locked (`lock`), the object stays in the drawing and in the exports, but it can't be
@@ -173,7 +174,7 @@ const SHORT = {
   polygon: 'Polygon', star: 'Star', polyline: 'Polyline', bezier: 'Curve', text: 'Text', tex: 'Formula', image: 'Image',
   undo: 'Undo', redo: 'Redo', duplicate: 'Duplicate', copystyle: 'Copy style', copyobject: 'Copy object', group: 'Group', ungroup: 'Ungroup',
   flipH: 'Flip H', flipV: 'Flip V', unite: 'Unite', intersect: 'Intersect', subtract: 'Subtract', trash: 'Delete',
-  front: 'To front', back: 'To back', lockobj: 'Lock', isolate: 'Open alone', fit: 'Fit', grid: 'Grid', background: 'Background',
+  front: 'To front', back: 'To back', lockobj: 'Lock', isolate: 'Open alone', lens: 'Lens', tiling: 'Tiling', fit: 'Fit', grid: 'Grid', background: 'Background',
   snap: 'Snap', align: 'Guides', finger: 'Finger', theme: 'Theme', library: 'Library', import: 'Open', github: 'Cloud',
   export: 'Export', help: 'Help',
 };
@@ -184,6 +185,7 @@ export function setLabels(on) {
   for (const [name, b] of Object.entries(buttons)) {
     if (styleDefs.has(name)) styleLabel(b); // buttons created with Copy style
     else if (objDefs.has(name)) objectLabel(b); // and with Copy object
+    else if (tileBtnDefs.has(name)) tileLabel(b); // and tiling buttons
     else b.setLabel?.(S.labels ? SHORT[name] || '' : '');
   }
   const box = document.getElementById('helpLabels');
@@ -236,8 +238,9 @@ const HELP_GESTURES = [
   ['Hold the last end and drag', 'Make a palette longer or shorter: its buttons rearrange in more or fewer columns'],
   ['Push a palette to an edge', 'Drag a palette or panel against a screen edge and wait: it becomes a tab'],
   ['Tap a tab', 'Open or close its palette, like a drawer'],
-  ['Drag a Styles section title', 'Change the order of the sections (Colors, Thickness, Fill...); drop it outside the panels for a Styles palette with only that section, or on another Styles palette to join them'],
+  ['Drag a Styles section title', 'Change the order of the sections (Stroke, Fill, Pattern...); drop it outside the panels for a Styles palette with only that section, or on another Styles palette to join them'],
   ['Drop a Styles palette on another', 'Drag it by its title bar onto another Styles palette: their sections join in one. Restore the default palettes puts all sections back in one Styles palette'],
+  ['Drag the bottom right corner of Styles', 'Makes the Styles palette, its buttons and its popovers bigger or smaller (75% to 200%); the size is remembered'],
   ['Hold a tab', 'Turn it back into a floating palette and drag it where you want'],
   ['Shift while dragging', 'Keep proportions, move on one axis, rotate in 15° steps'],
   ['Padlock on the frame', 'Lock the proportions of the selection (resizing keeps the shape)'],

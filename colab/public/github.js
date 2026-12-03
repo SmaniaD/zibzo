@@ -8,6 +8,7 @@
 // Only what talks to the API is here; what decides when to save and the menus are in app.js.
 
 import { APP_VERSION } from './version.js';
+import { isKitKey, isTileKey } from './shared.js';
 
 const b64encode = (text) => {
   const bytes = new TextEncoder().encode(text);
@@ -93,6 +94,18 @@ export function github(cfg) {
       const r = await call(`${repoPath}/contents/${enc(path)}`, { method: 'PUT', body });
       return { sha: r.content.sha, commit: r.commit.sha, url: r.commit.html_url || '' };
     },
+    // moves (renames) a file: a commit that writes it under the new name and one that deletes the old one
+    // (the repository keeps the old commits). null if there is nothing at `from`; refuses if `to` exists.
+    async move(from, to, message) {
+      const f = await this.read(from);
+      if (!f) return null;
+      if (await this.read(to)) throw new GitHubError(409, `"${to}" already exists on GitHub`);
+      const w = await this.write(to, f.text, message);
+      const body = { message, sha: f.sha };
+      if (cfg.branch) body.branch = cfg.branch;
+      await call(`${repoPath}/contents/${enc(from)}`, { method: 'DELETE', body });
+      return { sha: w.sha };
+    },
     // the commits that touched the file, newest to oldest
     async history(path, count = 10) {
       let list;
@@ -104,7 +117,7 @@ export function github(cfg) {
       }
       return list.map((c) => ({ sha: c.sha, message: (c.commit.message || '').split('\n')[0], date: c.commit.author?.date || c.commit.committer?.date || '', who: c.commit.author?.name || '' }));
     },
-    // the files of a folder: [{ name, path, sha }]
+    // the files and subfolders of a folder: [{ name, path, sha }] (subfolders carry folder: true)
     async list(dir) {
       let items;
       try {
@@ -113,7 +126,14 @@ export function github(cfg) {
         if (e.status === 404) return [];
         throw e;
       }
-      return Array.isArray(items) ? items.filter((i) => i.type === 'file').map((i) => ({ name: i.name, path: i.path, sha: i.sha })) : [];
+      return Array.isArray(items) ? items.filter((i) => i.type === 'file' || i.type === 'dir')
+        .map((i) => ({ name: i.name, path: i.path, sha: i.sha, ...(i.type === 'dir' ? { folder: true } : {}) })) : [];
+    },
+    // a new folder: Git keeps no empty folders, so it gets a small .keep file
+    async mkdir(dir) {
+      const keep = `${dir}/.keep`;
+      if (await this.read(keep).catch(() => null)) return;
+      await this.write(keep, '', `New folder ${dir}`);
     },
   };
 }
@@ -129,9 +149,13 @@ export function canonical(v) {
 // order, so the git "diff" shows only what changed.
 export function repoFile(room, doc, saved) {
   const ids = Object.keys(doc.objects).sort();
-  const head = `{"format":"zibzo-drawing","version":1,"app":${JSON.stringify(APP_VERSION)},"room":${JSON.stringify(room)},"saved":${JSON.stringify(saved)},"doc":{"v":${JSON.stringify(doc.v ?? 1)},${doc.bg ? `"bg":${JSON.stringify(doc.bg)},` : ''}"layers":[\n`;
-  // the images (those some object uses), one per line, after the objects
-  const imgs = [...new Set(ids.map((id) => doc.objects[id]).filter((o) => o.type === 'image').map((o) => o.img))].filter((id) => doc.images && doc.images[id]).sort();
+  // the tilings and the buttons that travel with the drawing (kit), one per line, before the levels
+  const extra = Object.keys(doc).filter((k) => (isTileKey(k) || isKitKey(k)) && doc[k]).sort();
+  const head = `{"format":"zibzo-drawing","version":1,"app":${JSON.stringify(APP_VERSION)},"room":${JSON.stringify(room)},"saved":${JSON.stringify(saved)},"doc":{"v":${JSON.stringify(doc.v ?? 1)},${doc.bg ? `"bg":${JSON.stringify(doc.bg)},` : ''}`
+    + extra.map((k) => `\n${JSON.stringify(k)}:${canonical(doc[k])},`).join('') + `"layers":[\n`;
+  // the images (those some object or object button uses), one per line, after the objects
+  const kitObjs = extra.filter(isKitKey).flatMap((k) => doc[k].objs || []);
+  const imgs = [...new Set([...ids.map((id) => doc.objects[id]), ...kitObjs].filter((o) => o.type === 'image').map((o) => o.img))].filter((id) => doc.images && doc.images[id]).sort();
   const tail = imgs.length ? ',"images":{\n' + imgs.map((id) => `${JSON.stringify(id)}:${canonical(doc.images[id])}`).join(',\n') + '\n}' : '';
   return head + doc.layers.map((l) => canonical(l)).join(',\n') + '\n],"objects":{\n' + ids.map((id) => `${JSON.stringify(id)}:${canonical(doc.objects[id])}`).join(',\n') + '\n}' + tail + '}}\n';
 }

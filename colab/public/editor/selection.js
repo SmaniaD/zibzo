@@ -1,4 +1,4 @@
-// selection.js — selection: selecting, the frame with its handles, the PDF handle and the gradient handles
+// selection.js — selection: selecting, the frame with its handles, the drag-out handles and the gradient handles
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { clamp, el, store } from '../ui.js';
@@ -6,18 +6,20 @@ import { queueShapesPanel } from './shapes-panel.js';
 import { showInfo } from './shape-options.js';
 import { fillable, opacities } from './commands.js';
 import { refreshStyles } from './styles-panel.js';
-import { GEO, boxCenter, corners, fillLayers, gradBox, gradPts, lineCurve, lineFrame, lineHeads, localBox, nibOf, rotatePoint, textFont } from '../shared.js';
-import { selectionDoc, selectionObjects } from './clipboard.js';
-import { fontFiles, toPDF } from '../export.js';
+import { GEO, boxCenter, corners, fillLayers, gradBox, gradPts, lumKind, lumPts, lineCurve, lineFrame, lineHeads, localBox, nibOf, rotatePoint, textFont } from '../shared.js';
+import { canDragOut, placeDragHandles } from './drag-out.js';
 import { toast, updateFocusChip } from './chips.js';
 import { updateGeoFields } from './info-panel.js';
 import { drawBezierMarks } from './bezier.js';
 import { selFrame } from './actions.js';
 import { unitOf } from './groups.js';
+import { queueButtonStates } from './button-state.js';
 import { gIn } from '../shared.js';
 import { magnets } from './connectors-ui.js';
-import { BLUE, G, S, focus, panels, r2, room, toScreen, toWorld } from './state.js';
-import { fontsReady, isTexty, layerOf, loadFonts, usable } from './render.js';
+import { BLUE, G, S, focus, panels, r2, toScreen, toWorld } from './state.js';
+import { isTexty, layerOf, usable } from './render.js';
+import { tileOverlay } from './tiling.js';
+import { lensHandles, lensable, setLens } from './lens.js';
 import { beginTx, exec, isPoly, transient } from './ops.js';
 
 // --------------------------------------------------------------- selection
@@ -63,6 +65,7 @@ export function selectAt(id) {
 
 // when the selection changes, the stroke panel shows its style
 export function selectionChanged(adopt = true) {
+  queueButtonStates(); // the Modify buttons that need a selection
   if (focus?.shape) queueShapesPanel();
   if (adopt && S.sel.size) {
     const o = S.doc.objects[[...S.sel][0]];
@@ -76,7 +79,7 @@ export function selectionChanged(adopt = true) {
       else Object.assign(S.style, { op: 1, ...opacities(o) });
       if (fillable(o)) {
         const fl = fillLayers(o);
-        Object.assign(S.style, { fill: fl.base, grad: o.grad || 'none', gang: o.gang || 0, gpts: o.gpts || [], hatch: o.hatch || 'solid', hgap: o.hgap || 10, hw: o.hw || 0 });
+        Object.assign(S.style, { fill: fl.base, grad: o.grad || 'none', gang: o.gang || 0, gpts: o.gpts || [], hatch: o.hatch || 'solid', hgap: o.hgap || 10, hw: o.hw || 0, htl: o.htl || '', hts: o.hts || 1, pfix: !!o.pfix, hlum: o.hlum || 0, hlang: o.hlang || 0, hlk: o.hlk || 'linear', hlpts: o.hlpts || [], hox: o.hox || 0, hoy: o.hoy || 0 });
         if (o.fill2) S.style.fill2 = o.fill2;
         if (fl.pat) S.style.hcol = fl.pcol;
       }
@@ -170,9 +173,16 @@ function frame(cs, rot, { handles, rotate, movable, noNS, lock, wrap }) {
     const right = wpx > 0.5 ? { x: (ne.x - nw.x) / wpx, y: (ne.y - nw.y) / wpx } : rotatePoint({ x: 1, y: 0 }, { x: 0, y: 0 }, rot);
     const up = hpx > 0.5 ? { x: (nw.x - sw.x) / hpx, y: (nw.y - sw.y) / hpx } : rotatePoint({ x: 0, y: -1 }, { x: 0, y: 0 }, rot);
     lockHandle({ x: ne.x + right.x * 28 + up.x * 20, y: ne.y + right.y * 28 + up.y * 20 }, lock);
-    pdfSpot = { x: nw.x - right.x * 32 + up.x * 20, y: nw.y - right.y * 32 + up.y * 20 }; // the "PDF" handle, outside the top-left corner (away from the padlock)
+    pdfSpot = { x: nw.x, y: nw.y, rx: right.x, ry: right.y, ux: up.x, uy: up.y }; // the drag-out handles, outside the top-left corner (away from the padlock)
   }
-  if (wpx > 44 && !noNS) { handle(ov.sel, mid(nw, ne), 'n', rot); handle(ov.sel, mid(sw, se), 's', rot); }
+  if (wpx > 44 && !noNS) {
+    // a low frame (a one-line text): the handles go a little outside, otherwise their touch areas cover the
+    // whole middle of the object, and dragging or double-clicking it there resized it instead
+    const up = hpx > 0.5 ? { x: (nw.x - sw.x) / hpx, y: (nw.y - sw.y) / hpx } : rotatePoint({ x: 0, y: -1 }, { x: 0, y: 0 }, rot);
+    const out = hpx > 44 ? 0 : 16, N = mid(nw, ne), Sh = mid(sw, se);
+    handle(ov.sel, { x: N.x + up.x * out, y: N.y + up.y * out }, 'n', rot);
+    handle(ov.sel, { x: Sh.x - up.x * out, y: Sh.y - up.y * out }, 's', rot);
+  }
   if (wrap) {
     // a low frame: the bars go a little outside, so they don't cover the corners
     const right = wpx > 0.5 ? { x: (ne.x - nw.x) / wpx, y: (ne.y - nw.y) / wpx } : rotatePoint({ x: 1, y: 0 }, { x: 0, y: 0 }, rot);
@@ -186,75 +196,12 @@ function frame(cs, rot, { handles, rotate, movable, noNS, lock, wrap }) {
   handle(ov.sel, sw, 'sw', rot);
 }
 
-// ---- the frame's "PDF" handle: drag the selection as a PDF file into another program (Pages,
-// Keynote, Word, Finder), as in LaTeXiT. It is an HTML element (only that can start a drag
-// out of the browser), placed outside the frame's top-left corner. The PDF is only made when the pointer passes over
-// it and is kept until the selection or the drawing changes; the drag can't wait, so if
-// it isn't ready yet the drag is refused and asks to try again. Chrome and Edge deliver
-// the file (DownloadURL); in Safari and Firefox, clicking the handle downloads the PDF.
-// Dragging out (DownloadURL) works in a Chrome or Edge tab, with the PDF's blob:
-// address. In the installed app window (PWA) Chrome doesn't deliver the file on drop (not with
-// blob:, nor data:, nor https through the service worker): there, and in Safari and Firefox, the label only
-// saves the PDF on click.
-const inAppWindow = () => !!(window.matchMedia?.('(display-mode: standalone)').matches || window.matchMedia?.('(display-mode: window-controls-overlay)').matches);
-// Dragging the file out only exists in desktop Chrome/Edge (DownloadURL), and not in the
-// installed app. navigator.userAgentData only exists in Chromium browsers (Safari and Firefox don't
-// have DownloadURL); `mobile` excludes Android.
-export const canDragOut = () => !!navigator.userAgentData && !navigator.userAgentData.mobile && !inAppWindow();
+// ---- the frame's drag-out handles (PDF, EPS, PNG... as chosen): see drag-out.js
+export { canDragOut };
 export async function dragFileURL() { return ''; }
-let pdfSpot = null, pdfHandle = null, pdfCache = { key: '', url: '', name: '' }, pdfBuilding = '';
-const pdfKey = () => [...S.sel].sort().join(',') + '@' + S.rev;
-async function buildSelectionPDF() {
-  const key = pdfKey();
-  if (pdfCache.key === key || pdfBuilding === key) return;
-  pdfBuilding = key;
-  try {
-    const objs = selectionObjects();
-    if (!objs.length) return;
-    await fontsReady();
-    const doc = selectionDoc(objs);
-    const blob = new Blob([toPDF(doc, { title: room, fonts: await loadFonts(fontFiles(doc, '.otf')) })], { type: 'application/pdf' });
-    if (pdfKey() !== key) return; // changed while it was being made
-    const old = pdfCache.url;
-    const name = ((room || 'drawing').replace(/[^A-Za-z0-9_-]/g, '_') || 'drawing') + '-selection.pdf';
-    const drag = await dragFileURL(blob);
-    if (pdfKey() !== key) return;
-    pdfCache = { key, url: URL.createObjectURL(blob), drag, name };
-    if (old) setTimeout(() => URL.revokeObjectURL(old), 60000);
-    if (pdfHandle) { pdfHandle.href = pdfCache.url; pdfHandle.download = pdfCache.name; pdfHandle.style.opacity = '1'; }
-  } catch (e) { toast('Could not make the PDF: ' + (e && e.message ? e.message : e)); } finally { if (pdfBuilding === key) pdfBuilding = ''; }
-}
+let pdfSpot = null;
 export function placePdfHandle() {
-  if (pdfHandle) pdfHandle.draggable = canDragOut(); // the app may have been reopened as a tab
-  if (!pdfHandle) {
-    const a = (pdfHandle = document.createElement('a'));
-    a.draggable = canDragOut();
-    a.title = !canDragOut() ? 'Save the selection as a PDF' : 'Drag the selection as a PDF into Pages, Keynote, Word, the Finder… (Chrome, Edge). Click: download the PDF';
-    a.style.cssText = 'position:fixed;z-index:5;width:30px;height:22px;margin:-11px 0 0 -15px;display:none;align-items:center;justify-content:center;border-radius:6px;background:#fff;border:1.5px solid #1b1b1b;color:#c00;font:bold 10px system-ui,sans-serif;text-decoration:none;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none';
-    a.textContent = 'PDF';
-    a.href = '#';
-    a.addEventListener('pointerenter', buildSelectionPDF);
-    a.addEventListener('pointerdown', (e) => { e.stopPropagation(); buildSelectionPDF(); });
-    a.addEventListener('dragstart', (e) => {
-      if (pdfCache.key !== pdfKey()) { e.preventDefault(); toast('Preparing the PDF… drag again in a moment'); return; }
-      e.dataTransfer.effectAllowed = 'copy';
-      e.dataTransfer.setData('DownloadURL', `application/pdf:${pdfCache.name}:${pdfCache.drag || pdfCache.url}`);
-    });
-    a.addEventListener('click', (e) => {
-      if (pdfCache.key === pdfKey()) return; // the link already downloads the PDF
-      e.preventDefault();
-      buildSelectionPDF().then(() => { if (pdfCache.key === pdfKey()) pdfHandle.click(); });
-    });
-    document.body.appendChild(a);
-  }
-  const show = pdfSpot && !S.ui.action && !S.ui.editing && !focus?.shape;
-  pdfHandle.style.display = show ? 'flex' : 'none';
-  if (!show) return;
-  pdfHandle.style.left = r2(pdfSpot.x) + 'px';
-  pdfHandle.style.top = r2(pdfSpot.y) + 'px';
-  const ready = pdfCache.key === pdfKey();
-  pdfHandle.style.opacity = ready ? '1' : '0.85';
-  if (!ready) { pdfHandle.href = '#'; pdfHandle.removeAttribute('download'); }
+  placeDragHandles(pdfSpot, !S.ui.action && !S.ui.editing && !focus?.shape);
 }
 
 // The frame's scale padlock. Open: the handles stretch width and height freely.
@@ -298,51 +245,130 @@ function gradFrame(o) {
 
 // avoid: screen points where there are already frame handles (corners, edge midpoints). A dot that
 // lands on one of them appears a little inward, along the gradient line.
+// Two gradients can be shown: the background's (blue line, dots in its two colors, named g1/g2) and the
+// light and shade of the pattern (orange line, white and black dots, named l1/l2). Each line has its
+// name written along it, so they are told apart where they cross.
+const LUM_LINE = '#e8590c';
 function gradHandles(o, avoid) {
   if (!fillable(o)) return;
-  const fl = fillLayers(o);
-  if (!fl.grad) return;
-  const F = gradFrame(o), [u1, v1, u2, v2] = gradPts(o, fl.grad), k = S.view.k;
-  const p1 = toScreen(F.world(u1, v1)), p2 = toScreen(F.world(u2, v2));
-  const spots = [...avoid];
+  const fl = fillLayers(o), spots = [...avoid];
   for (let i = 0; i < avoid.length; i++) spots.push({ x: (avoid[i].x + avoid[(i + 1) % avoid.length].x) / 2, y: (avoid[i].y + avoid[(i + 1) % avoid.length].y) / 2 });
+  const lum = fl.pat && o.hlum > 0;
+  if (fl.grad) {
+    gradDraw(o, gradPts(o, fl.grad), fl.grad, spots, {
+      names: ['g1', 'g2'], colors: [fl.base, fl.c2], line: BLUE, text: 'background gradient', below: false,
+      titles: fl.grad === 'radial' ? ['Background gradient center: drag to move', 'Background gradient edge: drag to change the size'] : ['Background gradient start: drag to move', 'Background gradient end: drag to move'],
+    });
+  }
+  if (lum) {
+    const kind = lumKind(o);
+    gradDraw(o, lumPts(o), kind, spots, {
+      names: ['l1', 'l2'], colors: ['#ffffff', '#000000'], line: LUM_LINE, text: 'pattern gradient', below: !!fl.grad,
+      titles: kind === 'radial' ? ['Pattern light and shade, light center: drag to move', 'Pattern light and shade, dark edge: drag to change the size'] : ['Pattern light and shade, light side: drag to move', 'Pattern light and shade, dark side: drag to move'],
+    });
+  }
+  if (fl.pat) patternMover(o, spots);
+}
+
+// The pattern's mover: a cross (at the middle of the shape, moved along with the pattern's offset hox/hoy).
+// Dragging it slides the pattern (hatching or tiling) inside the shape; a double tap puts it back.
+function patternMover(o, spots) {
+  const F = gradFrame(o), b = F.b;
+  let p = toScreen(F.world(0.5 + (o.hox || 0) / b.w, 0.5 + (o.hoy || 0) / b.h));
+  for (let i = 0; i < 4 && spots.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < 24); i++) p = { x: p.x, y: p.y + 30 };
+  const h = el('g', { transform: `translate(${r2(p.x)} ${r2(p.y)})`, 'data-h': 'po' }, ov.sel);
+  el('title', null, h).textContent = 'Pattern position: drag to slide the pattern inside the shape; double tap puts it back';
+  el('circle', { r: 16, fill: 'transparent' }, h);
+  el('circle', { r: 11, fill: 'white', stroke: LUM_LINE, 'stroke-width': 1.5 }, h);
+  el('path', { d: 'M-7 0H7M0 -7V7M-7 0l2.5 -2.5M-7 0l2.5 2.5M7 0l-2.5 -2.5M7 0l-2.5 2.5M0 -7l-2.5 2.5M0 -7l2.5 2.5M0 7l-2.5 -2.5M0 7l2.5 -2.5', stroke: '#1b1b1b', 'stroke-width': 1.4, fill: 'none', 'stroke-linecap': 'round' }, h);
+  spots.push(p);
+}
+let patTapAt = 0;
+export function patternMoveAction(e) {
+  const o0 = selected()[0];
+  if (!o0 || !fillable(o0) || !fillLayers(o0).pat) return null;
+  const tx = beginTx([o0.id], () => ['hox', 'hoy']);
+  const s0 = toWorld(e.clientX, e.clientY), h0 = { x: o0.hox || 0, y: o0.hoy || 0 };
+  let moved = false;
+  return {
+    move(ev) {
+      const o = S.doc.objects[o0.id];
+      if (!o) return;
+      if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 4) return;
+      moved = true;
+      const F = gradFrame(o), a = F.local(toWorld(ev.clientX, ev.clientY)), a0 = F.local(s0);
+      transient([{ k: 'set', id: o.id, p: { hox: r2(h0.x + a.x - a0.x), hoy: r2(h0.y + a.y - a0.y) } }]);
+    },
+    up() {
+      if (moved) { tx.commit(); patTapAt = 0; return; }
+      tx.revert();
+      const now = Date.now();
+      if (now - patTapAt < 450) { patTapAt = 0; if (o0.hox || o0.hoy) exec([{ k: 'set', id: o0.id, p: { hox: 0, hoy: 0 } }]); } else patTapAt = now;
+    },
+    cancel() { tx.revert(); },
+  };
+}
+// one gradient on the drawing: the line (and, radial, the dashed ellipse), its name along it, the two
+// dots. The dots' screen spots go into `spots`, so the next gradient's dots don't land on them.
+function gradDraw(o, [u1, v1, u2, v2], kind, spots, d) {
+  const F = gradFrame(o), k = S.view.k;
+  const p1 = toScreen(F.world(u1, v1)), p2 = toScreen(F.world(u2, v2));
   const g = el('g', null, ov.sel);
-  if (fl.grad === 'radial') {
+  if (kind === 'radial') {
     const r = Math.hypot(u2 - u1, v2 - v1);
     const a = { cx: r2(p1.x), cy: r2(p1.y), rx: r2(r * F.b.w * k), ry: r2(r * F.b.h * k), fill: 'none', transform: `rotate(${r2(F.rot)} ${r2(p1.x)} ${r2(p1.y)})`, class: 'nohit' };
     el('ellipse', { ...a, stroke: 'white', 'stroke-width': 2.6, 'stroke-opacity': 0.8 }, g);
-    el('ellipse', { ...a, stroke: BLUE, 'stroke-width': 1.2, 'stroke-dasharray': '3 3' }, g);
+    el('ellipse', { ...a, stroke: d.line, 'stroke-width': 1.2, 'stroke-dasharray': '3 3' }, g);
   }
   const ln = { x1: r2(p1.x), y1: r2(p1.y), x2: r2(p2.x), y2: r2(p2.y), class: 'nohit' };
   el('line', { ...ln, stroke: 'white', 'stroke-width': 3.2, 'stroke-opacity': 0.85 }, g);
-  el('line', { ...ln, stroke: BLUE, 'stroke-width': 1.4 }, g);
+  el('line', { ...ln, stroke: d.line, 'stroke-width': 1.4 }, g);
+  // the name, along the line (kept upright), above it (the pattern's: below, when both are shown)
+  const len = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+  if (len > 70) {
+    let ang = (Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180) / Math.PI;
+    if (ang > 90) ang -= 180; else if (ang < -90) ang += 180;
+    const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+    const t = el('text', { x: 0, y: d.below ? 15 : -7, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 'bold', fill: d.line, stroke: 'white', 'stroke-width': 3.5, 'stroke-linejoin': 'round', 'paint-order': 'stroke', class: 'nohit', transform: `translate(${r2(mx)} ${r2(my)}) rotate(${r2(ang)})` }, g);
+    t.textContent = d.text;
+  }
+  // a dot on a taken spot moves inward along the line (or, ends too close, to the side), in 26 px steps
+  const free = (p) => !spots.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < 20);
   const place = (p, q) => {
-    if (!spots.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < 20)) return p;
-    const d = Math.hypot(q.x - p.x, q.y - p.y);
-    if (d > 60) return { x: p.x + ((q.x - p.x) / d) * 26, y: p.y + ((q.y - p.y) / d) * 26 };
-    return { x: p.x + 18, y: p.y - 18 }; // ends too close: to the side
+    const dd = Math.hypot(q.x - p.x, q.y - p.y);
+    for (let i = 0; i < 4; i++) {
+      const c = i === 0 ? p : dd > 60 + 52 * (i - 1) ? { x: p.x + ((q.x - p.x) / dd) * 26 * i, y: p.y + ((q.y - p.y) / dd) * 26 * i } : { x: p.x + 18 * i, y: p.y - 18 * i };
+      if (free(c)) return c;
+    }
+    return { x: p.x + 18, y: p.y - 18 };
   };
   const dot = (p, name, color, title) => {
     const h = el('g', { transform: `translate(${r2(p.x)} ${r2(p.y)})`, 'data-h': name }, g);
     el('title', null, h).textContent = title;
     el('circle', { r: 15, fill: 'transparent' }, h);
-    el('circle', { r: 9, fill: 'white', stroke: BLUE, 'stroke-width': 1.5 }, h);
+    el('circle', { r: 9, fill: 'white', stroke: d.line, 'stroke-width': 1.5 }, h);
     el('circle', { r: 6, fill: color === 'none' ? 'white' : color, stroke: '#1b1b1b', 'stroke-width': 0.8 }, h);
   };
-  const radial = fl.grad === 'radial';
-  dot(place(p2, p1), 'g2', fl.c2, radial ? 'Gradient edge: drag to change the size' : 'Gradient end: drag to move');
-  dot(place(p1, p2), 'g1', fl.base, radial ? 'Gradient center: drag to move' : 'Gradient start: drag to move');
+  const q2 = place(p2, p1);
+  spots.push(q2);
+  const q1 = place(p1, p2);
+  dot(q2, d.names[1], d.colors[1], d.titles[1]);
+  dot(q1, d.names[0], d.colors[0], d.titles[0]);
+  spots.push(q1);
 }
 
-// drag a gradient dot. In linear, the angle snaps to 0°, 45°, 90°… when passing near
-// (with Shift, every 15°). In radial, the center brings the edge along.
+// drag a gradient dot (g1/g2: the background's; l1/l2: the pattern's light and shade). In linear, the
+// angle snaps to 0°, 45°, 90°… when passing near (with Shift, every 15°). In radial, the center brings
+// the edge along.
 export function gradAction(which, e) {
   const o0 = selected()[0];
   if (!o0 || !fillable(o0)) return null;
-  const kind = fillLayers(o0).grad;
+  const lum = which[0] === 'l', fl = fillLayers(o0);
+  const kind = lum ? (fl.pat && o0.hlum > 0 ? lumKind(o0) : '') : fl.grad;
   if (!kind) return null;
-  const tx = beginTx([o0.id], () => ['gpts', 'gang']);
-  const P0 = gradPts(o0, kind).slice(), s0 = toWorld(e.clientX, e.clientY);
+  const PK = lum ? 'hlpts' : 'gpts', AK = lum ? 'hlang' : 'gang', first = which[1] === '1';
+  const tx = beginTx([o0.id], () => [PK, AK]);
+  const P0 = (lum ? lumPts(o0) : gradPts(o0, kind)).slice(), s0 = toWorld(e.clientX, e.clientY);
   let last = null;
   return {
     move(ev) {
@@ -350,7 +376,7 @@ export function gradAction(which, e) {
       if (!o) return;
       const F = gradFrame(o), a = F.local(toWorld(ev.clientX, ev.clientY)), a0 = F.local(s0);
       const du = (a.x - a0.x) / F.b.w, dv = (a.y - a0.y) / F.b.h, P = P0.slice();
-      if (which === 'g1') { P[0] += du; P[1] += dv; if (kind === 'radial') { P[2] += du; P[3] += dv; } } else { P[2] += du; P[3] += dv; }
+      if (first) { P[0] += du; P[1] += dv; if (kind === 'radial') { P[2] += du; P[3] += dv; } } else { P[2] += du; P[3] += dv; }
       const p = {};
       if (kind === 'linear') {
         // the real angle (in px, in the object's space) and the snap to round angles
@@ -360,11 +386,11 @@ export function gradAction(which, e) {
         if (len > 1 && (ev.shiftKey || Math.abs(snap - ang) < 3)) {
           ang = snap;
           const r = (ang * Math.PI) / 180, cx = Math.cos(r) * len, cy = Math.sin(r) * len;
-          if (which === 'g1') { P[0] = P[2] - cx / W; P[1] = P[3] - cy / H; } else { P[2] = P[0] + cx / W; P[3] = P[1] + cy / H; }
+          if (first) { P[0] = P[2] - cx / W; P[1] = P[3] - cy / H; } else { P[2] = P[0] + cx / W; P[3] = P[1] + cy / H; }
         }
-        p.gang = Math.round(normDeg(ang));
+        p[AK] = Math.round(normDeg(ang));
       }
-      p.gpts = P.map((v) => Math.round(clamp(v, -50, 50) * 1e4) / 1e4);
+      p[PK] = P.map((v) => Math.round(clamp(v, -50, 50) * 1e4) / 1e4);
       last = p;
       transient([{ k: 'set', id: o.id, p }]);
     },
@@ -392,11 +418,13 @@ export const normDeg = (r) => ((((r + 180) % 360) + 360) % 360) - 180;
 function renderOverlay() {
   overlayQueued = false;
   updateFocusChip();
+  tileOverlay();
   updateGeoFields();
   ov.sel.textContent = '';
   pdfSpot = null;
   drawBezierMarks();
   const objs = S.ui.nodeEdit ? [] : selected();
+  if (S.ui.lens && !objs.some(lensable)) setLens(false); // nothing to bend: lens editing ends
   if (objs.length && objs.every((o) => o.lock)) {
     // locked: only the frame, no handles, and the closed padlock in the corner (tap unlocks)
     const F = objs.length === 1 && objs[0].type !== 'line' ? { c: boxCenter(localBox(objs[0])), w: localBox(objs[0]).w, h: localBox(objs[0]).h, rot: objs[0].rot || 0 } : selFrame(objs);
@@ -408,6 +436,11 @@ function renderOverlay() {
     el('circle', { r: 13, fill: '#e8590c', stroke: 'white', 'stroke-width': 1.5 }, g);
     el('rect', { x: -5, y: -1.5, width: 10, height: 8, rx: 1.5, fill: 'white' }, g);
     el('path', { d: 'M-3.2 -1.5 V-4 A3.2 3.2 0 0 1 3.2 -4 V-1.5', fill: 'none', stroke: 'white', 'stroke-width': 1.8 }, g);
+  } else if (!S.ui.editing && S.ui.lens && objs.some(lensable)) {
+    // lens editing: the frame (to move the selection) and the lens grid, without the frame's handles
+    const o = objs[0], L = objs.length > 1 ? S.ui.liveFrame || selFrame(objs) : o.type === 'line' ? lineFrame(o, framePad()) : null;
+    frame(L ? frameCorners(L) : corners(o), L ? L.rot : o.rot || 0, { handles: false, movable: true });
+    lensHandles();
   } else if (objs.length === 1 && !S.ui.editing) {
     const o = objs[0];
     if (o.type === 'line') {

@@ -2,14 +2,14 @@
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { store } from '../ui.js';
-import { LINE_HEIGHT, bezBox, boxCenter, fillLayers, gradBox, gradPts, localBox, rotatePoint, textFont, textLayout, textPaint } from '../shared.js';
+import { LINE_HEIGHT, bezBox, boxCenter, fillLayers, gradBox, gradPts, lensCarry, localBox, rotatePoint, setTextOutliner, textFont, textLayout, textPaint } from '../shared.js';
 import { enterNodeEdit, hasPoints } from './bezier.js';
 import { formulaPieces, strGlyphs, textGlyphs } from '../export.js';
 import { selUnits } from './info-panel.js';
 import { keepAllAway, panelBack } from './keep-away.js';
 import { S, panels, r2, uid } from './state.js';
 import { hasUnits } from './groups.js';
-import { isTexty, loadFont } from './render.js';
+import { isTexty, loadFont, renderAll } from './render.js';
 import { beginTx, clone, convertible, curveOps, exec, isPoly, isStar, pick, sidesPatch, transient } from './ops.js';
 import { select, selected } from './selection.js';
 import { styleFor } from './commands.js';
@@ -150,6 +150,43 @@ async function glyphFont(file) {
   return glyphFonts.get(file);
 }
 
+// ---- the letters of a text as one path, right away (no waiting), for the lens (shared.js bends it). The font
+// files are read the first time: until then the text stays straight, and the drawing is redrawn once they are in.
+const readyFonts = new Map(); // file -> the font read (or null, if it failed)
+const segsD = (segs) => segs.map((g) => g[0] + g.slice(1).map((v) => +v.toFixed(2)).join(' ')).join('');
+function textOutline(o) {
+  const lay = textLayout(o), k = o.size / 1000, parts = []; // {x, y, glyphs} and {d}
+  if (lay.rich) {
+    lay.runs.forEach((rs, i) => {
+      for (const r of rs) {
+        if (r.mj) { for (const pc of formulaPieces({ mj: r.mj, size: o.size, x: r.x, y: lay.ys[i] + r.mj.vb[1] * k })) parts.push({ d: segsD(pc.segs) }); continue; }
+        parts.push({ x: r.x, y: lay.ys[i], glyphs: strGlyphs(o, r.s) });
+      }
+    });
+  } else {
+    textGlyphs(o).forEach((glyphs, i) => parts.push({ x: lay.xs[i], y: o.y + o.size * (0.92 + LINE_HEIGHT * i), glyphs }));
+  }
+  const missing = [...new Set(parts.flatMap((p) => (p.glyphs || []).map((g) => g.file)))].filter((f) => !readyFonts.has(f));
+  if (missing.length) {
+    Promise.all(missing.map((f) => glyphFont(f).catch(() => null).then((font) => readyFonts.set(f, font)))).then(renderAll);
+    return null;
+  }
+  let d = '';
+  for (const p of parts) {
+    if (p.d) { d += p.d; continue; }
+    let x = p.x;
+    for (const { file, ch } of p.glyphs) {
+      const f = readyFonts.get(file);
+      if (!f) continue;
+      const g = f.charToGlyph(ch);
+      d += g.getPath(x, p.y, o.size).toPathData(2);
+      x += ((g.advanceWidth || 0) * o.size) / f.unitsPerEm;
+    }
+  }
+  return d || null;
+}
+setTextOutliner(textOutline);
+
 const MAX_NODES = 1900; // a curve holds at most 2000 nodes
 
 // the outlines of an opentype.js path (M, L, C, Q, Z) as lists of nodes [x, y, in, out]
@@ -188,7 +225,7 @@ function glyphRings(cmds) {
 
 // the shapes of a text: ops to swap the text for them (null: nothing to draw)
 // perLetter: one shape per letter, all in a group (the text's, if it was already in one)
-async function textShapeOps(o, perLetter = false) {
+export async function textShapeOps(o, perLetter = false) {
   // the letters, in the text's space before rotation; one list of outlines per letter (in a
   // formula, per piece of the MathJax drawing, with its own color, if any)
   const letters = [];
@@ -253,13 +290,13 @@ async function textShapeOps(o, perLetter = false) {
   }
   // the style: what paints the letter now paints the shape
   const fl = fillLayers(o), rot = o.rot || 0, ct = boxCenter(localBox(o));
-  const keep = pick(o, ['layer', 'z', 'group', 'grot', 'grots', 'slock', 'op', 'so', 'fa', 'pa', 'dash', 'dl', 'dg', 'cmp', 'bop', 'boff']);
+  const keep = pick(o, ['layer', 'z', 'group', 'grot', 'grots', 'slock', 'op', 'so', 'fa', 'pa', 'dash', 'dl', 'dg', 'cmp', 'bop', 'boff', 'tl']);
   const paint = tp.legacy
     // (the usual letter is painted in the stroke color, with its opacity, `so`: in the shape it becomes
     // the fill, so the opacity goes to the background, `fa`)
     ? { stroke: 'none', fill: tp.color, sw: DEFAULTS_SW, so: 1, fa: o.so ?? 1, pa: 1 }
     : {
-      fill: o.fill, ...pick(o, ['grad', 'fill2', 'gang', 'hatch', 'hgap', 'hcol', 'hw']),
+      fill: o.fill, ...pick(o, ['grad', 'fill2', 'gang', 'hatch', 'hgap', 'hcol', 'hw', 'htl', 'hts', 'pfix', 'hlum', 'hlang', 'hlk', 'hox', 'hoy']),
       stroke: tp.outline ? o.stroke : 'none', sw: tp.outline ? Math.max(0.1, r2(tp.ow * o.size)) : DEFAULTS_SW,
     };
   // gradient: the ends, in px in the text's space (so they land in the same place in each chunk)
@@ -270,6 +307,8 @@ async function textShapeOps(o, perLetter = false) {
   }
   const R = (v) => rotatePoint(v, { x: 0, y: 0 }, rot);
   const group = pieces.length > 1 ? o.group || uid() : o.group;
+  // a bent text: the shapes keep its bending (as one lens over all of them, see lensCarry)
+  const lens = lensCarry(o);
   const ops = [{ k: 'del', id: o.id }];
   pieces.forEach((pc, i) => {
     const T = pc.rings.flat();
@@ -299,6 +338,7 @@ async function textShapeOps(o, perLetter = false) {
       }
       if (n.gpts.some((v) => Math.abs(v) > 50)) delete n.gpts;
     }
+    if (lens) n.gw = lens.put(n);
     ops.push({ k: 'add', o: n });
   });
   return ops;

@@ -27,9 +27,10 @@ import './tex.js';
 import './localhub.js';
 import './library.js';
 import { store } from './ui.js';
-import { LOCAL, S, focus, setView } from './editor/state.js';
+import { LOCAL, S, focus, home, setView } from './editor/state.js';
 import { initCloud } from './editor/cloud.js';
 import { initLibrary, openLibrary } from './editor/library-ui.js';
+import { initHome } from './editor/home.js';
 import { initLockHelp } from './editor/lock-help.js';
 import { initFiles } from './editor/files.js';
 import { initClipboard } from './editor/clipboard.js';
@@ -58,6 +59,7 @@ import { initSelection, select } from './editor/selection.js';
 import { net } from './editor/net.js';
 import { exec, openShapeTab, redo, undo } from './editor/ops.js';
 import { initRender, renderAll } from './editor/render.js';
+import { initTiling } from './editor/tiling.js';
 
 initRender();
 initSelection();
@@ -72,14 +74,17 @@ initCloud();
 initLibrary();
 initLockHelp();
 initKeyboard();
+initTiling();
 
 buildChips();
 buildPalettes();
 setView(S.view);
 renderAll();
 updateChips();
-net.connect();
-if (!store.get('helpSeen', false) && !focus) setTimeout(() => toast('New here? Press ? or tap the Help button (?) to see what each button does'), 1500);
+initHome();
+// the start screen opens no drawing: it only connects once a drawing is picked (a new page)
+if (!home) net.connect();
+if (!home && !store.get('helpSeen', false) && !focus) setTimeout(() => toast('New here? Press ? or tap the Help button (?) to see what each button does'), 1500);
 
 // for debugging in the browser console
 window.zibzo = { S, net, exec, undo, redo, select, toSVG: () => toSVG(S.doc), local: LOCAL, library: () => (LOCAL ? openLibrary() : null), openShapeTab };

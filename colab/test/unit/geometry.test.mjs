@@ -40,3 +40,14 @@ test('drawingBox ignores hidden levels', () => {
   const some = drawingBox(d, 0);
   assert.ok(some.h < all.h, 'without the text (front level), the box gets shorter');
 });
+
+test('an open curve with several parts is several separate lines (not rings)', async () => {
+  const { bezierPath, bezierSegRefs } = await import('../../public/shared.js');
+  const pt = (x, y) => [x, y, x, y, x, y];
+  const nodes = [...pt(0, 0), ...pt(10, 0), ...pt(20, 0), ...pt(0, 5), ...pt(10, 5)];
+  const d = bezierPath(nodes, false, [3, 2]);
+  assert.equal((d.match(/M/g) || []).length, 2);
+  assert.ok(!d.includes('Z'), d);
+  assert.equal(bezierSegRefs(5, false, [3, 2]).length, 3); // 2 + 1 segments, none closing a ring
+  assert.equal(bezierSegRefs(5, true, [3, 2]).length, 5); // closed: two rings
+});

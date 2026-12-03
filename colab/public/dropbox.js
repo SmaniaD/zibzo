@@ -147,25 +147,41 @@ export function dropbox(cfg, onTokens = () => {}) {
       const m = await (await call('upload', 'files/upload', { path: full(path), mode, autorename: false, mute: true }, text)).json();
       return { sha: m.rev, commit: m.rev, url: '' };
     },
+    // moves (renames) a file, with its revisions; null if there is nothing at `from`. Refuses (409) if `to` exists.
+    async move(from, to) {
+      try {
+        const r = await (await call('rpc', 'files/move_v2', { from_path: full(from), to_path: full(to), autorename: false, allow_ownership_transfer: false })).json();
+        return { sha: r.metadata?.rev };
+      } catch (e) {
+        if (e.status === 409 && /from_lookup\/not_found/.test(e.summary)) return null;
+        if (e.status === 409 && /to\/conflict/.test(e.summary)) throw new DropboxError(409, `"${to}" already exists on Dropbox`, e.summary);
+        throw e;
+      }
+    },
     // the file's revisions, newest to oldest (Dropbox keeps no message: the size goes instead)
     async history(path, count = 10) {
       let r;
       try {
-        r = await (await call('rpc', 'files/list_revisions', { path: full(path), mode: 'path', limit: count })).json();
+        // mode 'id': the file's revisions also from before it was moved or renamed (a renamed drawing keeps its history)
+        r = await (await call('rpc', 'files/list_revisions', { path: full(path), mode: 'id', limit: count })).json();
       } catch (e) {
         if (missing(e)) return [];
         throw e;
       }
       return (r.entries || []).map((v) => ({ sha: v.rev, message: size(v.size || 0), date: v.server_modified || v.client_modified || '', who: '' }));
     },
-    // the files of a folder: [{ name, path, sha }]
+    // the files and subfolders of a folder: [{ name, path, sha }] (subfolders carry folder: true)
     async list(dir) {
       const out = [];
       let r;
       try {
         r = await (await call('rpc', 'files/list_folder', { path: full(dir) })).json();
         for (let page = 0; ; page++) {
-          for (const i of r.entries || []) if (i['.tag'] === 'file') out.push({ name: i.name, path: (i.path_display || '').replace(/^\//, ''), sha: i.rev });
+          for (const i of r.entries || []) {
+            const path = (i.path_display || '').replace(/^\//, '');
+            if (i['.tag'] === 'file') out.push({ name: i.name, path, sha: i.rev });
+            else if (i['.tag'] === 'folder') out.push({ name: i.name, path, folder: true });
+          }
           if (!r.has_more || page >= 20) break;
           r = await (await call('rpc', 'files/list_folder/continue', { cursor: r.cursor })).json();
         }
@@ -174,6 +190,12 @@ export function dropbox(cfg, onTokens = () => {}) {
         throw e;
       }
       return out;
+    },
+    // a new folder (nothing to do if it is already there)
+    async mkdir(dir) {
+      try { await call('rpc', 'files/create_folder_v2', { path: full(dir), autorename: false }); } catch (e) {
+        if (!(e.status === 409 && /path\/conflict\/folder/.test(e.summary))) throw e;
+      }
     },
     // undoes the connection on the Dropbox side
     async revoke() { await call('rpc', 'auth/token/revoke', null); },

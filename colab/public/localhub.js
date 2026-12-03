@@ -27,6 +27,9 @@ const channelName = (room) => 'zibzo-room:' + room + solo;
 // ------------------------------------------------------------------ the leader
 
 const hubs = new Map(); // room -> promise (only once per tab)
+const saveNow = new Map(); // room -> () => promise: stores the drawing now (this tab's leader)
+// before this tab leaves for another view of the same drawing (no tab sync: see chips.js openSameDrawing)
+export const saveHubNow = (roomName) => saveNow.get(roomName)?.() || Promise.resolve();
 
 export function startHub(roomName) {
   if (hubs.has(roomName)) return hubs.get(roomName);
@@ -39,17 +42,25 @@ export function startHub(roomName) {
     const clients = new Map(); // cid -> room client
 
     // saves without a timer: one save at a time, and the next one already carries everything that changed in the
-    // meantime (timers are slow in hidden tabs, and the leader may be hidden)
+    // meantime (timers are slow in hidden tabs, and the leader may be hidden). A big drawing (thousands of
+    // shapes) takes tens of ms to store and, while it is dragged, changes at every frame: then it rests a few
+    // times as long as the save took before the next one, so saving doesn't eat the drag (closing the tab
+    // still saves what is pending, see 'down' below).
     let saving = false, dirty = false;
     const save = () => {
       dirty = true;
       if (saving) return;
       saving = true;
       dirty = false;
+      const t0 = performance.now();
       saveDoc(roomName, room.doc).catch((e) => console.warn('zibzo: could not save the drawing', e))
-        .finally(() => { saving = false; if (dirty) save(); });
+        .finally(() => {
+          const rest = Math.min(2000, (performance.now() - t0) * 4), next = () => { saving = false; if (dirty) save(); };
+          if (rest < 40) next(); else setTimeout(next, rest);
+        });
     };
     const room = createRoom(roomName, doc, { onChange: save });
+    saveNow.set(roomName, () => saveDoc(roomName, room.doc).catch(() => {}));
     if (!rec) save(); // the drawing now exists in the library
 
     const sendTo = (cid) => (obj) => bc.postMessage({ k: 'h2c', hub: hubId, to: cid, text: JSON.stringify(obj) });

@@ -3,8 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
-import { cleanDoc } from '../../public/shared.js';
-import { formulaPieces, toEPS, toPSfrag, toTikZ } from '../../public/export.js';
+import { boxCenter, cleanDoc, flipPatch, imageMesh, lensOf, localBox, rotatePoint, spec } from '../../public/shared.js';
+import { presetWarp } from '../../public/warp.js';
+import { formulaPieces, toEPS, toPDF, toPSfrag, toTikZ } from '../../public/export.js';
 import { remapHolds } from '../../public/connect.js';
 
 const one = (o, extra = {}) => cleanDoc({ v: 1, layers: [{ id: 'base', name: 'Level', visible: true, locked: false }], objects: { a: { id: 'a', layer: 'base', z: 1, ...o } }, ...extra });
@@ -88,4 +89,51 @@ test('TikZ: a text with formulas and a gradient comes out in the middle color, l
   const color = (s) => s.match(/text=\{rgb,255:([^}]*)\}/)[1];
   assert.equal(color(text), color(formula));
   assert.match(text, /text=\{rgb,255:red,240;green,131;blue,54\}[^\n]*Gira/);
+});
+
+// an image under a lens: a mesh of triangles, each the image taken by its own affine map
+const lensImageDoc = (extra = {}) => cleanDoc({ v: 1, images: { im1: { d: png2x1(255, 255), w: 2, h: 1 } }, layers: [{ id: 'base', name: 'Level', visible: true, locked: false }],
+  objects: { a: { id: 'a', layer: 'base', z: 1, type: 'image', img: 'im1', x: 0, y: 0, w: 200, h: 100, stroke: '#000000', sw: 2, wp: presetWarp('bulge', 4, 4, 0.8), ...extra } } });
+
+test('an image bends with its lens: each mesh triangle takes its corners where the lens puts them', () => {
+  const o = lensImageDoc().objects.a, mesh = imageMesh(o), map = lensOf(o).map;
+  assert.ok(mesh.length >= 200, `${mesh.length} triangles`);
+  // the first cell's corner (the image's top-left) goes where the lens takes it
+  const m = mesh[0].m, P = (x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  const [X, Y] = map(0, 0), [x, y] = P(0, 0);
+  assert.ok(Math.hypot(X - x, Y - y) < 1e-6);
+  // screen and SVG: the image once, used by every triangle; the frame bends too
+  const s = spec(o, () => ({ href: 'data:x', w: 2, h: 1 }));
+  const g = s.els.find((e) => e.tag === 'g' && e.tree);
+  const uses = JSON.stringify(g.tree).match(/"use"/g) || [];
+  assert.equal(uses.length, mesh.length);
+  assert.equal((JSON.stringify(g.tree).match(/data:x/g) || []).length, 1, 'the image data once');
+  assert.ok(s.els.some((e) => e.tag === 'path'), 'the frame is a bent path');
+  assert.equal(imageMesh({ ...o, wp: [] }), null, 'no lens: no mesh');
+});
+
+test('a bent image in PDF, EPS and TikZ: one clipped, mapped image per triangle (the data once)', () => {
+  const d = lensImageDoc(), n = imageMesh(d.objects.a).length;
+  const out = toPDF(d, { compress: false }), pdf = typeof out === 'string' ? out : new TextDecoder('latin1').decode(out);
+  assert.equal((pdf.match(/\/X\d+ Do/g) || []).length, n);
+  assert.ok((pdf.match(/\/Subtype \/Image/g) || []).length <= 2, 'one image object (and its alpha mask)');
+  const eps = toEPS(d);
+  assert.equal((eps.match(/>> image\n/g) || []).length, n);
+  const tikz = toTikZ(d, { files: [] });
+  assert.equal((tikz.match(/\\includegraphics/g) || []).length, n);
+  assert.equal((tikz.match(/\\clip /g) || []).length, n);
+});
+
+test('mirroring a bent image keeps the picture mirrored (the vertical mirror is a left-right one plus a half turn)', () => {
+  const o = { ...lensImageDoc({ rot: 25 }).objects.a, wp: presetWarp('arc', 4, 4, 0.5).map((v, i) => (i > 1 ? v + (i % 7) * 0.01 : v)) };
+  // where pixel (u, v) of the image lands in the drawing
+  const W = (q, u, v) => { const x = q.x + (q.flip ? 1 - u : u) * q.w, y = q.y + v * q.h, [X, Y] = lensOf(q).map(x, y); return rotatePoint({ x: X, y: Y }, boxCenter(localBox(q)), q.rot || 0); };
+  const c = boxCenter(localBox(o));
+  for (const axis of ['x', 'y']) {
+    const o2 = { ...o, ...flipPatch(o, axis, c) };
+    for (const [u, v] of [[0.1, 0.2], [0.8, 0.3], [0.5, 0.9]]) {
+      const a = W(o, u, v), b = W(o2, u, v), e = axis === 'x' ? { x: 2 * c.x - a.x, y: a.y } : { x: a.x, y: 2 * c.y - a.y };
+      assert.ok(Math.hypot(e.x - b.x, e.y - b.y) < 1e-6, `${axis}: ${JSON.stringify([e, b])}`);
+    }
+  }
 });

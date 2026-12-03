@@ -82,7 +82,7 @@ export function drawBezierMarks() {
     // next to the highlighted point, the red dot with "−": tapping it removes the point.
     // It sits on the outside of the curve (away from the neighbors), where it doesn't cover the handles.
     const P = (j) => toScreen({ x: W[6 * j], y: W[6 * j + 1] });
-    const rg = ringOf(o, act), shut = o.closed || !!o.parts, j = act - rg.s;
+    const rg = ringOf(o, act), shut = !!o.closed, j = act - rg.s;
     const p = P(act), prev = j > 0 ? P(act - 1) : shut ? P(rg.s + rg.c - 1) : null, next = j < rg.c - 1 ? P(act + 1) : shut ? P(rg.s) : null;
     const un = (a) => { const l = Math.hypot(p.x - a.x, p.y - a.y); return l > 0.5 ? { x: (p.x - a.x) / l, y: (p.y - a.y) / l } : { x: 0, y: 0 }; };
     const a = prev ? un(prev) : { x: 0, y: 0 }, b = next ? un(next) : { x: 0, y: 0 };
@@ -189,6 +189,7 @@ function strokeToCurve(o) {
   if (!nodes || nodes.length > 11994) return false;
   const next = { id: o.id, type: 'bezier', closed: false, ...pick(o, ['layer', 'z', 'stroke', 'sw', 'dash', 'dl', 'dg', 'op', 'so']), fill: 'none', ...nodesPatch(nodes, false) };
   if (o.group) Object.assign(next, pick(o, ['group', 'grot', 'grots', 'slock']));
+  if (o.tl) next.tl = o.tl; // a motif's stroke stays in its tiling
   return exec([{ k: 'del', id: o.id }, { k: 'add', o: next }]) && S.doc.objects[o.id]?.type === 'bezier';
 }
 
@@ -245,7 +246,7 @@ function toggleSmooth(W, i, closed, parts) {
   if (!corner) { W[a + 2] = W[a + 4] = x; W[a + 3] = W[a + 5] = y; return; }
   // neighbors within the same outline
   const rg = bezierRings(W.length / 6, parts).find((r) => i >= r.s && i < r.s + r.c), count = rg.c, li = i - rg.s;
-  const at = (j) => (closed || parts ? ((j % count) + count) % count : j);
+  const at = (j) => (closed ? ((j % count) + count) % count : j);
   const pi = at(li - 1), ni = at(li + 1);
   const prev = pi >= 0 && pi < count && pi !== li ? { x: W[6 * (rg.s + pi)], y: W[6 * (rg.s + pi) + 1] } : null;
   const next = ni >= 0 && ni < count && ni !== li ? { x: W[6 * (rg.s + ni)], y: W[6 * (rg.s + ni) + 1] } : null;

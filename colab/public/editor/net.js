@@ -10,6 +10,8 @@ import { el } from '../ui.js';
 import { G, LOCAL, S, fitView, r2, room } from './state.js';
 import { drawObject, renderAll, syncLayers } from './render.js';
 import { apply } from './ops.js';
+import { refreshStyles } from './styles-panel.js';
+import { kitAdopt, kitRemote } from './kit.js';
 
 // ------------------------------------------------------------------- rede
 //
@@ -84,10 +86,15 @@ export const net = {
     clearTimeout(this.timer);
     this.timer = 0;
     if (!this.cur) return;
-    const b = { n: ++this.seq, ops: this.cur.ops, keys: this.cur.keys };
+    // (the server takes at most 2000 ops per message: a bigger change goes in several, in order)
+    const { ops, keys } = this.cur;
     this.cur = null;
-    this.unacked.push(b);
-    if (this.open) this.ws.send(JSON.stringify({ t: 'op', n: b.n, ops: b.ops }));
+    for (let i = 0; i < ops.length; i += 2000) {
+      const last = i + 2000 >= ops.length;
+      const b = { n: ++this.seq, ops: ops.slice(i, i + 2000), keys: last ? keys : new Set() };
+      this.unacked.push(b);
+      if (this.open) this.ws.send(JSON.stringify({ t: 'op', n: b.n, ops: b.ops }));
+    }
   },
 
   ack(n) {
@@ -107,6 +114,8 @@ export const net = {
     if (this.cur) for (const op of this.cur.ops) applyOp(S.doc, op);
     renderAll();
     selectionChanged();
+    refreshStyles(); // the Fill row shows this drawing's tilings (the panel may have been built before the document came)
+    kitAdopt(); // the drawing's buttons come into this browser, and this browser's go into the drawing
   },
 
   onMessage(m) {
@@ -140,6 +149,7 @@ export const net = {
             if (any) apply(op.k === 'dset' ? { k: 'dset', p } : { k: op.k, id: op.id, p });
           } else apply(op);
         }
+        kitRemote(m.ops); // buttons added or removed in another tab / by someone else
         if (S.sel.size && !S.ui.nodeEdit) S.sel = withGroups(S.sel); // someone grouped something I had selected
         selectionChanged(false);
         break;

@@ -3,20 +3,24 @@
 
 import { membersOf } from '../boolean.js';
 import { pasteZibzo, selectionDoc, selectionObjects } from './clipboard.js';
-import { drawingBox, fillLayers, hatchTile, imageOf, toSVG } from '../shared.js';
+import { cleanKit, drawingBox, fillLayers, hatchTile, imageOf, kitKey, toSVG } from '../shared.js';
 import { button, clamp, el, icon, store, STORE_PREFIX, ui } from '../ui.js';
 import { refreshStyles } from './styles-panel.js';
-import { $, BLUE, COLORS, G, S, actionButtons, buttons, colorpick, panels, r2, toWorld, uid } from './state.js';
+import { $, BLUE, COLORS, G, S, actionButtons, buttons, panels, r2, toWorld, uid } from './state.js';
+import { addMyColor, myColors, openColorPicker } from './color-picker.js';
+import { normHex, usedColors } from './color-math.js';
 import { detach } from './groups.js';
 import { buildTree, embeddedFontCSS, fontsReady } from './render.js';
-import { clone, exec, seenImages } from './ops.js';
+import { clone, exec, isLive, seenImages } from './ops.js';
 import { ov, selected, withGroups } from './selection.js';
-import { activeLayerOK, fillable, setStyle } from './commands.js';
+import { activeLayerOK, fillable, setStyle, setStyles } from './commands.js';
 import { toast } from './chips.js';
-import { addStrip, freeSpot, openPopup, removeStrip, saveLayout } from './palettes.js';
+import { closePopup, myStuffStrip, openPopup, removeStrip, saveLayout } from './palettes.js';
 import { handOff, refreshCursor, setCursor } from './cursor.js';
 import { setPickLock } from './lock-help.js';
 import { dragFigure, figureAt, outlineOn, setPickStyle } from './style-buttons.js';
+import { kitChanged, registerKit } from './kit.js';
+import { onTilingsChanged, tileBringOps, tileCarry } from './tiling.js';
 
 // ---- object buttons
 // The "Copy object" button (Modify) keeps a copy of the selection (or of the tapped figure / where it is
@@ -24,8 +28,12 @@ import { dragFigure, figureAt, outlineOn, setPickStyle } from './style-buttons.j
 // Tapping the button places an identical copy in the middle of the screen; dragging it onto the drawing places the copy
 // where it is dropped; holding it opens the menu (place in the middle, replace with the selection, move to another
 // palette, remove). They stay in this browser: the objects and the thumbnail in localStorage
-// (`zibzo.objbtns`), the images they use in IndexedDB (zibzo-objects), by hash.
-//   def = { id, objs: [objects, with the shapes kept in combined ones], th: thumbnail (PNG), im?: images (without IndexedDB) }
+// (`zibzo.objbtns`), the images they use in IndexedDB (zibzo-objects), by hash. They also travel with the
+// open drawing (kit.js), images included, so opening it elsewhere brings them back.
+//   def = { id, objs: [objects, with the shapes kept in combined ones], th: thumbnail (PNG), im?: images (without IndexedDB),
+//     tiles?: [the tilings the objects use as their pattern, carried like a style button carries its tiling] }
+// A button carrying a tiling follows that tiling's motif while it is edited in this drawing (the copy it
+// keeps and its thumbnail), and a copy placed in a drawing without that tiling brings it along.
 
 export const objDefs = new Map(); // button name ('obj:<id>') -> def
 // (S.ui.pickingObject: see the state, up above)
@@ -52,21 +60,23 @@ async function objImages(mode, fn) {
 const usedImages = (objs) => [...new Set(objs.filter((o) => o.type === 'image' && typeof o.img === 'string').map((o) => o.img))];
 
 function saveObjects() {
-  try { localStorage.setItem(STORE_PREFIX + 'objbtns', JSON.stringify([...objDefs.values()])); return true; } catch { return false; }
+  try { localStorage.setItem(STORE_PREFIX + 'objbtns', JSON.stringify([...objDefs.values()])); } catch { return false; }
+  kitChanged();
+  return true;
 }
 
 // the figure and its group, with the shapes kept in combined ones
 function objectsWithMembers(ids) {
   const out = [], seen = new Set();
-  const add = (o) => { if (!o || seen.has(o.id)) return; seen.add(o.id); out.push(o); for (const m of membersOf(S.doc, o.id)) add(m); };
+  const add = (o) => { if (!o || seen.has(o.id)) return; seen.add(o.id); out.push(o); if (isLive(o)) for (const m of membersOf(S.doc, o.id)) add(m); }; // (only combined shapes keep shapes)
   for (const id of ids) add(S.doc.objects[id]);
   return out;
 }
 
 // the thumbnail: the objects' drawing in a PNG of up to 96 px (the button shows 40×40)
-async function objectThumb(objs) {
+async function objectThumb(objs, tiles = []) {
   await fontsReady();
-  const doc = selectionDoc(objs), box = drawingBox(doc, 4);
+  const doc = thumbDoc(objs, tiles), box = drawingBox(doc, 4);
   const k = 96 / Math.max(box.w, box.h);
   const url = URL.createObjectURL(new Blob([toSVG(doc, { fontCSS: await embeddedFontCSS(doc) })], { type: 'image/svg+xml' }));
   try {
@@ -81,6 +91,35 @@ async function objectThumb(objs) {
     return c.toDataURL('image/png');
   } finally { URL.revokeObjectURL(url); }
 }
+
+// the tilings objects use (and the tilings their motifs use), carried from this drawing; those this
+// drawing doesn't have stay as `had` carried them
+const TILE_DEPTH = 4;
+export function carryTiles(objs, had = []) {
+  const out = new Map(), old = new Map((had || []).map((t) => [t.id, t]));
+  const visit = (list, depth) => {
+    for (const o of list) {
+      if (o.hatch !== 'tile' || !o.htl || out.has(o.htl)) continue;
+      const t = tileCarry(o.htl) || old.get(o.htl);
+      if (!t) continue;
+      out.set(o.htl, t);
+      if (depth < TILE_DEPTH) visit(t.motif, depth + 1);
+    }
+  };
+  visit(objs, 0);
+  return [...out.values()];
+}
+// the drawing for the thumbnail: the objects, with the carried tilings this drawing doesn't have
+function thumbDoc(objs, tiles = []) {
+  const doc = selectionDoc(objs);
+  for (const t of tiles) {
+    if (doc['t_' + t.id]) continue;
+    doc['t_' + t.id] = t.def;
+    for (const o of t.motif) doc.objects[o.id] = { ...o, tl: t.id };
+  }
+  return doc;
+}
+const goodTiles = (v) => (Array.isArray(v) ? v.filter((t) => t && typeof t.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(t.id) && t.def && typeof t.def === 'object' && Array.isArray(t.motif)).slice(0, 20) : []);
 
 // the button's drawing: the thumbnail in a light 40×40 box
 function objectPreview(parent, d) {
@@ -119,6 +158,25 @@ function redrawObjectButton(name) {
   objectLabel(b);
 }
 
+// An object button carrying a tiling keeps a copy of its motif: when the motif changes in this drawing,
+// the copy and the thumbnail follow it
+onTilingsChanged(async (ids) => {
+  const todo = [];
+  for (const [name, d] of objDefs) {
+    if (!d.tiles?.some((t) => ids.includes(t.id))) continue;
+    const now = carryTiles(d.objs, d.tiles);
+    if (JSON.stringify(now) !== JSON.stringify(d.tiles)) todo.push([name, d, now]);
+  }
+  if (!todo.length) return;
+  for (const [name, d, now] of todo) {
+    d.tiles = now;
+    kitCache.delete(d);
+    try { d.th = await objectThumb(d.objs, now); } catch { /* keeps the old picture */ }
+    if (buttons[name] && objDefs.get(name) === d) redrawObjectButton(name);
+  }
+  saveObjects();
+});
+
 export function loadObjects() {
   const list = store.get('objbtns', []);
   if (!Array.isArray(list)) return;
@@ -126,7 +184,8 @@ export function loadObjects() {
     if (!d || typeof d.id !== 'string' || !/^[a-z0-9]{1,30}$/.test(d.id) || !Array.isArray(d.objs) || !d.objs.length) continue;
     const objs = d.objs.filter((o) => o && typeof o === 'object' && typeof o.id === 'string' && typeof o.type === 'string');
     if (!objs.length) continue;
-    addObjectButton({ id: d.id, objs, th: typeof d.th === 'string' && d.th.startsWith('data:image/') ? d.th : '', ...(d.im && typeof d.im === 'object' ? { im: d.im } : {}) });
+    const tiles = goodTiles(d.tiles);
+    addObjectButton({ id: d.id, objs, th: typeof d.th === 'string' && d.th.startsWith('data:image/') ? d.th : '', ...(d.im && typeof d.im === 'object' ? { im: d.im } : {}), ...(tiles.length ? { tiles } : {}) });
   }
 }
 
@@ -139,15 +198,8 @@ export function setPickObject(on) {
   if (on) toast('Tap a figure to keep a copy of it in a button (or select objects first)');
 }
 
-// the palette for object buttons: that of the most recent one; if none, a new one near "Copy object"
-function objectStrip() {
-  for (const name of [...objDefs.keys()].reverse()) if (buttons[name]?.strip) return buttons[name].strip;
-  const c = actionButtons.copyobject, r = c.g.getBoundingClientRect(), H = c.strip ? c.strip.horizontal : true;
-  const spot = c.strip
-    ? freeSpot(Math.round(c.strip.x + (H ? 0 : c.strip.span + 15)), Math.round(c.strip.y + (H ? c.strip.span + 15 : 0)), H ? 110 : 50, H ? 50 : 110)
-    : freeSpot(Math.round(r.left), Math.round(r.bottom + 15), H ? 110 : 50, H ? 50 : 110);
-  return addStrip({ id: 'p' + uid(), ...spot, h: H, o: true, b: [] });
-}
+// a new object button goes into the "My Stuff" palette (palettes.js); from there it can be moved like any other
+const objectStrip = () => myStuffStrip();
 
 // stores the objects (and their images) in button `name` (new, if it doesn't exist)
 async function storeObject(objs, name = null) {
@@ -155,9 +207,10 @@ async function storeObject(objs, name = null) {
   const copy = objs.map((o) => detach(clone(o))); // (out of the open group, if any)
   for (const o of copy) delete o.lock; // the copy is born unlocked
   if (JSON.stringify(copy).length > 2e6) return toast('Too big for a button: select fewer objects');
+  const tiles = carryTiles(copy);
   let th = '';
-  try { th = await objectThumb(copy); } catch { th = ''; }
-  const d = { id: name ? objDefs.get(name).id : uid(), objs: copy, th };
+  try { th = await objectThumb(copy, tiles); } catch { th = ''; }
+  const d = { id: name ? objDefs.get(name).id : uid(), objs: copy, th, ...(tiles.length ? { tiles } : {}) };
   const imgs = usedImages(copy).map((id) => [id, imageOf(S.doc, id) || seenImages.get(id)]).filter(([, im]) => im);
   if (imgs.length) {
     try { await objImages('readwrite', (st) => { for (const [id, im] of imgs) st.put({ d: im.d, w: im.w, h: im.h }, id); }); }
@@ -225,6 +278,9 @@ async function dropObjectCopy(name, at) {
   const objs = d.objs.filter((o) => o.type !== 'image' || images[o.img]);
   if (objs.length < d.objs.length) toast(objs.length ? 'Some images of this object were lost in this browser' : 'The image of this object was lost in this browser');
   if (!objs.length) return;
+  // the tilings this drawing doesn't have yet come along (their settings and their motif)
+  const pre = (d.tiles || []).flatMap(tileBringOps);
+  if (pre.length) exec(pre);
   pasteZibzo({ objects: objs, images, room: null }, at || toWorld(window.innerWidth / 2, window.innerHeight / 2));
 }
 
@@ -343,40 +399,79 @@ export const label = (parent, x, y, text, attrs) => {
 export const swFromT = (t) => Math.round((1 + 59 * t * t) * 2) / 2;
 export const tFromSw = (sw) => Math.sqrt(clamp((sw - 1) / 59, 0, 1));
 
+// The color sets the grid can show, one at a time (the switcher above the grid): the fixed colors, the
+// colors most used in the drawing, and the person's own saved colors (kept in this browser)
+const COLOR_SETS = [['default', 'Default', 'The standard colors'], ['drawing', 'Drawing', 'The colors most used in this drawing'], ['mine', 'Mine', 'Your saved colors (save them in the Color palette, or tap an empty square)']];
+let colorSet = store.get('colorSet', 'default');
+
 export function swatchRow(body, y, key, pad, noNone = false) {
-  const SZ = 36, GAP = 4;
-  const current = S.style[key];
-  const items = [noNone ? '#868e96' : 'none', ...COLORS, 'custom']; // a color that can't be missing: gray instead of "no color"
-  const isCustom = !items.includes(current);
+  const SZ = 36, GAP = 4, inner = 5 * SZ + 4 * GAP;
+  const current = S.style[key], cur = normHex(current) || current;
+  // switcher: three large segments (easy to hit with a finger)
+  if (!COLOR_SETS.some(([k]) => k === colorSet)) colorSet = 'default';
+  const SW = (inner - 2 * 4) / 3;
+  COLOR_SETS.forEach(([k, name, tip], i) => {
+    const g = el('g', { transform: `translate(${pad + i * (SW + 4)} ${y})` }, body);
+    el('title', null, g).textContent = tip;
+    const on = k === colorSet;
+    el('rect', { width: SW, height: 28, rx: 7, fill: on ? 'url(#gradOn)' : 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 2 : 1 }, g);
+    el('text', { x: SW / 2, y: 18.5, 'font-size': 12, 'font-weight': 'bold', fill: on ? 'var(--ink-on)' : '#1b1b1b', 'text-anchor': 'middle', 'pointer-events': 'none' }, g).textContent = name;
+    ui(g, { tap() { colorSet = k; store.set('colorSet', k); refreshStyles(); } });
+  });
+  y += 28 + 8;
+  // the eight squares in the middle of the grid come from the chosen set ('' = empty square)
+  const first = noNone ? '#868e96' : 'none'; // a color that can't be missing: gray instead of "no color"
+  const pool = colorSet === 'drawing' ? usedColors(Object.values(S.doc.objects)) : colorSet === 'mine' ? myColors() : COLORS;
+  const middle = pool.filter((c) => c !== first).slice(0, 8);
+  while (middle.length < 8) middle.push('');
+  const items = [first, ...middle, 'custom'];
+  const isCustom = !items.includes(cur);
   items.forEach((c, i) => {
     const g = el('g', { transform: `translate(${pad + (i % 5) * (SZ + GAP)} ${y + Math.floor(i / 5) * (SZ + GAP)})` }, body);
-    const on = c === 'custom' ? isCustom : c === current;
+    if (!c) {
+      // empty square: in "Mine", a tap saves the current color there
+      const mine = colorSet === 'mine' && /^#/.test(cur);
+      el('title', null, g).textContent = mine ? 'Empty: tap to save the current color here' : colorSet === 'mine' ? 'Empty' : 'Empty (the drawing has no more colors)';
+      el('rect', { width: SZ, height: SZ, rx: 7, fill: 'transparent', stroke: 'var(--tile-edge)', 'stroke-width': 1, 'stroke-dasharray': '4 3' }, g);
+      if (mine) {
+        el('path', { d: 'M18 12 V24 M12 18 H24', stroke: 'var(--panel-text)', 'stroke-width': 2, 'stroke-linecap': 'round', opacity: 0.6 }, g);
+        ui(g, { tap() { addMyColor(cur); refreshStyles(); } });
+      }
+      return;
+    }
+    const on = c === 'custom' ? isCustom : c === cur;
     el('title', null, g).textContent = c === 'none' ? 'No color' : c === 'custom' ? 'Pick another color' : c;
-    // the color in one piece and the border in another
-    el('rect', { width: SZ, height: SZ, rx: 7, fill: c === 'none' ? 'white' : c === 'custom' ? (isCustom ? current : 'url(#rainbow)') : c }, g);
+    // the color in one piece and the border in another; the "+" tile always shows the rainbow and the
+    // "+": it opens the Color palette
+    el('rect', { width: SZ, height: SZ, rx: 7, fill: c === 'none' ? 'white' : c === 'custom' ? 'url(#rainbow)' : c }, g);
     el('rect', { width: SZ, height: SZ, rx: 7, fill: 'none', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
     if (on) el('rect', { x: 3, y: 3, width: SZ - 6, height: SZ - 6, rx: 5, fill: 'none', stroke: 'white', 'stroke-width': 1.5 }, g);
     if (c === 'none') el('path', { d: `M6 ${SZ - 6} L${SZ - 6} 6`, stroke: '#e03131', 'stroke-width': 3, 'stroke-linecap': 'round' }, g);
-    if (c === 'custom' && !isCustom) el('path', { d: 'M18 11 V25 M11 18 H25', stroke: 'white', 'stroke-width': 3, 'stroke-linecap': 'round' }, g);
+    if (c === 'custom') el('path', { d: 'M18 11 V25 M11 18 H25', stroke: 'white', 'stroke-width': 3, 'stroke-linecap': 'round' }, g);
     ui(g, {
       tap() {
         if (c !== 'custom') return setStyle(key, c);
-        colorpick.value = isCustom ? current.slice(0, 7) : '#1971c2';
-        colorpick.oninput = () => setStyle(key, colorpick.value);
-        colorpick.onchange = null; // (the background picker uses onchange)
-        colorpick.click();
+        closePopup(); // (from the color grid's popover: the Color palette takes its place)
+        openColorPicker(key);
       },
     });
   });
   return y + 2 * (SZ + GAP);
 }
 
+
 export const HATCH_BUTTONS = [
   ['solid', 'No pattern'], ['diag1', 'Hatch /'], ['diag2', 'Hatch \\'], ['horiz', 'Horizontal hatch'], ['vert', 'Vertical hatch'],
   ['cross', 'Cross hatch'], ['grid', 'Grid'], ['checker', 'Checkerboard'], ['dots', 'Dots'], ['zig', 'Zigzag'],
 ];
 
-export const HGAP = [3, 60]; // smallest and largest spacing on the bar
+export const HGAP = [3, 1000]; // smallest and largest spacing on the bar
+// the spacing bar is logarithmic: fine steps for thin hatching, and room for wide stripes
+export const gapFromT = (t) => Math.round(HGAP[0] * (HGAP[1] / HGAP[0]) ** clamp(t, 0, 1));
+export const tFromGap = (g) => clamp(Math.log(Math.max(g, HGAP[0]) / HGAP[0]) / Math.log(HGAP[1] / HGAP[0]), 0, 1);
+// width bar: up to 60 px, or (the pattern's lines) up to the spacing when that is larger
+export const swFromTk = (t, max = 60) => (max <= 60 ? swFromT(t) : Math.round((1 + (max - 1) * t * t) * 2) / 2);
+export const tFromSwk = (sw, max = 60) => (max <= 60 ? tFromSw(sw) : Math.sqrt(clamp((sw - 1) / (max - 1), 0, 1)));
 
 function setHatch(kind) {
   // a pattern without color wouldn't show: use the stroke color
@@ -386,21 +481,22 @@ function setHatch(kind) {
 }
 
 // Background type: solid color or gradient (linear, radial)
-const GRAD_BUTTONS = [['none', 'Solid color'], ['linear', 'Linear gradient'], ['radial', 'Radial gradient']];
+export const GRAD_BUTTONS = [['none', 'Solid color'], ['linear', 'Linear gradient'], ['radial', 'Radial gradient']];
 // which color the fill color grid is changing: 'fill' (background or gradient start) or
 // 'fill2' (gradient end) or 'hcol' (pattern)
 export let fillTarget = 'stroke';
 
 function setGrad(kind) {
   // a gradient without a start color wouldn't show: use the stroke color
-  if (kind !== 'none' && S.style.fill === 'none') setStyle('fill', S.style.stroke === 'none' || S.style.stroke === S.style.fill2 ? '#1971c2' : S.style.stroke);
+  const pairs = [];
+  if (kind !== 'none' && S.style.fill === 'none') pairs.push(['fill', S.style.stroke === 'none' || S.style.stroke === S.style.fill2 ? '#1971c2' : S.style.stroke]);
   if (kind !== 'none' && S.style.grad === 'none') fillTarget = 'fill2';
   if (kind !== S.style.grad) S.style.gpts = [];
-  setStyle('grad', kind);
+  setStyles([...pairs, ['grad', kind]]); // one undo step
 }
 
 // Swaps the gradient colors (start <-> end) in the style and in the selected objects
-function invertGrad() {
+export function invertGrad() {
   const st = S.style;
   if (st.fill !== 'none' && st.fill2 !== 'none') [st.fill, st.fill2] = [st.fill2, st.fill];
   store.set('style', st);
@@ -477,6 +573,15 @@ export function colorTargets(body, y, pad, inner, withFill) {
   return y + rows.length * (26 + GAP) + 4;
 }
 
+// the drawing inside a pattern button (also used by the Fill section's "current pattern" button)
+export function hatchFace(g, kind, SZ = 36) {
+  if (kind === 'solid') el('path', { d: `M8 ${SZ - 8} L${SZ - 8} 8`, stroke: '#e03131', 'stroke-width': 3, 'stroke-linecap': 'round' }, g); // no pattern
+  else {
+    const id = 'ui-h-' + kind;
+    buildTree(hatchTile(kind, 8, '#1b1b1b'), el('pattern', { id, patternUnits: 'userSpaceOnUse', width: 8, height: 8 }, g));
+    el('rect', { x: 5, y: 5, width: SZ - 10, height: SZ - 10, rx: 3, fill: `url(#${id})`, stroke: '#1b1b1b', 'stroke-width': 1 }, g);
+  }
+}
 export function hatchRow(body, y, pad) {
   const SZ = 36, GAP = 4;
   HATCH_BUTTONS.forEach(([kind, title], i) => {
@@ -484,13 +589,54 @@ export function hatchRow(body, y, pad) {
     const on = kind === S.style.hatch;
     el('title', null, g).textContent = title;
     el('rect', { width: SZ, height: SZ, rx: 7, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
-    if (kind === 'solid') el('path', { d: `M8 ${SZ - 8} L${SZ - 8} 8`, stroke: '#e03131', 'stroke-width': 3, 'stroke-linecap': 'round' }, g); // no pattern
-    else {
-      const id = 'ui-h-' + kind;
-      buildTree(hatchTile(kind, 8, '#1b1b1b'), el('pattern', { id, patternUnits: 'userSpaceOnUse', width: 8, height: 8 }, g));
-      el('rect', { x: 5, y: 5, width: SZ - 10, height: SZ - 10, rx: 3, fill: `url(#${id})`, stroke: '#1b1b1b', 'stroke-width': 1 }, g);
-    }
+    hatchFace(g, kind, SZ);
     ui(g, { tap: () => setHatch(kind) });
   });
   return y + 2 * (SZ + GAP);
 }
+
+// ---- the object buttons in the drawing's kit (kit.js): same objects, same key
+const kitCache = new WeakMap(); // def -> [key, value] (a def is replaced when its objects change; its carried tilings changing drop it from here)
+registerKit({
+  prefix: 'ob',
+  list: () => [...objDefs].map(([name, d]) => {
+    if (!kitCache.has(d)) {
+      const v = cleanKit('ob', { objs: d.objs, th: d.th, ...(d.tiles ? { tiles: d.tiles } : {}) });
+      kitCache.set(d, [v && kitKey('ob', v), v]);
+    }
+    return [...kitCache.get(d), name];
+  }),
+  // an object button that came with a drawing (its images come from that drawing)
+  add(v, doc) {
+    if (objDefs.size >= 200) return false;
+    const tiles = goodTiles(v.tiles);
+    const d = { id: uid(), objs: clone(v.objs), th: v.th || '', ...(tiles.length ? { tiles: clone(tiles) } : {}) };
+    const imgs = usedImages(d.objs).map((id) => [id, imageOf(doc, id) || imageOf(S.doc, id) || seenImages.get(id)]).filter(([, im]) => im);
+    for (const [id, im] of imgs) seenImages.set(id, im);
+    const strip = objectStrip(), b = addObjectButton(d);
+    strip.insert(b);
+    strip.clampToView();
+    if (!saveObjects()) {
+      removeObject(b.name, true);
+      saveObjects();
+      toast('Not enough room in this browser for the object buttons of this drawing');
+      return false;
+    }
+    saveLayout();
+    if (imgs.length) {
+      objImages('readwrite', (st) => { for (const [id, im] of imgs) st.put({ d: im.d, w: im.w, h: im.h }, id); })
+        .catch(() => { d.im = Object.fromEntries(imgs.map(([id, im]) => [id, { d: im.d, w: im.w, h: im.h }])); saveObjects(); });
+    }
+    // no thumbnail in the file: draw one here
+    if (!d.th) objectThumb(d.objs, d.tiles).then((th) => { d.th = th; if (buttons[b.name]) { redrawObjectButton(b.name); saveObjects(); } }).catch(() => {});
+    return true;
+  },
+  remove(name) {
+    removeObject(name, true);
+    saveObjects();
+    saveLayout();
+    pruneObjectImages();
+  },
+  // the images the button uses, to go into the drawing with it
+  images: (v) => objectImages({ objs: v.objs, im: Object.assign({}, ...[...objDefs.values()].map((d) => d.im || {})) }),
+});

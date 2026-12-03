@@ -11,7 +11,7 @@ import { net } from './net.js';
 import { nextZ } from './commands.js';
 import { toast } from './chips.js';
 import { applyBg } from './theme.js';
-import { G, S, focus, pageUrl, panels, params, r2, room, uid } from './state.js';
+import { G, S, focus, pageUrl, panels, params, r2, room, tiling, uid } from './state.js';
 
 // --------------------------------------------------- objetos -> elementos
 
@@ -188,11 +188,15 @@ export function drawObject(o, g) {
 
 // The shapes kept inside a combined shape (`cmp`) don't appear in the drawing: only in
 // its shapes tab.
+// The motifs of tilings (`tl`) only appear in their tiling's tab.
 export const inFocus = (o) => {
-  if (!focus) return !o.cmp;
+  if (tiling) return o.tl === tiling.id && !o.cmp;
+  if (!focus) return !o.cmp && !o.tl;
   if (focus.shape) return o.id === focus.id || o.cmp === curLevel();
-  return !o.cmp && (o.id === focus.id || (!!focus.gid && gIn(o.group, focus.gid)));
+  return !o.cmp && (o.tl || '') === focusTl() && (o.id === focus.id || (!!focus.gid && gIn(o.group, focus.gid)));
 };
+// The tiling whose motif holds the object (or group) open alone in this tab ('' = the drawing's own)
+export const focusTl = () => (focus && (S.doc.objects[focus.id]?.tl || focus.tl)) || '';
 // In the shapes tab, the open level: the combined shape whose shapes appear for editing. Starts
 // at the outer one (focus.id); choosing in the tree a shape inside another opens that level.
 export function curLevel() {
@@ -237,6 +241,7 @@ export function syncFocus() {
     }
   }
   focus.missing = !root;
+  if (root) focus.tl = root.tl || '';
   // Tab of an ordinary object that became part of a combined shape (for example: the star here
   // had a circle subtracted). The object's nature changed: the tab becomes the shapes tab of the
   // outer combination, with the Result panel and the construction tree.
@@ -287,11 +292,14 @@ export function focusSlots(n, front = true, skip = new Set()) {
 
 // layer, stack height and group of a new object
 export function newProps() {
-  if (focus?.shape) return { ...memberSlot(), cmp: curLevel(), bop: 'unite' };
+  if (tiling) return { layer: S.layer, z: nextZ(), tl: tiling.id };
+  // opened alone from a tiling's tab: what is drawn here belongs to that motif too
+  const T = focusTl() ? { tl: focusTl() } : {};
+  if (focus?.shape) return { ...memberSlot(), cmp: curLevel(), bop: 'unite', ...T };
   const slot = focus && focusSlots(1);
   if (!slot) return { layer: S.layer, z: nextZ() };
   if (!focus.gid && !focus.pending) focus.pending = uid();
-  return { layer: slot.layer, z: slot.zs[0], group: focus.gid || focus.pending };
+  return { layer: slot.layer, z: slot.zs[0], group: focus.gid || focus.pending, ...T };
 }
 
 // Creates objects. In the isolation tab, if the open object was still alone, it and the
@@ -302,6 +310,7 @@ export function addNew(list, pre = []) {
     if (!list.every(canCombine)) { toast('Only rectangles, ellipses, closed curves and thick arrows can join this shape'); return false; }
     return exec(list.map((o) => ({ k: 'add', o: { ...o, cmp: curLevel(), group: '' } })));
   }
+  if (tiling) list = list.map((o) => ({ ...o, tl: tiling.id })); // in the tiling tab, all goes into the motif
   const ops = [...pre, ...list.map((o) => ({ k: 'add', o }))];
   if (focus && !focus.gid && focus.pending && S.doc.objects[focus.id]) ops.unshift({ k: 'set', id: focus.id, p: { group: focus.pending } });
   return exec(ops);
@@ -317,16 +326,24 @@ export function nodeFor(o) {
   return g;
 }
 
-// puts the <g> in the right layer, in z order (tie: id)
+// puts the <g> in the right layer, in z order (tie: id). Looks from both ends at once: objects usually
+// arrive on top (new ones) or from the bottom (undo puts them back last first), so adding thousands
+// doesn't walk the whole layer each time.
 export function placeObject(o, g) {
   const L = layerNodes.get(o.layer);
   if (!L) return;
   g._z = o.z;
-  let ref = null;
-  for (const c of L.children) {
-    if (c !== g && (c._z > o.z || (c._z === o.z && c._id > o.id))) { ref = c; break; }
+  const above = (c) => c._z > o.z || (c._z === o.z && c._id > o.id);
+  let top = L.lastElementChild, bot = L.firstElementChild, ref;
+  for (;;) {
+    if (top === g) top = top.previousElementSibling;
+    if (bot === g) bot = bot.nextElementSibling;
+    if (!top || !above(top)) { ref = top ? top.nextElementSibling : L.firstElementChild; break; }
+    if (!bot || above(bot)) { ref = bot; break; }
+    top = top.previousElementSibling;
+    bot = bot.nextElementSibling;
   }
-  L.insertBefore(g, ref);
+  if (ref !== g && !(g.parentNode === L && g.nextElementSibling === ref)) L.insertBefore(g, ref);
 }
 
 export function syncLayers() {

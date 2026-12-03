@@ -10,8 +10,8 @@ import { deleteNode, leaveNodeEdit, nodesPatch } from './bezier.js';
 import { linkCopies } from './connectors-ui.js';
 import { canCombine, combineSeq, loadPaper, membersOf } from '../boolean.js';
 import { selFrame } from './actions.js';
-import { S, focus, r2, uid } from './state.js';
-import { addNew, curLevel, focusSlots, isTexty, layerOf, newProps, usable } from './render.js';
+import { S, focus, r2, tiling, uid } from './state.js';
+import { addNew, curLevel, focusSlots, focusTl, isTexty, layerOf, newProps, usable } from './render.js';
 import { beginTx, clone, current, exec, imgOps, isLive, memberSlot, pick, transient } from './ops.js';
 import { queueOverlay, select, selected } from './selection.js';
 
@@ -29,7 +29,7 @@ export function styleFor(type) {
     if (stroke === 'none' && fill === 'none' && !pat) stroke = '#1e1e1e';
     const out = { stroke, fill, sw, dash, op, ...dashGaps(st), ...opGaps(st, true) };
     if (fill !== 'none' && st.grad !== 'none') Object.assign(out, { grad: st.grad, fill2: st.fill2, gang: st.gang, ...(st.gpts?.length === 4 ? { gpts: st.gpts } : {}) });
-    if (pat) Object.assign(out, { hatch: st.hatch, hgap: st.hgap, hcol: st.hcol, ...(st.hw > 0 ? { hw: st.hw } : {}) });
+    if (pat) Object.assign(out, { hatch: st.hatch, hgap: st.hgap, hcol: st.hcol, ...(st.hw > 0 ? { hw: st.hw } : {}), ...(st.hatch === 'tile' ? { htl: st.htl || '', ...(st.hts > 0 && st.hts !== 1 ? { hts: st.hts } : {}) } : {}), ...(st.pfix ? { pfix: true } : {}), ...lumStyle(st) });
     return out;
   } else {
     if (stroke === 'none') stroke = '#1e1e1e';
@@ -37,6 +37,8 @@ export function styleFor(type) {
   }
   return { stroke, fill, sw, dash, op, ...dashGaps(S.style), ...opGaps(S.style, false) };
 }
+// light and shade over the pattern (any pattern): only when on
+export const lumStyle = (s) => ({ ...(s.hlum > 0 ? { hlum: s.hlum, hlang: s.hlang || 0, ...(s.hlk === 'radial' ? { hlk: 'radial' } : {}), ...(s.hlpts?.length === 4 ? { hlpts: s.hlpts } : {}) } : {}), ...(s.hox ? { hox: s.hox } : {}), ...(s.hoy ? { hoy: s.hoy } : {}) });
 // separate opacities of the style: only those that differ from 100% (background and pattern, only with a fill)
 export const opGaps = (s, filled) => {
   const out = {};
@@ -72,20 +74,23 @@ function stylePatch(o, key, val) {
     if (!fillable(o)) return null;
     const p = {};
     // old format (hatching in the fill color, no background): converts to the two-layer one,
-    // with the same design, before changing one of the colors or the type
-    if (key !== 'hgap' && key !== 'gang' && key !== 'hw' && o.hatch && o.hatch !== 'solid' && !o.hcol) { p.hcol = o.fill; p.fill = 'none'; }
+    // with the same design, before changing one of the colors or the type (a tiling's fill is
+    // already its background, so it is never converted)
+    if (key !== 'hgap' && key !== 'gang' && key !== 'hw' && key !== 'pfix' && o.hatch && o.hatch !== 'solid' && o.hatch !== 'tile' && !o.hcol) { p.hcol = o.fill; p.fill = 'none'; }
     p[key] = val;
     if (key === 'hatch' && val !== 'solid' && !(p.hcol || o.hcol)) p.hcol = S.style.hcol === 'none' ? '#1e1e1e' : S.style.hcol;
     if (key === 'grad' && val !== 'none' && !o.fill2) p.fill2 = S.style.fill2;
     // changing the gradient type resets the ends to automatic (in linear they are start and end; in radial, center and edge)
     if (key === 'grad' && o.gpts?.length && val !== (o.grad || 'none')) p.gpts = [];
-    // don't let the object become invisible (no stroke, no background and no pattern)
+    if (key === 'hlk' && o.hlpts?.length && val !== (o.hlk || 'linear')) p.hlpts = []; // the same for the light and shade
+    // (an object may end up with no stroke, no background and no pattern: invisible, but still there;
+    // Daniel's choice, 2026-12-02 — select it with Ctrl+A, a selection box or its level)
     const fl = fillLayers({ ...o, ...p });
     // text with only a pattern (no background): the letters get an outline, otherwise they would only be hatched
     if (isTexty(o) && !(o.ow > 0) && fl.base === 'none' && fl.pat && o.stroke !== 'none') p.ow = textOutline(o, S.style.sw).ow;
-    return o.stroke === 'none' && fl.base === 'none' && !fl.pat ? null : p;
+    return p;
   }
-  if (key === 'stroke' && val === 'none') { if (!fillable(o)) return null; const fl = fillLayers(o); return fl.base !== 'none' || fl.pat ? { stroke: val } : null; }
+  if (key === 'stroke' && val === 'none') return fillable(o) ? { stroke: val } : null; // (a thin line without stroke would be nothing at all)
   // text with a fill: the stroke is the letter outline; picking a color without an outline turns it on
   if (key === 'stroke' && isTexty(o) && !(o.ow > 0)) { const fl = fillLayers(o); if (fl.base !== 'none' || fl.pat) return { stroke: val, ...textOutline(o, S.style.sw) }; }
   return { [key]: val };
@@ -100,7 +105,7 @@ export function textOutline(o, px) {
   return p;
 }
 
-const FILL_KEYS = new Set(['fill', 'grad', 'fill2', 'gang', 'hatch', 'hcol', 'hgap', 'hw']);
+const FILL_KEYS = new Set(['fill', 'grad', 'fill2', 'gang', 'hatch', 'hcol', 'hgap', 'hw', 'htl', 'hts', 'pfix', 'hlum', 'hlang', 'hlk', 'hlpts', 'hox', 'hoy']);
 
 let styleTx = null;
 // what the style buttons change: the selection; with no selection, in a single-object tab, the
@@ -124,9 +129,25 @@ export function setStyle(key, val, phase = 'set') {
     refreshStyles();
     return;
   }
-  if (!styleTx) styleTx = beginTx(targets.map((o) => o.id), (o) => [...(isTexty(o) ? ['ow', 'fill', 'hgap', 'gang', 'dl', 'dg'] : fillable(o) ? ['sw', 'hgap', 'gang', 'dl', 'dg'] : o.type === 'image' ? ['sw', 'dl', 'dg', 'fo'] : ['sw', 'dl', 'dg']), 'op', 'so', 'fa', 'pa', 'hw']);
+  if (!styleTx) styleTx = beginTx(targets.map((o) => o.id), (o) => [...(isTexty(o) ? ['ow', 'fill', 'hgap', 'gang', 'dl', 'dg'] : fillable(o) ? ['sw', 'hgap', 'hts', 'hlum', 'hlang', 'gang', 'dl', 'dg'] : o.type === 'image' ? ['sw', 'dl', 'dg', 'fo'] : ['sw', 'dl', 'dg']), 'op', 'so', 'fa', 'pa', 'hw',
+    // colors dragged in the color picker (color-picker.js)
+    ...(o.type === 'image' ? ['stroke'] : ['stroke', 'fill', 'fill2', 'hcol'])]);
   transient(ops);
   if (phase === 'end') endStyleDrag();
+}
+// several style keys at once, as one undo step (a gradient chosen on a shape without a
+// background also sets its start color: two separate setStyle calls needed two undos)
+export function setStyles(pairs) {
+  for (const [k, v] of pairs) S.style[k] = v;
+  store.set('style', S.style);
+  const ops = [];
+  for (const o of styleTargets()) {
+    let p = null;
+    for (const [k, v] of pairs) { const q = stylePatch({ ...o, ...p }, k, v); if (q) p = { ...p, ...q }; }
+    if (p) ops.push({ k: 'set', id: o.id, p });
+  }
+  if (ops.length) exec(ops);
+  refreshStyles();
 }
 export function endStyleDrag() {
   if (!styleTx) return;
@@ -148,6 +169,8 @@ export const nextZ = () => ++S.zmax;
 export function deleteSelection() {
   if (S.ui.nodeEdit) return deleteNode();
   if (!S.sel.size) return;
+  // in a combined shape's tab, Result is the whole shape the tab shows: it is deleted in the drawing, not here
+  if (focus?.shape && S.sel.has(focus.id)) return toast('Result is the whole shape: to delete it, go back to the drawing');
   if (exec([...S.sel].map((id) => ({ k: 'del', id })))) select([]);
 }
 
@@ -160,10 +183,14 @@ export function addCopies(objs, dx, dy, pool = S.doc) { // pool: where the shape
   // (the open group's path and frame angles; the copies' own groups go inside it)
   const ref = slot && group && Object.values(S.doc.objects).find((m) => gIn(m.group, group));
   const outer = slot ? { parts: gParts(group), rots: ref ? gRots(ref).slice(0, gDepth(group)) : gParts(group).map(() => 0) } : null;
+  // the copies belong where they land: a tiling's tab puts them in its motif, the drawing takes them out of one
+  const tl = tiling ? tiling.id : focusTl();
+  const setTl = (o) => { if (tl) o.tl = tl; else delete o.tl; };
   const list = objs.slice().sort((a, b) => a.z - b.z).map((src, i) => {
     const o = clone(src);
     o.id = uid();
     delete o.lock; // the copy of a locked object is born unlocked
+    setTl(o);
     if (slot) {
       // from inside the open group, only the levels below it are copied; from elsewhere, all of them
       const inside = gIn(src.group, group), skip = inside ? gDepth(group) : 0;
@@ -186,6 +213,7 @@ export function addCopies(objs, dx, dy, pool = S.doc) { // pool: where the shape
     for (const m of membersOf(pool, srcId)) {
       const c = clone(m);
       c.id = uid(); c.cmp = newId;
+      setTl(c);
       Object.assign(c, movePatch(c.type, c, dx, dy));
       extra.push(c);
       if (isLive(m)) copyMembers(m.id, c.id);
@@ -302,9 +330,10 @@ export async function combineSelection(kind) {
   const parts = r.parts.length > 1 ? r.parts : undefined;
   const o = {
     id: uid(), type: 'bezier', layer: top.layer, z: top.z, closed: true,
-    ...pick(back, ['stroke', 'fill', 'sw', 'dash', 'dl', 'dg', 'op', 'so', 'fa', 'pa', 'hatch', 'hgap', 'hcol', 'hw', 'grad', 'fill2', 'gang', 'gpts']),
+    ...pick(back, ['stroke', 'fill', 'sw', 'dash', 'dl', 'dg', 'op', 'so', 'fa', 'pa', 'hatch', 'hgap', 'hcol', 'hw', 'htl', 'hts', 'pfix', 'hlum', 'hlang', 'hlk', 'hlpts', 'hox', 'hoy', 'grad', 'fill2', 'gang', 'gpts']),
     ...nodesPatch(r.nodes, true, parts),
   };
+  if (top.tl) o.tl = top.tl; // in a tiling's tab: the result stays in the motif
   if (back.type === 'line' && o.fill === 'none') o.fill = back.stroke; // thick arrow without an inside color
   // stays in the group (the innermost) that holds all the shapes, if any
   let common = gParts(top.group);
@@ -347,9 +376,47 @@ export function movePatch(type, b, dx, dy) {
     : { x: r2(b.x + dx), y: r2(b.y + dy) };
 }
 
+// The pattern (hatching or tiling) scaled along with its object, stretched by fx (across) and fy (down):
+// spacing, line width, tiling size and the offset of its start. A pattern only has one size, so an uneven
+// stretch scales it by the mean of the two (√(fx·fy)): it is never distorted. Nothing for an object
+// without a pattern or with the pattern's size locked (`pfix`): there the pattern stays put on the page
+// (keepPatterns in ops.js). With the size limits of a drawing (2 px spacing, 5% to 2000% tiling) the pattern
+// stops shrinking or growing there.
+export const scalesPattern = (o) => !!o && !o.pfix && !!o.hatch && o.hatch !== 'solid' && fillable(o);
+// the keys patScale may change on o (for a transaction's "before"), and what it needs to know about o
+export const patScaleKeys = (o) => (!scalesPattern(o) ? [] : o.hatch === 'tile' ? ['hts', 'hox', 'hoy'] : ['hgap', 'hw', 'hox', 'hoy']);
+export const patScaleSnap = (o) => (scalesPattern(o) ? { hatch: o.hatch, closed: o.closed, thick: o.thick, ...pick(o, patScaleKeys(o)) } : {});
+export function patScale(o, fx, fy = fx) {
+  if (!scalesPattern(o)) return {};
+  const s = Math.sqrt(Math.abs(fx * fy));
+  if (!(s > 0) || !Number.isFinite(s)) return {};
+  const p = {};
+  if (o.hatch === 'tile') p.hts = clamp(Math.round((o.hts || 1) * s * 1000) / 1000, 0.05, 20);
+  else {
+    p.hgap = clamp(r2((o.hgap || 10) * s), 2, 2000);
+    if (o.hw > 0) p.hw = clamp(r2(o.hw * s), 0.01, 2000);
+  }
+  // the offset is in the object's own frame, so each axis takes its own factor (always written, even 0:
+  // otherwise keepPatterns would hold the pattern still on the page)
+  p.hox = r2((o.hox || 0) * fx);
+  p.hoy = r2((o.hoy || 0) * fy);
+  return p;
+}
+
+// after a stretch: the Styles panel shows the pattern's new size (spacing, width, tiling size) of the selection
+export function adoptPatScale() {
+  const o = S.doc.objects[[...S.sel][0]];
+  if (!scalesPattern(o)) return;
+  Object.assign(S.style, { hgap: o.hgap || 10, hw: o.hw || 0, hts: o.hts || 1, hox: o.hox || 0, hoy: o.hoy || 0 });
+  refreshStyles();
+}
+
 // takes the object from box b0 to box b1 (stretch)
 export function mapPatch(o, b0, b1) {
   const fx = b0.w > 0 ? b1.w / b0.w : 1, fy = b0.h > 0 ? b1.h / b0.h : 1;
+  return { ...mapGeo(o, b0, b1, fx, fy), ...patScale(o, isTexty(o) ? fy : fx, fy) };
+}
+function mapGeo(o, b0, b1, fx, fy) {
   const X = (x) => b1.x + (x - b0.x) * fx, Y = (y) => b1.y + (y - b0.y) * fy;
   if (o.type === 'line') {
     const p = { x1: r2(X(o.x1)), y1: r2(Y(o.y1)), x2: r2(X(o.x2)), y2: r2(Y(o.y2)) };
