@@ -144,6 +144,7 @@ function penSection(body, y, width, targets) {
 // panel taller than a laptop screen. The Fill and Line type sections show only the current choice; a tap
 // opens the whole grid next to the panel, and choosing (any style change) closes it. A tap outside closes it too.
 let gridPop = null; // { g, title, build, style: the style when it opened }
+let gridKeep = false; // set while a step arrow changes the style
 function drawGridPop(gp) {
   const W = PW, g = gp.g;
   g.textContent = '';
@@ -174,6 +175,7 @@ function openGridPop(anchor, title, build) {
 function refreshGridPop() {
   if (!gridPop) return;
   if (S.ui.popup !== gridPop.g && S.ui.popupUnder !== gridPop.g) { gridPop = null; return; }
+  if (gridKeep) gridPop.style = JSON.stringify(S.style); // (a step arrow: it stays open, showing the new value)
   if (JSON.stringify(S.style) !== gridPop.style) { closePopup(); gridPop = null; return; }
   drawGridPop(gridPop);
 }
@@ -184,7 +186,7 @@ function choiceButton(body, x, y, w, tip, face, open, cap) {
   el('title', null, g).textContent = tip;
   el('rect', { width: r2(w), height: 36, rx: 7, fill: 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, g);
   face(g);
-  el('path', { d: `M${r2(w - 18)} 15 L${r2(w - 12)} 21 L${r2(w - 6)} 15`, fill: 'none', stroke: '#1b1b1b', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }, g);
+  if (w >= 44) el('path', { d: `M${r2(w - 18)} 15 L${r2(w - 12)} 21 L${r2(w - 6)} 15`, fill: 'none', stroke: '#1b1b1b', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }, g);
   ui(g, { tap: () => open(g) });
   return g;
 }
@@ -223,22 +225,43 @@ function colorButton(body, x, y, key, cap = 'Color') {
   ui(g, { tap: () => openGridPop(g, PAINT_NAMES[key], (pg, py) => swatchRow(pg, py, key, 8, key === 'fill2' || key === 'hcol')) });
   return x + 40;
 }
-function valueButton(body, x, y, cap, text, tip, open) {
+// step(dir): a strip on the right with an up and a down arrow, clicked to change the value one step
+// right there (Daniel, 2026-12-03: 0.5 px for widths, 1% for opacities)
+function valueButton(body, x, y, cap, text, tip, open, step) {
+  const TW = 40, SW = step ? 16 : 6, W = TW + SW;
   const g = el('g', { transform: `translate(${x} ${y})` }, body);
-  caption(body, x + 23, y, cap);
+  caption(body, x + W / 2, y, cap);
   el('title', null, g).textContent = tip;
-  el('rect', { width: 46, height: 36, rx: 7, fill: 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, g);
-  el('text', { x: 23, y: 22, 'text-anchor': 'middle', 'font-size': text.length > 5 ? 10 : 11.5, 'font-weight': 'bold', fill: '#1b1b1b', 'pointer-events': 'none' }, g).textContent = text;
+  el('rect', { width: W, height: 36, rx: 7, fill: 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, g);
+  el('text', { x: W / 2 - (step ? SW / 2 : 0), y: 22, 'text-anchor': 'middle', 'font-size': text.length > 5 ? 10 : 11.5, 'font-weight': 'bold', fill: '#1b1b1b', 'pointer-events': 'none' }, g).textContent = text;
   ui(g, { tap: () => open(g) });
-  return x + 50;
+  if (step) {
+    el('path', { d: `M${TW} 4 V32 M${TW} 18 H${W - 2}`, stroke: 'var(--tile-edge)', 'stroke-width': 1, 'pointer-events': 'none' }, g);
+    [[1, 0, 'Up one step'], [-1, 18, 'Down one step']].forEach(([dir, top, t]) => {
+      const a = el('g', { transform: `translate(${TW} ${top})` }, g);
+      el('title', null, a).textContent = t;
+      el('rect', { width: SW, height: 18, fill: 'transparent' }, a);
+      const m = SW / 2, d = dir > 0 ? `M${m - 4} 12 L${m} 7 L${m + 4} 12` : `M${m - 4} 6 L${m} 11 L${m + 4} 6`;
+      el('path', { d, fill: 'none', stroke: '#1b1b1b', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }, a);
+      ui(a, { tap: () => step(dir) });
+    });
+  }
+  return x + W + 4;
 }
+// one step of a width (0.5 px) or of an opacity (1%), down (-1) or up (1)
+const widthMax = (key) => (key === 'hw' ? Math.max(60, S.style.hgap || 10) : 60);
+const widthVal = (key) => (key === 'hw' ? r2(hatchWidth(S.style.hgap || 10, S.style.hw)) : S.style.sw);
+const widthStep = (key) => (dir) => setStyle(key, stepValue(widthVal(key), dir, 0.5, 0.5, widthMax(key)));
+const opacityLow = (key) => (key === 'fo' ? 0 : 0.05);
+const opacityVal = (key) => (key === 'fo' ? S.style.fo ?? 1 : S.style[key] ?? 1);
+const opacityStep = (key) => (dir) => setStyle(key, stepValue(opacityVal(key), dir, 0.01, opacityLow(key), 1));
 function widthButton(body, x, y, name, key) {
   const v = key === 'hw' ? r2(hatchWidth(S.style.hgap || 10, S.style.hw)) : S.style.sw;
-  return valueButton(body, x, y, 'Width', `${v} px`, `${name} thickness: ${v} px. Tap to change it`, (g) => openGridPop(g, `${name}: thickness`, (pg, py) => thicknessPop(pg, py, key)));
+  return valueButton(body, x, y, 'Width', `${v} px`, `${name} thickness: ${v} px. Tap to change it`, (g) => openGridPop(g, `${name}: thickness`, (pg, py) => thicknessPop(pg, py, key)), widthStep(key));
 }
 function opacityButton(body, x, y, name, key, cap = 'Opacity') {
   const v = Math.round((key === 'fo' ? S.style.fo ?? 1 : S.style[key] ?? 1) * 100);
-  return valueButton(body, x, y, cap, `${v}%`, `${name} opacity: ${v}%. Tap to change it`, (g) => openGridPop(g, `${name}: opacity`, (pg, py) => opacityPop(pg, py, key)));
+  return valueButton(body, x, y, cap, `${v}%`, `${name} opacity: ${v}%. Tap to change it`, (g) => openGridPop(g, `${name}: opacity`, (pg, py) => opacityPop(pg, py, key)), opacityStep(key));
 }
 // the drawing of a fill type (solid, linear, radial), as on its button
 function gradFace(g, kind, SZ = 36) {
@@ -256,19 +279,36 @@ function gradGrid(pg, y) {
   if (S.style.grad !== 'none') { textButton(pg, 8, y + 2, PW - 16, 'Swap start and end colors', invertGrad, 'Swap the gradient colors (start <-> end)'); y += 40; }
   return y;
 }
-// a slider in a popover (it stays open while dragging; the release, which saves the style, closes it)
-function popSlider(pg, y, text, t0, set) {
+// a slider in a popover (it stays open while dragging; the release, which saves the style, closes it).
+// step(dir): with it, a down and an up arrow beside the slider change the value by one small step
+// (Daniel, 2026-12-03: 0.5 px for widths, 1% for opacities); the popover stays open, so they can be clicked again.
+const STEP_W = 26;
+function popSlider(pg, y, text, t0, set, step) {
   const tl = label(pg, 8, y + 6, text());
-  const sl = slider({ w: PW - 16, set: (v, phase) => { if (v === null) return endStyleDrag(); set(v, phase); tl.textContent = text(); } });
+  const sw = PW - 16 - (step ? 2 * (STEP_W + 4) : 0);
+  const sl = slider({ w: sw, set: (v, phase) => { if (v === null) return endStyleDrag(); set(v, phase); tl.textContent = text(); } });
   sl.g.setAttribute('transform', `translate(8 ${y + 12})`);
   sl.render(t0);
   pg.appendChild(sl.g);
+  if (step) [[-1, 'Down one step'], [1, 'Up one step']].forEach(([dir, tip], i) => {
+    const g = el('g', { transform: `translate(${8 + sw + 4 + i * (STEP_W + 4)} ${y + 17})` }, pg);
+    el('title', null, g).textContent = tip;
+    el('rect', { width: STEP_W, height: STEP_W, rx: 6, fill: 'var(--tile)', stroke: 'var(--tile-edge)', 'stroke-width': 1 }, g);
+    const m = STEP_W / 2, d = dir > 0 ? `M${m - 6} ${m + 3} L${m} ${m - 4} L${m + 6} ${m + 3}` : `M${m - 6} ${m - 3} L${m} ${m + 4} L${m + 6} ${m - 3}`;
+    el('path', { d, fill: 'none', stroke: '#1b1b1b', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }, g);
+    ui(g, { tap: () => { gridKeep = true; try { step(dir); } finally { gridKeep = false; } } });
+  });
   return y + 50;
 }
+// the next value one step up (dir 1) or down (-1) on a grid of step q, from v (a value off the grid goes to its neighbor on the grid)
+export const stepValue = (v, dir, q, lo, hi) => {
+  const n = v / q, k = dir > 0 ? Math.floor(n + 1e-6) + 1 : Math.ceil(n - 1e-6) - 1;
+  return clamp(Math.round(k * q * 1000) / 1000, lo, hi);
+};
 function thicknessPop(pg, y, key) {
-  const max = () => (key === 'hw' ? Math.max(60, S.style.hgap || 10) : 60);
-  const val = () => (key === 'hw' ? r2(hatchWidth(S.style.hgap || 10, S.style.hw)) : S.style.sw);
-  y = popSlider(pg, y, () => `${key === 'hw' && !(S.style.hw > 0) ? '(auto) ' : ''}${val()} px`, tFromSwk(val(), max()), (t, phase) => setStyle(key, swFromTk(t, max()), phase));
+  const max = () => widthMax(key), val = () => widthVal(key);
+  y = popSlider(pg, y, () => `${key === 'hw' && !(S.style.hw > 0) ? '(auto) ' : ''}${val()} px`, tFromSwk(val(), max()), (t, phase) => setStyle(key, swFromTk(t, max()), phase),
+    widthStep(key));
   if (key === 'hw' && S.style.hw > 0) {
     // the pattern lines follow the pattern spacing again
     textButton(pg, 8, y - 6, PW - 16, '↺ Automatic (follows the spacing)', () => setStyle('hw', 0), 'The pattern lines follow the pattern spacing again');
@@ -277,8 +317,9 @@ function thicknessPop(pg, y, key) {
   return y;
 }
 function opacityPop(pg, y, key) {
-  const val = () => (key === 'fo' ? S.style.fo ?? 1 : S.style[key] ?? 1);
-  return popSlider(pg, y, () => `${Math.round(val() * 100)}%`, val(), (t, phase) => setStyle(key, Math.max(key === 'fo' ? 0 : 0.05, Math.round(t * 20) / 20), phase));
+  const val = () => opacityVal(key), lo = opacityLow(key);
+  return popSlider(pg, y, () => `${Math.round(val() * 100)}%`, val(), (t, phase) => setStyle(key, Math.max(lo, Math.round(t * 20) / 20), phase),
+    opacityStep(key));
 }
 
 // The Styles panel sections. Each draws from y (its title line) and returns

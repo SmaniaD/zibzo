@@ -1380,6 +1380,59 @@ test('a drawing opened from the cloud keeps its identifiers, so its tiling butto
   assert.equal(res.motif, 1);
 });
 
+test('the step arrows in the width and opacity popovers change the value by 0.5 px and 1%, and the popover stays open', async () => {
+  await closeAll();
+  const r = (await objects()).find((o) => o.type === 'rect');
+  await page.evaluate((id) => window.zibzo.select([id]), r.id);
+  await settle();
+  const arrow = (dir) => page.locator('[data-gridpop] title', { hasText: dir }).first().locator('..');
+  await page.locator('[data-panel=style] title', { hasText: /^Stroke thickness: / }).first().locator('..').click();
+  await settle();
+  const sw0 = await page.evaluate(() => window.zibzo.S.style.sw);
+  await arrow('Up one step').click();
+  await settle();
+  await arrow('Up one step').click();
+  await settle();
+  assert.equal(await page.locator('[data-gridpop]').count(), 1, 'the popover stays open');
+  assert.equal(await page.evaluate(() => window.zibzo.S.style.sw), sw0 + 1, 'two steps up = +1 px');
+  await arrow('Down one step').click();
+  await settle();
+  assert.equal((await objects()).find((o) => o.id === r.id).sw, sw0 + 0.5, 'the shape follows');
+  await page.evaluate(async () => (await import('./editor/palettes.js')).closePopup());
+  await page.locator('[data-panel=style] title', { hasText: /^Stroke opacity: / }).first().locator('..').click();
+  await settle();
+  await arrow('Down one step').click();
+  await settle();
+  assert.equal(await page.evaluate(() => window.zibzo.S.style.so), 0.99, '100% one step down = 99%');
+  assert.ok(await page.locator('[data-gridpop] text', { hasText: /^99%$/ }).count() >= 1, 'the popover shows the new value');
+  await page.evaluate(async () => (await import('./editor/palettes.js')).closePopup());
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Control+z');
+  await settle();
+});
+
+test('the step arrows on the Width and Opacity buttons of the Styles panel change the value right there', async () => {
+  await closeAll();
+  const r = (await objects()).find((o) => o.type === 'rect');
+  await page.evaluate((id) => window.zibzo.select([id]), r.id);
+  await settle();
+  const btn = (re) => page.locator('[data-panel=style] title', { hasText: re }).first().locator('..');
+  const arrow = (re, dir) => btn(re).locator('title', { hasText: dir }).first().locator('..');
+  const sw0 = await page.evaluate(() => window.zibzo.S.style.sw);
+  await arrow(/^Stroke thickness: /, 'Up one step').click();
+  await settle();
+  assert.equal(await page.evaluate(() => window.zibzo.S.style.sw), sw0 + 0.5, 'one step up = +0.5 px');
+  assert.equal(await page.locator('[data-gridpop]').count(), 0, 'no popover opens');
+  assert.ok(await page.locator('[data-panel=style] text', { hasText: `${sw0 + 0.5} px` }).count() >= 1, 'the button shows the new width');
+  await arrow(/^Stroke opacity: /, 'Down one step').click();
+  await settle();
+  await arrow(/^Stroke opacity: /, 'Down one step').click();
+  await settle();
+  assert.equal(await page.evaluate(() => window.zibzo.S.style.so), 0.98, 'two steps down = 98%');
+  assert.equal((await objects()).find((o) => o.id === r.id).so, 0.98, 'the shape follows');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Control+z');
+  await settle();
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });
