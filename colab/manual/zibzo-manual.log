@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.22 (TeX Live 2022/dev/Debian) (preloaded format=pdflatex 2026.11.23)  3 DEC 2026 00:28
+This is pdfTeX, Version 3.141592653-2.6-1.40.22 (TeX Live 2022/dev/Debian) (preloaded format=pdflatex 2026.11.23)  3 DEC 2026 00:53
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -2718,7 +2718,7 @@ Package rerunfilecheck Info: File `zibzo-manual.out' has not changed.
 Here is how much of TeX's memory you used:
  42307 strings out of 480247
  858517 string characters out of 5896150
- 1551309 words of memory out of 5000000
+ 1551310 words of memory out of 5000000
  58720 multiletter control sequences out of 15000+600000
  578312 words of font info for 319 fonts, out of 8000000 for 9000
  14 hyphenation exceptions out of 8191
@@ -2736,7 +2736,7 @@ public/tex-gyre/qhvb.pfb></usr/share/texmf/fonts/type1/public/tex-gyre/qhvr.pfb
 ></usr/share/texmf/fonts/type1/public/tex-gyre/qplb.pfb></usr/share/texmf/fonts
 /type1/public/tex-gyre/qplr.pfb></usr/share/texmf/fonts/type1/public/tex-gyre/q
 plri.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/zapfding/uzdr.pfb>
-Output written on zibzo-manual.pdf (74 pages, 10226050 bytes).
+Output written on zibzo-manual.pdf (74 pages, 10226126 bytes).
 PDF statistics:
  2033 PDF objects out of 2073 (max. 8388607)
  1622 compressed objects within 17 object streams

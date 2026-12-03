@@ -909,8 +909,8 @@ lens to edit; selecting the whole group, the outer one. Up to 8 group lenses can
 Behind the scenes, everything under a lens becomes shapes before it bends: the outline of the object, the letters of a
 text or formula, and the lines, dots or motifs of its pattern or tiling. On the screen and in every export (SVG, PDF, EPS,
 TikZ, PNG) it comes out as ordinary paths, so nothing special is needed to open it elsewhere; your object stays a text,
-a rectangle with a pattern, and so on, and can still be edited. Only a gradient keeps its straight direction (it colors
-the bent outline), and images cannot take a lens yet. A text or formula with a lens is drawn as outlines, so neither
+a rectangle with a pattern, and so on, and can still be edited. A gradient goes on after the lens: it stays straight and
+spans the bent shape, so its ends sit where you see the shape (drag them as usual). Images cannot take a lens yet. A text or formula with a lens is drawn as outlines, so neither
 TikZ nor PSfrag sets it again in \LaTeX. A very fine pattern on a large object (more than about 20\,000 pieces) stays straight.
 
 \section{Locking objects}\label{sec:lock}\index{lock!an object|textbf}

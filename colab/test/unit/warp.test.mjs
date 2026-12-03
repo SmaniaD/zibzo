@@ -139,3 +139,13 @@ test('lenses stack: a group lens on top of members that have their own and an in
   const p = flipPatch(two, 'x', { x: 50, y: 25 });
   assert.deepEqual(p.gw.map((e) => e[0]), [11, 12]);
 });
+
+test('a gradient goes on after the lens: straight, over the bent shape', () => {
+  const o = cleanObject({ id: 'g', type: 'rect', layer: 'L', x: 0, y: 0, w: 200, h: 100, fill: '#ff0000', fill2: '#0000ff', grad: 'linear', gang: 90, wp: presetWarp('arc') });
+  const g = spec(o).els.find((e) => e.tag === 'linearGradient');
+  // the arc lifts the top: the gradient starts above the old box, where the bent shape now begins
+  assert.ok(+g.a.y1 < -10, g.a.y1);
+  assert.ok(+g.a.y1 >= aabb(o).y - 1e-6);
+  const flat = spec({ ...o, wp: [] }).els.find((e) => e.tag === 'linearGradient');
+  near(+flat.a.y1, 0, 1e-6);
+});

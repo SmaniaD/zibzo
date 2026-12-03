@@ -1573,9 +1573,22 @@ export function fillLayers(o) {
 
 // The box the gradient ends refer to (in the object's space, before rotation). On a thick
 // arrow, the middle line plus the width of the body and the heads.
+// With a lens, the gradient goes on after it: straight, over the box of the bent drawing (the box's edges
+// taken through the lens), so its ends stay on the shape as it is seen.
 export function gradBox(o) {
   const b = localBox(o), m = o.type === 'line' ? lineMargin(o) : 0;
-  return { x: b.x - m, y: b.y - m, w: Math.max(b.w + 2 * m, 1), h: Math.max(b.h + 2 * m, 1) };
+  const g = { x: b.x - m, y: b.y - m, w: Math.max(b.w + 2 * m, 1), h: Math.max(b.h + 2 * m, 1) };
+  const lens = lensOf(o);
+  if (!lens) return g;
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16;
+    for (const [x, y] of [[g.x + t * g.w, g.y], [g.x + t * g.w, g.y + g.h], [g.x, g.y + t * g.h], [g.x + g.w, g.y + t * g.h]]) {
+      const q = lens.map(x, y);
+      x1 = Math.min(x1, q[0]); x2 = Math.max(x2, q[0]); y1 = Math.min(y1, q[1]); y2 = Math.max(y2, q[1]);
+    }
+  }
+  return { x: x1, y: y1, w: Math.max(x2 - x1, 1), h: Math.max(y2 - y1, 1) };
 }
 
 // The gradient ends as fractions of the box: the object's or, without them, the automatic ones
