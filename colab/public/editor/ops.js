@@ -327,9 +327,11 @@ export function sidesPatch(o, n, k = o.star || 0) {
 // ---- convert to shape: rectangle, ellipse and regular polygon become an ordinary closed curve
 // (same id, same place in the stack, same stroke, fill, hatching, rotation and group), whose
 // points are edited: add, remove, move, corner ↔ smooth.
-export const convertible = (o) => !!o && (o.type === 'rect' || o.type === 'ellipse' || isPoly(o));
+// (an ordinary curve under a lens converts too: the lens goes into its points)
+export const convertible = (o) => !!o && (o.type === 'rect' || o.type === 'ellipse' || isPoly(o) || (o.type === 'bezier' && !isLive(o) && bentByLens(o)));
 export function curveOps(o) {
   const baked = lensBaked(o); // a bent shape: the curve takes the bent outline and keeps no lens
+  if (o.type === 'bezier' && !isPoly(o)) return baked ? [{ k: 'set', id: o.id, p: baked }] : [];
   if (isPoly(o)) return [{ k: 'set', id: o.id, p: { sides: 0, ...(o.star ? { star: 0 } : {}), ...(baked || {}) } }];
   const n = { ...clone(o), type: 'bezier', closed: true, nodes: boxNodes(o).map(r2), ...(baked || {}) };
   delete n.rr;
@@ -360,14 +362,14 @@ export function lensBaked(o) {
     if (s[0] === 'L') ring.push([s[1], s[2], s[1], s[2], s[1], s[2]]);
     else if (s[0] === 'C') { prev[4] = s[1]; prev[5] = s[2]; ring.push([s[5], s[6], s[3], s[4], s[5], s[6]]); }
   }
-  const keep = rings.filter((r) => r.length >= 2);
+  const keep = rings.filter((r) => r.length >= 2), closed = o.type !== 'bezier' || !!o.closed;
   const W = keep.flat(2);
   if (!keep.length || W.length > 11994) return null;
   if (o.rot && o.type !== 'line') {
     const c = boxCenter(localBox(o));
     for (let i = 0; i < W.length; i += 2) { const q = rotatePoint({ x: W[i], y: W[i + 1] }, c, o.rot); W[i] = q.x; W[i + 1] = q.y; }
   }
-  return { ...nodesPatch(W, true, keep.map((r) => r.length)), wp: [], gw: [] };
+  return { ...nodesPatch(W, closed, keep.map((r) => r.length)), wp: [], gw: [] };
 }
 
 // takes the stored shape m through transformation T (from drawing to drawing): returns the ops

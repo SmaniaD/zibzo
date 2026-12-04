@@ -82,6 +82,7 @@ function buildPointsPanel(body, width, kind) {
       ['Edit points', () => enterNodeEdit(o.id), o.type === 'path' ? 'Turn the stroke into a curve with few points and edit them' : 'Show the points of this shape (or double-tap it)'],
       ...(canSimplify(o) ? [['Simplify', () => simplifyCurve(o.id), 'Remove points the shape doesn\'t need: same shape, fewer points']] : []),
     ]);
+    if (convertible(o)) return convertButton(body, width, y - 8) - 6; // (a curve under a lens: the lens goes into its points)
     return y - 8;
   }
   const o = S.doc.objects[S.ui.nodeEdit.id];
@@ -158,8 +159,9 @@ function convertButton(body, width, y) {
   const list = selected().filter(convertible);
   if (!list.length) return y;
   const name = list.every(isStar) ? 'star' : list.every(isPoly) ? 'polygon' : list.every((o) => o.type === 'ellipse') ? 'ellipse' : list.every((o) => o.type === 'rect') ? 'rectangle' : 'shape';
-  textButton(body, 8, y, width - 16, 'Convert to shape', convertSelection,
-    `Turn the ${name}${list.length > 1 ? 's' : ''} into an ordinary closed curve whose points you can move, add and remove`);
+  textButton(body, 8, y, width - 16, 'Convert to shape', convertSelection, list.every((o) => o.type === 'bezier' && !isPoly(o))
+    ? 'Take the lens into the curve\'s points: it looks the same and has no lens left'
+    : `Turn the ${name}${list.length > 1 ? 's' : ''} into an ordinary closed curve whose points you can move, add and remove`);
   return y + 40;
 }
 

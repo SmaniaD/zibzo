@@ -1745,7 +1745,7 @@ test('Make plain curve and Separate shapes keep every lens (the shapes\' own and
   await settle();
 });
 
-test('Make plain curve and Convert to shape bake every lens (own, combined shape\'s, group\'s) into a curve with no lens', async () => {
+test('Make plain curve and Convert to shape bake every lens (own, combined shape\'s, group\'s; also on an ordinary curve) into a curve with no lens', async () => {
   // Daniel (2026-12-04): turning a shape into a plain shape takes in the effect of all its lenses, the root one too
   await closeAll();
   const out = await page.evaluate(async () => {
@@ -1790,6 +1790,17 @@ test('Make plain curve and Convert to shape bake every lens (own, combined shape
     R = z.S.doc.objects.bkC;
     got.convert = { before, after: box('bkC'), bent: SH.bentByLens(R), type: R.type };
     z.exec([{ k: 'del', id: 'bkC' }]);
+    // an ordinary curve under a lens (a star already converted, then bent): Info offers Convert to shape too
+    z.exec([{ k: 'add', o: { ...base, id: 'bkD', type: 'bezier', closed: true, x: -900, y: 1200, w: 200, h: 200, nodes: [-900, 1200, -900, 1200, -900, 1200, -700, 1200, -700, 1200, -700, 1200, -800, 1400, -800, 1400, -800, 1400], wp: W.presetWarp('wave', 4, 4, 0.8) } }]);
+    z.select(['bkD']);
+    await frame();
+    const btn = [...document.querySelectorAll('#everything text')].some((t) => t.textContent === 'Convert to shape');
+    before = box('bkD');
+    z.exec(O.curveOps(z.S.doc.objects.bkD));
+    await frame();
+    R = z.S.doc.objects.bkD;
+    got.curve = { btn, before, after: box('bkD'), bent: SH.bentByLens(R), closed: R.closed };
+    z.exec([{ k: 'del', id: 'bkD' }]);
     z.select([]);
     return got;
   });
@@ -1799,6 +1810,10 @@ test('Make plain curve and Convert to shape bake every lens (own, combined shape
   assert.equal(out.convert.bent, false, 'Convert to shape: no lens left');
   assert.equal(out.convert.type, 'bezier');
   assert.equal(out.convert.after, out.convert.before, 'Convert to shape: the curve looks the same');
+  assert.ok(out.curve.btn, 'a bent ordinary curve shows Convert to shape');
+  assert.equal(out.curve.bent, false, 'bent curve: no lens left');
+  assert.equal(out.curve.closed, true);
+  assert.equal(out.curve.after, out.curve.before, 'bent curve: it looks the same');
   await settle();
 });
 
