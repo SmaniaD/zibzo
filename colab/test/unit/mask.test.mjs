@@ -73,9 +73,16 @@ test('SVG: each masked object is clipped (the inverted mask with the page as the
   const inv = toSVG(doc(pic({ mask: 'out' })));
   assert.match(inv, /clip-rule="evenodd"/);
   assert.match(inv, /d="M-1000000 -1000000H1000000V1000000H-1000000ZM150 50C/);
-  // a turned object: the clip path undoes its turn (SVG reads it in the object's own space)
+  // a turned object: the clip goes on a <g> around it, in the drawing's space (no transform on the clip path)
   const t = toSVG(doc([{ ...pic()[0], rot: 30 }, pic()[2]]));
-  assert.match(t, /<g transform="rotate\(30 100 50\)" clip-path="url\(#mk-a-0\)"><defs><clipPath[^>]*><path d="[^"]+" clip-rule="nonzero" transform="rotate\(-30 100 50\)"/);
+  assert.match(t, /<defs><clipPath id="mk-a-0"[^>]*><path d="[^"]+" clip-rule="nonzero"\/><\/clipPath><\/defs><g clip-path="url\(#mk-a-0\)"><g transform="rotate\(30 100 50\)">/);
+});
+
+test('SVG: nested masks wrap the object in one <g clip-path> per mask, outer first (no clip-path on a clipPath, which Inkscape and librsvg ignore)', () => {
+  const svg = toSVG(doc([...pic(), { id: 'n', type: 'rect', x: 160, y: 60, w: 40, h: 40, group: 'g1/g2', mask: 'out' }]));
+  assert.doesNotMatch(svg, /<clipPath[^>]* clip-path=/);
+  assert.match(svg, /<g clip-path="url\(#mk-b-0\)"><g clip-path="url\(#mk-b-1\)"><ellipse /);
+  assert.match(svg, /<clipPath id="mk-b-1"[^>]*><path d="M-1000000 [^"]+" clip-rule="evenodd"/);
 });
 
 test('PDF, EPS and TikZ clip with the mask (W n / clip / \\clip; inverted: W* n / eoclip / even odd rule)', () => {

@@ -111,7 +111,7 @@ export function carryTiles(objs, had = []) {
 }
 // the drawing for the thumbnail: the objects, with the carried tilings this drawing doesn't have
 function thumbDoc(objs, tiles = []) {
-  const doc = selectionDoc(objs);
+  const doc = selectionDoc(objs, false); // (the button stamps the objects alone: its picture has no outer mask)
   for (const t of tiles) {
     if (doc['t_' + t.id]) continue;
     doc['t_' + t.id] = t.def;

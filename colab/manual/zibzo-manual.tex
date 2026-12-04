@@ -948,7 +948,7 @@ object or group selected (or a group on top), \btn{Mask}{Mask} makes a new oval 
 
 The mask goes on \emph{after} the lenses (Section~\ref{sec:lens}): the objects are bent first and then cut by the mask,
 which stays as you drew it (a lens on the masked group does not bend its mask; a lens on the mask alone does, and so does a lens on a
-bigger group that holds the masked one, which bends everything inside it). A
+bigger group, or on a selection, that holds the masked one, which bends everything inside it). A
 positive mask also trims the exported page to what shows.
 
 Select the masked group and the \ui{Info} panel has a \ui{Mask} section:
@@ -976,7 +976,7 @@ Select the masked group and the \ui{Info} panel has a \ui{Mask} section:
 nested: a masked group inside another masked group is cut by both. Everything is one step of \btn{Undo}{Undo}, is
 saved with the drawing and is seen by the other tabs and people in the room. Every export keeps the mask: SVG and PNG
 with a clip path, PDF and EPS with a clipping path, TikZ with \verb|\clip| (an inverted mask uses the even-odd rule).
-In the \LaTeX\ + PSfrag export, a masked text or formula stays drawn in the EPS, so it is cut too.
+In the \LaTeX\ + PSfrag export, a masked text or formula stays drawn in the EPS, so it is cut too. A piece picked inside a masked group and copied, saved as PDF or dragged out comes out cut by the masks around it, as it shows.
 
 \paragraph{Lens and Mask shortcuts.}\index{mask!shortcut}\index{lens!shortcut}
 When the selection has a lens or a mask, small labels \textbf{Lens} (violet) and \textbf{Mask} (teal) show just outside

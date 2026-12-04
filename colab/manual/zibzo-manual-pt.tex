@@ -955,7 +955,7 @@ em volta e já a abre para edição.
 
 A máscara vem \emph{depois} das lentes (Seção~\ref{sec:lens}): os objetos são entortados primeiro e depois cortados
 pela máscara, que fica como você a desenhou (uma lente no grupo mascarado não entorta a máscara dele; uma lente só na máscara
-entorta, e também uma lente num grupo maior que contém o grupo mascarado, que entorta tudo dentro dele). Uma máscara positiva também ajusta a página exportada ao que aparece.
+entorta, e também uma lente num grupo maior, ou numa seleção, que contém o grupo mascarado, que entorta tudo dentro dele). Uma máscara positiva também ajusta a página exportada ao que aparece.
 
 Selecione o grupo mascarado e o painel \ui{Info} tem uma seção de máscara:
 \begin{description}
@@ -984,7 +984,7 @@ aninhadas: um grupo mascarado dentro de outro grupo mascarado é cortado pelas d
 \btn{Undo}{Undo}, é salvo com o desenho e é visto pelas outras abas e pessoas da sala. Todas as exportações mantêm a
 máscara: SVG e PNG com um \emph{clip path}, PDF e EPS com um caminho de recorte, TikZ com \verb|\clip| (a máscara
 invertida usa a regra par-ímpar). Na exportação \LaTeX\ + PSfrag, um texto ou fórmula mascarado continua desenhado no
-EPS, para ser cortado também.
+EPS, para ser cortado também. Uma peça escolhida dentro de um grupo mascarado e copiada, salva como PDF ou arrastada para fora sai cortada pelas máscaras em volta dela, como aparece.
 
 \paragraph{Atalhos Lens e Mask.}\index{máscara!atalho}\index{lente!atalho}
 Quando a seleção tem uma lente ou uma máscara, pequenas etiquetas \textbf{Lens} (violeta) e \textbf{Mask} (verde-azulado)

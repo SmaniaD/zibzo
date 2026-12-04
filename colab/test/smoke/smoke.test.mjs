@@ -2189,6 +2189,64 @@ test('a lens on a group around a masked group bends the inner mask too (only the
   });
 });
 
+test('a lens on a loose selection holding a masked group bends that mask too; picked inside the masked group, its mask stays straight', async () => {
+  await closeAll();
+  await page.evaluate(async () => {
+    const z = window.zibzo, M = await import('/editor/mask.js');
+    const base = { layer: z.S.layer, stroke: '#000000', sw: 2, dash: 'solid', op: 1 };
+    const v = z.S.view, X = (sx) => (sx - v.x) / v.k, Y = (sy) => (sy - v.y) / v.k, D = (d) => d / v.k;
+    z.exec([{ k: 'add', o: { ...base, id: 'lsA', type: 'rect', x: X(450), y: Y(250), w: D(200), h: D(120), fill: '#e03131', z: 9.2e6 } },
+      { k: 'add', o: { ...base, id: 'lsM', type: 'ellipse', x: X(480), y: Y(260), w: D(150), h: D(100), fill: '#40c057', z: 9.2e6 + 1 } },
+      { k: 'add', o: { ...base, id: 'lsB', type: 'rect', x: X(680), y: Y(250), w: D(80), h: D(120), fill: '#1971c2', z: 9.2e6 + 2 } }]);
+    z.select(['lsA', 'lsM']); M.maskSelection();
+    z.select(['lsA', 'lsM', 'lsB']); // (the masked group and a loose shape, not grouped)
+  });
+  await settle();
+  const bulge = async () => {
+    await page.evaluate(async () => (await import('/editor/lens.js')).openLens({ left: 200, right: 240, top: 100, bottom: 120 }));
+    await page.waitForTimeout(200);
+    const ib = await page.locator('text=/Bulge/').last().boundingBox();
+    await page.mouse.click(ib.x + ib.width / 2, ib.y + ib.height / 2);
+    await settle();
+  };
+  await bulge();
+  const bent = () => page.evaluate(async () => {
+    const sh = await import('/shared.js'), o = window.zibzo.S.doc.objects;
+    return { piece: sh.bentByLens(o.lsA), other: sh.bentByLens(o.lsB), mask: sh.bentByLens(o.lsM) };
+  });
+  assert.deepEqual(await bent(), { piece: true, other: true, mask: true });
+  // undone, then picked inside the masked group (the piece and its mask): the mask stays straight
+  await page.evaluate(async () => {
+    const z = window.zibzo; (await import('/editor/lens.js')).setLens(false); (await import('/editor/palettes.js')).closePopup();
+    z.undo(); z.S.ui.drill = z.S.doc.objects.lsM.group; z.select(['lsA', 'lsM'], true, true);
+  });
+  await settle();
+  await bulge();
+  assert.deepEqual(await bent(), { piece: true, other: false, mask: false });
+  await page.evaluate(async () => {
+    (await import('/editor/lens.js')).setLens(false); (await import('/editor/palettes.js')).closePopup();
+    const z = window.zibzo; z.S.ui.drill = ''; z.exec(['lsA', 'lsB', 'lsM'].map((id) => ({ k: 'del', id }))); z.select([]);
+  });
+});
+
+test('a piece picked inside a masked group is exported (selection PDF, copy, drag-out) with the masks around it; an object button keeps it alone', async () => {
+  await closeAll();
+  const r = await page.evaluate(async () => {
+    const z = window.zibzo, M = await import('/editor/mask.js'), Cl = await import('/editor/clipboard.js');
+    const base = { layer: z.S.layer, stroke: '#000000', sw: 2, dash: 'solid', op: 1 };
+    z.exec([{ k: 'add', o: { ...base, id: 'spA', type: 'rect', x: 0, y: 0, w: 200, h: 120, fill: '#e03131', z: 9.3e6 } },
+      { k: 'add', o: { ...base, id: 'spB', type: 'rect', x: 20, y: 20, w: 40, h: 40, fill: '#1971c2', z: 9.3e6 + 1 } },
+      { k: 'add', o: { ...base, id: 'spM', type: 'ellipse', x: 30, y: 10, w: 150, h: 100, fill: 'none', z: 9.3e6 + 2 } }]);
+    z.select(['spA', 'spB', 'spM']); M.maskSelection();
+    z.S.ui.drill = z.S.doc.objects.spM.group; z.select(['spA'], true, true);
+    const ids = (d) => Object.keys(d.objects).sort().join(',');
+    const out = { seen: ids(Cl.selectionDoc(Cl.selectionObjects())), alone: ids(Cl.selectionDoc(Cl.selectionObjects(), false)) };
+    z.S.ui.drill = ''; z.exec(['spA', 'spB', 'spM'].map((id) => ({ k: 'del', id }))); z.select([]);
+    return out;
+  });
+  assert.deepEqual(r, { seen: 'spA,spM', alone: 'spA' });
+});
+
 test('the mask\'s own lens: a "Lens (mask)" chip, only while the mask is edited, opens it on the mask alone; no export labels while the mask is edited', async () => {
   await closeAll();
   await page.evaluate(async () => {

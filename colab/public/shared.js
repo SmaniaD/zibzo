@@ -405,22 +405,25 @@ function maskSegs0(m) {
   return out;
 }
 const segsD = (segs) => segs.map((g) => g[0] + g.slice(1).map((v) => +v.toFixed(2)).join(' ')).join('');
-// For SVG (the screen and the SVG file): the clip paths of an object's masks, chained (each clipped by the one
-// before), with ids `mk-<id>-<n>`; `inv`: the transform that undoes the object's own (its rotation), since an
-// SVG clip path is read in the space of the element it clips. { defs: [[tag, attrs, kids]], url } or null.
+// For SVG (the screen and the SVG file): the clip paths of an object's masks, with ids `mk-<id>-<n>`, outer first;
+// `inv`: the transform that undoes the object's own (its rotation), since an SVG clip path is read in the space of
+// the element it clips. Chained (each clipped by the one before; the screen): { defs: [[tag, attrs, kids]], url };
+// nested = true (the SVG file: Inkscape and librsvg ignore a clip-path set on a clipPath, so the file wraps the
+// object in one <g clip-path> per mask instead): { defs, urls } (outer first). null: no masks.
 export const MASK_FAR = 1e6; // the far edge of an inverted mask (everything outside the shape)
-export function maskClips(o, masks, inv = null) {
+export function maskClips(o, masks, inv = null, nested = false) {
   if (!masks.length) return null;
-  const defs = [];
+  const defs = [], urls = [];
   let prev = null;
   masks.forEach((m, i) => {
     const out = m.mask === 'out', F = MASK_FAR;
     const d = (out ? `M${-F} ${-F}H${F}V${F}H${-F}Z` : '') + segsD(maskSegs(m));
     const id = `mk-${o.id}-${i}`;
-    defs.push(['clipPath', { id, clipPathUnits: 'userSpaceOnUse', ...(prev ? { 'clip-path': `url(#${prev})` } : {}) }, [['path', { d: d || 'M0 0Z', 'clip-rule': out ? 'evenodd' : 'nonzero', ...(inv ? { transform: inv } : {}) }, []]]]);
+    defs.push(['clipPath', { id, clipPathUnits: 'userSpaceOnUse', ...(prev && !nested ? { 'clip-path': `url(#${prev})` } : {}) }, [['path', { d: d || 'M0 0Z', 'clip-rule': out ? 'evenodd' : 'nonzero', ...(inv ? { transform: inv } : {}) }, []]]]);
     prev = id;
+    urls.push(`url(#${id})`);
   });
-  return { defs, url: `url(#${prev})` };
+  return nested ? { defs, urls } : { defs, url: `url(#${prev})` };
 }
 // the inverse of spec's transform (a rotation about a point), for maskClips
 export const undoRotate = (t) => { const m = /rotate\(([-\d.e]+) ([-\d.e]+) ([-\d.e]+)\)/.exec(t || ''); return m ? `rotate(${-m[1]} ${m[2]} ${m[3]})` : null; };
@@ -2466,17 +2469,20 @@ function toSVG0(doc, { margin = 20, fontCSS = '' } = {}) {
       while (k < open.length && k < want.length && open[k] === want[k]) k++;
       while (open.length > k) { open.pop(); out.push(pad() + '</g>'); }
       while (open.length < want.length) { out.push(pad() + `<g data-group="${esc(want[open.length])}">`); open.push(want[open.length]); }
-      const s = spec(o, img), mk = maskClips(o, masksOf(doc, o), undoRotate(s.transform));
-      const ga = (s.opacity !== undefined ? ` opacity="${s.opacity}"` : '') + (s.transform ? ` transform="${s.transform}"` : '') + (mk ? ` clip-path="${mk.url}"` : '');
-      const parts = (mk ? [`<defs>${mk.defs.map(treeText).join('')}</defs>`] : []).concat(s.els.map((e) => {
+      // masks: one <g clip-path> per mask around the object, outer first, in the drawing's space (no transform)
+      const s = spec(o, img), mk = maskClips(o, masksOf(doc, o), null, true);
+      const ga = (s.opacity !== undefined ? ` opacity="${s.opacity}"` : '') + (s.transform ? ` transform="${s.transform}"` : '');
+      const parts = s.els.map((e) => {
         const attrs = attrText(e.a);
         if (e.tree) return `<${e.tag}${attrs}>${e.tree.map(treeText).join('')}</${e.tag}>`;
         if (e.lines) {
           return `<text${attrs}>${e.lines.map((t) => `<tspan x="${t.x}" y="${t.y}">${esc(t.t)}</tspan>`).join('')}</text>`;
         }
         return `<${e.tag}${attrs}/>`;
-      }));
-      out.push(ga || parts.length > 1 ? `${pad()}<g${ga}>${parts.join('')}</g>` : `${pad()}${parts[0]}`);
+      });
+      let body = ga || parts.length > 1 ? `<g${ga}>${parts.join('')}</g>` : parts[0];
+      if (mk) body = `<defs>${mk.defs.map(treeText).join('')}</defs>` + mk.urls.reduceRight((inner, u) => `<g clip-path="${u}">${inner}</g>`, body);
+      out.push(pad() + body);
     }
     while (open.length) { open.pop(); out.push(pad() + '</g>'); }
     out.push('  </g>');
