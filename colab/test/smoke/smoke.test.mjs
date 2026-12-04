@@ -2094,13 +2094,32 @@ test('Lens and Mask shortcut chips at the frame\'s bottom-right corner open the 
   });
   await settle();
   const chips = () => page.evaluate(() => [...document.querySelectorAll('[data-h^="chip-"]')].map((g) => g.getAttribute('data-h')));
-  assert.deepEqual(await chips(), ['chip-lens', 'chip-mask']);
+  assert.deepEqual(await chips(), ['chip-lens', 'chip-mask'], 'Invert only shows while the mask is edited');
   const click = async (h) => { const b = await page.locator(`[data-h="${h}"]`).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(150); };
   await click('chip-mask');
   assert.equal(await page.evaluate(() => window.zibzo.S.ui.maskEdit), 'chM');
+  assert.deepEqual(await chips(), ['chip-mlens', 'chip-mask', 'chip-minv', 'chip-mdel']);
+  // Invert, beside Mask: flips the mask, and back
+  await click('chip-minv');
+  assert.equal(await page.evaluate(() => window.zibzo.S.doc.objects.chM.mask), 'out');
+  await click('chip-minv');
+  assert.equal(await page.evaluate(() => window.zibzo.S.doc.objects.chM.mask), 'in');
+  // still editing with a masked piece selected (to fit the piece and the mask together); the chip stays on
+  await page.evaluate(() => window.zibzo.select(['chA'], true, true));
+  await settle();
+  assert.equal(await page.evaluate(() => window.zibzo.S.ui.maskEdit), 'chM');
+  assert.deepEqual(await chips(), ['chip-mlens', 'chip-mask', 'chip-minv', 'chip-mdel']);
   await click('chip-mask'); // done
   const after = await page.evaluate(() => ({ edit: window.zibzo.S.ui.maskEdit, sel: [...window.zibzo.S.sel].sort() }));
   assert.deepEqual(after, { edit: null, sel: ['chA', 'chM'] });
+  // moving the group: the chip stays, and follows the frame
+  const before = await page.locator('[data-h="chip-mask"]').boundingBox();
+  await page.mouse.move(560, 300); await page.mouse.down(); await page.mouse.move(590, 320, { steps: 5 });
+  assert.deepEqual(await chips(), ['chip-lens', 'chip-mask'], 'the chips stay while moving');
+  await page.mouse.move(600, 330, { steps: 3 }); await page.mouse.up(); await settle();
+  assert.deepEqual(await chips(), ['chip-lens', 'chip-mask'], 'and after the move');
+  const moved = await page.locator('[data-h="chip-mask"]').boundingBox();
+  assert.ok(Math.abs(moved.x - before.x - 40) < 3 && Math.abs(moved.y - before.y - 30) < 3, JSON.stringify({ before, moved }));
   await click('chip-lens');
   assert.equal(await page.evaluate(() => window.zibzo.S.ui.lens), true);
   await page.keyboard.press('Escape');
@@ -2112,6 +2131,211 @@ test('Lens and Mask shortcut chips at the frame\'s bottom-right corner open the 
   assert.deepEqual(await chips(), []);
   await page.evaluate(() => { localStorage.removeItem('zibzo.editChips'); window.dispatchEvent(new StorageEvent('storage', { key: 'zibzo.editChips' })); });
   await page.evaluate(() => { const z = window.zibzo; z.exec(Object.values(z.S.doc.objects).filter((o) => o.id === 'chA' || o.id === 'chM').map((o) => ({ k: 'del', id: o.id }))); z.select([]); });
+});
+
+test('a lens on a masked group bends the pieces, never their mask (the mask cuts after the lens)', async () => {
+  await closeAll();
+  await page.evaluate(async () => {
+    const z = window.zibzo, M = await import('/editor/mask.js');
+    const base = { layer: z.S.layer, stroke: '#000000', sw: 2, dash: 'solid', op: 1 };
+    const v = z.S.view, X = (sx) => (sx - v.x) / v.k, Y = (sy) => (sy - v.y) / v.k, D = (d) => d / v.k;
+    z.exec([{ k: 'add', o: { ...base, id: 'lmA', type: 'rect', x: X(450), y: Y(250), w: D(200), h: D(120), fill: '#e03131', z: 9e6 } },
+      { k: 'add', o: { ...base, id: 'lmM', type: 'ellipse', x: X(480), y: Y(260), w: D(150), h: D(100), fill: '#40c057', z: 9e6 + 1 } }]);
+    z.select(['lmA', 'lmM']); M.maskSelection();
+  });
+  await settle();
+  await page.evaluate(async () => (await import('/editor/lens.js')).openLens({ left: 200, right: 240, top: 100, bottom: 120 }));
+  await page.waitForTimeout(200);
+  const ib = await page.locator('text=/Bulge/').last().boundingBox();
+  await page.mouse.click(ib.x + ib.width / 2, ib.y + ib.height / 2);
+  await settle();
+  const r = await page.evaluate(async () => {
+    const z = window.zibzo, sh = await import('/shared.js'), o = z.S.doc.objects;
+    return { piece: sh.bentByLens(o.lmA), mask: !!(o.lmM.gw && o.lmM.gw.length), maskBent: sh.bentByLens(o.lmM) };
+  });
+  assert.deepEqual(r, { piece: true, mask: false, maskBent: false });
+  await page.evaluate(async () => {
+    (await import('/editor/lens.js')).setLens(false); (await import('/editor/palettes.js')).closePopup();
+    const z = window.zibzo; z.exec(['lmA', 'lmM'].map((id) => ({ k: 'del', id }))); z.select([]);
+  });
+});
+
+test('the mask\'s own lens: a "Lens (mask)" chip, only while the mask is edited, opens it on the mask alone; no export labels while the mask is edited', async () => {
+  await closeAll();
+  await page.evaluate(async () => {
+    const z = window.zibzo, M = await import('/editor/mask.js'), W = await import('/warp.js');
+    const base = { layer: z.S.layer, stroke: '#000000', sw: 2, dash: 'solid', op: 1 };
+    const v = z.S.view, X = (sx) => (sx - v.x) / v.k, Y = (sy) => (sy - v.y) / v.k, D = (d) => d / v.k;
+    z.exec([{ k: 'add', o: { ...base, id: 'mlA', type: 'rect', x: X(450), y: Y(250), w: D(200), h: D(120), fill: '#e03131', z: 9.5e6 } },
+      { k: 'add', o: { ...base, id: 'mlM', type: 'ellipse', x: X(480), y: Y(260), w: D(150), h: D(100), fill: '#40c057', z: 9.5e6 + 1, wp: W.presetWarp('wave', 4, 4, 0.6) } }]);
+    z.select(['mlA', 'mlM']); M.maskSelection();
+  });
+  await settle();
+  const chips = () => page.evaluate(() => [...document.querySelectorAll('[data-h^="chip-"]')].map((g) => g.getAttribute('data-h')));
+  assert.deepEqual(await chips(), ['chip-mask'], 'the pieces have no lens; the mask\'s lens shows only while the mask is edited');
+  const bm = await page.locator('[data-h="chip-mask"]').boundingBox();
+  await page.mouse.click(bm.x + bm.width / 2, bm.y + bm.height / 2); await settle();
+  assert.deepEqual(await chips(), ['chip-mlens', 'chip-mask', 'chip-minv', 'chip-mdel']);
+  const b = await page.locator('[data-h="chip-mlens"]').boundingBox();
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(200); await settle();
+  const r = await page.evaluate(() => ({ edit: window.zibzo.S.ui.maskEdit, lens: window.zibzo.S.ui.lens, sel: [...window.zibzo.S.sel] }));
+  assert.deepEqual(r, { edit: 'mlM', lens: true, sel: ['mlM'] });
+  // the outline in the mask look: a "mask" label and the gray veil over what is cut away (screen only)
+  const look = await page.evaluate(() => [...document.querySelectorAll('.mask-outline')].map((g) => ({ label: g.querySelector('text')?.textContent, veil: !!g.querySelector('path[fill="#495057"]') })));
+  assert.deepEqual(look, [{ label: 'mask', veil: true }]);
+  assert.deepEqual(await chips(), ['chip-mlens', 'chip-mask', 'chip-minv', 'chip-mdel']);
+  const shown = await page.evaluate(() => [...document.querySelectorAll('a[draggable], .drag-out, [data-drag-out]')].filter((a) => a.offsetParent && getComputedStyle(a).display !== 'none').length);
+  assert.equal(shown, 0, 'no export labels on the mask being edited');
+  await page.evaluate(async () => {
+    (await import('/editor/lens.js')).setLens(false); (await import('/editor/palettes.js')).closePopup();
+    const z = window.zibzo; z.exec(['mlA', 'mlM'].map((id) => ({ k: 'del', id }))); z.select([]);
+  });
+});
+
+test('while a mask is edited: a new shape joins the masked group, and Unite with the mask makes a bigger mask', async () => {
+  await closeAll();
+  const r = await page.evaluate(async () => {
+    const z = window.zibzo, M = await import('/editor/mask.js'), R = await import('/editor/render.js'), C = await import('/editor/commands.js'), SH = await import('/shared.js');
+    const base = { layer: z.S.layer, stroke: '#000000', sw: 2, dash: 'solid', op: 1 };
+    z.exec([{ k: 'add', o: { ...base, id: 'adA', type: 'rect', x: 0, y: 0, w: 300, h: 200, fill: '#e03131', z: 9.7e6 } },
+      { k: 'add', o: { ...base, id: 'adM', type: 'ellipse', x: 20, y: 20, w: 100, h: 100, fill: '#40c057', z: 9.7e6 + 1 } }]);
+    z.select(['adA', 'adM']); M.maskSelection(); M.editMask('adM');
+    const g = z.S.doc.objects.adM.group;
+    z.exec([{ k: 'add', o: { ...base, id: 'adN', type: 'ellipse', x: 150, y: 50, w: 100, h: 100, fill: '#1971c2', ...R.newProps() } }]);
+    const joined = z.S.doc.objects.adN.group === g && SH.masksOf(z.S.doc, z.S.doc.objects.adN).map((m) => m.id).join();
+    z.select(['adM', 'adN'], true, true);
+    await C.combineSelection('unite');
+    const res = Object.values(z.S.doc.objects).find((o) => o.mask && !o.cmp);
+    const out = { joined, res: res && { group: res.group === g, mask: res.mask, edit: z.S.ui.maskEdit === res.id }, cuts: SH.masksOf(z.S.doc, z.S.doc.objects.adA).map((m) => m.id === res?.id) };
+    M.doneMask(res.id);
+    z.exec(Object.values(z.S.doc.objects).filter((o) => o.group === g || o.cmp === res.id || o.id === res.id).map((o) => ({ k: 'del', id: o.id }))); z.select([]);
+    return out;
+  });
+  assert.deepEqual(r, { joined: 'adM', res: { group: true, mask: 'in', edit: true }, cuts: [true] });
+});
+
+test('mask edit with the real tools: picking Ellipse keeps the edit, the drawn circle joins alone, Shift+tap on the outline and Unite', async () => {
+  await closeAll();
+  await page.evaluate(async () => {
+    const z = window.zibzo, M = await import('/editor/mask.js');
+    const base = { layer: z.S.layer, stroke: '#000000', sw: 2, dash: 'solid', op: 1 };
+    const v = z.S.view, X = (sx) => (sx - v.x) / v.k, Y = (sy) => (sy - v.y) / v.k, D = (d) => d / v.k;
+    z.exec([{ k: 'add', o: { ...base, id: 'rtA', type: 'rect', x: X(400), y: Y(250), w: D(260), h: D(160), fill: '#e03131', z: 9.8e6 } },
+      { k: 'add', o: { ...base, id: 'rtM', type: 'ellipse', x: X(420), y: Y(240), w: D(200), h: D(170), fill: '#40c057', z: 9.8e6 + 1 } }]);
+    z.select(['rtA', 'rtM']); M.maskSelection();
+  });
+  await settle();
+  const bm = await page.locator('[data-h="chip-mask"]').boundingBox();
+  await page.mouse.click(bm.x + bm.width / 2, bm.y + bm.height / 2); await settle();
+  const st = () => page.evaluate(() => ({ edit: window.zibzo.S.ui.maskEdit, sel: [...window.zibzo.S.sel] }));
+  await page.evaluate(async () => (await import('/editor/cursor.js')).setTool('ellipse'));
+  assert.deepEqual(await st(), { edit: 'rtM', sel: [] }, 'picking a drawing tool keeps the mask edited');
+  await page.mouse.move(560, 300); await page.mouse.down(); await page.mouse.move(640, 380, { steps: 6 }); await page.mouse.up(); await settle();
+  const drawn = await page.evaluate(() => { const z = window.zibzo, o = z.S.doc.objects, n = [...z.S.sel][0]; return { n, alone: z.S.sel.size === 1 && n !== 'rtM' && n !== 'rtA', joined: o[n]?.group === o.rtM.group, edit: z.S.ui.maskEdit }; });
+  assert.deepEqual({ ...drawn, n: undefined }, { n: undefined, alone: true, joined: true, edit: 'rtM' });
+  await page.evaluate(async () => (await import('/editor/cursor.js')).setTool('select'));
+  await page.keyboard.down('Shift'); await page.mouse.click(421, 325); await page.keyboard.up('Shift'); await settle();
+  assert.deepEqual((await st()).sel.sort(), [drawn.n, 'rtM'].sort(), 'Shift+tap on the mask outline adds the mask');
+  await page.evaluate(async () => (await import('/editor/commands.js')).combineSelection('unite'));
+  await settle();
+  const r = await page.evaluate(() => { const z = window.zibzo, m = Object.values(z.S.doc.objects).find((o) => o.mask && !o.cmp); return { mask: m.mask, edit: z.S.ui.maskEdit === m.id, id: m.id, g: m.group }; });
+  assert.deepEqual({ mask: r.mask, edit: r.edit }, { mask: 'in', edit: true });
+  // "✕ Delete", beside Invert: the mask goes, the pieces stay (uncut), the edit ends; Undo brings the mask back
+  const bd = await page.locator('[data-h="chip-mdel"]').boundingBox();
+  await page.mouse.click(bd.x + bd.width / 2, bd.y + bd.height / 2); await settle();
+  const del = await page.evaluate((id) => ({ gone: !window.zibzo.S.doc.objects[id], edit: window.zibzo.S.ui.maskEdit, sel: window.zibzo.S.sel.size }), r.id);
+  assert.deepEqual(del, { gone: true, edit: null, sel: 1 }); // (the circle went into the mask: the red rectangle is left)
+  await page.evaluate(() => window.zibzo.undo());
+  assert.equal(await page.evaluate((id) => window.zibzo.S.doc.objects[id]?.mask, r.id), 'in');
+  await page.evaluate(async (r) => {
+    const z = window.zibzo; (await import('/editor/mask.js')).doneMask(r.id);
+    z.exec(Object.values(z.S.doc.objects).filter((o) => o.group === r.g || o.cmp === r.id || o.id === r.id).map((o) => ({ k: 'del', id: o.id }))); z.select([]);
+  }, r);
+});
+
+test('a piece of a masked group edited alone shows the mask (outline, veil) and is seen whole; the mask is not touchable then', async () => {
+  await closeAll();
+  await page.evaluate(async () => {
+    const z = window.zibzo, M = await import('/editor/mask.js');
+    const base = { layer: z.S.layer, stroke: '#000000', sw: 2, dash: 'solid', op: 1 };
+    const v = z.S.view, X = (sx) => (sx - v.x) / v.k, Y = (sy) => (sy - v.y) / v.k, D = (d) => d / v.k;
+    z.exec([{ k: 'add', o: { ...base, id: 'pvA', type: 'rect', x: X(400), y: Y(250), w: D(260), h: D(160), fill: '#e03131', z: 9.9e6 } },
+      { k: 'add', o: { ...base, id: 'pvM', type: 'ellipse', x: X(420), y: Y(240), w: D(200), h: D(170), fill: '#40c057', z: 9.9e6 + 1 } }]);
+    z.select(['pvA', 'pvM']); M.maskSelection(); z.select([]);
+  });
+  await settle();
+  const st = () => page.evaluate(() => ({ sel: [...window.zibzo.S.sel].sort().join(), outline: document.querySelectorAll('.mask-outline').length, clip: !!document.querySelector('[data-id="pvA"]')?.getAttribute('clip-path'), edit: window.zibzo.S.ui.maskEdit }));
+  assert.deepEqual(await st(), { sel: '', outline: 0, clip: true, edit: null });
+  // the group, then a double tap: the rectangle alone
+  await page.mouse.click(520, 325); await page.waitForTimeout(600); await page.mouse.dblclick(520, 325); await settle();
+  assert.deepEqual(await st(), { sel: 'pvA', outline: 1, clip: false, edit: null });
+  // a tap on the mask's line does not pick the mask
+  await page.mouse.click(421, 325); await settle();
+  assert.equal((await st()).sel, 'pvA');
+  await page.mouse.click(900, 600); await settle();
+  assert.deepEqual(await st(), { sel: '', outline: 0, clip: true, edit: null });
+  // its points edited (a double tap on a curve): the same look
+  await page.evaluate(async () => {
+    const z = window.zibzo, v = z.S.view, X = (sx) => (sx - v.x) / v.k, Y = (sy) => (sy - v.y) / v.k, a = z.S.doc.objects.pvA;
+    const pt = [[X(430), Y(400)], [X(650), Y(400)], [X(540), Y(260)]].flatMap(([x, y]) => [x, y, x, y, x, y]);
+    z.exec([{ k: 'add', o: { id: 'pvB', type: 'bezier', layer: a.layer, group: a.group, grot: 0, grots: a.grots, stroke: '#000000', sw: 2, dash: 'solid', op: 1, fill: '#1971c2', z: 9.9e6 + 0.5, x: X(430), y: Y(260), w: (650 - 430) / v.k, h: 140 / v.k, rot: 0, nodes: pt, closed: true } }]);
+    (await import('/editor/bezier.js')).enterNodeEdit('pvB');
+  });
+  await settle();
+  const ne = await page.evaluate(() => ({ sel: [...window.zibzo.S.sel].join(), outline: document.querySelectorAll('.mask-outline').length, clip: !!document.querySelector('[data-id="pvB"]')?.getAttribute('clip-path'), ne: window.zibzo.S.ui.nodeEdit?.id }));
+  assert.deepEqual(ne, { sel: 'pvB', outline: 1, clip: false, ne: 'pvB' });
+  await page.mouse.click(900, 600); await settle();
+  await page.evaluate(() => { const z = window.zibzo; z.exec(['pvA', 'pvB', 'pvM'].map((id) => ({ k: 'del', id }))); z.select([]); });
+});
+
+test('a masked object open alone in its own tab shows its mask (outline, veil) and is seen whole', async () => {
+  const tab = await page.context().newPage();
+  tab.on('pageerror', (e) => problems.push(`JavaScript error (mask tab): ${e.message}`));
+  const go = async (q) => {
+    await tab.goto(url + q);
+    await tab.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
+    await tab.waitForFunction(() => { const s = document.getElementById('splash'); return !s || s.hidden; }, null, { timeout: 5000 });
+  };
+  await go('?room=masktab&mode=local');
+  await tab.evaluate(async () => {
+    const z = window.zibzo, M = await import('/editor/mask.js');
+    const base = { layer: z.S.layer, stroke: '#000000', sw: 2, dash: 'solid', op: 1 };
+    z.exec([{ k: 'add', o: { ...base, id: 'mtA', type: 'rect', x: 0, y: 0, w: 260, h: 160, fill: '#e03131', z: 1 } },
+      { k: 'add', o: { ...base, id: 'mtM', type: 'ellipse', x: 20, y: -10, w: 200, h: 170, fill: '#40c057', z: 2 } }]);
+    z.select(['mtA', 'mtM']); M.maskSelection(); z.select([]);
+  });
+  await tab.waitForTimeout(800);
+  const look = () => tab.evaluate(() => ({ outline: document.querySelectorAll('.mask-outline').length, clip: !!document.querySelector('[data-id="mtA"]')?.getAttribute('clip-path') }));
+  assert.deepEqual(await look(), { outline: 0, clip: true }, 'in the drawing: cut, no outline');
+  await go('?room=masktab&mode=local&focus=mtA');
+  await tab.waitForTimeout(300);
+  assert.deepEqual(await look(), { outline: 1, clip: false }, 'open alone: the mask seen, the rectangle whole');
+  await tab.close();
+});
+
+test('a shape kept in a combined one, opened alone (from the shapes tab), shows in its tab', async () => {
+  const tab = await page.context().newPage();
+  tab.on('pageerror', (e) => problems.push(`JavaScript error (member tab): ${e.message}`));
+  const go = async (q) => {
+    await tab.goto(url + q);
+    await tab.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
+    await tab.waitForFunction(() => { const s = document.getElementById('splash'); return !s || s.hidden; }, null, { timeout: 5000 });
+  };
+  await go('?room=membertab&mode=local');
+  await tab.evaluate(async () => {
+    const z = window.zibzo, C = await import('/editor/commands.js');
+    const base = { layer: z.S.layer, stroke: '#000000', sw: 2, dash: 'solid', op: 1, fill: '#e03131' };
+    z.exec([{ k: 'add', o: { ...base, id: 'cmA', type: 'rect', x: 0, y: 0, w: 200, h: 120, z: 1 } },
+      { k: 'add', o: { ...base, id: 'cmB', type: 'ellipse', x: 120, y: 40, w: 160, h: 160, z: 2 } }]);
+    z.select(['cmA', 'cmB']); await C.combineSelection('unite'); z.select([]);
+  });
+  await tab.waitForTimeout(800);
+  assert.ok(await tab.evaluate(() => !!window.zibzo.S.doc.objects.cmA.cmp), 'combined');
+  await go('?room=membertab&mode=local&focus=cmA');
+  await tab.waitForTimeout(300);
+  const shown = await tab.evaluate(() => [...document.querySelectorAll('[data-id]')].filter((g) => g.getBoundingClientRect().width > 0 && getComputedStyle(g).display !== 'none').map((g) => g.getAttribute('data-id')));
+  assert.deepEqual(shown, ['cmA']);
+  await tab.close();
 });
 
 test('no console errors from start to finish', () => {

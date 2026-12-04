@@ -4,12 +4,12 @@
 // the group, and undo, the other tabs and the files get it like any other property. It is not drawn; while it is
 // edited, its outline shows dashed in violet and it is selected alone, so its handles (and its points, with Edit
 // points) change it.
-import { MASKABLE, aabb, gDepth, gParts, gPatch, gRots, isMask, layerIndex, unionBox } from '../shared.js';
+import { MASKABLE, aabb, gDepth, gIn, gParts, gPatch, gRots, isMask, layerIndex, unionBox } from '../shared.js';
 import { S, focus, panels, r2, uid } from './state.js';
 import { baseDepth, membersIn, selUnit, unitOf } from './groups.js';
 import { exec, isLive } from './ops.js';
 import { select, selected } from './selection.js';
-import { drawObject, nodes, showHide } from './render.js';
+import { drawObject, maskTouched, nodes, showHide } from './render.js';
 import { toast } from './chips.js';
 
 const refreshInfo = () => panels.info?.refresh();
@@ -18,9 +18,17 @@ const refreshInfo = () => panels.info?.refresh();
 export function maskOfSel(objs = selected()) {
   if (!objs.length) return null;
   const m = S.ui.maskEdit && S.doc.objects[S.ui.maskEdit];
-  if (m && objs.length === 1 && objs[0].id === m.id) return m;
+  if (m && objs.every((o) => gIn(o.group, m.group))) return m; // (editing: the mask or the pieces it cuts)
   const k = selUnit(objs);
-  return (k && objs.find((o) => isMask(o) && o.group === k)) || null;
+  const m2 = k && objs.find((o) => isMask(o) && o.group === k);
+  if (m2) return m2;
+  // pieces picked inside a masked group: entered by double-click (drill), or open alone in its own tab
+  for (const g of [S.ui.drill, focus && !focus.shape && focus.gid]) {
+    if (!g || !objs.every((o) => gIn(o.group, g))) continue;
+    const m3 = Object.values(S.doc.objects).find((o) => isMask(o) && o.group === g);
+    if (m3) return m3;
+  }
+  return null;
 }
 
 // The Mask button. On a group that already has a mask: edits it. Otherwise, with two or more pieces selected and a
@@ -85,12 +93,14 @@ export function editMask(id) {
   S.ui.maskEdit = id;
   const g = nodes.get(id);
   if (g) { showHide(m, g); drawObject(m, g); }
+  maskTouched(m.group); // (the pieces show uncut under the veil while it is edited)
   S.ui.drill = m.group;
   select([id], true, true);
 }
 // Done: back to the whole masked group
 export function doneMask(id) {
   const m = S.doc.objects[id];
+  endMaskEdit();
   if (!m) return select([]);
   S.ui.drill = '';
   select(membersIn(m.group).map((o) => o.id));
@@ -101,6 +111,7 @@ export function endMaskEdit() {
   S.ui.maskEdit = null;
   const o = id && S.doc.objects[id], g = id && nodes.get(id);
   if (o && g) { showHide(o, g); drawObject(o, g); }
+  if (o) maskTouched(o.group);
 }
 
 export function invertMask(id) {

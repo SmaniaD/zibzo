@@ -1,7 +1,7 @@
 // bezier.js — Bézier curve: create, edit the points and the point buttons in Info
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
-import { bezBox, bezierNodes, bezierPath, bezierRings, bezierSegRefs, bezierSegments, boxCenter, cubicAt, localBox, pathPoints, rotatePoint, spec } from '../shared.js';
+import { bezBox, bezierNodes, bezierPath, bezierRings, bezierSegRefs, bezierSegments, boxCenter, cubicAt, gIn, localBox, pathPoints, rotatePoint, spec } from '../shared.js';
 import { el } from '../ui.js';
 import { snapAngle } from './theme.js';
 import { simplifyNodes, strokeToNodes } from '../fit.js';
@@ -205,7 +205,9 @@ export function enterNodeEdit(id) {
     converted = true;
   }
   if (isPoly(o)) exec(curveOps(o)); // touching the points undoes "regular": becomes an ordinary curve
-  select([]);
+  // the points of a shape in the masked group being edited: the mask edit goes on (the mask, a piece)
+  const em = S.ui.maskEdit && S.doc.objects[S.ui.maskEdit];
+  if (em && gIn(o.group, em.group)) { S.ui.nodeEdit = null; S.ui.drill = em.group; } else select([]);
   S.ui.nodeEdit = { id, active: null };
   S.sel = new Set([id]); // only it, even if it belongs to a group
   selectionChanged();

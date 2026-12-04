@@ -952,10 +952,23 @@ positive mask also trims the exported page to what shows.
 
 Select the masked group and the \ui{Info} panel has a \ui{Mask} section:
 \begin{description}
-  \item[Edit mask] selects the mask alone and shows its outline, dashed in violet: move it, resize it, turn it, or edit
-        its points (\ui{Edit points}) while the group shows the result live. \ui{Done} (or a tap elsewhere) ends it.
+  \item[Edit mask] selects the mask alone and shows its outline (see \ui{Show outline}): move it, resize it, turn it, or edit
+        its points (\ui{Edit points}) while the group shows the result live. While editing you can also tap the masked
+        pieces and move or change them, to fit them and the mask together; the mask stays shown. \ui{Done}, the
+        \textbf{Mask} shortcut again, or a tap outside the group ends it. It works the same in a group open alone in
+        its own tab. Whatever you draw while editing joins the masked group, so it is cut by the mask too. To give the
+        mask another shape, draw that shape, select it together with the mask (\keys{Shift}+tap on its dashed line) and tap
+        \btn{Unite}{Unite}: the united shape becomes the mask (\btn{Subtract}{Subtract} and \btn{Intersect}{Intersect}
+        work the same way).
   \item[Invert mask] switches between showing only what is inside the shape and hiding it.
-  \item[Show outline] draws the mask's own stroke on top (only the stroke; off by default, the mask is invisible).
+  \item[Show outline] keeps the mask's outline on the screen (off by default, the mask is invisible): a teal
+        dash-dot line with a small \emph{mask} (or \emph{inverted mask}) label along it, and what the mask cuts away
+        still drawn, under a translucent gray veil (lighter over the masked pieces than over the other objects), so
+        you can tell at once which side is hidden and what goes. It is for the screen only: the
+        outline is never exported or printed.
+        The same look shows by itself while you edit one piece of a masked group alone (a double tap on it in the
+        selected group, and again for its points): the piece is seen whole, so you can work on all of it, and the mask
+        cannot be picked then. The same in a tab where a masked object is open alone (\btn{Open_alone}{Open alone}).
   \item[Delete mask] removes the mask: everything shows whole again, and the group stays.
 \end{description}
 
@@ -968,7 +981,10 @@ In the \LaTeX\ + PSfrag export, a masked text or formula stays drawn in the EPS,
 \paragraph{Lens and Mask shortcuts.}\index{mask!shortcut}\index{lens!shortcut}
 When the selection has a lens or a mask, small labels \textbf{Lens} (violet) and \textbf{Mask} (teal) show just outside
 the bottom right corner of its frame. A tap on \textbf{Mask} edits the mask (the same as \ui{Edit mask}) and another tap
-ends it; a tap on \textbf{Lens} opens the lens grid and another tap closes it. While it is open the label is white with a
+ends it; while the mask is edited, \textbf{\(\rightleftarrows\) Invert}, beside it, inverts the mask (and back), and
+\textbf{\(\times\) Delete} deletes it (the same as \ui{Delete mask}). A tap on \textbf{Lens} opens the
+lens grid and another tap closes it; while the mask is edited, \textbf{Lens (mask)} opens the mask's own lens, on the
+mask alone (to give it one or change it). While it is open the label is white with a
 coloured border. To hide them, untick \ui{Lens} or \ui{Mask} at the end of \ui{Shortcuts on the selection\ldots}
 (Section~\ref{sec:dragout}): in the \btn{Theme}{Theme} menu, in the right-click menu of a selection, or with a right-click
 on the label. The choice is kept in the browser.

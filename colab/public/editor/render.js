@@ -1,7 +1,7 @@
 // render.js — drawing on screen: objects become SVG elements, level highlight, isolation tab
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
-import { FONTS, fontFaceCSS, fontsUsed, gIn, gParts, isMask, layerIndex, localBox, maskClips, masksOf, nibOf, setTextMeasurer, sortedObjects, spec, textFont, undoRotate } from '../shared.js';
+import { fontFaceCSS, FONTS, fontsUsed, gDepth, gIn, gParts, gPatch, gRots, isMask, layerIndex, localBox, maskClips, masksOf, nibOf, setTextMeasurer, sortedObjects, spec, textFont, undoRotate } from '../shared.js';
 import { clamp, el, setAttrs, store } from '../ui.js';
 import { queueOverlay, select } from './selection.js';
 import { memberLook, queueShapesPanel } from './shapes-panel.js';
@@ -134,8 +134,9 @@ export function drawObject(o, g) {
   if (g._id && dimmed(o.layer)) o = { ...o, stroke: grayer(o.stroke, hl.amount), fill: grayer(o.fill, hl.amount), fill2: grayer(o.fill2, hl.amount), hcol: o.hcol && grayer(o.hcol, hl.amount) };
   if (focus?.shape && o.cmp === curLevel()) o = memberLook(o, g);
   if (o.type === 'image' && g._id && dimmed(o.layer)) o = { ...o, op: Math.max(0.05, o.op * (1 - hl.amount)) }; // image outside the highlight: more faded
-  // a mask being edited: its outline, dashed in violet (over its own stroke, if that shows)
-  if (o.mask && S.ui.maskEdit === o.id) o = { ...o, stroke: '#8a3ffc', sw: Math.max(2, o.mks ? o.sw : 0), dash: 'dash', dl: 1, dg: 1, op: 1, so: 1 };
+  // a mask is never drawn in its own colors: its outline (Show outline, Edit mask) is drawn over everything by the
+  // overlay, in the mask look, with its "mask" label (maskOutlines in selection.js); the element stays for the taps
+  if (isMask(o)) o = { ...o, stroke: 'none', fill: 'none', fill2: undefined, pat: undefined };
   let s = spec(o, imgLook);
   const sig = o.type + s.els.map((e) => e.tag).join();
   if (g._sig !== sig) {
@@ -200,7 +201,10 @@ export function drawObject(o, g) {
 // (rebuilt only when they change), and the <g> clipped by them. Cheap: the masks' group calls it for every member
 // when a mask moves or changes (see maskTouched).
 export function syncMaskClip(o, g, transform = g.getAttribute('transform')) {
-  const mk = g._id !== o.id ? null : maskClips(o, masksOf(S.doc, o), undoRotate(transform));
+  // a mask being shown (Show outline, Edit mask) does not cut on the screen: what it will cut stays visible under its
+  // gray veil (maskOutlines in selection.js); the exports always cut
+  const shown = (m) => m.mks || S.ui.maskEdit === m.id || maskViewed(m);
+  const mk = g._id !== o.id ? null : maskClips(o, masksOf(S.doc, o).filter((m) => !shown(m)), undoRotate(transform));
   const key = mk ? JSON.stringify(mk.defs) : '';
   if (g._mkey !== key || (mk && g._mdefs?.parentNode !== g)) {
     g._mkey = key;
@@ -212,6 +216,26 @@ export function syncMaskClip(o, g, transform = g.getAttribute('transform')) {
     }
   }
   setAttrs(g, { 'clip-path': mk ? mk.url : null });
+}
+// A piece of the mask's group being edited alone (selected inside the opened group: its points, its text...): the
+// mask shows as in Edit mask, outline and veil, the whole piece visible, but the mask itself stays untouchable
+export function maskViewed(m) {
+  // the same in a tab where a masked object (or a group inside the masked one) is open alone: its masks are seen
+  const f = focus && !focus.shape && S.doc.objects[focus.id];
+  if (f && !isMask(f) && gIn(f.group, m.group) && !S.ui.maskEdit) return true;
+  if (S.ui.maskEdit || !S.sel.size || !(S.ui.nodeEdit || (S.ui.drill && gIn(S.ui.drill, m.group)))) return false;
+  for (const id of S.sel) { const o = S.doc.objects[id]; if (!o || isMask(o) || !gIn(o.group, m.group)) return false; }
+  return true;
+}
+let viewedKey = '';
+// the selection changed: the masks seen that way are redrawn (their pieces lose or get back their cut)
+export function syncMaskViews() {
+  const groups = new Set();
+  if (!S.ui.maskEdit && (S.ui.drill || S.ui.nodeEdit)) for (const o of Object.values(S.doc.objects)) if (isMask(o) && maskViewed(o)) groups.add(o.group);
+  const key = [...groups].sort().join('|');
+  if (key === viewedKey) return;
+  for (const g of [...viewedKey.split('|'), ...groups]) maskTouched(g);
+  viewedKey = key;
 }
 // a mask changed (or stopped being one): the members of its group get their clip again (next frame, once)
 const maskQueue = new Set();
@@ -238,6 +262,7 @@ export const inFocus = (o) => {
   if (tiling) return o.tl === tiling.id && !o.cmp;
   if (!focus) return !o.cmp && !o.tl;
   if (focus.shape) return o.id === focus.id || o.cmp === curLevel();
+  if (S.doc.objects[focus.id]?.cmp) return o.id === focus.id; // a shape kept in a combined one, open alone (from its shapes tab)
   return !o.cmp && (o.tl || '') === focusTl() && (o.id === focus.id || (!!focus.gid && gIn(o.group, focus.gid)));
 };
 // The tiling whose motif holds the object (or group) open alone in this tab ('' = the drawing's own)
@@ -342,6 +367,9 @@ export function newProps() {
   const T = focusTl() ? { tl: focusTl() } : {};
   if (focus?.shape) return { ...memberSlot(), cmp: curLevel(), bop: 'unite', ...T };
   const slot = focus && focusSlots(1);
+  // while a mask is edited, what is drawn joins its group (and so is cut by it); in its own tab it does anyway
+  const me = !focus && S.ui.maskEdit && S.doc.objects[S.ui.maskEdit];
+  if (me?.group) return { layer: me.layer, z: nextZ(), ...gPatch(gParts(me.group), gRots(me).slice(0, gDepth(me.group))) };
   if (!slot) return { layer: S.layer, z: nextZ() };
   if (!focus.gid && !focus.pending) focus.pending = uid();
   return { layer: slot.layer, z: slot.zs[0], group: focus.gid || focus.pending, ...T };

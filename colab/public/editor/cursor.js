@@ -68,7 +68,7 @@ function selectCursor(t) {
   if (n && S.ui.nodeEdit) return n[0] === 'd' ? 'pointer' : CURSORS.fine; // points and control points: thin cross
   const hg = t.closest?.('[data-h]'), h = hg?.getAttribute('data-h');
   if (h === 'rot') return CURSORS.rotate;
-  if (h === 'lock' || h === 'unlock' || h === 'chip-lens' || h === 'chip-mask') return 'pointer';
+  if (h === 'lock' || h === 'unlock' || h === 'chip-lens' || h === 'chip-mlens' || h === 'chip-mask' || h === 'chip-minv' || h === 'chip-mdel') return 'pointer';
   if (h && h in HANDLE_DIR) { // resize arrow that follows the rotated frame
     const r = +(/rotate\(([-\d.e]+)/.exec(hg.getAttribute('transform') || '')?.[1] || 0);
     return RESIZE_CURSORS[Math.round((((HANDLE_DIR[h] + r) % 180) + 180) % 180 / 45) % 4];

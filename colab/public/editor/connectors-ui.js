@@ -99,6 +99,16 @@ async function chipTap(kind, at) {
   }
   const M = await import('./mask.js'), m = M.maskOfSel();
   if (!m) return;
+  if (kind === 'minv') return M.invertMask(m.id);
+  if (kind === 'mdel') return M.deleteMask(m.id);
+  if (kind === 'mlens') {
+    // the mask's own lens: the mask alone (Edit mask), with its lens open; tapped again: the lens closes
+    const L = await import('./lens.js');
+    if (S.ui.lens && S.ui.maskEdit === m.id) { (await import('./palettes.js')).closePopup(); return L.setLens(false); }
+    if (S.ui.lens) L.setLens(false);
+    if (!(S.sel.size === 1 && S.sel.has(m.id))) M.editMask(m.id); // (the lens of the mask itself)
+    return L.openLens(at);
+  }
   if (S.ui.maskEdit === m.id) M.doneMask(m.id); else M.editMask(m.id);
 }
 
@@ -252,7 +262,7 @@ export function selectAction(e) {
   if (h === 'unlock') {
     return { move() {}, up(ev) { if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 12) lockSelection(); }, cancel() {} };
   }
-  if (h === 'chip-lens' || h === 'chip-mask') {
+  if (h === 'chip-lens' || h === 'chip-mlens' || h === 'chip-mask' || h === 'chip-minv' || h === 'chip-mdel') {
     // the Lens / Mask shortcut beside the frame: a tap opens that lens or mask (tapped while editing: done)
     const at = t.closest('[data-h]').getBoundingClientRect();
     return { move() {}, up(ev) { if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 12) chipTap(h.slice(5), at); }, cancel() {} };

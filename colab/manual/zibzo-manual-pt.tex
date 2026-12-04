@@ -959,12 +959,23 @@ entorta). Uma máscara positiva também ajusta a página exportada ao que aparec
 
 Selecione o grupo mascarado e o painel \ui{Info} tem uma seção de máscara:
 \begin{description}
-  \item[Edit mask] (editar) seleciona só a máscara e mostra o contorno dela, tracejado em violeta: mova, mude o tamanho,
-        gire ou edite os pontos (\ui{Edit points}) enquanto o grupo mostra o resultado ao vivo. \ui{Done} (ou um toque
-        em outro lugar) termina.
+  \item[Edit mask] (editar) seleciona só a máscara e mostra o contorno dela (veja \ui{Show outline}): mova, mude o tamanho,
+        gire ou edite os pontos (\ui{Edit points}) enquanto o grupo mostra o resultado ao vivo. Durante a edição você
+        também pode tocar nas peças mascaradas e movê-las ou mudá-las, para ajustar peças e máscara juntas; a máscara
+        continua à mostra. \ui{Done}, o atalho \textbf{Mask} de novo ou um toque fora do grupo termina. Funciona do
+        mesmo jeito num grupo aberto sozinho na própria aba. O que você desenha durante a edição entra no grupo
+        mascarado, então também é cortado pela máscara. Para dar outra forma à máscara, desenhe essa forma,
+        selecione-a junto com a máscara (\keys{Shift}+toque na linha tracejada da máscara) e toque em \btn{Unite}{Unite}: a forma unida vira a
+        máscara (\btn{Subtract}{Subtract} e \btn{Intersect}{Intersect} funcionam do mesmo jeito).
   \item[Invert mask] (inverter) alterna entre mostrar só o que está dentro da forma e escondê-lo.
-  \item[Show outline] (mostrar contorno) desenha por cima o traço da própria máscara (só o traço; desligado no
-        início, a máscara é invisível).
+  \item[Show outline] (mostrar contorno) deixa o contorno da máscara na tela (desligado no início, a máscara é
+        invisível): uma linha verde-azulada de traço e ponto, com uma pequena etiqueta \emph{mask} (ou
+        \emph{inverted mask}) ao longo dela, e o que a máscara corta ainda desenhado, sob um véu cinza translúcido
+        (mais leve sobre as peças mascaradas do que sobre os outros objetos), para ver logo qual lado fica escondido
+        e o que sai. É só para a tela: o contorno nunca é exportado nem impresso.
+        O mesmo visual aparece sozinho quando você edita uma peça de um grupo mascarado sozinha (toque duplo nela
+        com o grupo selecionado, e outro para os pontos dela): a peça aparece inteira, para trabalhar nela toda, e a
+        máscara não pode ser pega. O mesmo numa aba com um objeto mascarado aberto sozinho (\btn{Open_alone}{Open alone}).
   \item[Delete mask] (apagar) tira a máscara: tudo volta a aparecer inteiro, e o grupo continua.
 \end{description}
 
@@ -978,7 +989,10 @@ EPS, para ser cortado também.
 \paragraph{Atalhos Lens e Mask.}\index{máscara!atalho}\index{lente!atalho}
 Quando a seleção tem uma lente ou uma máscara, pequenas etiquetas \textbf{Lens} (violeta) e \textbf{Mask} (verde-azulado)
 aparecem logo fora do canto de baixo à direita da moldura. Um toque em \textbf{Mask} edita a máscara (o mesmo que
-\ui{Edit mask}) e outro toque termina; um toque em \textbf{Lens} abre a grade da lente e outro toque fecha. Enquanto está
+\ui{Edit mask}) e outro toque termina; enquanto a máscara é editada, \textbf{\(\rightleftarrows\) Invert}, ao lado, inverte a máscara (e desfaz), e
+\textbf{\(\times\) Delete} apaga a máscara (o mesmo que \ui{Delete mask}). Um toque
+em \textbf{Lens} abre a grade da lente e outro toque fecha; enquanto a máscara é editada, \textbf{Lens (mask)}
+abre a lente própria da máscara, na máscara sozinha (para dar uma a ela ou mudá-la). Enquanto está
 aberta, a etiqueta fica branca com borda colorida. Para escondê-las, desmarque \ui{Lens} ou \ui{Mask} no fim de
 \ui{Shortcuts on the selection\ldots} (Seção~\ref{sec:dragout}): no menu \btn{Theme}{Theme}, no menu do botão direito
 de uma seleção ou com o botão direito na etiqueta. A escolha fica guardada no navegador.

@@ -308,7 +308,8 @@ export const warped = (o) => hasWarp(o) && WARPABLE.has(o.type) && !isFlat(o.wp)
 let textOutliner = null;
 export const setTextOutliner = (fn) => { textOutliner = fn; };
 export const bentByLens = (o) => warped(o) || gwarped(o);
-export const gwarped = (o) => hasGWarp(o) && WARPABLE.has(o.type) && o.gw.some((e) => !isFlat(gwLens(e.slice(1))));
+// (a mask is never bent by its group's lens: it cuts the bent drawing as drawn, see maskSegs)
+export const gwarped = (o) => hasGWarp(o) && !isMask(o) && WARPABLE.has(o.type) && o.gw.some((e) => !isFlat(gwLens(e.slice(1))));
 // the whole bending of an object (its own lens, then the group's), in its own space; null = none
 export function lensOf(o) {
   const own = warped(o), grp = gwarped(o);
@@ -2387,7 +2388,7 @@ export function sortedObjects(doc, members = false) {
   const by = new Map(doc.layers.map((l) => [l.id, []]));
   for (const id in doc.objects) {
     const o = doc.objects[id];
-    if ((o.cmp || o.tl || (isMask(o) && !o.mks)) && !members) continue; // (a mask shows only with its stroke on)
+    if ((o.cmp || o.tl || isMask(o)) && !members) continue; // (a mask is never printed: its outline is for the screen only)
     const arr = by.get(o.layer);
     if (arr) arr.push(o);
   }

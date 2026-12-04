@@ -12,12 +12,12 @@ import { toast, updateFocusChip } from './chips.js';
 import { updateGeoFields } from './info-panel.js';
 import { drawBezierMarks } from './bezier.js';
 import { selFrame } from './actions.js';
-import { unitOf } from './groups.js';
+import { membersIn, unitOf } from './groups.js';
 import { queueButtonStates } from './button-state.js';
-import { bentByLens, gIn } from '../shared.js';
+import { bentByLens, gIn, isMask, maskSegs } from '../shared.js';
 import { magnets } from './connectors-ui.js';
 import { BLUE, G, S, focus, panels, r2, toScreen, toWorld } from './state.js';
-import { isTexty, layerOf, usable } from './render.js';
+import { inFocus, isTexty, layerOf, maskViewed, nodes, syncMaskViews, usable } from './render.js';
 import { tileOverlay } from './tiling.js';
 import { lensHandles, lensable, setLens } from './lens.js';
 import { endMaskEdit, maskOfSel } from './mask.js';
@@ -50,12 +50,19 @@ export function withGroups(ids) {
 // keepDrill: stay inside the group entered by double-clicking (see tapSelect); any other selection leaves it
 export function select(ids, adopt = true, keepDrill = false) {
   S.ui.nodeEdit = null;
-  if (!keepDrill) S.ui.drill = '';
+  // while a mask is edited, its group stays open: a shape just drawn into it, or a piece, is selected alone
+  const em = S.ui.maskEdit && S.doc.objects[S.ui.maskEdit];
+  const inEm = !!em && [...ids].every((id) => S.doc.objects[id] && gIn(S.doc.objects[id].group, em.group)) && ([...ids].length > 0 || S.tool !== 'select');
+  if (!keepDrill) S.ui.drill = inEm ? em.group : '';
   S.sel = withGroups(ids);
   // the selection is all locked or all unlocked: when mixed, the locked ones are left out
   const objs = selected();
   if (objs.some((o) => o.lock) && objs.some((o) => !o.lock)) for (const o of objs) if (o.lock) S.sel.delete(o.id);
-  if (S.ui.maskEdit && !(S.sel.size === 1 && S.sel.has(S.ui.maskEdit))) endMaskEdit(); // the mask being edited is no longer the selection
+  // mask editing goes on while the selection stays inside the mask's group (the mask, or the pieces it cuts, to fit
+  // them together); a selection outside it, or none, ends it (as does a tap on the Mask chip: doneMask)
+  const me = S.ui.maskEdit && S.doc.objects[S.ui.maskEdit];
+  // an empty selection ends it, except when a drawing tool takes over (what is drawn then joins the masked group)
+  if (S.ui.maskEdit && (!me || (!objs.length && S.tool === 'select') || objs.some((o) => !gIn(o.group, me.group)))) endMaskEdit();
   selectionChanged(adopt);
 }
 
@@ -120,6 +127,7 @@ export function selectionChanged(adopt = true) {
     const levels = new Set(selected().map((x) => x.layer));
     if (levels.size === 1 && !levels.has(S.layer)) { S.layer = [...levels][0]; panels.layers?.refresh(); }
   }
+  syncMaskViews(); // a piece edited alone shows its mask (outline and veil)
   showInfo(adopt);
   queueOverlay();
 }
@@ -204,31 +212,129 @@ function frame(cs, rot, { handles, rotate, movable, noNS, lock, wrap }) {
 // while editing: done). Upright, one below the other, clear of the corner handle; the drag-out labels sit at the
 // top-left corner and the padlock at the top-right, so nothing overlaps.
 let lastFrame = null;
-const CHIP = { lens: ['Lens', '#7048e8'], mask: ['Mask', '#0c8599'] };
+
+// The masks' outlines on the screen (Show outline, or the mask being edited): teal, dash-dot, over a white halo, so
+// they don't look like the objects, the selection frame (blue) or a lens grid (violet), with a small "mask" (or
+// "inverted mask") label along the flattest stretch, and what the mask cuts away veiled in translucent gray (so an
+// inverted mask reads at once). Screen only: no export ever draws a mask.
+const MASK_INK = '#0c8599';
+function maskOutlines() {
+  if (focus?.shape) return;
+  if (!document.getElementById('mkBlack')) { // (the pieces' silhouettes, black, for the veil's mask)
+    const f = el('filter', { id: 'mkBlack' }, el('defs', null, G.overlay));
+    el('feColorMatrix', { type: 'matrix', values: '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0' }, f);
+  }
+  // the frame's handles, chips and padlock (not the frame's own move area)
+  const busy = [...ov.sel.querySelectorAll('[data-h]')].map((h) => h.getBoundingClientRect()).filter((r) => r.width < 120 && r.height < 60)
+    .map((r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2, r: Math.max(r.width, r.height) / 2 }));
+  const host = ov.sel.ownerSVGElement?.getBoundingClientRect() || { x: 0, y: 0 };
+  const under = ov.sel.firstChild;
+  for (const o of Object.values(S.doc.objects)) {
+    const editing = S.ui.maskEdit === o.id;
+    if (!isMask(o) || !layerOf(o.layer)?.visible) continue;
+    const viewed = !o.mks && !editing && maskViewed(o); // (a piece edited alone: its mask seen, not touchable)
+    if (!(o.mks || editing || viewed) || (!viewed && !inFocus(o))) continue;
+    const d = maskSegs(o).map((g) => {
+      let s = g[0];
+      for (let i = 1; i + 1 < g.length; i += 2) { const p = toScreen({ x: g[i], y: g[i + 1] }); s += r2(p.x) + ' ' + r2(p.y) + ' '; }
+      return s;
+    }).join('');
+    if (!d) continue;
+    const g = el('g', { class: 'nohit mask-outline', 'pointer-events': 'none' }, ov.sel);
+    if (under) ov.sel.insertBefore(g, under);
+    // what it cuts away, veiled in gray (from the mask's shape alone): everything outside the shape, or (inverted)
+    // the inside of the shape. The masked pieces show through a light veil (what will be cut is still seen); the
+    // other objects there, through a heavier one
+    const F = 1e5, far = `M${-F} ${-F}H${F}V${F}H${-F}Z`, cut = o.mask === 'out' ? d : far + d;
+    el('path', { d: cut, 'fill-rule': 'evenodd', fill: '#495057', 'fill-opacity': 0.2 }, g);
+    const mid = 'mkp-' + o.id, mk = el('mask', { id: mid, maskUnits: 'userSpaceOnUse', x: -F, y: -F, width: 2 * F, height: 2 * F }, el('defs', null, g));
+    el('rect', { x: -F, y: -F, width: 2 * F, height: 2 * F, fill: 'white' }, mk);
+    const pieces = el('g', { transform: `translate(${r2(S.view.x)} ${r2(S.view.y)}) scale(${S.view.k})`, filter: 'url(#mkBlack)' }, mk);
+    for (const m of membersIn(o.group)) {
+      const n = m.id !== o.id && !isMask(m) && nodes.get(m.id);
+      if (n) { const c = n.cloneNode(true); c.removeAttribute('id'); c.removeAttribute('clip-path'); pieces.appendChild(c); }
+    }
+    el('path', { d: cut, 'fill-rule': 'evenodd', fill: '#495057', 'fill-opacity': 0.3, mask: `url(#${mid})` }, g);
+    el('path', { d, fill: 'none', stroke: 'white', 'stroke-width': editing ? 5 : 4, 'stroke-opacity': 0.85, 'stroke-linejoin': 'round' }, g);
+    const p = el('path', { d, fill: 'none', stroke: MASK_INK, 'stroke-width': editing ? 2 : 1.5, 'stroke-dasharray': '9 3 2 3', 'stroke-linejoin': 'round' }, g);
+    maskLabel(g, p, o.mask === 'out' ? 'inverted mask' : 'mask', busy.map((b) => ({ ...b, x: b.x - host.x, y: b.y - host.y })));
+  }
+}
+// the label: on the straightest stretch of the outline long enough for it, upright, just outside the line
+function maskLabel(g, p, text, busy = []) {
+  let L = 0;
+  try { L = p.getTotalLength(); } catch { return; }
+  const want = text.length * 5.6 + 8;
+  if (!(L > want * 1.3)) return;
+  const n = Math.min(240, Math.max(24, Math.round(L / 4))), step = L / n, pts = [];
+  for (let i = 0; i <= n; i++) pts.push(p.getPointAtLength(i * step));
+  const span = Math.max(2, Math.round(want / step));
+  const c = pts.reduce((m, q) => ({ x: m.x + q.x / pts.length, y: m.y + q.y / pts.length }), { x: 0, y: 0 });
+  // where the label goes for a stretch a..b: outside the shape (away from the middle of the outline), 8 px off the line
+  const place = (a, b) => {
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    let nx = -(b.y - a.y) / len, ny = (b.x - a.x) / len;
+    if (nx * ((a.x + b.x) / 2 - c.x) + ny * ((a.y + b.y) / 2 - c.y) < 0) { nx = -nx; ny = -ny; }
+    return { x: (a.x + b.x) / 2 + nx * 8, y: (a.y + b.y) / 2 + ny * 8 };
+  };
+  const clash = (q) => busy.some((h) => Math.hypot(h.x - q.x, h.y - q.y) < h.r + want / 2 + 2);
+  let best = null;
+  for (let i = 0; i + span <= n; i++) {
+    const a = pts[i], b = pts[i + span], chord = Math.hypot(b.x - a.x, b.y - a.y);
+    if (chord < want * 0.9) continue;
+    let bend = 0; // how far the stretch strays from its chord
+    for (let j = i + 1; j < i + span; j++) bend = Math.max(bend, Math.abs((b.x - a.x) * (a.y - pts[j].y) - (a.x - pts[j].x) * (b.y - a.y)) / chord);
+    const q = place(a, b);
+    const score = bend + (clash(q) ? 1e3 : 0) + 0.001 * i; // (clear of the frame's handles and chips)
+    if (!best || score < best.score) best = { score, a, b, q };
+  }
+  if (!best) return;
+  const { a, b, q: mid } = best;
+  let ang = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+  if (ang > 90) ang -= 180; else if (ang < -90) ang += 180;
+  const t = el('text', {
+    transform: `translate(${r2(mid.x)} ${r2(mid.y)}) rotate(${r2(ang)})`, 'dominant-baseline': 'central', 'text-anchor': 'middle', 'font-size': 9.5, 'font-style': 'italic',
+    'font-weight': 600, 'letter-spacing': 0.4, fill: MASK_INK, stroke: 'white', 'stroke-width': 3, 'paint-order': 'stroke', 'stroke-linejoin': 'round',
+  }, g);
+  t.textContent = text;
+}
+const CHIP = { lens: ['Lens', '#7048e8', 42], mlens: ['Lens (mask)', '#7048e8', 76], mask: ['Mask', '#0c8599', 42], minv: ['⇄ Invert', '#0c8599', 58], mdel: ['✕ Delete', '#c92a2a', 58] };
 function editChips(objs) {
   if (!lastFrame || !objs.length || S.ui.editing || focus?.shape) return;
   const list = [];
-  if (editChipOn('lens') && (S.ui.lens || objs.some(bentByLens))) list.push(['lens', !!S.ui.lens]);
-  const m = editChipOn('mask') && maskOfSel(objs);
-  if (m) list.push(['mask', S.ui.maskEdit === m.id]);
+  const m = maskOfSel(objs), editing = !!m && S.ui.maskEdit === m.id;
+  // the pieces' lens (a mask takes no part in it); the mask's own lens has its chip, "Lens (mask)", only while the mask is edited
+  if (editChipOn('lens') && !editing && (S.ui.lens || objs.some((o) => !isMask(o) && bentByLens(o)))) list.push(['lens', !!S.ui.lens]);
+  if (editChipOn('lens') && editing) list.push(['mlens', !!S.ui.lens]);
+  if (editChipOn('mask') && m) list.push(['mask', editing]);
   if (!list.length) return;
   const [, ne, se, sw] = lastFrame, len = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const right = len(se, sw) > 0.5 ? { x: (se.x - sw.x) / len(se, sw), y: (se.y - sw.y) / len(se, sw) } : { x: 1, y: 0 };
   const down = len(se, ne) > 0.5 ? { x: (se.x - ne.x) / len(se, ne), y: (se.y - ne.y) / len(se, ne) } : { x: 0, y: 1 };
+  const box = ov.sel.ownerSVGElement, vw = box?.clientWidth || innerWidth, vh = box?.clientHeight || innerHeight;
+  const IW = CHIP.minv[2] + CHIP.mdel[2] + 12; // the Invert and Delete chips, to the right of the Mask chip (only in mask editing)
   list.forEach(([kind, on], i) => {
-    const [text, color] = CHIP[kind], w = 42, h = 20;
+    const [, , w] = CHIP[kind], h = 20, extra = kind === 'mask' && on ? IW : 0;
     const c = { x: se.x + right.x * (w / 2 + 4) + down.x * (20 + i * 25), y: se.y + right.y * (w / 2 + 4) + down.y * (20 + i * 25) };
     // kept on screen (a frame running off the bottom or right edge still shows its chips at the edge)
-    const box = ov.sel.ownerSVGElement, vw = box?.clientWidth || innerWidth, vh = box?.clientHeight || innerHeight;
-    c.x = Math.min(Math.max(c.x, w / 2 + 6), vw - w / 2 - 6);
+    c.x = Math.min(Math.max(c.x, w / 2 + 6), vw - w / 2 - 6 - extra);
     c.y = Math.min(Math.max(c.y, h / 2 + 6 + i * 25), vh - h / 2 - 6 - (list.length - 1 - i) * 25);
-    const g = el('g', { transform: `translate(${r2(c.x)} ${r2(c.y)})`, 'data-h': 'chip-' + kind, class: 'edit-chip' }, ov.sel);
-    el('title', null, g).textContent = (kind === 'lens' ? (on ? 'Lens: done' : 'Edit the lens') : on ? 'Mask: done' : 'Edit the mask') + '. Right-click: choose the shortcuts';
-    g.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); dragOutMenu(e.clientX + 8, e.clientY + 8); });
-    el('rect', { x: -w / 2 - 4, y: -h / 2 - 3, width: w + 8, height: h + 6, fill: 'transparent' }, g); // touch area
-    el('rect', { x: -w / 2, y: -h / 2, width: w, height: h, rx: h / 2, fill: on ? 'white' : color, stroke: on ? color : 'white', 'stroke-width': on ? 2 : 1.2 }, g);
-    el('text', { x: 0, y: 4, 'font-size': 11, 'font-weight': 'bold', 'text-anchor': 'middle', fill: on ? color : 'white', 'pointer-events': 'none' }, g).textContent = text;
+    chip(kind, on, c);
+    if (kind === 'mask' && on) { // (Invert and Delete: while the mask is edited)
+      const xi = c.x + w / 2 + 6 + CHIP.minv[2] / 2;
+      chip('minv', m.mask === 'out', { x: xi, y: c.y });
+      chip('mdel', false, { x: xi + CHIP.minv[2] / 2 + 6 + CHIP.mdel[2] / 2, y: c.y });
+    }
   });
+}
+function chip(kind, on, c) {
+  const [text, color, w] = CHIP[kind], h = 20;
+  const g = el('g', { transform: `translate(${r2(c.x)} ${r2(c.y)})`, 'data-h': 'chip-' + kind, class: 'edit-chip' }, ov.sel);
+  el('title', null, g).textContent = { lens: on ? 'Lens: done' : 'Edit the lens', mlens: on ? 'Lens of the mask: done' : 'Edit the lens of the mask', mask: on ? 'Mask: done' : 'Edit the mask', minv: on ? 'Inverted mask (what is inside is hidden): tap to show only what is inside' : 'Invert the mask (hide what is inside)', mdel: 'Delete the mask (the pieces stay, uncut; Undo brings it back)' }[kind] + '. Right-click: choose the shortcuts';
+  g.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); dragOutMenu(e.clientX + 8, e.clientY + 8); });
+  el('rect', { x: -w / 2 - 4, y: -h / 2 - 3, width: w + 8, height: h + 6, fill: 'transparent' }, g); // touch area
+  el('rect', { x: -w / 2, y: -h / 2, width: w, height: h, rx: h / 2, fill: on ? 'white' : color, stroke: on ? color : 'white', 'stroke-width': on ? 2 : 1.2 }, g);
+  el('text', { x: 0, y: 4, 'font-size': 11, 'font-weight': 'bold', 'text-anchor': 'middle', fill: on ? color : 'white', 'pointer-events': 'none' }, g).textContent = text;
 }
 
 // ---- the frame's drag-out handles (PDF, EPS, PNG... as chosen): see drag-out.js
@@ -236,7 +342,7 @@ export { canDragOut };
 export async function dragFileURL() { return ''; }
 let pdfSpot = null;
 export function placePdfHandle() {
-  placeDragHandles(pdfSpot, !S.ui.action && !S.ui.editing && !focus?.shape);
+  placeDragHandles(pdfSpot, !S.ui.action && !S.ui.editing && !focus?.shape && !S.ui.maskEdit); // (no export labels on a mask being edited)
 }
 
 // The frame's scale padlock. Open: the handles stretch width and height freely.
@@ -502,7 +608,8 @@ function renderOverlay() {
     const F = S.ui.liveFrame || selFrame(objs);
     frame(frameCorners(F), F.rot, { handles: true, rotate: true, movable: true, lock: scaleLocked(objs) });
   }
-  if (!S.ui.action && !objs.every((o) => o.lock)) editChips(objs);
+  if (!objs.every((o) => o.lock)) editChips(objs); // they stay on (and follow the frame) during a move
+  maskOutlines(); // (after the frame, to keep the labels clear of its handles; drawn under them)
   placePdfHandle();
   // other people's cursors
   for (const p of S.peers.values()) {

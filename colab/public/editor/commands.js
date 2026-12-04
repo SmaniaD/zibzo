@@ -1,7 +1,7 @@
 // commands.js — style and commands: the style of new objects, delete, copy, group, flip, combine, order
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
-import { boxCenter, fillLayers, flipPatch, gDepth, gIn, gParts, gPatch, gRots, layerIndex, lineFrame, localBox, rotatePoint, shownBox, textPaint } from '../shared.js';
+import { boxCenter, fillLayers, flipPatch, gDepth, gIn, gParts, gPatch, gRots, isMask, layerIndex, lineFrame, localBox, rotatePoint, shownBox, textPaint } from '../shared.js';
 import { baseDepth, baseGroup, copyPath, unitOf } from './groups.js';
 import { clamp, store } from '../ui.js';
 import { refreshStyles } from './styles-panel.js';
@@ -338,6 +338,9 @@ export async function combineSelection(kind) {
     ...nodesPatch(r.nodes, true, parts),
   };
   if (top.tl) o.tl = top.tl; // in a tiling's tab: the result stays in the motif
+  // a mask combined with other shapes: the result is the mask (Unite adds to it, Subtract cuts from it...)
+  const wasMask = sorted.slice().reverse().find(isMask);
+  if (wasMask) Object.assign(o, { mask: wasMask.mask, ...(wasMask.mks ? { mks: true } : {}) });
   if (back.type === 'line' && o.fill === 'none') o.fill = back.stroke; // thick arrow without an inside color
   // stays in the group (the innermost) that holds all the shapes, if any
   let common = gParts(top.group);
@@ -352,9 +355,10 @@ export async function combineSelection(kind) {
   if (focus?.shape) Object.assign(o, { cmp: curLevel(), bop: back.bop || 'unite', boff: false, group: '' });
   const n = sorted.length;
   const ops = [{ k: 'add', o }, ...sorted.map((s, i) => ({ k: 'set', id: s.id, p: { cmp: o.id, bop: kind, layer: top.layer, z: top.z - (n - i) * 1e-3, group: '', grot: 0, grots: [], boff: false } }))];
+  const editing = wasMask && S.ui.maskEdit === wasMask.id;
   if (!exec(ops)) return;
-  select([o.id]);
-  toast((kind === 'unite' ? 'Shapes united' : kind === 'intersect' ? 'Kept only where the shapes overlap' : 'Front shapes cut out of the back one') + note);
+  if (editing) (await import('./mask.js')).editMask(o.id); else select([o.id]);
+  toast((wasMask ? 'Mask: ' : '') + (kind === 'unite' ? 'Shapes united' : kind === 'intersect' ? 'Kept only where the shapes overlap' : 'Front shapes cut out of the back one') + note);
 }
 
 // (S.ui.clipboard: see the state, up above)

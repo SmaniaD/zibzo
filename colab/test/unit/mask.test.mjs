@@ -2,7 +2,7 @@
 // lenses (the mask itself is not bent by its group's lens).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyOp, cleanDoc, drawingBox, maskSegs, masksOf, sortedObjects, toSVG } from '../../public/shared.js';
+import { applyOp, bentByLens, cleanDoc, drawingBox, maskSegs, masksOf, sortedObjects, toSVG } from '../../public/shared.js';
 import { presetWarp } from '../../public/warp.js';
 import { toEPS, toPDF, toPSfrag, toTikZ } from '../../public/export.js';
 
@@ -35,13 +35,18 @@ test('nested masks: the outer one first; an inner mask is clipped by the outer o
   assert.deepEqual(masksOf(d, d.objects.n).map((o) => o.id), ['m']);
 });
 
-test('the mask is not drawn (unless its outline is on, and then only its stroke)', () => {
+test('the mask is never printed, even with its outline on (the outline is for the screen only)', () => {
   const ids = (d) => sortedObjects(d).get('base').map((o) => o.id);
   assert.deepEqual(ids(doc(pic())), ['a', 'b']);
   const d = doc(pic({ mks: true }));
-  assert.deepEqual(ids(d), ['a', 'b', 'm']);
+  assert.deepEqual(ids(d), ['a', 'b']);
   const svg = toSVG(d);
   assert.doesNotMatch(svg, /#00ff00/, 'the mask\'s fill never shows');
+  // every export is the same with the outline on or off
+  const off = doc(pic());
+  assert.equal(svg, toSVG(off));
+  assert.equal(toEPS(d), toEPS(off));
+  assert.equal(toTikZ(d), toTikZ(off));
 });
 
 test('maskSegs: the outline in drawing coordinates, turned with the shape; a group lens does not bend it', () => {
@@ -52,6 +57,13 @@ test('maskSegs: the outline in drawing coordinates, turned with the shape; a gro
   const W = presetWarp('bulge', 4, 4, 0.8);
   const bent = { ...d.objects.m, rot: 0, gw: [['k1', 100, 50, 1, 1, 0, ...W]] };
   assert.deepEqual(maskSegs(bent), maskSegs({ ...d.objects.m, rot: 0 }));
+  // nor is it drawn bent (its outline, when shown, is the shape that cuts); its own lens still bends it
+  assert.equal(bentByLens(bent), false);
+  assert.equal(bentByLens({ ...bent, mask: '' }), true);
+  // a mask alone (Edit mask) can have its own lens: it is drawn bent and cuts bent
+  const own = { ...d.objects.m, rot: 0, wp: W };
+  assert.equal(bentByLens(own), true);
+  assert.notDeepEqual(maskSegs(own), maskSegs({ ...d.objects.m, rot: 0 }));
 });
 
 test('SVG: each masked object is clipped (the inverted mask with the page as the outside, even-odd)', () => {
