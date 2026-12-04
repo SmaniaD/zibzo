@@ -682,6 +682,15 @@ Polilinhas, polígonos, curvas e traços livres podem ser remodelados ponto a po
 \end{itemize}
 Uma polilinha é simplesmente uma curva em que todos os pontos são cantos, então qualquer canto pode virar suave depois.
 
+\paragraph{Simplificar.}\index{simplificar uma curva}\index{pontos!simplificar}
+Uma curva com muito mais pontos do que a forma precisa (uma curva feita de um traço livre, um desenho
+importado, um círculo desenhado ponto a ponto) pode perder os que sobram: toque em \ui{Simplify} no painel
+\ui{Info}, com a curva selecionada ou durante a edição dos pontos. A forma continua a mesma, dentro de 0,75 pixel
+na tela no zoom atual: os pontos que ficam não se movem, os cantos continuam vivos e só saem os pontos de que a
+forma não precisa. Com o zoom afastado, a tolerância é maior no desenho, então mais pontos podem sair. É um único
+passo de desfazer. Funciona só em curvas e polilinhas simples: não numa forma combinada, num polígono regular ou
+estrela, nem numa forma curvada pela própria lente (transforme-a antes em curva simples, com \ui{Make plain curve} ou \ui{Convert to shape}).
+
 \begin{figure}[!htbp]\centering
 \begin{subfigure}[b]{0.58\linewidth}\centering\framed{width=\linewidth}{nodes-canvas}\caption{Uma curva em edição de pontos.}\end{subfigure}\hfill
 \begin{subfigure}[b]{0.36\linewidth}\centering\framed{width=\linewidth}{info-nodes}\caption{Os comandos de pontos.}\end{subfigure}

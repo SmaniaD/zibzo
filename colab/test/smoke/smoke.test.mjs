@@ -1827,6 +1827,33 @@ test('switching a shape between a pattern and a tiling (with light and shade) le
   await settle();
 });
 
+test('Simplify on a curve with too many points: fewer points, same shape, one undo step', async () => {
+  await closeAll();
+  // a circle drawn with 40 smooth points (4 would do)
+  await page.evaluate(() => {
+    const z = window.zibzo, n = 40, R = 120, cx = 640, cy = 400, k = (4 / 3) * Math.tan(Math.PI / (2 * n)), nodes = [];
+    for (let i = 0; i < n; i++) {
+      const a = (2 * Math.PI * i) / n, x = cx + R * Math.cos(a), y = cy + R * Math.sin(a), tx = -Math.sin(a) * R * k, ty = Math.cos(a) * R * k;
+      nodes.push(x, y, x - tx, y - ty, x + tx, y + ty);
+    }
+    z.exec([{ k: 'add', o: { id: 'simp1', type: 'bezier', layer: z.S.layer, z: 5e6, stroke: '#000000', fill: 'none', sw: 2, dash: 'solid', op: 1, closed: true, nodes, x: cx - R, y: cy - R, w: 2 * R, h: 2 * R } }]);
+    z.select(['simp1']);
+  });
+  await settle();
+  const box = () => page.evaluate(() => { const b = document.querySelector('[data-id="simp1"]').getBBox(); return [b.x, b.y, b.width, b.height]; });
+  const before = await box();
+  await tap('Simplify');
+  const left = await page.evaluate(() => window.zibzo.S.doc.objects.simp1.nodes.length / 6);
+  assert.ok(left < 10, `${left} points left`);
+  // same shape: within the tolerance (0.75 px on screen) at the current zoom
+  const tol = await page.evaluate(() => 0.75 / window.zibzo.S.view.k), after = await box();
+  after.forEach((v, i) => assert.ok(Math.abs(v - before[i]) <= 2 * tol + 0.01, `same shape: ${after} vs ${before}`));
+  await page.evaluate(() => window.zibzo.undo());
+  assert.equal(await page.evaluate(() => window.zibzo.S.doc.objects.simp1.nodes.length / 6), 40, 'one undo brings the 40 points back');
+  await page.evaluate(() => { window.zibzo.exec([{ k: 'del', id: 'simp1' }]); window.zibzo.select([]); });
+  await settle();
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

@@ -18,7 +18,7 @@ import { adoptPatScale, endStyleDrag, mapPatch, movePatch, nextZ, setStyle } fro
 import { selFrame, selRot } from './actions.js';
 import { toast } from './chips.js';
 import { SIDES_MAX, convertSelection, endSidesDrag, infoKind, setArrow, setCorner, setSides, setTextAlign, setTextStyle, setTextWrap, showInfo, textToShapes } from './shape-options.js';
-import { addNode, cancelBezier, enterNodeEdit, finishBezier, leaveNodeEdit, popBezier, removeNode, smoothNode, toggleClosed } from './bezier.js';
+import { addNode, canSimplify, cancelBezier, enterNodeEdit, finishBezier, leaveNodeEdit, popBezier, removeNode, simplifyCurve, smoothNode, toggleClosed } from './bezier.js';
 import { openEditor } from './textbox.js';
 import { gapFromT, label, tFromGap } from './object-buttons.js';
 
@@ -80,6 +80,7 @@ function buildPointsPanel(body, width, kind) {
     const o = selected()[0];
     rows(o.type === 'path' ? 'Pen stroke' : 'Points', [
       ['Edit points', () => enterNodeEdit(o.id), o.type === 'path' ? 'Turn the stroke into a curve with few points and edit them' : 'Show the points of this shape (or double-tap it)'],
+      ...(canSimplify(o) ? [['Simplify', () => simplifyCurve(o.id), 'Remove points the shape doesn\'t need: same shape, fewer points']] : []),
     ]);
     return y - 8;
   }
@@ -89,6 +90,7 @@ function buildPointsPanel(body, width, kind) {
     ['Remove point', removeNode, 'Remove the highlighted point (Delete)'],
     ['Corner ↔ smooth', smoothNode, 'Make the highlighted point a corner or a smooth point (or double-tap it)', true],
     [o && o.closed ? 'Open shape' : 'Close shape', toggleClosed, 'Join the last point to the first, or separate them'],
+    ...(canSimplify(o) ? [['Simplify', () => simplifyCurve(o.id), 'Remove points the shape doesn\'t need: same shape, fewer points']] : []),
     ['Done', leaveNodeEdit, 'Stop editing the points (Esc)'],
   ]);
   return y - 8;

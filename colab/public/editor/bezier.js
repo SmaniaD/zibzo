@@ -4,7 +4,8 @@
 import { bezBox, bezierNodes, bezierPath, bezierRings, bezierSegRefs, bezierSegments, boxCenter, cubicAt, localBox, pathPoints, rotatePoint, spec } from '../shared.js';
 import { el } from '../ui.js';
 import { snapAngle } from './theme.js';
-import { strokeToNodes } from '../fit.js';
+import { simplifyNodes, strokeToNodes } from '../fit.js';
+import { hasWarp } from '../warp.js';
 import { refreshStyles } from './styles-panel.js';
 import { BLUE, G, S, focus, isPointTool, panels, r2, toScreen, toWorld, uid } from './state.js';
 import { addNew, newProps, setLevel } from './render.js';
@@ -412,4 +413,21 @@ export function deleteNode() {
   if (!p) return;
   S.ui.nodeEdit.active = null;
   exec([{ k: 'set', id: o.id, p }]);
+}
+
+// ---- Simplify: fewer points, same shape (only plain curves: not a combined shape, a regular
+// polygon or a shape bent by a lens). The new curve stays within 0.75 px on screen of the old one;
+// the points left don't move and corners stay sharp. One undo step.
+export const canSimplify = (o) => !!o && o.type === 'bezier' && !isLive(o) && !isPoly(o) && !hasWarp(o) && o.nodes.length >= 18;
+
+export function simplifyCurve(id) {
+  const o = S.doc.objects[id];
+  if (!canSimplify(o)) return toast('Simplify works on plain curves only');
+  const W = bezierWorld(o), before = W.length / 6;
+  const r = simplifyNodes(W, o.closed, o.parts, 0.75 / S.view.k);
+  if (!r.removed) return toast('No point can go without changing the shape');
+  if (S.ui.nodeEdit && S.ui.nodeEdit.id === id) S.ui.nodeEdit.active = null;
+  exec([{ k: 'set', id, p: nodesPatch(r.nodes, o.closed, r.parts) }]);
+  showInfo();
+  toast(`Simplified: ${before} → ${before - r.removed} points`);
 }

@@ -137,3 +137,123 @@ export function strokeToNodes(flat, tol = 1.5) {
   nodes.push(last[3][0], last[3][1], last[2][0], last[2][1], last[3][0], last[3][1]);
   return nodes;
 }
+
+// ---- Simplify: fewer points, same shape
+// Removes points from a Bézier curve ("bezier" nodes, 6 numbers per point) while every part of the
+// new curve stays within `tol` of the original one. Greedy: at each step the point whose removal
+// changes the shape least goes, and its two segments become one cubic that keeps the end points and
+// the original directions there (so corners stay corners and the points left don't move). The error
+// is always measured against the original curve, so it doesn't pile up.
+// parts: points per outline (shapes with holes), as in "bezier" objects. Returns { nodes, parts, removed }.
+const SAMPLES = 16; // samples per original segment
+const P = (W, k, at) => [W[6 * k + at], W[6 * k + at + 1]];
+const near0 = (v) => len(v) < 1e-9;
+
+function distToPolyline(p, d) {
+  let best = Infinity;
+  for (let i = 0; i + 1 < d.length; i++) {
+    const a = d[i], ab = sub(d[i + 1], a), l2 = dot(ab, ab);
+    const t = l2 > 1e-18 ? Math.min(1, Math.max(0, dot(sub(p, a), ab) / l2)) : 0;
+    best = Math.min(best, len(sub(p, add(a, mul(ab, t)))));
+  }
+  return best;
+}
+
+// largest distance between the cubic b and the samples d, both ways (worst case of the two);
+// stops early (with a value over `stop`) once it is clearly too big
+function spanError(d, u, b, stop = Infinity) {
+  let e = 0;
+  for (let i = 0; i < d.length; i++) e = Math.max(e, len(sub(bez(b, u[i]), d[i])));
+  for (let k = 1; k < 32 && e <= stop; k++) e = Math.max(e, distToPolyline(bez(b, k / 32), d));
+  return e;
+}
+
+function simplifyRing(W, s, c, closed, tol) {
+  const N = (k) => s + (((k % c) + c) % c); // node index in W
+  const segs = closed ? c : c - 1;
+  // samples of each original segment k (from point k to point k+1), without its last point
+  const samp = [];
+  for (let k = 0; k < segs; k++) {
+    const b = [P(W, N(k), 0), P(W, N(k), 4), P(W, N(k + 1), 2), P(W, N(k + 1), 0)], out = [];
+    for (let j = 0; j < SAMPLES; j++) out.push(bez(b, j / SAMPLES));
+    samp.push(out);
+  }
+  // the original directions leaving and arriving at each point (the first control point that differs)
+  const outDir = [], inDir = [];
+  for (let k = 0; k < c; k++) {
+    const A = P(W, N(k), 0);
+    if (closed || k < c - 1) { const o = [P(W, N(k), 4), P(W, N(k + 1), 2), P(W, N(k + 1), 0)].find((q) => !near0(sub(q, A))); outDir[k] = o ? unit(sub(o, A)) : null; }
+    if (closed || k > 0) { const o = [P(W, N(k), 2), P(W, N(k - 1), 4), P(W, N(k - 1), 0)].find((q) => !near0(sub(q, A))); inDir[k] = o ? unit(sub(o, A)) : null; }
+  }
+  // current curve: linked list of the points left, with their handles
+  const prev = [], next = [], hin = [], hout = [], alive = new Array(c).fill(true);
+  for (let k = 0; k < c; k++) {
+    prev[k] = closed ? (k + c - 1) % c : k - 1;
+    next[k] = closed ? (k + 1) % c : k + 1 < c ? k + 1 : -1;
+    hin[k] = P(W, N(k), 2); hout[k] = P(W, N(k), 4);
+  }
+  let count = c;
+  const minCount = closed ? 3 : 2;
+  // the best single cubic from point p to point q, replacing everything between them
+  const merge = (p, q) => {
+    const d = [];
+    for (let k = p; k !== q; k = (k + 1) % c) d.push(...samp[k]);
+    const A = P(W, N(p), 0), B = P(W, N(q), 0);
+    d.push(B);
+    let u = chord(d, 0, d.length - 1);
+    // a straight segment (handles on the points) when everything lies on the line from A to B
+    const straight = [A, A, B, B], line = [A, B];
+    let es = 0;
+    for (const q of d) es = Math.max(es, distToPolyline(q, line));
+    for (let k = 1; k < 32 && es <= tol; k++) es = Math.max(es, distToPolyline(add(A, mul(sub(B, A), k / 32)), d));
+    if (es <= tol) return { e: es, b: straight };
+    const t1 = outDir[p], t2 = inDir[q];
+    if (!t1 || !t2) return null;
+    const stop = tol * 8;
+    let b = generate(d, 0, d.length - 1, u, t1, t2), e = spanError(d, u, b, stop);
+    for (let it = 0; it < 4 && e > tol * 0.5 && e <= stop; it++) {
+      u = reparam(d, 0, d.length - 1, u, b);
+      const b2 = generate(d, 0, d.length - 1, u, t1, t2), e2 = spanError(d, u, b2, stop);
+      if (e2 >= e) break;
+      b = b2; e = e2;
+    }
+    return { e, b };
+  };
+  const cost = [];
+  const evaluate = (j) => {
+    cost[j] = null;
+    if (!alive[j] || count <= minCount || prev[j] < 0 || next[j] < 0) return;
+    const m = merge(prev[j], next[j]);
+    if (m && m.e <= tol) cost[j] = m;
+  };
+  for (let k = 0; k < c; k++) evaluate(k);
+  for (;;) {
+    let j = -1;
+    for (let k = 0; k < c; k++) if (cost[k] && (j < 0 || cost[k].e < cost[j].e)) j = k;
+    if (j < 0) break;
+    const { b } = cost[j], p = prev[j], q = next[j];
+    hout[p] = b[1]; hin[q] = b[2];
+    alive[j] = false; cost[j] = null; count--;
+    next[p] = q; prev[q] = p;
+    if (count <= minCount) break;
+    evaluate(p); evaluate(q);
+  }
+  const out = [];
+  let k = 0;
+  while (!alive[k]) k++;
+  for (let n = 0; n < count; n++, k = next[k]) out.push(...P(W, N(k), 0), ...hin[k], ...hout[k]);
+  return out;
+}
+
+export function simplifyNodes(W, closed, parts, tol = 0.5) {
+  const count = W.length / 6;
+  const rings = Array.isArray(parts) && parts.length > 1 && parts.reduce((a, b) => a + b, 0) === count
+    ? parts.map((c, i) => ({ s: parts.slice(0, i).reduce((a, b) => a + b, 0), c })) : [{ s: 0, c: count }];
+  const nodes = [], newParts = [];
+  for (const { s, c } of rings) {
+    const r = c >= (closed ? 4 : 3) ? simplifyRing(W, s, c, !!closed, tol) : W.slice(6 * s, 6 * (s + c));
+    nodes.push(...r);
+    newParts.push(r.length / 6);
+  }
+  return { nodes, parts: rings.length > 1 ? newParts : parts, removed: count - nodes.length / 6 };
+}

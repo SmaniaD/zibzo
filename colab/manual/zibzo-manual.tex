@@ -680,6 +680,15 @@ Polylines, polygons, curves and pen strokes can be reshaped point by point. Sele
 \end{itemize}
 A polyline is simply a curve whose points are all corners, so any corner can be made smooth later.
 
+\paragraph{Simplify.}\index{simplify a curve}\index{points!simplify}
+A curve with many more points than its shape needs (a curve made from a pen stroke, an imported
+drawing, a circle drawn point by point) can lose the extra ones: tap \ui{Simplify} in the \ui{Info} panel,
+with the curve selected or while editing its points. The shape stays the same, within 0.75 pixel on the
+screen at the current zoom: the points that are left don't move, corners stay sharp, and only points the
+shape doesn't need go. Zoomed out, the tolerance is larger in the drawing, so more points can go. It is one
+undo step. It works on plain curves and polylines only: not on a combined shape, a regular polygon or star,
+or a shape bent by its own lens (turn it into a plain curve first, with \ui{Make plain curve} or \ui{Convert to shape}).
+
 \begin{figure}[!htbp]\centering
 \begin{subfigure}[b]{0.58\linewidth}\centering\framed{width=\linewidth}{nodes-canvas}\caption{A curve in point editing.}\end{subfigure}\hfill
 \begin{subfigure}[b]{0.36\linewidth}\centering\framed{width=\linewidth}{info-nodes}\caption{The point commands.}\end{subfigure}
