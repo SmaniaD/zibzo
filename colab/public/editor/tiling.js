@@ -422,15 +422,28 @@ export function tileSampleDoc(id) {
 
 // A group's picture: a tiling of the little bird with its fundamental domain highlighted and the
 // symmetry lines. Fills a size × size square.
+// Per group, the picture's lattice and bird: [r, ang, bird center x, y (fractions of the cell), bird size ÷ a].
+// Found offline by a search: the cell's shape (where the group lets it vary, never longer than 2:1) and the
+// bird's place that let the biggest bird fit inside the fundamental domain, so the birds fill the plane
+// with little white space; the bird keeps its orientation.
+const ICON_FIT = {
+  p1: [0.669, 85, 0.4971, 0.55, 0.667], p2: [0.525, 85, 0.2477, 0.55, 0.3339], pm: [0.525, 90, 0.25, 0.325, 0.3388],
+  pg: [1.38, 90, 0.5, 0.25, 0.6793], cm: [0.669, 90, 0.25, 0.2625, 0.3397], pmm: [0.669, 90, 0.25, 0.2625, 0.3397],
+  pmg: [0.525, 90, 0.125, 0.175, 0.16], pgg: [0.669, 90, 0.25, 0.2625, 0.3397], cmm: [0.525, 90, 0.125, 0.1625, 0.1694],
+  p4: [1, 90, 0.25, 0.175, 0.3397], p4m: [1, 90, 0.175, 0.4, 0.2146], p4g: [1, 90, 0.2125, 0.15, 0.286],
+  p3: [1, 120, 0.3563, 0.35, 0.4317], p3m1: [1, 120, 0.4125, 0.4, 0.2833], p31m: [1, 120, 0.3875, 0.15, 0.2489],
+  p6: [1, 120, 0.3875, 0.15, 0.2489], p6m: [1, 120, 0.425, 0.1, 0.1467],
+};
 export function groupIcon(parent, gid, size, { lines = false } = {}) {
-  const def = fixDef({ g: gid, a: 100, r: 0.8, ang: 75 });
-  const D = domain(def), c = centroid(D), s = innerSize(D, c);
+  const [r, ang, fx, fy, fs] = ICON_FIT[gid] || [1, 90, 0.5, 0.5, 0.3];
+  const def = fixDef({ g: gid, a: 100, r, ang });
+  const D = domain(def), B = basis(def), db = polyBox(D);
+  const c = [fx * B[0] + fy * B[2], fx * B[1] + fy * B[3]], s = fs * def.a;
   const parts = starterMotif(c, s), pts = [];
   for (const o of parts) pts.push([o.x, o.y], [o.x + o.w, o.y + o.h]);
-  // about three domains across around the domain: the motif big enough to see, with its neighbours
-  // (and at least a cell, so the repetition shows)
-  const B = basis(def), db = polyBox(D);
-  const V0 = Math.max(3 * Math.max(db.w, db.h), 1.3 * Math.max(Math.hypot(B[0], B[1]), Math.hypot(B[2], B[3])));
+  // about two and a half domains across around the domain: the motif big enough to see, with its
+  // neighbours (and at least a cell, so the repetition shows)
+  const V0 = Math.max(2.6 * Math.max(db.w, db.h), Math.max(Math.hypot(B[0], B[1]), Math.hypot(B[2], B[3])));
   const view = { x: c[0] - V0 / 2, y: c[1] - V0 / 2, w: V0, h: V0 };
   const k = size / view.w;
   const clipId = 'ui-gi-' + gid + '-' + Math.round(size) + (lines ? 'l' : '');
