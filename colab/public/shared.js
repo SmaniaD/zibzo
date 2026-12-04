@@ -2451,7 +2451,7 @@ function toSVG0(doc, { margin = 20, fontCSS = '' } = {}) {
   const { x, y, w, h } = drawingBox(doc, margin);
   const out = [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}">`,
   ];
   if (fontCSS) out.push(`  <defs><style>${fontCSS}</style></defs>`);
   // chosen background: a page-sized rectangle, before everything (outside the levels)
@@ -2488,5 +2488,7 @@ function toSVG0(doc, { margin = 20, fontCSS = '' } = {}) {
     out.push('  </g>');
   });
   out.push('</svg>', '');
-  return out.join('\n');
+  // images (and the mesh of a bent image) link their picture with xlink:href: Inkscape 1.2 and other older
+  // readers ignore a plain href (SVG 2); browsers read both. (The screen keeps href: it sets attributes one by one.)
+  return out.join('\n').replace(/<(image|use)( [^>]*?)? href="/g, '<$1$2 xlink:href="');
 }

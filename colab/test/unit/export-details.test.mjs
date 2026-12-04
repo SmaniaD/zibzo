@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
-import { boxCenter, cleanDoc, flipPatch, imageMesh, lensOf, localBox, rotatePoint, spec } from '../../public/shared.js';
+import { boxCenter, cleanDoc, flipPatch, imageMesh, lensOf, localBox, rotatePoint, spec, toSVG } from '../../public/shared.js';
 import { presetWarp } from '../../public/warp.js';
 import { formulaPieces, toEPS, toPDF, toPSfrag, toTikZ } from '../../public/export.js';
 import { remapHolds } from '../../public/connect.js';
@@ -136,4 +136,14 @@ test('mirroring a bent image keeps the picture mirrored (the vertical mirror is 
       assert.ok(Math.hypot(e.x - b.x, e.y - b.y) < 1e-6, `${axis}: ${JSON.stringify([e, b])}`);
     }
   }
+});
+
+test('SVG file: images (plain and bent) link their picture with xlink:href, which Inkscape 1.2 reads (a plain href it ignores)', () => {
+  const plain = toSVG(lensImageDoc({ wp: [] })), bent = toSVG(lensImageDoc());
+  for (const svg of [plain, bent]) {
+    assert.match(svg, /<svg [^>]*xmlns:xlink="http:\/\/www.w3.org\/1999\/xlink"/);
+    assert.match(svg, /<image [^>]*xlink:href="data:image\/png;base64,/);
+    assert.doesNotMatch(svg, /<(image|use)( [^>]*)? href="/);
+  }
+  assert.match(bent, /<use xlink:href="#wi-a"/);
 });
