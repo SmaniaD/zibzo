@@ -642,7 +642,8 @@ limited to half the width or height, so a large value gives a pill shape.
 drag. In the \ui{Info} panel (Figure~\ref{fig:star}), \ui{Sides} goes from 3 to 100 for a polygon, with presets
 3 to 8; a star has \ui{Points} (presets 4, 5, 6, 8 and 12) and \ui{Inner radius}, from 10\% to 90\% of the
 outer radius: the lower, the sharper. The values apply to the selected polygon or star and to the next one you draw.
-\ui{Convert to shape} turns it into an ordinary curve whose points can be edited one by one.
+\ui{Convert to shape} turns it into an ordinary curve whose points can be edited one by one; a bent shape keeps its
+bent look and no lens is left (all its lenses go into the points).
 
 \begin{figure}[!htbp]\centering
 \begin{subfigure}[b]{0.3\linewidth}\centering\framed{width=\linewidth}{info-rect}\caption{Rectangle.}\label{fig:rectpanel}\end{subfigure}\hfill
@@ -1441,8 +1442,9 @@ the tag, as with the \ui{Lens} button. \ui{Result} always has the tag (outlined 
 whole combined shape, or to edit its lens, without leaving the tab; the shapes inside stay as they are. The \ui{Lens}
 button does the same when nothing is selected in the tab, and tapping the \ui{Result} row selects the whole shape too (for its
 lens, styles or size; it is deleted in the drawing, not here). The lens menu opens right next to the tag or button tapped.
-\ui{Make plain curve} keeps every lens as it looks: the lenses of the shapes inside are part of the curve, and the whole
-shape's lens stays on it. \ui{Separate shapes} gives the whole shape's lens to each shape, so they stay bent the same way.
+\ui{Make plain curve} takes in every lens as it looks and leaves no lens: the lenses of the shapes inside, the whole
+shape's own lens and the lenses of the groups or selections it is in (up to one over the whole drawing) all become part
+of the curve's points. A pattern inside it is no longer bent. \ui{Separate shapes} gives the whole shape's lens to each shape, so they stay bent the same way.
 
 \shot{bool-tab}{Editing a combined shape in its own tab: the \ui{Shapes} panel with the tree (a circle subtracted from a
 combined shape), and the \ui{Result} panel.}{fig:booltab}

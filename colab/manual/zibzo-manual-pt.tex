@@ -644,7 +644,8 @@ limitado à metade da largura ou da altura, então um valor grande dá o formato
 arrasta. No painel \ui{Info} (Figura~\ref{fig:star}), \ui{Sides} vai de 3 a 100 para o polígono, com opções prontas de
 3 a 8; a estrela tem \ui{Points} (opções 4, 5, 6, 8 e 12) e \ui{Inner radius}, de 10\% a 90\% do
 raio externo: quanto menor, mais pontuda. Os valores valem para o polígono ou estrela selecionado e para o próximo que você desenhar.
-\ui{Convert to shape} transforma a figura numa curva comum, cujos pontos podem ser editados um a um.
+\ui{Convert to shape} transforma a figura numa curva comum, cujos pontos podem ser editados um a um; uma figura entortada
+continua com a mesma aparência e fica sem lente (todas as lentes vão para os pontos).
 
 \begin{figure}[!htbp]\centering
 \begin{subfigure}[b]{0.3\linewidth}\centering\framed{width=\linewidth}{info-rect}\caption{Retângulo.}\label{fig:rectpanel}\end{subfigure}\hfill
@@ -1453,8 +1454,9 @@ da etiqueta, como no botão \ui{Lens}. \ui{Result} sempre tem a etiqueta (só o 
 entortar a forma combinada inteira, ou editar a sua lente, sem sair da aba; as formas de dentro ficam como estão. O botão
 \ui{Lens} faz o mesmo quando nada está selecionado na aba, e tocar na linha \ui{Result} também seleciona a forma inteira (para a
 lente, os estilos ou o tamanho; ela se apaga no desenho, não aqui). O menu da lente abre colado na etiqueta ou no botão tocado.
-\ui{Make plain curve} mantém todas as lentes como aparecem: as lentes das formas de dentro já fazem parte da curva, e a lente da
-forma inteira continua nela. \ui{Separate shapes} passa a lente da forma inteira para cada forma, que continuam entortadas do mesmo jeito.
+\ui{Make plain curve} incorpora todas as lentes como aparecem e não deixa lente nenhuma: as lentes das formas de dentro, a
+lente da própria forma inteira e as lentes dos grupos ou seleções em que ela está (até uma sobre o desenho todo) passam a
+fazer parte dos pontos da curva. Um padrão dentro dela deixa de ser entortado. \ui{Separate shapes} passa a lente da forma inteira para cada forma, que continuam entortadas do mesmo jeito.
 
 \shot{bool-tab}{Editando uma forma combinada na própria aba: o painel \ui{Shapes} com a árvore (um círculo subtraído de uma
 forma combinada) e o painel \ui{Result}.}{fig:booltab}

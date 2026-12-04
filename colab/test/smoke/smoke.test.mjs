@@ -1745,6 +1745,63 @@ test('Make plain curve and Separate shapes keep every lens (the shapes\' own and
   await settle();
 });
 
+test('Make plain curve and Convert to shape bake every lens (own, combined shape\'s, group\'s) into a curve with no lens', async () => {
+  // Daniel (2026-12-04): turning a shape into a plain shape takes in the effect of all its lenses, the root one too
+  await closeAll();
+  const out = await page.evaluate(async () => {
+    const z = window.zibzo, W = await import('/warp.js'), C = await import('/editor/commands.js'), O = await import('/editor/ops.js'), SH = await import('/shared.js');
+    const layer = z.S.layer, base = { layer, stroke: '#000000', fill: '#ffd43b', sw: 2, dash: 'solid', op: 1, z: 5e6 };
+    const frame = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    // the outline's tight box on the screen, from points along it (the rotation counts; a rotated element's
+    // getBoundingClientRect is looser: the box of its turned box)
+    const box = (id) => {
+      const p = document.querySelector(`[data-id="${id}"] path`), M = p.getScreenCTM(), L = p.getTotalLength(), u = [Infinity, Infinity, -Infinity, -Infinity];
+      for (let i = 0; i <= 400; i++) { const q = p.getPointAtLength((L * i) / 400).matrixTransform(M); u[0] = Math.min(u[0], q.x); u[1] = Math.min(u[1], q.y); u[2] = Math.max(u[2], q.x); u[3] = Math.max(u[3], q.y); }
+      return u.map(Math.round).join(' ');
+    };
+    // a lens over a group/selection, as the Lens button puts it (a piece of it on the object)
+    const groupLens = (o, kind) => {
+      const b = SH.localBox(o), I = { box: b, c: SH.boxCenter(b), rot: o.rot || 0 };
+      return [[W.newLensKey(), ...W.makeGWarp({ c: { x: I.c.x + 40, y: I.c.y - 30 }, w: 520, h: 380, rot: 0 }, I, W.presetWarp(kind, 4, 4, 0.7))]];
+    };
+    const got = {};
+    // a combined shape: a bent member, its own (root) lens and a group lens over it
+    z.exec([{ k: 'add', o: { ...base, id: 'bkA', type: 'rect', x: -900, y: 600, w: 200, h: 120, wp: W.presetWarp('arc', 4, 4, 0.8) } },
+      { k: 'add', o: { ...base, id: 'bkB', type: 'ellipse', x: -780, y: 640, w: 160, h: 120 } }]);
+    z.select(['bkA', 'bkB']);
+    await C.combineSelection('unite');
+    const rid = [...z.S.sel][0];
+    z.exec([{ k: 'set', id: rid, p: { rot: 20, wp: W.presetWarp('bulge', 4, 4, 0.5) } }]);
+    z.exec([{ k: 'set', id: rid, p: { gw: groupLens(z.S.doc.objects[rid], 'wave') } }]);
+    await frame();
+    let before = box(rid);
+    O.breakCompound(rid, 'flatten');
+    await frame();
+    let R = z.S.doc.objects[rid];
+    got.flatten = { before, after: box(rid), bent: SH.bentByLens(R), live: !!R.live };
+    z.exec([{ k: 'del', id: rid }]);
+    // Convert to shape: a rotated, bent rectangle under a group lens
+    z.exec([{ k: 'add', o: { ...base, id: 'bkC', type: 'rect', x: -900, y: 900, w: 220, h: 140, rot: -15, wp: W.presetWarp('squeeze', 4, 4, 0.8) } }]);
+    z.exec([{ k: 'set', id: 'bkC', p: { gw: groupLens(z.S.doc.objects.bkC, 'shear') } }]);
+    await frame();
+    before = box('bkC');
+    z.exec(O.curveOps(z.S.doc.objects.bkC));
+    await frame();
+    R = z.S.doc.objects.bkC;
+    got.convert = { before, after: box('bkC'), bent: SH.bentByLens(R), type: R.type };
+    z.exec([{ k: 'del', id: 'bkC' }]);
+    z.select([]);
+    return got;
+  });
+  assert.equal(out.flatten.bent, false, 'Make plain curve: no lens left');
+  assert.equal(out.flatten.live, false);
+  assert.equal(out.flatten.after, out.flatten.before, 'Make plain curve: the curve looks the same');
+  assert.equal(out.convert.bent, false, 'Convert to shape: no lens left');
+  assert.equal(out.convert.type, 'bezier');
+  assert.equal(out.convert.after, out.convert.before, 'Convert to shape: the curve looks the same');
+  await settle();
+});
+
 test('switching a shape between a pattern and a tiling (with light and shade) leaves no stale attribute: the stroke stays visible and editable', async () => {
   // the screen reuses each shape's elements; an attribute the new look no longer has (the light-and-shade `mask`)
   // stayed on the outline and hid the stroke, so Width seemed to do nothing (Daniel, 2026-12-03)

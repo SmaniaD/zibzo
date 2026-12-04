@@ -4,7 +4,8 @@
 import { queueOverlay, select, selected, selectionChanged } from './selection.js';
 import { applyBg } from './theme.js';
 import { showInfo } from './shape-options.js';
-import { GEO, applyOp, bezBox, bezierNodes, boxCenter, imageOf, layerIndex, lensCarry, localBox, rectRadius, rotatePoint } from '../shared.js';
+import { GEO, applyOp, bentByLens, bezBox, bezierNodes, boxCenter, imageOf, layerIndex, lensCarry, localBox, rectRadius, rotatePoint, spec } from '../shared.js';
+import { parsePath } from '../pathsegs.js';
 import { ghDot } from './cloud.js';
 import { queueShapesPanel } from './shapes-panel.js';
 import { dataURLBlob } from '../images.js';
@@ -328,10 +329,45 @@ export function sidesPatch(o, n, k = o.star || 0) {
 // points are edited: add, remove, move, corner ↔ smooth.
 export const convertible = (o) => !!o && (o.type === 'rect' || o.type === 'ellipse' || isPoly(o));
 export function curveOps(o) {
-  if (isPoly(o)) return [{ k: 'set', id: o.id, p: { sides: 0, ...(o.star ? { star: 0 } : {}) } }];
-  const n = { ...clone(o), type: 'bezier', closed: true, nodes: boxNodes(o).map(r2) };
+  const baked = lensBaked(o); // a bent shape: the curve takes the bent outline and keeps no lens
+  if (isPoly(o)) return [{ k: 'set', id: o.id, p: { sides: 0, ...(o.star ? { star: 0 } : {}), ...(baked || {}) } }];
+  const n = { ...clone(o), type: 'bezier', closed: true, nodes: boxNodes(o).map(r2), ...(baked || {}) };
   delete n.rr;
   return [{ k: 'del', id: o.id }, { k: 'add', o: n }];
+}
+
+// ---- a lens baked into the shape: the outline as it is seen (every lens on it: its own, then those of its
+// groups and selections, up to one over the whole drawing) becomes the curve's own nodes, in drawing
+// coordinates with the rotation applied. Returns the patch (nodes, parts, box, rot 0, wp and gw emptied),
+// or null when nothing bends it or the bent outline doesn't fit in one curve (then the lens stays).
+export function lensBaked(o) {
+  if (!o || !bentByLens(o)) return null;
+  // the main outline (not the copies for background, pattern or light and shade), as boolean.js toItem takes it
+  const d = spec(o).els.filter((e) => e.tag === 'path' && !e.defs && !e.under && !e.lum).map((e) => e.a.d).join(' ');
+  const rings = [];
+  let ring = null;
+  for (const s of parsePath(d)) {
+    if (s[0] === 'M') { ring = [[s[1], s[2], s[1], s[2], s[1], s[2]]]; rings.push(ring); continue; }
+    if (!ring) continue;
+    if (s[0] === 'Z') {
+      // the last piece came back to the start: that node is the first one (its incoming handle goes there)
+      const a = ring[0], z = ring[ring.length - 1];
+      if (ring.length > 2 && Math.hypot(z[0] - a[0], z[1] - a[1]) < 0.01) { a[2] = z[2]; a[3] = z[3]; ring.pop(); }
+      ring = null;
+      continue;
+    }
+    const prev = ring[ring.length - 1];
+    if (s[0] === 'L') ring.push([s[1], s[2], s[1], s[2], s[1], s[2]]);
+    else if (s[0] === 'C') { prev[4] = s[1]; prev[5] = s[2]; ring.push([s[5], s[6], s[3], s[4], s[5], s[6]]); }
+  }
+  const keep = rings.filter((r) => r.length >= 2);
+  const W = keep.flat(2);
+  if (!keep.length || W.length > 11994) return null;
+  if (o.rot && o.type !== 'line') {
+    const c = boxCenter(localBox(o));
+    for (let i = 0; i < W.length; i += 2) { const q = rotatePoint({ x: W[i], y: W[i + 1] }, c, o.rot); W[i] = q.x; W[i + 1] = q.y; }
+  }
+  return { ...nodesPatch(W, true, keep.map((r) => r.length)), wp: [], gw: [] };
 }
 
 // takes the stored shape m through transformation T (from drawing to drawing): returns the ops
@@ -478,8 +514,10 @@ export function breakCompound(rid, how) {
   if (!isLive(R)) return;
   const ms = membersOf(S.doc, rid);
   if (how === 'flatten') {
-    exec([{ k: 'set', id: rid, p: { live: false } }, ...ms.map((m) => ({ k: 'del', id: m.id }))]);
-    toast('Now a plain curve: the shapes inside it were dropped');
+    // its lenses (its own and those of its groups, up to the drawing's) go into the curve: no lens is left
+    const baked = lensBaked(R);
+    exec([{ k: 'set', id: rid, p: { live: false, ...(baked || {}) } }, ...ms.map((m) => ({ k: 'del', id: m.id }))]);
+    toast(bentByLens(R) && !baked ? 'Now a plain curve (too many points to take in the lens: the lens stays)' : 'Now a plain curve: the shapes inside it were dropped');
     return;
   }
   // inside another combined shape, the shapes go up one level (the bottom one inherits its operation)
