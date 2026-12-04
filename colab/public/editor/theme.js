@@ -33,7 +33,7 @@ export function themeMenu() {
   const r = actionButtons.theme.g.getBoundingClientRect();
   const items = THEMES.map(([id, name]) => [`${id === S.theme ? '●' : '○'}  ${name}`, () => setTheme(id)]);
   items.push([`${S.labels ? '☑' : '☐'}  Show button names`, () => setLabels(!S.labels)]);
-  items.push(['⇲  Drag-out shortcuts on the selection…', () => dragOutMenu(r.left, r.bottom + 8)]);
+  items.push(['⇲  Shortcuts on the selection (drag-out, Lens, Mask)…', () => dragOutMenu(r.left, r.bottom + 8)]);
   items.push(['↺  Restore the default palettes', restoreLayout]);
   openPopup(r.left, r.bottom + 8, items);
 }

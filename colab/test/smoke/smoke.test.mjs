@@ -1950,6 +1950,170 @@ test('An object bent by a lens turns around the middle of its frame as seen (rot
   assert.ok(out.flip < 0.5, `flip: the middle moved ${out.flip}`);
 });
 
+test('Mask: the top shape masks the others (on screen, over a lens); Invert, Edit, Done, undo, copy and paste, Delete', async () => {
+  await closeAll();
+  const setup = await page.evaluate(async () => {
+    const z = window.zibzo, W = await import('/warp.js'), ST = await import('/editor/state.js');
+    const base = { layer: z.S.layer, stroke: '#000000', sw: 2, dash: 'solid', op: 1 };
+    z.exec([
+      { k: 'add', o: { ...base, id: 'mkA', type: 'rect', x: 300, y: 300, w: 260, h: 160, fill: '#e03131', z: 6e6, wp: W.presetWarp('bulge', 4, 4, 0.6) } },
+      { k: 'add', o: { ...base, id: 'mkM', type: 'ellipse', x: 340, y: 320, w: 150, h: 110, fill: '#40c057', z: 6e6 + 1 } },
+    ]);
+    z.select(['mkA', 'mkM']);
+    const p = ST.toScreen({ x: 305, y: 305 }); // inside the rectangle, outside the oval
+    return { x: p.x, y: p.y };
+  });
+  await tap('Mask');
+  const made = await page.evaluate(({ x, y }) => {
+    const z = window.zibzo, d = z.S.doc.objects, g = document.querySelector('[data-id="mkA"]');
+    const hit = document.elementsFromPoint(x, y).map((e) => e.closest('[data-id]')?.getAttribute('data-id')).filter(Boolean);
+    return {
+      mask: d.mkM.mask, same: !!d.mkA.group && d.mkA.group === d.mkM.group, clip: g.getAttribute('clip-path'),
+      hidden: document.querySelector('[data-id="mkM"]').style.display, hitA: hit.includes('mkA'), sel: [...z.S.sel].sort(),
+      svg: (z.toSVG().match(/clip-path="url\(#mk-mkA-0\)"/) || []).length,
+    };
+  }, setup);
+  assert.equal(made.mask, 'in');
+  assert.ok(made.same, 'the shapes went into one group with their mask');
+  assert.equal(made.clip, 'url(#mk-mkA-0)');
+  assert.equal(made.hidden, 'none', 'the mask itself is not drawn');
+  assert.equal(made.hitA, false, 'a tap outside the mask does not reach the hidden part');
+  assert.deepEqual(made.sel, ['mkA', 'mkM']);
+  assert.equal(made.svg, 1);
+  // Info: Invert, then Edit and Done
+  await tap('Invert mask');
+  assert.equal(await page.evaluate(() => window.zibzo.S.doc.objects.mkM.mask), 'out');
+  await tap('Edit mask');
+  const editing = await page.evaluate(() => ({ edit: window.zibzo.S.ui.maskEdit, sel: [...window.zibzo.S.sel], shown: document.querySelector('[data-id="mkM"]').style.display }));
+  assert.deepEqual(editing, { edit: 'mkM', sel: ['mkM'], shown: '' });
+  await tap('Done');
+  const done = await page.evaluate(() => ({ edit: window.zibzo.S.ui.maskEdit, sel: [...window.zibzo.S.sel].sort(), shown: document.querySelector('[data-id="mkM"]').style.display }));
+  assert.deepEqual(done, { edit: null, sel: ['mkA', 'mkM'], shown: 'none' });
+  // undo goes back to the positive mask; copy and paste makes a second masked group with its own mask
+  const copy = await page.evaluate(async () => {
+    const z = window.zibzo, SH = await import('/shared.js');
+    z.undo();
+    const back = z.S.doc.objects.mkM.mask;
+    return { back, n: Object.keys(z.S.doc.objects).length };
+  });
+  assert.equal(copy.back, 'in');
+  await page.keyboard.press('Control+c');
+  await page.keyboard.press('Control+v');
+  await settle();
+  const pasted = await page.evaluate(async () => {
+    const z = window.zibzo, SH = await import('/shared.js'), objs = Object.values(z.S.doc.objects);
+    const masks = objs.filter((o) => o.mask), copyA = objs.find((o) => o.type === 'rect' && o.id !== 'mkA' && o.wp?.length && o.group && o.group !== z.S.doc.objects.mkA.group);
+    return { masks: masks.length, clipped: copyA ? SH.masksOf(z.S.doc, copyA).map((m) => m.id !== 'mkM') : null, ids: objs.filter((o) => o.id !== 'mkA' && o.id !== 'mkM' && (o.group === copyA?.group)).map((o) => o.id) };
+  });
+  assert.equal(pasted.masks, 2);
+  assert.deepEqual(pasted.clipped, [true], 'the copy is clipped by its own copy of the mask');
+  // Delete mask: the group stays, nothing is clipped any more
+  await page.evaluate((ids) => { window.zibzo.exec(ids.map((id) => ({ k: 'del', id }))); window.zibzo.select(['mkA']); }, pasted.ids);
+  await tap('Delete mask');
+  await settle();
+  const gone = await page.evaluate(() => ({ m: !!window.zibzo.S.doc.objects.mkM, clip: document.querySelector('[data-id="mkA"]').getAttribute('clip-path'), group: window.zibzo.S.doc.objects.mkA.group }));
+  assert.deepEqual({ m: gone.m, clip: gone.clip }, { m: false, clip: null });
+  assert.ok(gone.group, 'the group stays');
+  await page.evaluate(() => { window.zibzo.exec([{ k: 'del', id: 'mkA' }]); window.zibzo.select([]); });
+});
+
+test('Mask on one object: a new oval mask, opened for editing; Ungroup turns the mask into an ordinary shape', async () => {
+  await closeAll();
+  await page.evaluate(() => {
+    const z = window.zibzo;
+    z.exec([{ k: 'add', o: { layer: z.S.layer, stroke: '#000000', sw: 2, dash: 'solid', op: 1, id: 'mkB', type: 'rect', x: 300, y: 300, w: 200, h: 120, fill: '#1971c2', z: 7e6 } }]);
+    z.select(['mkB']);
+  });
+  await tap('Mask');
+  const r = await page.evaluate(() => {
+    const z = window.zibzo, m = Object.values(z.S.doc.objects).find((o) => o.mask);
+    return { m: m && { type: m.type, x: m.x, w: m.w, group: m.group }, group: z.S.doc.objects.mkB.group, edit: z.S.ui.maskEdit === m?.id, sel: [...z.S.sel].length };
+  });
+  assert.equal(r.m?.type, 'ellipse');
+  assert.ok(r.m.group && r.m.group === r.group);
+  assert.deepEqual({ edit: r.edit, sel: r.sel }, { edit: true, sel: 1 });
+  await tap('Done');
+  await page.keyboard.press('Control+Shift+G');
+  await settle();
+  const u = await page.evaluate(() => {
+    const z = window.zibzo, m = Object.values(z.S.doc.objects).find((o) => o.type === 'ellipse' && o.id !== 'mkB' && o.z > 7e6 - 1);
+    const out = { mask: m?.mask || '', group: z.S.doc.objects.mkB.group, clip: document.querySelector('[data-id="mkB"]').getAttribute('clip-path'), shown: document.querySelector(`[data-id="${m?.id}"]`)?.style.display };
+    z.exec([{ k: 'del', id: 'mkB' }, ...(m ? [{ k: 'del', id: m.id }] : [])]); z.select([]);
+    return out;
+  });
+  assert.deepEqual(u, { mask: '', group: '', clip: null, shown: '' });
+});
+
+test('Shapes tree: a combined shape cut by a mask (or used as a mask) shows a "Mask" tag on its Result row', async () => {
+  const tab = await page.context().newPage();
+  tab.on('pageerror', (e) => problems.push(`JavaScript error (mask tag): ${e.message}`));
+  tab.on('console', (m) => { if (m.type() === 'error') problems.push(`console (mask tag): ${m.text()}`); });
+  const go = async (q) => {
+    await tab.goto(url + q);
+    await tab.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
+    await tab.waitForFunction(() => { const s = document.getElementById('splash'); return !s || s.hidden; }, null, { timeout: 5000 });
+    await tab.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+  };
+  await go('?room=masktree&mode=local');
+  const ids = await tab.evaluate(async () => {
+    const z = window.zibzo, C = await import('/editor/commands.js'), M = await import('/editor/mask.js');
+    const base = { layer: z.S.layer, stroke: '#000000', fill: '#ffd43b', sw: 2, dash: 'solid', op: 1 };
+    z.exec([{ k: 'add', o: { ...base, id: 'mtA', type: 'rect', x: 100, y: 100, w: 200, h: 120, z: 1 } },
+      { k: 'add', o: { ...base, id: 'mtB', type: 'ellipse', x: 220, y: 140, w: 160, h: 120, z: 2 } }]);
+    z.select(['mtA', 'mtB']);
+    await C.combineSelection('unite');
+    const rid = [...z.S.sel][0];
+    M.maskSelection(); // one piece: a new oval mask around it
+    const mid = Object.values(z.S.doc.objects).find((o) => o.mask).id;
+    z.select([]);
+    return { rid, mid };
+  });
+  await tab.waitForTimeout(1000); // (kept in IndexedDB before the reload)
+  await go(`?room=masktree&mode=local&focus=${ids.rid}&shape=1`);
+  await tab.waitForSelector('.mask-tag', { state: 'attached', timeout: 15000 });
+  assert.equal(await tab.locator('.mask-tag').count(), 1, 'one tag, on Result (its shapes are in no group)');
+  assert.equal(await tab.locator('.mask-tag title').textContent(), 'Cut by a mask: in the drawing, select its group and use Edit mask in Info');
+  // the mask deleted (from another tab): the tag goes away
+  await page.evaluate(() => new Promise((ok) => setTimeout(ok, 50)));
+  await tab.evaluate((mid) => window.zibzo.exec([{ k: 'del', id: mid }]), ids.mid);
+  await tab.evaluate(async () => { (await import('/editor/shapes-panel.js')).queueShapesPanel(); await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); });
+  assert.equal(await tab.locator('.mask-tag').count(), 0);
+  await tab.close();
+});
+
+test('Lens and Mask shortcut chips at the frame\'s bottom-right corner open the lens / the mask, and can be turned off', async () => {
+  await closeAll();
+  await page.evaluate(async () => {
+    const z = window.zibzo, W = await import('/warp.js'), M = await import('/editor/mask.js');
+    const base = { layer: z.S.layer, stroke: '#000000', sw: 2, dash: 'solid', op: 1 };
+    // placed in the middle of the current view, at screen size
+    const v = z.S.view, X = (sx) => (sx - v.x) / v.k, Y = (sy) => (sy - v.y) / v.k, D = (d) => d / v.k;
+    z.exec([{ k: 'add', o: { ...base, id: 'chA', type: 'rect', x: X(450), y: Y(250), w: D(200), h: D(120), fill: '#e03131', z: 8e6, wp: W.presetWarp('arc', 4, 4, 0.6) } },
+      { k: 'add', o: { ...base, id: 'chM', type: 'ellipse', x: X(480), y: Y(260), w: D(150), h: D(100), fill: '#40c057', z: 8e6 + 1 } }]);
+    z.select(['chA', 'chM']); M.maskSelection();
+  });
+  await settle();
+  const chips = () => page.evaluate(() => [...document.querySelectorAll('[data-h^="chip-"]')].map((g) => g.getAttribute('data-h')));
+  assert.deepEqual(await chips(), ['chip-lens', 'chip-mask']);
+  const click = async (h) => { const b = await page.locator(`[data-h="${h}"]`).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(150); };
+  await click('chip-mask');
+  assert.equal(await page.evaluate(() => window.zibzo.S.ui.maskEdit), 'chM');
+  await click('chip-mask'); // done
+  const after = await page.evaluate(() => ({ edit: window.zibzo.S.ui.maskEdit, sel: [...window.zibzo.S.sel].sort() }));
+  assert.deepEqual(after, { edit: null, sel: ['chA', 'chM'] });
+  await click('chip-lens');
+  assert.equal(await page.evaluate(() => window.zibzo.S.ui.lens), true);
+  await page.keyboard.press('Escape');
+  await page.evaluate(async () => { (await import('/editor/lens.js')).setLens(false); (await import('/editor/palettes.js')).closePopup(); window.zibzo.select(['chA']); });
+  await settle();
+  // turned off in the shortcuts menu (here through its setting): no chips
+  await page.evaluate(() => { localStorage.setItem('zibzo.editChips', JSON.stringify({ lens: false, mask: false })); window.dispatchEvent(new StorageEvent('storage', { key: 'zibzo.editChips' })); });
+  await page.waitForTimeout(100); await settle();
+  assert.deepEqual(await chips(), []);
+  await page.evaluate(() => { localStorage.removeItem('zibzo.editChips'); window.dispatchEvent(new StorageEvent('storage', { key: 'zibzo.editChips' })); });
+  await page.evaluate(() => { const z = window.zibzo; z.exec(Object.values(z.S.doc.objects).filter((o) => o.id === 'chA' || o.id === 'chM').map((o) => ({ k: 'del', id: o.id }))); z.select([]); });
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

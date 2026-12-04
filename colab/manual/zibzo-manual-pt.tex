@@ -846,11 +846,11 @@ primeira vez, o navegador pede licença para ler a área de transferência (o Sa
 guardado até a seleção ou o desenho mudarem, então não pesa enquanto você trabalha. O menu do botão direito tem o mesmo para
 a seleção e para o desenho inteiro (o desenho inteiro é o mesmo PDF de \ui{Download} $\to$ \ui{PDF}).
 
-\paragraph{Escolher os atalhos de arrastar.}\index{atalhos de arrastar}\index{EPS!arrastar para outro programa}\index{PNG!arrastar para outro programa}\index{PSfrag!arrastar}
+\paragraph{Escolher os atalhos de arrastar.}\label{sec:dragout}\index{atalhos de arrastar}\index{EPS!arrastar para outro programa}\index{PNG!arrastar para outro programa}\index{PSfrag!arrastar}
 As etiquetas podem ser de outros formatos também: \textbf{PDF}, \textbf{EPS}, \textbf{SVG}, \textbf{PNG} (3$\times$, fundo
 transparente), \textbf{JPG} (3$\times$), \textbf{TikZ}, \textbf{TeX} (\LaTeX\ autônomo), \textbf{PSfrag} (o zip \texttt{.tex} +
 \texttt{.eps} de \ui{LaTeX + PSfrag}) e \textbf{zibzo} (um arquivo de desenho só com a seleção). Escolha-os em
-\ui{Drag-out shortcuts\ldots}: no menu \btn{Theme}{Theme}, no menu do botão direito de uma seleção ou com o botão direito numa
+\ui{Shortcuts on the selection\ldots}: no menu \btn{Theme}{Theme}, no menu do botão direito de uma seleção ou com o botão direito numa
 etiqueta. Cada toque marca ou desmarca um formato; no máximo \textbf{três} aparecem de uma vez, para a moldura não ficar
 lotada (desmarque um para escolher outro). Eles aparecem na ordem em que você os marcou, o primeiro fora do canto de cima à
 esquerda e os outros abaixo dele, ao longo do lado esquerdo. Desmarcar todos esconde as etiquetas. A escolha fica guardada
@@ -940,6 +940,54 @@ sai como caminhos comuns, então não é preciso nada de especial para abrir em 
 um texto, um retângulo com padrão etc., e pode ser editado. O gradiente entra depois da lente: fica reto e cobre a forma
 entortada, então as pontas dele ficam onde você vê a forma (arraste-as como sempre). Uma imagem também entorta: ela é cortada numa malha fina de triângulos pequenos, cada um desenhado como um pedaço reto da imagem, então os pixels acompanham a lente em todas as exportações. \ui{Unite}, \ui{Subtract} e \ui{Intersect} usam o contorno entortado de uma forma com lente (o que você vê), e \ui{Pattern to shapes}, \ui{Tiling to shapes} e \ui{Text to shapes} mantêm a lente: as formas novas a dividem com a forma original, como uma lente só, que continua editável. \btn{Copy_style}{Copy style} também copia a lente própria do objeto (seção \ui{Lens} do botão de estilo). Um texto ou fórmula com lente é desenhado como contornos, então nem o TikZ
 nem o PSfrag o compõem de novo em \LaTeX. Um padrão muito fino num objeto grande (mais de umas 20\,000 peças) fica reto.
+
+\section{Máscara: mostrar só parte de um desenho}\label{sec:mask}\index{máscara|textbf}\index{máscara de recorte|see{máscara}}
+\btn{Mask}{Mask} mostra só o que fica dentro de uma forma, como olhar por uma janela; invertida, esconde o que está
+dentro da forma e mostra o resto, como um furo. Nada é cortado: os objetos continuam inteiros por baixo, então você
+pode movê-los, editá-los ou mudar o estilo, mudar a máscara ou tirá-la quando quiser.
+
+Ponha por cima a forma que será a janela, selecione-a junto com o que ela deve mascarar e toque em \btn{Mask}{Mask}.
+A forma de cima (qualquer forma, curva, traço da caneta, seta grossa, texto ou fórmula) vira a máscara: ela some, e os
+outros objetos aparecem só dentro dela (Figura~\ref{fig:mask}). Eles vão para um grupo com a sua máscara (um grupo
+inteiro selecionado mantém o seu grupo), então a máscara se move, gira, estica, espelha, é copiada e é apagada junto
+com eles. Com um só objeto ou grupo selecionado (ou com um grupo por cima), \btn{Mask}{Mask} cria uma nova máscara oval
+em volta e já a abre para edição.
+
+A máscara vem \emph{depois} das lentes (Seção~\ref{sec:lens}): os objetos são entortados primeiro e depois cortados
+pela máscara, que fica como você a desenhou (uma lente no grupo inteiro não entorta a máscara; uma lente só na máscara
+entorta). Uma máscara positiva também ajusta a página exportada ao que aparece.
+
+Selecione o grupo mascarado e o painel \ui{Info} tem uma seção de máscara:
+\begin{description}
+  \item[Edit mask] (editar) seleciona só a máscara e mostra o contorno dela, tracejado em violeta: mova, mude o tamanho,
+        gire ou edite os pontos (\ui{Edit points}) enquanto o grupo mostra o resultado ao vivo. \ui{Done} (ou um toque
+        em outro lugar) termina.
+  \item[Invert mask] (inverter) alterna entre mostrar só o que está dentro da forma e escondê-lo.
+  \item[Show outline] (mostrar contorno) desenha por cima o traço da própria máscara (só o traço; desligado no
+        início, a máscara é invisível).
+  \item[Delete mask] (apagar) tira a máscara: tudo volta a aparecer inteiro, e o grupo continua.
+\end{description}
+
+\btn{Ungroup}{Ungroup} num grupo mascarado também solta a máscara: ela volta a ser uma forma comum. Máscaras podem ser
+aninhadas: um grupo mascarado dentro de outro grupo mascarado é cortado pelas duas. Tudo é um passo de
+\btn{Undo}{Undo}, é salvo com o desenho e é visto pelas outras abas e pessoas da sala. Todas as exportações mantêm a
+máscara: SVG e PNG com um \emph{clip path}, PDF e EPS com um caminho de recorte, TikZ com \verb|\clip| (a máscara
+invertida usa a regra par-ímpar). Na exportação \LaTeX\ + PSfrag, um texto ou fórmula mascarado continua desenhado no
+EPS, para ser cortado também.
+
+\paragraph{Atalhos Lens e Mask.}\index{máscara!atalho}\index{lente!atalho}
+Quando a seleção tem uma lente ou uma máscara, pequenas etiquetas \textbf{Lens} (violeta) e \textbf{Mask} (verde-azulado)
+aparecem logo fora do canto de baixo à direita da moldura. Um toque em \textbf{Mask} edita a máscara (o mesmo que
+\ui{Edit mask}) e outro toque termina; um toque em \textbf{Lens} abre a grade da lente e outro toque fecha. Enquanto está
+aberta, a etiqueta fica branca com borda colorida. Para escondê-las, desmarque \ui{Lens} ou \ui{Mask} no fim de
+\ui{Shortcuts on the selection\ldots} (Seção~\ref{sec:dragout}): no menu \btn{Theme}{Theme}, no menu do botão direito
+de uma seleção ou com o botão direito na etiqueta. A escolha fica guardada no navegador.
+
+\begin{figure}[ht]\centering
+\begin{subfigure}[b]{0.62\linewidth}\centering\framed{width=\linewidth}{mask}\caption{À esquerda: um retângulo hachurado entortado por uma lente e um círculo azul, vistos por uma máscara oval. À direita: uma máscara invertida feita de um texto recorta as letras de um retângulo.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.32\linewidth}\centering\framed{width=\linewidth}{info-mask}\caption{A seção de máscara do \ui{Info}.}\end{subfigure}
+\caption{Máscaras.}\label{fig:mask}
+\end{figure}
 
 \section{Travar objetos}\label{sec:lock}\index{travar!um objeto|textbf}
 \btn{Lock}{Lock} (\keys{Ctrl+Shift+L}) trava a seleção. Um objeto travado continua no desenho e nas exportações, e
@@ -1474,6 +1522,7 @@ da etiqueta, como no botão \ui{Lens}. \ui{Result} sempre tem a etiqueta (só o 
 entortar a forma combinada inteira, ou editar a sua lente, sem sair da aba; as formas de dentro ficam como estão. O botão
 \ui{Lens} faz o mesmo quando nada está selecionado na aba, e tocar na linha \ui{Result} também seleciona a forma inteira (para a
 lente, os estilos ou o tamanho; ela se apaga no desenho, não aqui). O menu da lente abre colado na etiqueta ou no botão tocado.
+Quando a forma combinada inteira é cortada por uma máscara (Seção~\ref{sec:mask})\index{máscara!no painel Shapes}, \ui{Result} mostra também uma etiqueta \ui{Mask} verde-azulada, só com o contorno; preenchida quando a própria forma combinada é uma máscara, e então mudar as formas aqui muda a máscara. As formas de dentro não estão em grupo, então só \ui{Result} pode ter essa etiqueta; a máscara em si é editada no desenho (\ui{Edit mask} no \ui{Info}).
 \ui{Make plain curve} incorpora todas as lentes como aparecem e não deixa lente nenhuma: as lentes das formas de dentro, a
 lente da própria forma inteira e as lentes dos grupos ou seleções em que ela está (até uma sobre o desenho todo) passam a
 fazer parte dos pontos da curva. Um padrão dentro dela deixa de ser entortado. \ui{Separate shapes} passa a lente da forma inteira para cada forma, que continuam entortadas do mesmo jeito.

@@ -21,6 +21,7 @@ import { SIDES_MAX, convertSelection, endSidesDrag, infoKind, setArrow, setCorne
 import { addNode, canSimplify, cancelBezier, enterNodeEdit, finishBezier, leaveNodeEdit, popBezier, removeNode, simplifyCurve, smoothNode, toggleClosed } from './bezier.js';
 import { openEditor } from './textbox.js';
 import { gapFromT, label, tFromGap } from './object-buttons.js';
+import { deleteMask, doneMask, editMask, invertMask, maskOfSel, maskOutline } from './mask.js';
 
 // ---- painel Info (setas)
 
@@ -280,10 +281,32 @@ export function buildInfoPanel(body, width) {
   if (objs.length && objs.every((o) => o.lock)) return buildLockedInfo(body, width, objs);
   const top = objs.length ? buildGeoSection(body, width, objs) : 0;
   const kind = infoKind();
-  if (kind === null) return top;
-  if (!top) return buildInfoKind(body, width);
-  el('line', { x1: 8, x2: width - 8, y1: top + 2, y2: top + 2, stroke: 'var(--tile-edge)', 'stroke-width': 1 }, body);
-  return top + buildInfoKind(el('g', { transform: `translate(0 ${top})` }, body), width);
+  let h = top;
+  if (kind !== null && !top) h = buildInfoKind(body, width);
+  else if (kind !== null) {
+    el('line', { x1: 8, x2: width - 8, y1: top + 2, y2: top + 2, stroke: 'var(--tile-edge)', 'stroke-width': 1 }, body);
+    h = top + buildInfoKind(el('g', { transform: `translate(0 ${top})` }, body), width);
+  }
+  // a masked group (or its mask, being edited): the mask's own section, last
+  const mk = objs.length ? maskOfSel(objs) : null;
+  if (!mk) return h;
+  if (h) el('line', { x1: 8, x2: width - 8, y1: h + 2, y2: h + 2, stroke: 'var(--tile-edge)', 'stroke-width': 1 }, body);
+  return h + buildMaskSection(el('g', { transform: `translate(0 ${h})` }, body), width, mk);
+}
+
+// Mask: Edit (or Done, while editing), Invert, the outline on or off, Delete (see mask.js)
+function buildMaskSection(body, width, m) {
+  const pad = 8, half = (width - 2 * pad - 6) / 2, editing = S.ui.maskEdit === m.id;
+  let y = 16;
+  label(body, pad, y, m.mask === 'out' ? 'Mask (inverted): hides what is inside' : 'Mask: shows only what is inside');
+  y += 7;
+  textButton(body, pad, y, half, editing ? 'Done' : 'Edit mask', () => (editing ? doneMask(m.id) : editMask(m.id)),
+    editing ? 'Stop editing the mask: the whole masked group is selected again' : 'Select the mask shape alone, to move, resize or turn it (Edit points changes its outline)');
+  textButton(body, pad + half + 6, y, half, 'Invert mask', () => invertMask(m.id), m.mask === 'out' ? 'Show only what is inside the shape' : 'Hide what is inside the shape, show the rest');
+  y += 38;
+  textButton(body, pad, y, half, m.mks ? 'Hide outline' : 'Show outline', () => maskOutline(m.id), 'The mask shape\'s own stroke, drawn on top (off: the mask is invisible)');
+  textButton(body, pad + half + 6, y, half, 'Delete mask', () => deleteMask(m.id), 'Remove the mask: everything shows whole again (the group stays)');
+  return y + 32 + 2;
 }
 
 // locked selection: the numbers are view-only, plus the closed padlock that unlocks

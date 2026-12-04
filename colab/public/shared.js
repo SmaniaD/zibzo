@@ -18,7 +18,7 @@
 //   {k:'lmove',id, to}       moves the level to another position
 
 import { MAX_LENSES, bendPattern, flipGWarp, flipWarp, gwLens, gwWorld, makeGWarp, newLensKey, parseMatrix, gwMap, hasGWarp, hasWarp, isFlat, isGWarp, isWarp, warpBox, warpEls, warpGrid, warpMap } from './warp.js';
-import { parsePath } from './pathsegs.js';
+import { parsePath, shapeSegs } from './pathsegs.js';
 import { apply as wapply, cellMatrix, copies, domain, fixDef, inv, isGroupId, polyBox } from './wallpaper.js';
 
 export const MAX_OBJECTS = 20000;
@@ -293,6 +293,12 @@ const COMMON = {
   // Lenses over a whole group (or several objects): each member carries its piece of each, placed in its own
   // space, inner first (see warp.js, isGWarp). [] or absent = none. Applied after the object's own lens.
   gw: isGWarp,
+  // Mask: this shape clips the other members of its group (at any depth inside it). 'in' = only what falls
+  // inside the shape shows (positive mask); 'out' = what falls inside it is hidden (negative, inverted mask).
+  // The shape itself is not drawn; `mks` = its stroke shows (only the stroke, never the fill). It clips the
+  // drawing as it is seen, after the lenses: a group lens doesn't bend the mask (its own lens does). See masksOf.
+  mask: (v) => v === '' || v === 'in' || v === 'out',
+  mks: bool,
 };
 // the types the lens bends (a text bends as outlines, see setTextOutliner; an image as a mesh, see imageMesh)
 export const WARPABLE = new Set(['rect', 'ellipse', 'path', 'bezier', 'line', 'tex', 'text', 'image']);
@@ -323,6 +329,99 @@ export function lensOf(o) {
   const map = maps.length === 1 ? maps[0] : (x, y) => { let p = [x, y]; for (const m of maps) p = m(p[0], p[1]); return p; };
   return { map, b, n: Math.min(4, n) + maps.length - 1 }; // (more lenses: cut a little finer)
 }
+// ---- masks: a shape with `mask` set clips the other members of its group (see COMMON). The masks are found by
+// group path, through an index of the drawing's masks (rebuilt only when an op touches a mask, see applyOp).
+// the shapes that can be a mask (an image can't)
+export const MASKABLE = new Set(['rect', 'ellipse', 'path', 'bezier', 'line', 'text', 'tex']);
+export const isMask = (o) => !!o && (o.mask === 'in' || o.mask === 'out') && !!o.group && !o.cmp;
+let maskGen = 0;
+const maskIdx = new WeakMap(); // doc.objects -> { gen, by: group path -> [mask ids] }
+function maskIndex(objects) {
+  const c = maskIdx.get(objects);
+  if (c && c.gen === maskGen) return c.by;
+  const by = new Map();
+  for (const id in objects) {
+    const o = objects[id];
+    if (!isMask(o)) continue;
+    if (!by.has(o.group)) by.set(o.group, []);
+    by.get(o.group).push(id);
+  }
+  maskIdx.set(objects, { gen: maskGen, by });
+  return by;
+}
+// the masks that clip this object, outer group first ([] = none). A mask is clipped only by the masks of the
+// groups outside its own (not by itself or by the other masks of its group).
+export function masksOf(doc, o) {
+  if (!o || !o.group || !doc?.objects) return [];
+  const by = maskIndex(doc.objects);
+  if (!by.size) return [];
+  const parts = gParts(o.group), out = [], own = isMask(o) ? o.group : null;
+  for (let i = 1; i <= parts.length; i++) {
+    const key = parts.slice(0, i).join('/');
+    if (key === own) break;
+    for (const id of by.get(key) || []) {
+      const m = doc.objects[id];
+      if (m && m.id !== o.id && (m.tl || '') === (o.tl || '')) out.push(m);
+    }
+  }
+  return out;
+}
+// the mask's outline in drawing coordinates (its rotation and its own lens applied; not its group's lenses), as
+// path segments (M, L, C, Z). A text masks with its letters (as outlines, once the fonts are read).
+const maskSegCache = new WeakMap(); // mask object -> { sig, segs } (every member of its group asks for it)
+export function maskSegs(m) {
+  const sig = JSON.stringify(m), c = maskSegCache.get(m);
+  if (c && c.sig === sig && (m.type !== 'text' || c.outlined)) return c.segs;
+  const segs = maskSegs0(m);
+  maskSegCache.set(m, { sig, segs, outlined: m.type !== 'text' || !!(textOutliner && textOutliner(m)) });
+  return segs;
+}
+function maskSegs0(m) {
+  const flat = { ...m, mask: '', mks: false, gw: [], fill: '#000000', hatch: 'solid', hcol: '', grad: 'none', hlum: 0 };
+  let out = [];
+  const put = (segs, M) => {
+    for (const g of segs) out.push(g.length < 3 ? g : [g[0], ...g.slice(1).flatMap((v, i, a) => (i % 2 ? [] : [M[0] * v + M[2] * a[i + 1] + M[4], M[1] * v + M[3] * a[i + 1] + M[5]]))]);
+  };
+  const s = spec(flat);
+  const R = parseMatrix(s.transform || '');
+  if (m.type === 'text' && !s.els.some((e) => e.textOutline)) {
+    const d = textOutliner ? textOutliner(m) : null;
+    if (d) put(parsePath(d), R);
+    else { const b = localBox(m); put([['M', b.x, b.y], ['L', b.x + b.w, b.y], ['L', b.x + b.w, b.y + b.h], ['L', b.x, b.y + b.h], ['Z']], R); }
+    return out;
+  }
+  for (const e of s.els) {
+    if (e.defs || e.under || e.lum || e.lines || e.tree) continue;
+    const segs = shapeSegs(e.tag, e.a);
+    if (!segs.length) continue;
+    put(segs, e.a.transform ? matMul(R, parseMatrix(e.a.transform)) : R);
+  }
+  // a figure made of open strokes (pen, line): each piece closed, so the mask has an inside
+  out = out.flatMap((g, i, a) => (g[0] === 'M' && i > 0 && a[i - 1][0] !== 'Z' ? [['Z'], g] : [g]));
+  if (out.length && out[out.length - 1][0] !== 'Z') out.push(['Z']);
+  return out;
+}
+const segsD = (segs) => segs.map((g) => g[0] + g.slice(1).map((v) => +v.toFixed(2)).join(' ')).join('');
+// For SVG (the screen and the SVG file): the clip paths of an object's masks, chained (each clipped by the one
+// before), with ids `mk-<id>-<n>`; `inv`: the transform that undoes the object's own (its rotation), since an
+// SVG clip path is read in the space of the element it clips. { defs: [[tag, attrs, kids]], url } or null.
+export const MASK_FAR = 1e6; // the far edge of an inverted mask (everything outside the shape)
+export function maskClips(o, masks, inv = null) {
+  if (!masks.length) return null;
+  const defs = [];
+  let prev = null;
+  masks.forEach((m, i) => {
+    const out = m.mask === 'out', F = MASK_FAR;
+    const d = (out ? `M${-F} ${-F}H${F}V${F}H${-F}Z` : '') + segsD(maskSegs(m));
+    const id = `mk-${o.id}-${i}`;
+    defs.push(['clipPath', { id, clipPathUnits: 'userSpaceOnUse', ...(prev ? { 'clip-path': `url(#${prev})` } : {}) }, [['path', { d: d || 'M0 0Z', 'clip-rule': out ? 'evenodd' : 'nonzero', ...(inv ? { transform: inv } : {}) }, []]]]);
+    prev = id;
+  });
+  return { defs, url: `url(#${prev})` };
+}
+// the inverse of spec's transform (a rotation about a point), for maskClips
+export const undoRotate = (t) => { const m = /rotate\(([-\d.e]+) ([-\d.e]+) ([-\d.e]+)\)/.exec(t || ''); return m ? `rotate(${-m[1]} ${m[2]} ${m[3]})` : null; };
+
 // ---- an image under a lens: no format can bend pixels, so the image is cut into a mesh of small triangles,
 // each one painted as the whole image taken by the affine map that carries that triangle where the lens puts
 // it, and clipped to it (fine enough that the straight pieces read as a smooth bend). In the object's own space
@@ -749,6 +848,7 @@ export function applyOp(doc, op) {
         if (n >= MAX_OBJECTS && countObjects(doc, true) >= MAX_OBJECTS) return 'bad';
         objCount.set(doc.objects, objCount.get(doc.objects) + 1);
       }
+      if (o.mask || doc.objects[o.id]?.mask) maskGen++;
       doc.objects[o.id] = o;
       return 'ok';
     }
@@ -759,12 +859,14 @@ export function applyOp(doc, op) {
       const p = cleanPatch(o.type, op.p);
       if (!p) return 'bad';
       if (p.layer !== undefined && layerIndex(doc, p.layer) < 0) return 'bad';
+      if (o.mask || p.mask) maskGen++; // (the index of masks is rebuilt: see masksOf)
       Object.assign(o, p);
       return 'ok';
     }
     case 'del': {
       if (!isId(op.id)) return 'bad';
       if (!doc.objects[op.id]) return 'gone';
+      if (doc.objects[op.id].mask) maskGen++;
       delete doc.objects[op.id];
       if (objCount.has(doc.objects)) objCount.set(doc.objects, objCount.get(doc.objects) - 1);
       return 'ok';
@@ -793,6 +895,7 @@ export function applyOp(doc, op) {
       doc.layers.splice(i, 1);
       for (const id in doc.objects) if (doc.objects[id].layer === op.id) delete doc.objects[id];
       objCount.delete(doc.objects);
+      maskGen++;
       return 'ok';
     }
     case 'img': {
@@ -1994,6 +2097,8 @@ function lumLayer(o, els, inner, white, side, col = null) {
 }
 
 export function spec(o, img = null) {
+  // a mask (shown with `mks`, or while it is edited): only its stroke
+  if (o.mask) o = { ...o, fill: 'none', hatch: 'solid', hcol: '', grad: 'none', hlum: 0 };
   const paintA = {
     stroke: o.stroke,
     'stroke-width': o.sw,
@@ -2282,7 +2387,7 @@ export function sortedObjects(doc, members = false) {
   const by = new Map(doc.layers.map((l) => [l.id, []]));
   for (const id in doc.objects) {
     const o = doc.objects[id];
-    if ((o.cmp || o.tl) && !members) continue;
+    if ((o.cmp || o.tl || (isMask(o) && !o.mks)) && !members) continue; // (a mask shows only with its stroke on)
     const arr = by.get(o.layer);
     if (arr) arr.push(o);
   }
@@ -2304,13 +2409,27 @@ const treeText = ([tag, a, kids]) =>
 // The whole drawing as an SVG file (levels become <g>, which Inkscape reads as layers).
 // The box of what is exported: everything visible, plus a margin, in whole numbers.
 // It is the same for all formats (SVG, PDF, EPS, PNG, JPG), so they have the same size.
+const cutBox = (a, c) => {
+  if (!a || !c) return null;
+  const x = Math.max(a.x, c.x), y = Math.max(a.y, c.y), X = Math.min(a.x + a.w, c.x + c.w), Y = Math.min(a.y + a.h, c.y + c.h);
+  return X > x && Y > y ? { x, y, w: X - x, h: Y - y } : null;
+};
+const segsBox = (segs) => {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const g of segs) for (let i = 1; i + 1 < g.length; i += 2) { x0 = Math.min(x0, g[i]); x1 = Math.max(x1, g[i]); y0 = Math.min(y0, g[i + 1]); y1 = Math.max(y1, g[i + 1]); }
+  return Number.isFinite(x0) ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+};
 export function drawingBox(doc, margin = 20) {
   const by = sortedObjects(doc);
   let box = null;
   for (const l of doc.layers) {
     if (!l.visible) continue;
     for (const o of by.get(l.id)) {
-      const b = aabb(o), m = o.type === 'text' || o.type === 'tex' ? (o.ow > 0 && o.stroke !== 'none' ? (o.ow * o.size) / 2 : 0) : o.type === 'line' ? lineMargin(o) : o.type === 'image' && o.stroke === 'none' ? 0 : o.sw / 2;
+      let b = aabb(o);
+      // what a positive mask hides doesn't count (the box of the mask's outline)
+      for (const k of masksOf(doc, o)) if (k.mask === 'in') b = cutBox(b, segsBox(maskSegs(k)));
+      if (!b) continue;
+      const m = o.type === 'text' || o.type === 'tex' ? (o.ow > 0 && o.stroke !== 'none' ? (o.ow * o.size) / 2 : 0) : o.type === 'line' ? lineMargin(o) : o.type === 'image' && o.stroke === 'none' ? 0 : o.sw / 2;
       box = unionBox(box, { x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m });
     }
   }
@@ -2344,16 +2463,16 @@ function toSVG0(doc, { margin = 20, fontCSS = '' } = {}) {
       while (k < open.length && k < want.length && open[k] === want[k]) k++;
       while (open.length > k) { open.pop(); out.push(pad() + '</g>'); }
       while (open.length < want.length) { out.push(pad() + `<g data-group="${esc(want[open.length])}">`); open.push(want[open.length]); }
-      const s = spec(o, img);
-      const ga = (s.opacity !== undefined ? ` opacity="${s.opacity}"` : '') + (s.transform ? ` transform="${s.transform}"` : '');
-      const parts = s.els.map((e) => {
+      const s = spec(o, img), mk = maskClips(o, masksOf(doc, o), undoRotate(s.transform));
+      const ga = (s.opacity !== undefined ? ` opacity="${s.opacity}"` : '') + (s.transform ? ` transform="${s.transform}"` : '') + (mk ? ` clip-path="${mk.url}"` : '');
+      const parts = (mk ? [`<defs>${mk.defs.map(treeText).join('')}</defs>`] : []).concat(s.els.map((e) => {
         const attrs = attrText(e.a);
         if (e.tree) return `<${e.tag}${attrs}>${e.tree.map(treeText).join('')}</${e.tag}>`;
         if (e.lines) {
           return `<text${attrs}>${e.lines.map((t) => `<tspan x="${t.x}" y="${t.y}">${esc(t.t)}</tspan>`).join('')}</text>`;
         }
         return `<${e.tag}${attrs}/>`;
-      });
+      }));
       out.push(ga || parts.length > 1 ? `${pad()}<g${ga}>${parts.join('')}</g>` : `${pad()}${parts[0]}`);
     }
     while (open.length) { open.pop(); out.push(pad() + '</g>'); }

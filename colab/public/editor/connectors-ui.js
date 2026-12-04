@@ -90,6 +90,18 @@ function magnetIcon(parent, ang, on) {
 }
 
 // the two magnets of the selected line (green = that end is linked)
+// the shortcut chips (see editChips in selection.js)
+async function chipTap(kind, at) {
+  if (kind === 'lens') {
+    const L = await import('./lens.js');
+    if (S.ui.lens) { (await import('./palettes.js')).closePopup(); return L.setLens(false); }
+    return L.openLens(at);
+  }
+  const M = await import('./mask.js'), m = M.maskOfSel();
+  if (!m) return;
+  if (S.ui.maskEdit === m.id) M.doneMask(m.id); else M.editMask(m.id);
+}
+
 export function magnets(o) {
   for (const [m, c] of [['m1', 'c1'], ['m2', 'c2']]) {
     const on = Array.isArray(o[c]) && canHold(S.doc.objects[o[c][0]]);
@@ -239,6 +251,11 @@ export function selectAction(e) {
   if (h === 'rot') return rotateAction(e);
   if (h === 'unlock') {
     return { move() {}, up(ev) { if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 12) lockSelection(); }, cancel() {} };
+  }
+  if (h === 'chip-lens' || h === 'chip-mask') {
+    // the Lens / Mask shortcut beside the frame: a tap opens that lens or mask (tapped while editing: done)
+    const at = t.closest('[data-h]').getBoundingClientRect();
+    return { move() {}, up(ev) { if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 12) chipTap(h.slice(5), at); }, cancel() {} };
   }
   if (h === 'lock') {
     return { move() {}, up(ev) { if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 12) toggleScaleLock(); }, cancel() {} };

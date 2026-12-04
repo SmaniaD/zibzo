@@ -842,10 +842,10 @@ left corner of its frame. The PDF is made only when the pointer reaches the labe
 drawing changes, so it costs nothing while you work. The right-click menu has the same for the selection and for the whole
 drawing (the whole drawing is the same PDF as \ui{Download} $\to$ \ui{PDF}).
 
-\paragraph{Choosing the drag-out shortcuts.}\index{drag-out shortcuts}\index{EPS!drag to another program}\index{PNG!drag to another program}\index{PSfrag!drag out}
+\paragraph{Choosing the drag-out shortcuts.}\label{sec:dragout}\index{drag-out shortcuts}\index{EPS!drag to another program}\index{PNG!drag to another program}\index{PSfrag!drag out}
 The labels can be other formats too: \textbf{PDF}, \textbf{EPS}, \textbf{SVG}, \textbf{PNG} (3$\times$, transparent background),
 \textbf{JPG} (3$\times$), \textbf{TikZ}, \textbf{TeX} (standalone \LaTeX), \textbf{PSfrag} (the \texttt{.tex} + \texttt{.eps} zip of
-\ui{LaTeX + PSfrag}) and \textbf{zibzo} (a drawing file with only the selection). Choose them in \ui{Drag-out shortcuts\ldots}:
+\ui{LaTeX + PSfrag}) and \textbf{zibzo} (a drawing file with only the selection). Choose them in \ui{Shortcuts on the selection\ldots}:
 in the \btn{Theme}{Theme} menu, in the right-click menu of a selection, or with a right-click on a label. Each tap ticks or
 unticks a format; at most \textbf{three} show at once, so the frame doesn't get crowded (untick one to pick another). They
 appear in the order you ticked them, the first outside the top left corner and the others below it, along the left side.
@@ -934,6 +934,50 @@ TikZ, PNG) it comes out as ordinary paths, so nothing special is needed to open 
 a rectangle with a pattern, and so on, and can still be edited. A gradient goes on after the lens: it stays straight and
 spans the bent shape, so its ends sit where you see the shape (drag them as usual). An image bends too: it is cut into a fine mesh of small triangles, each one drawn as a straight piece of the image, so the pixels follow the lens in every export. \ui{Unite}, \ui{Subtract} and \ui{Intersect} use the bent outline of a shape with a lens (what you see), and \ui{Pattern to shapes}, \ui{Tiling to shapes} and \ui{Text to shapes} keep the lens: the new shapes share it with the original shape, as one lens you can still edit. \btn{Copy_style}{Copy style} also copies an object's own lens (section \ui{Lens} of the style button). A text or formula with a lens is drawn as outlines, so neither
 TikZ nor PSfrag sets it again in \LaTeX. A very fine pattern on a large object (more than about 20\,000 pieces) stays straight.
+
+\section{Mask: showing only part of a drawing}\label{sec:mask}\index{mask|textbf}\index{clipping mask|see{mask}}
+\btn{Mask}{Mask} shows only what falls inside a shape, like looking through a window; inverted, it hides what is inside
+the shape and shows the rest, like a hole. Nothing is cut: the objects stay whole underneath, so you can still move,
+edit or restyle them, change the mask, or take it away at any time.
+
+Put the shape that will be the window on top, select it together with what it should mask, and tap \btn{Mask}{Mask}.
+The top shape (any shape, curve, pen stroke, thick arrow, text or formula) becomes the mask: it disappears, and the
+other objects show only inside it (Figure~\ref{fig:mask}). They go into a group with their mask (a whole group
+selected keeps its group), so the mask moves, turns, stretches, flips, copies and is deleted with them. With a single
+object or group selected (or a group on top), \btn{Mask}{Mask} makes a new oval mask around it and opens it for editing.
+
+The mask goes on \emph{after} the lenses (Section~\ref{sec:lens}): the objects are bent first and then cut by the mask,
+which stays as you drew it (a lens on the whole group does not bend the mask; a lens on the mask alone does). A
+positive mask also trims the exported page to what shows.
+
+Select the masked group and the \ui{Info} panel has a \ui{Mask} section:
+\begin{description}
+  \item[Edit mask] selects the mask alone and shows its outline, dashed in violet: move it, resize it, turn it, or edit
+        its points (\ui{Edit points}) while the group shows the result live. \ui{Done} (or a tap elsewhere) ends it.
+  \item[Invert mask] switches between showing only what is inside the shape and hiding it.
+  \item[Show outline] draws the mask's own stroke on top (only the stroke; off by default, the mask is invisible).
+  \item[Delete mask] removes the mask: everything shows whole again, and the group stays.
+\end{description}
+
+\btn{Ungroup}{Ungroup} on a masked group also releases the mask: it becomes an ordinary shape again. Masks can be
+nested: a masked group inside another masked group is cut by both. Everything is one step of \btn{Undo}{Undo}, is
+saved with the drawing and is seen by the other tabs and people in the room. Every export keeps the mask: SVG and PNG
+with a clip path, PDF and EPS with a clipping path, TikZ with \verb|\clip| (an inverted mask uses the even-odd rule).
+In the \LaTeX\ + PSfrag export, a masked text or formula stays drawn in the EPS, so it is cut too.
+
+\paragraph{Lens and Mask shortcuts.}\index{mask!shortcut}\index{lens!shortcut}
+When the selection has a lens or a mask, small labels \textbf{Lens} (violet) and \textbf{Mask} (teal) show just outside
+the bottom right corner of its frame. A tap on \textbf{Mask} edits the mask (the same as \ui{Edit mask}) and another tap
+ends it; a tap on \textbf{Lens} opens the lens grid and another tap closes it. While it is open the label is white with a
+coloured border. To hide them, untick \ui{Lens} or \ui{Mask} at the end of \ui{Shortcuts on the selection\ldots}
+(Section~\ref{sec:dragout}): in the \btn{Theme}{Theme} menu, in the right-click menu of a selection, or with a right-click
+on the label. The choice is kept in the browser.
+
+\begin{figure}[ht]\centering
+\begin{subfigure}[b]{0.62\linewidth}\centering\framed{width=\linewidth}{mask}\caption{Left: a hatched rectangle bent by a lens and a blue circle, seen through an oval mask. Right: an inverted mask made of a text cuts the letters out of a rectangle.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.32\linewidth}\centering\framed{width=\linewidth}{info-mask}\caption{The \ui{Mask} section of \ui{Info}.}\end{subfigure}
+\caption{Masks.}\label{fig:mask}
+\end{figure}
 
 \section{Locking objects}\label{sec:lock}\index{lock!an object|textbf}
 \btn{Lock}{Lock} (\keys{Ctrl+Shift+L}) locks the selection. A locked object stays in the drawing and in the exports,
@@ -1462,6 +1506,7 @@ the tag, as with the \ui{Lens} button. \ui{Result} always has the tag (outlined 
 whole combined shape, or to edit its lens, without leaving the tab; the shapes inside stay as they are. The \ui{Lens}
 button does the same when nothing is selected in the tab, and tapping the \ui{Result} row selects the whole shape too (for its
 lens, styles or size; it is deleted in the drawing, not here). The lens menu opens right next to the tag or button tapped.
+When the whole combined shape is cut by a mask (Section~\ref{sec:mask})\index{mask!in the Shapes panel}, \ui{Result} also shows a teal \ui{Mask} tag, outlined; filled when the combined shape is itself a mask, so changing its shapes here changes the mask. The shapes inside are in no group, so only \ui{Result} can have it; the mask itself is edited in the drawing (\ui{Edit mask} in \ui{Info}).
 \ui{Make plain curve} takes in every lens as it looks and leaves no lens: the lenses of the shapes inside, the whole
 shape's own lens and the lenses of the groups or selections it is in (up to one over the whole drawing) all become part
 of the curve's points. A pattern inside it is no longer bent. \ui{Separate shapes} gives the whole shape's lens to each shape, so they stay bent the same way.

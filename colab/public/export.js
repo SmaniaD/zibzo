@@ -20,7 +20,7 @@
 //
 // Used by the server (/api/room/<name>.pdf, .eps, .tikz and .tex) and by the browser (download button).
 
-import { FONTS, UNI2SYM, bentByLens, charWidth, imageMesh, docBg, drawingBox, faceId, fillLayers, hatchDot, hatchWidth, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textLayout, textLines, textPaint, textWidth, hasMath, withTileDoc } from './shared.js';
+import { FONTS, UNI2SYM, bentByLens, masksOf, maskSegs, charWidth, imageMesh, docBg, drawingBox, faceId, fillLayers, hatchDot, hatchWidth, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textLayout, textLines, textPaint, textWidth, hasMath, withTileDoc } from './shared.js';
 import { unzlibSync, zlibSync } from './vendor/fflate/fflate.js';
 import { parsePath, shapeSegs } from './pathsegs.js';
 
@@ -598,7 +598,19 @@ function scene(doc, margin, { lumTiles: tiles = true } = {}) {
   }
   for (const l of doc.layers) {
     if (!l.visible) continue;
-    for (const o of by.get(l.id)) { const n = objectNode(o, img), lt = tiles ? lumTiles : (k) => [k]; if (Array.isArray(n)) nodes.push(...n.flatMap(lt)); else if (n) nodes.push(...lt(n)); }
+    for (const o of by.get(l.id)) {
+      const n = objectNode(o, img), lt = tiles ? lumTiles : (k) => [k];
+      let list = Array.isArray(n) ? n.flatMap(lt) : n ? lt(n) : [];
+      // masks (see masksOf): the object inside a clip per mask, the inner one first. An inverted mask clips to the
+      // page box with the shape as a hole (even-odd rule)
+      const mks = list.length ? masksOf(doc, o) : [];
+      for (let i = mks.length - 1; i >= 0; i--) {
+        const m = mks[i], segs = maskSegs(m), out = m.mask === 'out';
+        const X = box.x - 10, Y = box.y - 10, X2 = box.x + box.w + 10, Y2 = box.y + box.h + 10;
+        list = [{ t: 'clip', segs: out ? [['M', X, Y], ['L', X2, Y], ['L', X2, Y2], ['L', X, Y2], ['Z'], ...segs] : segs, ...(out ? { eo: true } : {}), kids: list }];
+      }
+      nodes.push(...list);
+    }
   }
   return { box, nodes, bg, doc };
 }
@@ -946,7 +958,7 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
         forms.push(id);
         s += `q /G${gs.get(key)} gs /X${id} Do Q\n`;
       } else if (n.t === 'clip') {
-        s += `q\n${pdfPath(n.segs)}W n\n${draw(n.kids, ctm)}Q\n`;
+        s += `q\n${pdfPath(n.segs)}${n.eo ? 'W*' : 'W'} n\n${draw(n.kids, ctm)}Q\n`;
       } else if (n.t === 'path' && n.fill && n.fill.grad) {
         const g = n.fill.grad, gm = g.kind === 'radial' ? g.m : IDENT;
         s += `q\n${pdfPath(n.segs)}W n\n${isIdent(gm) ? '' : mat(gm) + ' cm\n'}/S${shadeRef(g)} sh\nQ\n`;
@@ -1084,7 +1096,7 @@ function epsOf({ box, nodes, bg, doc }, title, fonts = {}) {
         if (!isIdent(n.m)) s += `[${mat(n.m)}] concat\n`;
         s += draw(n.kids, op) + 'grestore\n';
       } else if (n.t === 'clip') {
-        s += `gsave\n${path(n.segs)}clip newpath\n${draw(n.kids, op)}grestore\n`;
+        s += `gsave\n${path(n.segs)}${n.eo ? 'eoclip' : 'clip'} newpath\n${draw(n.kids, op)}grestore\n`;
       } else if (n.t === 'path') {
         s += path(n.segs) + paint(n, op);
       } else if (n.t === 'img') {
@@ -1312,7 +1324,7 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
     let s = '';
     for (const n of list) {
       if (n.t === 'clip') {
-        s += `${pad}\\begin{scope}\n${pad}  \\clip ${pathOf(n.segs, ctm)};\n${draw(n.kids, ctm, pad + '  ')}${pad}\\end{scope}\n`;
+        s += `${pad}\\begin{scope}${n.eo ? '[even odd rule]' : ''}\n${pad}  \\clip ${pathOf(n.segs, ctm)};\n${draw(n.kids, ctm, pad + '  ')}${pad}\\end{scope}\n`;
       } else if (n.t === 'alpha') {
         const inner = draw(n.kids, ctm, pad + '  ');
         if (inner) s += `${pad}\\begin{scope}[transparency group, opacity=${n2(n.op)}]\n${inner}${pad}\\end{scope}\n`;

@@ -8,6 +8,7 @@ import { baseDepth, selUnit, unitOf } from './groups.js';
 import { selected } from './selection.js';
 import { canRedo, canUndo } from './ops.js';
 import { WARPABLE } from '../shared.js';
+import { canMask } from './mask.js';
 
 const RULES = {
   undo: () => canUndo(),
@@ -24,6 +25,7 @@ const RULES = {
   front: (o) => o.length > 0,
   back: (o) => o.length > 0,
   isolate: (o) => o.length === 1 || !!selUnit(o),
+  mask: (o) => !focus?.shape && canMask(o),
   lens: (o) => S.ui.lens || o.some((x) => WARPABLE.has(x.type) && !x.lock),
 };
 

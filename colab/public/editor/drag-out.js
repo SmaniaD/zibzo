@@ -65,6 +65,18 @@ function setChosen(list) {
 // another tab changed it
 window.addEventListener('storage', (e) => { if (e.key && e.key.endsWith('dragOut')) { chosen = cleanList(store.get('dragOut', ['pdf'])); placeDragHandles(lastSpot); } });
 
+// ---- the editing shortcuts beside them: "Lens" and "Mask" chips at the frame's bottom-right corner (see editChips in
+// selection.js), each on or off (localStorage zibzo.editChips; default both on)
+const EDIT_CHIPS = [['lens', 'Lens  (edit the lens of a bent selection)'], ['mask', 'Mask  (edit the mask of a masked group)']];
+let chipsOn = { lens: true, mask: true, ...store.get('editChips', {}) };
+export const editChipOn = (kind) => chipsOn[kind] !== false;
+function setChip(kind, on) {
+  chipsOn = { ...chipsOn, [kind]: on };
+  store.set('editChips', chipsOn);
+  import('./selection.js').then((m) => m.queueOverlay());
+}
+window.addEventListener('storage', (e) => { if (e.key && e.key.endsWith('editChips')) { chipsOn = { lens: true, mask: true, ...store.get('editChips', {}) }; import('./selection.js').then((m) => m.queueOverlay()); } });
+
 // the chooser: a menu with a box per format; each tap toggles one and reopens the menu where it was
 export function dragOutMenu(x, y) {
   if (x === undefined) { x = window.innerWidth / 2 - 150; y = 80; }
@@ -74,7 +86,9 @@ export function dragOutMenu(x, y) {
     else setChosen([...chosen, f.id]);
     dragOutMenu(x, y);
   }]);
-  items.push([`Done  (at most ${MAX_HANDLES} on the selection)`, () => {}]);
+  // the editing shortcuts (not counted in the drag-out limit)
+  for (const [kind, name] of EDIT_CHIPS) items.push([`${editChipOn(kind) ? '☑' : '☐'}  ${name}`, () => { setChip(kind, !editChipOn(kind)); dragOutMenu(x, y); }]);
+  items.push([`Done  (at most ${MAX_HANDLES} drag-out formats)`, () => {}]);
   openPopup(x, y, items, 300);
 }
 

@@ -1,7 +1,7 @@
 // render.js — drawing on screen: objects become SVG elements, level highlight, isolation tab
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
-import { FONTS, fontFaceCSS, fontsUsed, gIn, gParts, layerIndex, localBox, nibOf, setTextMeasurer, sortedObjects, spec, textFont } from '../shared.js';
+import { FONTS, fontFaceCSS, fontsUsed, gIn, gParts, isMask, layerIndex, localBox, maskClips, masksOf, nibOf, setTextMeasurer, sortedObjects, spec, textFont, undoRotate } from '../shared.js';
 import { clamp, el, setAttrs, store } from '../ui.js';
 import { queueOverlay, select } from './selection.js';
 import { memberLook, queueShapesPanel } from './shapes-panel.js';
@@ -23,7 +23,7 @@ const fontSig = (o) => { const f = textFont(o); return `${f.family}${f.bold ? 'b
 
 export const layerOf = (id) => S.doc.layers[layerIndex(S.doc, id)];
 function remeasureTexts() {
-  for (const o of Object.values(S.doc.objects)) if (o.type === 'text' && nodes.has(o.id)) { metrics.delete(o.id); drawObject(o, nodes.get(o.id)); }
+  for (const o of Object.values(S.doc.objects)) if (o.type === 'text' && nodes.has(o.id)) { metrics.delete(o.id); drawObject(o, nodes.get(o.id)); if (isMask(o)) maskTouched(o.group); }
   queueOverlay();
 }
 // before exporting: the fonts loaded and the texts measured with them
@@ -134,6 +134,8 @@ export function drawObject(o, g) {
   if (g._id && dimmed(o.layer)) o = { ...o, stroke: grayer(o.stroke, hl.amount), fill: grayer(o.fill, hl.amount), fill2: grayer(o.fill2, hl.amount), hcol: o.hcol && grayer(o.hcol, hl.amount) };
   if (focus?.shape && o.cmp === curLevel()) o = memberLook(o, g);
   if (o.type === 'image' && g._id && dimmed(o.layer)) o = { ...o, op: Math.max(0.05, o.op * (1 - hl.amount)) }; // image outside the highlight: more faded
+  // a mask being edited: its outline, dashed in violet (over its own stroke, if that shows)
+  if (o.mask && S.ui.maskEdit === o.id) o = { ...o, stroke: '#8a3ffc', sw: Math.max(2, o.mks ? o.sw : 0), dash: 'dash', dl: 1, dg: 1, op: 1, so: 1 };
   let s = spec(o, imgLook);
   const sig = o.type + s.els.map((e) => e.tag).join();
   if (g._sig !== sig) {
@@ -191,6 +193,39 @@ export function drawObject(o, g) {
     setAttrs(hit, { x: b.x, y: b.y, width: b.w, height: b.h });
   });
   setAttrs(g, { opacity: s.opacity, transform: s.transform });
+  syncMaskClip(o, g, s.transform);
+}
+
+// The masks over an object (see masksOf in shared.js): their clip paths, kept in a <defs> of the object's own <g>
+// (rebuilt only when they change), and the <g> clipped by them. Cheap: the masks' group calls it for every member
+// when a mask moves or changes (see maskTouched).
+export function syncMaskClip(o, g, transform = g.getAttribute('transform')) {
+  const mk = g._id !== o.id ? null : maskClips(o, masksOf(S.doc, o), undoRotate(transform));
+  const key = mk ? JSON.stringify(mk.defs) : '';
+  if (g._mkey !== key || (mk && g._mdefs?.parentNode !== g)) {
+    g._mkey = key;
+    if (!mk) { g._mdefs?.remove(); g._mdefs = null; }
+    else {
+      if (g._mdefs?.parentNode !== g) g._mdefs = el('defs', null, g);
+      g._mdefs.textContent = '';
+      buildTree(mk.defs, g._mdefs);
+    }
+  }
+  setAttrs(g, { 'clip-path': mk ? mk.url : null });
+}
+// a mask changed (or stopped being one): the members of its group get their clip again (next frame, once)
+const maskQueue = new Set();
+export function maskTouched(group) {
+  if (!group) return;
+  if (!maskQueue.size) requestAnimationFrame(() => {
+    const groups = [...maskQueue];
+    maskQueue.clear();
+    for (const id in S.doc.objects) {
+      const o = S.doc.objects[id], g = nodes.get(id);
+      if (g && groups.some((k) => gIn(o.group, k))) syncMaskClip(o, g);
+    }
+  });
+  maskQueue.add(group);
 }
 
 // ---- isolation tab: who shows up
@@ -199,6 +234,7 @@ export function drawObject(o, g) {
 // its shapes tab.
 // The motifs of tilings (`tl`) only appear in their tiling's tab.
 export const inFocus = (o) => {
+  if (isMask(o) && !o.mks && S.ui.maskEdit !== o.id) return false; // a mask is not drawn (only its stroke, if asked)
   if (tiling) return o.tl === tiling.id && !o.cmp;
   if (!focus) return !o.cmp && !o.tl;
   if (focus.shape) return o.id === focus.id || o.cmp === curLevel();

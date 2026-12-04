@@ -269,17 +269,21 @@ export function groupSelection() {
 export function ungroupSelection() {
   if (focus?.shape) return toast('To ungroup, use the whole drawing');
   const base = baseDepth();
+  let freed = 0;
   const ops = selected().filter((o) => gDepth(o.group) > base).map((o) => {
     const parts = gParts(o.group), rots = gRots(o);
+    // the mask of the group being undone has nothing left to clip: it becomes an ordinary shape again
+    const free = o.mask && parts.length === base + 1;
+    if (free) freed++;
     parts.splice(base, 1);
     rots.splice(base, 1);
-    return { k: 'set', id: o.id, p: gPatch(parts, rots) };
+    return { k: 'set', id: o.id, p: { ...gPatch(parts, rots), ...(free ? { mask: '', mks: false } : {}) } };
   });
   if (!ops.length) return toast('No group in the selection');
   const inner = ops.some((op) => gDepth(op.p.group) > base);
   exec(ops);
   queueOverlay();
-  toast(inner ? 'Ungrouped one level (the groups inside are still groups)' : 'Ungrouped');
+  toast((inner ? 'Ungrouped one level (the groups inside are still groups)' : 'Ungrouped') + (freed ? '; the mask is an ordinary shape again' : ''));
 }
 
 // Flip the selection (axis 'x' = horizontal, 'y' = vertical). The mirror line passes through the

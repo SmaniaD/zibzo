@@ -7,19 +7,20 @@ import { showInfo } from './shape-options.js';
 import { fillable, opacities } from './commands.js';
 import { refreshStyles } from './styles-panel.js';
 import { GEO, boxCenter, corners, fillLayers, gradBox, gradPts, lumKind, lumPts, lineCurve, lineFrame, lineHeads, localBox, nibOf, rotatePoint, textFont } from '../shared.js';
-import { canDragOut, placeDragHandles } from './drag-out.js';
+import { canDragOut, dragOutMenu, editChipOn, placeDragHandles } from './drag-out.js';
 import { toast, updateFocusChip } from './chips.js';
 import { updateGeoFields } from './info-panel.js';
 import { drawBezierMarks } from './bezier.js';
 import { selFrame } from './actions.js';
 import { unitOf } from './groups.js';
 import { queueButtonStates } from './button-state.js';
-import { gIn } from '../shared.js';
+import { bentByLens, gIn } from '../shared.js';
 import { magnets } from './connectors-ui.js';
 import { BLUE, G, S, focus, panels, r2, toScreen, toWorld } from './state.js';
 import { isTexty, layerOf, usable } from './render.js';
 import { tileOverlay } from './tiling.js';
 import { lensHandles, lensable, setLens } from './lens.js';
+import { endMaskEdit, maskOfSel } from './mask.js';
 import { beginTx, exec, isPoly, transient } from './ops.js';
 
 // --------------------------------------------------------------- selection
@@ -54,6 +55,7 @@ export function select(ids, adopt = true, keepDrill = false) {
   // the selection is all locked or all unlocked: when mixed, the locked ones are left out
   const objs = selected();
   if (objs.some((o) => o.lock) && objs.some((o) => !o.lock)) for (const o of objs) if (o.lock) S.sel.delete(o.id);
+  if (S.ui.maskEdit && !(S.sel.size === 1 && S.sel.has(S.ui.maskEdit))) endMaskEdit(); // the mask being edited is no longer the selection
   selectionChanged(adopt);
 }
 
@@ -154,6 +156,7 @@ function handle(parent, p, name, rot, round) {
 // wrap: a text, whose side handles set the wrap width (always shown, apart from the corners)
 function frame(cs, rot, { handles, rotate, movable, noNS, lock, wrap }) {
   const P = cs.map(toScreen);
+  lastFrame = P;
   const pts = P.map((p) => `${r2(p.x)},${r2(p.y)}`).join(' ');
   if (movable) el('polygon', { points: pts, fill: 'transparent', 'data-h': 'move' }, ov.sel);
   el('polygon', { points: pts, fill: 'none', stroke: 'white', 'stroke-width': 2.4, 'stroke-opacity': 0.75, class: 'nohit' }, ov.sel);
@@ -194,6 +197,38 @@ function frame(cs, rot, { handles, rotate, movable, noNS, lock, wrap }) {
   handle(ov.sel, ne, 'ne', rot);
   handle(ov.sel, se, 'se', rot);
   handle(ov.sel, sw, 'sw', rot);
+}
+
+// ---- shortcut chips outside the frame's bottom-right corner: "Lens" when the selection is bent by a lens, "Mask"
+// when it is a masked group (or its mask, being edited). A tap opens that lens or mask for editing (tapped again
+// while editing: done). Upright, one below the other, clear of the corner handle; the drag-out labels sit at the
+// top-left corner and the padlock at the top-right, so nothing overlaps.
+let lastFrame = null;
+const CHIP = { lens: ['Lens', '#7048e8'], mask: ['Mask', '#0c8599'] };
+function editChips(objs) {
+  if (!lastFrame || !objs.length || S.ui.editing || focus?.shape) return;
+  const list = [];
+  if (editChipOn('lens') && (S.ui.lens || objs.some(bentByLens))) list.push(['lens', !!S.ui.lens]);
+  const m = editChipOn('mask') && maskOfSel(objs);
+  if (m) list.push(['mask', S.ui.maskEdit === m.id]);
+  if (!list.length) return;
+  const [, ne, se, sw] = lastFrame, len = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const right = len(se, sw) > 0.5 ? { x: (se.x - sw.x) / len(se, sw), y: (se.y - sw.y) / len(se, sw) } : { x: 1, y: 0 };
+  const down = len(se, ne) > 0.5 ? { x: (se.x - ne.x) / len(se, ne), y: (se.y - ne.y) / len(se, ne) } : { x: 0, y: 1 };
+  list.forEach(([kind, on], i) => {
+    const [text, color] = CHIP[kind], w = 42, h = 20;
+    const c = { x: se.x + right.x * (w / 2 + 4) + down.x * (20 + i * 25), y: se.y + right.y * (w / 2 + 4) + down.y * (20 + i * 25) };
+    // kept on screen (a frame running off the bottom or right edge still shows its chips at the edge)
+    const box = ov.sel.ownerSVGElement, vw = box?.clientWidth || innerWidth, vh = box?.clientHeight || innerHeight;
+    c.x = Math.min(Math.max(c.x, w / 2 + 6), vw - w / 2 - 6);
+    c.y = Math.min(Math.max(c.y, h / 2 + 6 + i * 25), vh - h / 2 - 6 - (list.length - 1 - i) * 25);
+    const g = el('g', { transform: `translate(${r2(c.x)} ${r2(c.y)})`, 'data-h': 'chip-' + kind, class: 'edit-chip' }, ov.sel);
+    el('title', null, g).textContent = (kind === 'lens' ? (on ? 'Lens: done' : 'Edit the lens') : on ? 'Mask: done' : 'Edit the mask') + '. Right-click: choose the shortcuts';
+    g.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); dragOutMenu(e.clientX + 8, e.clientY + 8); });
+    el('rect', { x: -w / 2 - 4, y: -h / 2 - 3, width: w + 8, height: h + 6, fill: 'transparent' }, g); // touch area
+    el('rect', { x: -w / 2, y: -h / 2, width: w, height: h, rx: h / 2, fill: on ? 'white' : color, stroke: on ? color : 'white', 'stroke-width': on ? 2 : 1.2 }, g);
+    el('text', { x: 0, y: 4, 'font-size': 11, 'font-weight': 'bold', 'text-anchor': 'middle', fill: on ? color : 'white', 'pointer-events': 'none' }, g).textContent = text;
+  });
 }
 
 // ---- the frame's drag-out handles (PDF, EPS, PNG... as chosen): see drag-out.js
@@ -422,6 +457,7 @@ function renderOverlay() {
   updateGeoFields();
   ov.sel.textContent = '';
   pdfSpot = null;
+  lastFrame = null;
   drawBezierMarks();
   const objs = S.ui.nodeEdit ? [] : selected();
   if (S.ui.lens && !objs.some(lensable)) setLens(false); // nothing to bend: lens editing ends
@@ -466,6 +502,7 @@ function renderOverlay() {
     const F = S.ui.liveFrame || selFrame(objs);
     frame(frameCorners(F), F.rot, { handles: true, rotate: true, movable: true, lock: scaleLocked(objs) });
   }
+  if (!S.ui.action && !objs.every((o) => o.lock)) editChips(objs);
   placePdfHandle();
   // other people's cursors
   for (const p of S.peers.values()) {
