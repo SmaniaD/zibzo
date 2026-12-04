@@ -441,10 +441,11 @@ export function groupIcon(parent, gid, size, { lines = false } = {}) {
   const c = [fx * B[0] + fy * B[2], fx * B[1] + fy * B[3]], s = fs * def.a;
   const parts = starterMotif(c, s), pts = [];
   for (const o of parts) pts.push([o.x, o.y], [o.x + o.w, o.y + o.h]);
-  // about two and a half domains across around the domain: the motif big enough to see, with its
-  // neighbours (and at least a cell, so the repetition shows)
-  const V0 = Math.max(2.6 * Math.max(db.w, db.h), Math.max(Math.hypot(B[0], B[1]), Math.hypot(B[2], B[3])));
-  const view = { x: c[0] - V0 / 2, y: c[1] - V0 / 2, w: V0, h: V0 };
+  // one whole lattice cell in the middle (it holds the domain), with a margin that shows its neighbours,
+  // and at least about two and a half domains across: the motif big enough to see
+  const cb = polyBox([[0, 0], [B[0], B[1]], [B[0] + B[2], B[1] + B[3]], [B[2], B[3]]]);
+  const V0 = Math.max(2.6 * Math.max(db.w, db.h), 1.3 * Math.max(cb.w, cb.h));
+  const view = { x: cb.x + cb.w / 2 - V0 / 2, y: cb.y + cb.h / 2 - V0 / 2, w: V0, h: V0 };
   const k = size / view.w;
   const clipId = 'ui-gi-' + gid + '-' + Math.round(size) + (lines ? 'l' : '');
   const g = el('g', null, parent);
@@ -463,6 +464,9 @@ export function groupIcon(parent, gid, size, { lines = false } = {}) {
   motif.id = clipId + '-m';
   for (const m of copies(def, view, polyBox(pts), 600)) el('use', { href: '#' + motif.id, transform: `matrix(${m.join(' ')})` }, w);
   if (lines) drawElements(w, def, view, 1 / k);
+  // the cell's and the domain's outlines over the birds: both are seen whole
+  el('path', { d: `M0 0L${B[0]} ${B[1]}L${B[0] + B[2]} ${B[1] + B[3]}L${B[2]} ${B[3]}Z`, fill: 'none', stroke: '#1971c2', 'stroke-width': 2 / k }, w);
+  el('path', { d: 'M' + D.map((p) => p.join(' ')).join('L') + 'Z', fill: 'none', stroke: '#e8590c', 'stroke-width': 1.6 / k }, w);
   return g;
 }
 
@@ -508,7 +512,7 @@ export function openChooser(pick, current = '') {
     dialog.id = 'tileDialog';
     dialog.innerHTML = `<h2>Choose a symmetry</h2>
       <p>Each picture is one of the 17 ways a pattern can repeat on the plane. You draw only in the <b style="color:#e8590c">orange piece</b> (the fundamental domain); the symmetries fill the rest.</p>
-      <div class="key"><span><i style="border-color:#c92a2a"></i>mirror</span><span><i style="border-color:#2b8a3e;border-top-style:dashed"></i>glide (mirror + shift)</span><span>◆ ▲ ■ ⬢ turn centers (2, 3, 4, 6 fold)</span></div>
+      <div class="key"><span><i style="border-color:#c92a2a"></i>mirror</span><span><i style="border-color:#2b8a3e;border-top-style:dashed"></i>glide (mirror + shift)</span><span>◆ ▲ ■ ⬢ turn centers (2, 3, 4, 6 fold)</span><span><i style="border-color:#1971c2"></i>one lattice cell</span></div>
       <div class="grid"></div>
       <div class="row"><span class="gap"></span><button data-do="close">Cancel</button></div>`;
     document.body.appendChild(dialog);

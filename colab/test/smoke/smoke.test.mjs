@@ -914,7 +914,7 @@ test('tilings: chooser, new tiling as a pattern, the tiling tab draws into the m
   await tab.evaluate(async () => { const T = await import('./editor/tiling.js'); for (const g of ['p1', 'p2', 'pm', 'pg', 'cm', 'p4', 'p6']) T.newTiling(g); window.zibzo.select(['tR']); });
   await tab.waitForTimeout(300);
   await tab.mouse.click(...await tab.evaluate(() => { for (const t of document.querySelectorAll('[data-panel] title')) if (/^Pattern: .*Tap to choose/.test(t.textContent)) { const b = t.parentNode.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; } }));
-  const row = await tab.evaluate(() => [...document.querySelectorAll('[data-gridpop] title')].filter((t) => /^(Tiling |All the tilings|New tiling)/.test(t.textContent)).map((t) => t.parentNode.getBoundingClientRect().top));
+  const row = await tab.evaluate(() => [...document.querySelectorAll('[data-gridpop] title')].filter((t) => /^(Tiling |All the tilings|New tiling)/.test(t.textContent)).map((t) => t.parentNode.querySelector('rect').getBoundingClientRect().top)); // (the button's square: a picture's copies may reach past it)
   assert.ok(row.length <= 7 && new Set(row.map(Math.round)).size === 1, 'one line');
   await tab.evaluate(() => { for (const t of document.querySelectorAll('[data-gridpop] title')) if (/^All the tilings/.test(t.textContent)) { const r = t.parentNode.getBoundingClientRect(); t.parentNode.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r.x + 5, clientY: r.y + 5 })); t.parentNode.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: r.x + 5, clientY: r.y + 5 })); } });
   await tab.waitForSelector('#tileList[open] .card');
