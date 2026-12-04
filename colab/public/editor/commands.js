@@ -1,7 +1,7 @@
 // commands.js — style and commands: the style of new objects, delete, copy, group, flip, combine, order
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
-import { boxCenter, fillLayers, flipPatch, gDepth, gIn, gParts, gPatch, gRots, layerIndex, lineFrame, localBox, textPaint } from '../shared.js';
+import { boxCenter, fillLayers, flipPatch, gDepth, gIn, gParts, gPatch, gRots, layerIndex, lineFrame, localBox, rotatePoint, shownBox, textPaint } from '../shared.js';
 import { baseDepth, baseGroup, copyPath, unitOf } from './groups.js';
 import { clamp, store } from '../ui.js';
 import { refreshStyles } from './styles-panel.js';
@@ -292,7 +292,7 @@ export function flipSelection(axis) {
   if (objs.every(isTexty) && objs.length === 1) return toast('Text and formulas are not mirrored');
   let c, g;
   if (objs.length === 1 && objs[0].type === 'line') { const F = lineFrame(objs[0]); c = F.c; g = F.rot; }
-  else if (objs.length === 1) { c = boxCenter(localBox(objs[0])); g = objs[0].rot || 0; }
+  else if (objs.length === 1) { c = shownCenter(objs[0]); g = objs[0].rot || 0; } // (with a lens: the bent drawing's middle)
   else { const F = selFrame(objs); c = F.c; g = F.rot; }
   const base = baseDepth(); // the frames of the groups being flipped mirror; the open group's, not
   const ops = objs.map((o) => ({ k: 'set', id: o.id, p: flipPatch(o, axis, c, g, base) }));
@@ -368,6 +368,17 @@ export function reorder(front) {
   let zmin = Infinity;
   for (const id in S.doc.objects) zmin = Math.min(zmin, S.doc.objects[id].z);
   exec(objs.map((o, i) => ({ k: 'set', id: o.id, p: { z: front ? nextZ() : zmin - objs.length + i } })));
+}
+
+// One object (not a line) turned to angle r around the center of its frame as seen (shownBox: with a lens, the
+// bent drawing's box, which may sit off the object's own center). The object turns around its own center, so
+// it also moves: the frame's center stays put. b = the object as it was (its angle, place and shape).
+export const shownCenter = (o) => rotatePoint(boxCenter(shownBox(o)), boxCenter(localBox(o)), o.rot || 0);
+export function turnPatch(b, r) {
+  const lc = boxCenter(localBox(b)), sc = boxCenter(shownBox(b)), v = { x: sc.x - lc.x, y: sc.y - lc.y }, O = { x: 0, y: 0 };
+  const p0 = rotatePoint(v, O, b.rot || 0), p1 = rotatePoint(v, O, r);
+  const dx = p0.x - p1.x, dy = p0.y - p1.y;
+  return Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9 ? { rot: r } : { ...movePatch(b.type, b, dx, dy), rot: r };
 }
 
 export function movePatch(type, b, dx, dy) {

@@ -1918,6 +1918,38 @@ test('Selection frame of an object bent by a lens hugs the bent drawing (own len
   assert.ok(Math.abs(out.grew - 60) < 2, `grew ${out.grew}`);
 });
 
+test('An object bent by a lens turns around the middle of its frame as seen (rotate handle, Info angle, flip)', async () => {
+  // Daniel (2026-12-04): the frame was right, but the rotation turned around the straight shape's center
+  await closeAll();
+  const out = await page.evaluate(async () => {
+    const z = window.zibzo, W = await import('/warp.js'), A = await import('/editor/actions.js'), C = await import('/editor/commands.js'), ST = await import('/editor/state.js');
+    const base = { layer: z.S.layer, stroke: '#000000', fill: '#ffd43b', sw: 2, dash: 'solid', op: 1, z: 5e6 };
+    z.exec([{ k: 'add', o: { ...base, id: 'lrA', type: 'rect', x: 200, y: 200, w: 240, h: 140, rot: 10, wp: W.presetWarp('arc', 4, 4, 0.9) } }]);
+    z.select(['lrA']);
+    const cur = () => z.S.doc.objects.lrA, mid = () => C.shownCenter(cur());
+    const c0 = mid(), dist = (p) => Math.hypot(p.x - c0.x, p.y - c0.y);
+    const got = {};
+    // the handle: from straight above the middle to its right (a quarter turn)
+    const s1 = ST.toScreen({ x: c0.x, y: c0.y - 200 }), s2 = ST.toScreen({ x: c0.x + 200, y: c0.y });
+    const act = A.rotateAction({ clientX: s1.x, clientY: s1.y });
+    act.move({ clientX: s2.x, clientY: s2.y }); act.up();
+    got.handle = { rot: cur().rot, off: dist(mid()) };
+    // the Info panel's angle field
+    const IP = await import('/editor/info-panel.js');
+    IP.setGeo('rot', -35);
+    got.info = { rot: cur().rot, off: dist(mid()) };
+    // flipping keeps the frame where it is too
+    C.flipSelection('x');
+    got.flip = dist(mid());
+    z.exec([{ k: 'del', id: 'lrA' }]); z.select([]);
+    return got;
+  });
+  assert.ok(Math.abs(out.handle.rot - 100) < 0.2, `handle angle ${out.handle.rot}`);
+  assert.ok(out.handle.off < 0.5, `handle: the middle moved ${out.handle.off}`);
+  assert.ok(out.info.off < 0.5, `Info: the middle moved ${out.info.off} (angle ${out.info.rot})`);
+  assert.ok(out.flip < 0.5, `flip: the middle moved ${out.flip}`);
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

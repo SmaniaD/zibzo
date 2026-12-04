@@ -14,7 +14,7 @@ import { baseDepth, unitOf } from './groups.js';
 import { drawObject, isTexty } from './render.js';
 import { breakCompound, convertible, exec, isLive, isPoly, isStar, openShapeTab } from './ops.js';
 import { normDeg, scaleLocked, selected } from './selection.js';
-import { adoptPatScale, endStyleDrag, mapPatch, movePatch, nextZ, setStyle } from './commands.js';
+import { adoptPatScale, endStyleDrag, mapPatch, movePatch, nextZ, setStyle, turnPatch } from './commands.js';
 import { selFrame, selRot } from './actions.js';
 import { toast } from './chips.js';
 import { SIDES_MAX, convertSelection, endSidesDrag, infoKind, setArrow, setCorner, setSides, setTextAlign, setTextStyle, setTextWrap, showInfo, textToShapes } from './shape-options.js';
@@ -368,7 +368,7 @@ export function setGeo(key, v) { // (exported for the smoke test)
       const o = objs[0], c = lineFrame(o).c, a = rotatePoint({ x: o.x1, y: o.y1 }, c, d), b = rotatePoint({ x: o.x2, y: o.y2 }, c, d);
       return set([{ k: 'set', id: o.id, p: { x1: r2(a.x), y1: r2(a.y), x2: r2(b.x), y2: r2(b.y) } }]);
     }
-    if (objs.length === 1) return set([{ k: 'set', id: objs[0].id, p: { rot: Math.round(normDeg(v) * 100) / 100 } }]);
+    if (objs.length === 1) return set([{ k: 'set', id: objs[0].id, p: turnPatch(objs[0], Math.round(normDeg(v) * 100) / 100) }]); // (around the frame's middle)
     // like rotating the frame (groupRotateAction): each one rotates around the set's center
     const c = selFrame(objs).c, base = baseDepth();
     return set(objs.map((o) => {

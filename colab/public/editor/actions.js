@@ -13,7 +13,7 @@ import { G, S, panels, r2, setView, toWorld } from './state.js';
 import { isTexty } from './render.js';
 import { beginTx, pick, transient } from './ops.js';
 import { LINE_KEYS, framePad, geoKeys, normDeg, queueOverlay, scaleLocked, select, selectAt, selected, withGroups } from './selection.js';
-import { adoptPatScale, mapPatch, movePatch, patScale, patScaleKeys, patScaleSnap } from './commands.js';
+import { adoptPatScale, mapPatch, movePatch, patScale, patScaleKeys, patScaleSnap, shownCenter, turnPatch } from './commands.js';
 
 // ------------------------------------------------------ canvas actions
 // Each gesture becomes an object { move(e), up(e), cancel() }.
@@ -354,7 +354,8 @@ export function rotateAction(e) {
   if (!o) return null;
   if (o.type === 'line') return lineRotateAction(e, o);
   const tx = beginTx([o.id]);
-  const c = boxCenter(localBox(o)), rot0 = o.rot || 0;
+  // it turns around the middle of its frame as seen (with a lens, the bent drawing's box)
+  const b0 = { ...o }, c = shownCenter(o), rot0 = o.rot || 0;
   const ang = (ev) => { const p = toWorld(ev.clientX, ev.clientY); return (Math.atan2(p.y - c.y, p.x - c.x) * 180) / Math.PI; };
   const a0 = ang(e);
   return {
@@ -362,7 +363,7 @@ export function rotateAction(e) {
       let r = rot0 + ang(ev) - a0;
       if (ev.shiftKey) r = Math.round(r / 15) * 15;
       r = ((((r + 180) % 360) + 360) % 360) - 180;
-      if (S.doc.objects[o.id]) transient([{ k: 'set', id: o.id, p: { rot: Math.round(r * 10) / 10 } }]);
+      if (S.doc.objects[o.id]) transient([{ k: 'set', id: o.id, p: turnPatch(b0, Math.round(r * 10) / 10) }]);
     },
     up() { tx.commit(); },
     cancel() { tx.revert(); },
