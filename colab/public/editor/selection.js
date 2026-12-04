@@ -221,8 +221,10 @@ const MASK_INK = '#0c8599';
 function maskOutlines() {
   if (focus?.shape) return;
   if (!document.getElementById('mkBlack')) { // (the pieces' silhouettes, black, for the veil's mask)
-    const f = el('filter', { id: 'mkBlack' }, el('defs', null, G.overlay));
-    el('feColorMatrix', { type: 'matrix', values: '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0' }, f);
+    // painted black by a style rule, not by a filter: Safari (WebKit) draws a filtered group inside a <mask> as its
+    // whole filter region (rectangles in the veil)
+    el('style', { id: 'mkBlack' }, el('defs', null, G.overlay)).textContent =
+      '.mk-sil [fill]:not([fill="none"]){fill:#000!important}.mk-sil [stroke]:not([stroke="none"]){stroke:#000!important}.mk-sil image{filter:brightness(0)}';
   }
   // the frame's handles, chips and padlock (not the frame's own move area)
   const busy = [...ov.sel.querySelectorAll('[data-h]')].map((h) => h.getBoundingClientRect()).filter((r) => r.width < 120 && r.height < 60)
@@ -247,9 +249,11 @@ function maskOutlines() {
     // other objects there, through a heavier one
     const F = 1e5, far = `M${-F} ${-F}H${F}V${F}H${-F}Z`, cut = o.mask === 'out' ? d : far + d;
     el('path', { d: cut, 'fill-rule': 'evenodd', fill: '#495057', 'fill-opacity': 0.2 }, g);
-    const mid = 'mkp-' + o.id, mk = el('mask', { id: mid, maskUnits: 'userSpaceOnUse', x: -F, y: -F, width: 2 * F, height: 2 * F }, el('defs', null, g));
-    el('rect', { x: -F, y: -F, width: 2 * F, height: 2 * F, fill: 'white' }, mk);
-    const pieces = el('g', { transform: `translate(${r2(S.view.x)} ${r2(S.view.y)}) scale(${S.view.k})`, filter: 'url(#mkBlack)' }, mk);
+    // (the mask covers only the window, in screen coordinates: Safari draws a huge mask region coarsely, in blocks)
+    const V = { x: -20, y: -20, width: innerWidth + 40, height: innerHeight + 40 };
+    const mid = 'mkp-' + o.id, mk = el('mask', { id: mid, maskUnits: 'userSpaceOnUse', ...V }, el('defs', null, g));
+    el('rect', { ...V, fill: 'white' }, mk);
+    const pieces = el('g', { transform: `translate(${r2(S.view.x)} ${r2(S.view.y)}) scale(${S.view.k})`, class: 'mk-sil' }, mk);
     for (const m of membersIn(o.group)) {
       const n = m.id !== o.id && !isMask(m) && nodes.get(m.id);
       if (n) { const c = n.cloneNode(true); c.removeAttribute('id'); c.removeAttribute('clip-path'); c.removeAttribute('mask'); pieces.appendChild(c); }
