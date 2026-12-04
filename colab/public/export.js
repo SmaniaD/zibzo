@@ -20,7 +20,7 @@
 //
 // Used by the server (/api/room/<name>.pdf, .eps, .tikz and .tex) and by the browser (download button).
 
-import { FONTS, UNI2SYM, bentByLens, masksOf, maskSegs, charWidth, imageMesh, docBg, drawingBox, faceId, fillLayers, hatchDot, hatchWidth, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textLayout, textLines, textPaint, textWidth, hasMath, withTileDoc } from './shared.js';
+import { FONTS, UNI2SYM, bentByLens, isSoftMask, maskFade, masksOf, maskSegs, charWidth, imageMesh, docBg, drawingBox, faceId, fillLayers, hatchDot, hatchWidth, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textLayout, textLines, textPaint, textWidth, hasMath, withTileDoc } from './shared.js';
 import { unzlibSync, zlibSync } from './vendor/fflate/fflate.js';
 import { parsePath, shapeSegs } from './pathsegs.js';
 
@@ -587,7 +587,7 @@ function imageNodes(o, img) {
 
 // the whole drawing: the box (the same as the SVG) and the objects in the order they are painted
 // lumTiles false: patterns with light and shade stay whole (the PDF paints them with a soft mask)
-function scene(doc, margin, { lumTiles: tiles = true } = {}) {
+function scene(doc, margin, { lumTiles: tiles = true, soft = false } = {}) {
   const box = drawingBox(doc, margin), by = sortedObjects(doc), nodes = [], img = Object.assign(imageLookup(doc), { doc });
   // chosen background (doc.bg): a page-sized rectangle, painted before everything.
   // Transparent or not chosen: nothing behind, as it always was.
@@ -607,7 +607,9 @@ function scene(doc, margin, { lumTiles: tiles = true } = {}) {
       for (let i = mks.length - 1; i >= 0; i--) {
         const m = mks[i], segs = maskSegs(m), out = m.mask === 'out';
         const X = box.x - 10, Y = box.y - 10, X2 = box.x + box.w + 10, Y2 = box.y + box.h + 10;
-        list = [{ t: 'clip', segs: out ? [['M', X, Y], ['L', X2, Y], ['L', X2, Y2], ['L', X, Y2], ['Z'], ...segs] : segs, ...(out ? { eo: true } : {}), kids: list }];
+        // a soft mask (Soft edge, Fade) where the format has soft masks (PDF); elsewhere (EPS, TikZ) a sharp one
+        if (soft && isSoftMask(m)) list = [{ t: 'smask', segs, out, feather: m.mf > 0 ? m.mf : 0, fade: maskFade(m), page: { x: X, y: Y, w: X2 - X, h: Y2 - Y }, kids: list }];
+        else list = [{ t: 'clip', segs: out ? [['M', X, Y], ['L', X2, Y], ['L', X2, Y2], ['L', X, Y2], ['Z'], ...segs] : segs, ...(out ? { eo: true } : {}), kids: list }];
       }
       nodes.push(...list);
     }
@@ -831,8 +833,105 @@ function a85(b) {
 }
 
 export function toPDF(doc, opts = {}) { return withTileDoc(doc, () => toPDF0(doc, opts), false); }
+// A soft-edged mask as a gray image (PDF): the shape (nonzero rule, 4 rows a pixel, exact along the row) times the
+// fade's strength, blurred (three box blurs ≈ a Gaussian of sd = feather / 2, as the screen's feGaussianBlur), and
+// for an inverted mask the other way round (1 - it; the page outside the image is white). In the shape's space:
+// { x, y, w, h } the box it covers, { W, H, data } its pixels (the 1st row on top). null: nothing to show.
+export function softMaskImage(segs, feather, fade, out, maxSide = 1200) {
+  const pts = [], polys = [];
+  let cur = null, sx = 0, sy = 0, px = 0, py = 0;
+  for (const g of segs) {
+    if (g[0] === 'M') { cur = [[g[1], g[2]]]; polys.push(cur); sx = px = g[1]; sy = py = g[2]; }
+    else if (g[0] === 'L') { cur.push([g[1], g[2]]); px = g[1]; py = g[2]; }
+    else if (g[0] === 'C') {
+      for (let k = 1; k <= 16; k++) {
+        const t = k / 16, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+        cur.push([a * px + b * g[1] + c * g[3] + d * g[5], a * py + b * g[2] + c * g[4] + d * g[6]]);
+      }
+      px = g[5]; py = g[6];
+    } else if (cur) { px = sx; py = sy; }
+  }
+  for (const q of polys) pts.push(...q);
+  if (!pts.length) return null;
+  const sd = feather / 2, e = 3 * sd + 2;
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+  for (const [x, y] of pts) { x1 = Math.min(x1, x); x2 = Math.max(x2, x); y1 = Math.min(y1, y); y2 = Math.max(y2, y); }
+  x1 -= e; y1 -= e; x2 += e; y2 += e;
+  const bw = x2 - x1, bh = y2 - y1, sc = Math.min(2, maxSide / Math.max(bw, bh));
+  const W = Math.max(1, Math.ceil(bw * sc)), H = Math.max(1, Math.ceil(bh * sc));
+  const cov = new Float32Array(W * H), SUB = 4;
+  // edges in pixels: [x0, y0, x1, y1, winding]
+  const edges = [];
+  for (const q of polys) {
+    for (let i = 0; i < q.length; i++) {
+      const A = q[i], B = q[(i + 1) % q.length];
+      const ax = (A[0] - x1) * sc, ay = (A[1] - y1) * sc, bx = (B[0] - x1) * sc, by = (B[1] - y1) * sc;
+      if (ay !== by) edges.push(ay < by ? [ax, ay, bx, by, 1] : [bx, by, ax, ay, -1]);
+    }
+  }
+  const xs = [];
+  for (let j = 0; j < H; j++) {
+    for (let k = 0; k < SUB; k++) {
+      const y = j + (k + 0.5) / SUB;
+      xs.length = 0;
+      for (const [ax, ay, bx, by, w] of edges) if (y >= ay && y < by) xs.push([ax + ((y - ay) / (by - ay)) * (bx - ax), w]);
+      xs.sort((a, b) => a[0] - b[0]);
+      let wind = 0;
+      for (let i = 0; i + 1 < xs.length; i++) {
+        wind += xs[i][1];
+        if (!wind) continue;
+        const a = Math.max(0, xs[i][0]), b = Math.min(W, xs[i + 1][0]);
+        if (b <= a) continue;
+        const row = j * W, ia = Math.floor(a), ib = Math.floor(b), add = 1 / SUB;
+        if (ia === ib) { cov[row + ia] += (b - a) * add; continue; }
+        cov[row + ia] += (ia + 1 - a) * add;
+        for (let x = ia + 1; x < ib && x < W; x++) cov[row + x] += add;
+        if (ib < W) cov[row + ib] += (b - ib) * add;
+      }
+    }
+  }
+  if (fade) {
+    const [a, b, c, d, ex, fy] = fade.m, det = a * d - b * c;
+    if (det) {
+      for (let j = 0; j < H; j++) {
+        for (let i = 0; i < W; i++) {
+          const k = j * W + i;
+          if (!cov[k]) continue;
+          const X = x1 + (i + 0.5) / sc - ex, Y = y1 + (j + 0.5) / sc - fy;
+          const u = (d * X - c * Y) / det, v = (-b * X + a * Y) / det;
+          const t = Math.min(1, Math.max(0, fade.kind === 'radial' ? Math.hypot(u, v) : u));
+          cov[k] *= 1 - t;
+        }
+      }
+    }
+  }
+  // three box blurs (widths after Kovesi) along rows, then columns
+  const sig = sd * sc;
+  if (sig > 0.2) {
+    const n = 3, wi = Math.floor(Math.sqrt((12 * sig * sig) / n + 1)), wl = wi % 2 ? wi : wi - 1, wu = wl + 2;
+    const m = Math.round((12 * sig * sig - n * wl * wl - 4 * n * wl - 3 * n) / (-4 * wl - 4));
+    const tmp = new Float32Array(Math.max(W, H));
+    const pass = (r, len, stride, start) => {
+      if (r < 1) return;
+      for (let i = 0; i < len; i++) tmp[i] = cov[start + i * stride];
+      let acc = 0;
+      const at = (i) => (i < 0 || i >= len ? 0 : tmp[i]), iarr = 1 / (2 * r + 1);
+      for (let i = -r; i <= r; i++) acc += at(i);
+      for (let i = 0; i < len; i++) { cov[start + i * stride] = acc * iarr; acc += at(i + r + 1) - at(i - r); }
+    };
+    for (let p = 0; p < n; p++) {
+      const r = ((p < m ? wl : wu) - 1) / 2;
+      for (let j = 0; j < H; j++) pass(r, W, 1, j * W);
+      for (let i = 0; i < W; i++) pass(r, H, W, i);
+    }
+  }
+  const data = new Uint8Array(W * H);
+  for (let k = 0; k < W * H; k++) { const v = Math.min(1, Math.max(0, cov[k])); data[k] = Math.round(255 * (out ? 1 - v : v)); }
+  return { x: x1, y: y1, w: W / sc, h: H / sc, W, H, data };
+}
+
 function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = true } = {}) {
-  const { box, nodes } = scene(doc, margin, { lumTiles: false });
+  const { box, nodes } = scene(doc, margin, { lumTiles: false, soft: true });
   const W = box.w * PT, H = box.h * PT;
   // from the SVG space (px, y down) to the page's (pt, y up)
   const page0 = [PT, 0, 0, -PT, -box.x * PT, (box.y + box.h) * PT];
@@ -937,6 +1036,26 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
     if (n.stroke) s += paint({ ...n, fill: null }, ctm) + pdfPath(n.segs) + 'S\n';
     return s;
   };
+  // A soft mask's content (luminosity: white shows, black hides), in the space the masked object is drawn in.
+  // Sharp edge: the shape painted white (or, inverted, black over a white page), through a gray shading for the
+  // fade. Soft edge: a gray image of the blurred shape (see softMaskImage), painted over its box.
+  const grayShade = (kind, a, b) => {
+    const sd = `<< /ShadingType ${kind === 'radial' ? 3 : 2} /ColorSpace /DeviceGray /Coords [${kind === 'radial' ? '0 0 0 0 0 1' : '0 0 1 0'}] /Function << /FunctionType 2 /Domain [0 1] /C0 [${a}] /C1 [${b}] /N 1 >> /Extend [true true] >>`;
+    if (!shades.has(sd)) shades.set(sd, add(sd));
+    return shades.get(sd);
+  };
+  const smaskContent = (n) => {
+    const P = n.page, under = n.out ? `1 g ${f(P.x)} ${f(P.y)} ${f(P.w)} ${f(P.h)} re f\n` : '';
+    if (n.feather > 0) {
+      const im = softMaskImage(n.segs, n.feather, n.fade, n.out);
+      if (!im) return under;
+      const id = add(stream(`/Type /XObject /Subtype /Image /Width ${im.W} /Height ${im.H} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter [/ASCII85Decode /FlateDecode]`, a85(zlibSync(im.data, { level: 9 }))));
+      forms.push(id);
+      return `${under}q ${mat([im.w, 0, 0, -im.h, im.x, im.y + im.h])} cm /X${id} Do Q\n`;
+    }
+    if (!n.fade) return `${under}${n.out ? 0 : 1} g\n${pdfPath(n.segs)}f\n`;
+    return `${under}q\n${pdfPath(n.segs)}W n\n${mat(n.fade.m)} cm\n/S${grayShade(n.fade.kind, n.out ? 0 : 1, n.out ? 1 : 0)} sh\nQ\n`;
+  };
   const draw = (list, ctm) => {
     let s = '';
     for (const n of list) {
@@ -959,6 +1078,10 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
         s += `q /G${gs.get(key)} gs /X${id} Do Q\n`;
       } else if (n.t === 'clip') {
         s += `q\n${pdfPath(n.segs)}${n.eo ? 'W*' : 'W'} n\n${draw(n.kids, ctm)}Q\n`;
+      } else if (n.t === 'smask') {
+        const M = mul(base, ctm);
+        if (!(M[0] * M[3] - M[1] * M[2])) continue;
+        s += `q /G${softMask(smaskContent(n), ctm)} gs\n${draw(n.kids, ctm)}Q\n`;
       } else if (n.t === 'path' && n.fill && n.fill.grad) {
         const g = n.fill.grad, gm = g.kind === 'radial' ? g.m : IDENT;
         s += `q\n${pdfPath(n.segs)}W n\n${isIdent(gm) ? '' : mat(gm) + ' cm\n'}/S${shadeRef(g)} sh\nQ\n`;

@@ -2428,6 +2428,76 @@ test('a shape kept in a combined one, opened alone (from the shapes tab), shows 
   await tab.close();
 });
 
+test('the selection frame and the alignment guides of a masked group follow the mask (what shows), not the hidden part', async () => {
+  await closeAll();
+  const r = await page.evaluate(async () => {
+    const z = window.zibzo, M = await import('/editor/mask.js'), A = await import('/editor/actions.js'), N = await import('/editor/snap.js');
+    const base = { layer: z.S.layer, stroke: '#000000', sw: 2, dash: 'solid', op: 1 };
+    z.exec([{ k: 'add', o: { ...base, id: 'sfA', type: 'rect', x: 0, y: 0, w: 400, h: 300, fill: '#e03131', z: 9.95e6 } },
+      { k: 'add', o: { ...base, id: 'sfM', type: 'ellipse', x: 100, y: 80, w: 160, h: 120, fill: '#40c057', z: 9.95e6 + 1 } }]);
+    z.select(['sfA', 'sfM']); M.maskSelection();
+    const o = z.S.doc.objects, round = (f) => [Math.round(f.c.x), Math.round(f.c.y), Math.round(f.w), Math.round(f.h)];
+    const frame = round(A.selFrame([o.sfA, o.sfM]));
+    const was = z.S.align; z.S.align = true;
+    const t = N.alignTargets(new Set());
+    z.S.align = was;
+    const g = o.sfM.group, mine = t.filter((q) => q.grp === g || (!q.grp && Math.round(q.w) === 160 && Math.round(q.x) === 100 && Math.round(q.y) === 80)).map((q) => [Math.round(q.x), Math.round(q.y), Math.round(q.w), Math.round(q.h)]);
+    M.editMask('sfM');
+    const editing = round(A.selFrame([o.sfA, o.sfM]));
+    M.doneMask('sfM');
+    z.exec(['sfA', 'sfM'].map((id) => ({ k: 'del', id }))); z.select([]);
+    return { frame, mine, editing };
+  });
+  assert.deepEqual(r.frame, [180, 140, 160, 120], 'the frame hugs the mask');
+  assert.ok(r.mine.length && r.mine.every((b) => JSON.stringify(b) === JSON.stringify([100, 80, 160, 120])), JSON.stringify(r.mine));
+  assert.deepEqual(r.editing, [200, 150, 400, 300], 'while the mask is edited, the frame holds everything');
+});
+
+test('soft mask: Info\'s Soft edge and Fade blur and fade the mask on the screen (an SVG <mask>), the fade has its two dots while the mask is edited', async () => {
+  await closeAll();
+  await page.evaluate(() => {
+    const z = window.zibzo, base = { layer: z.S.layer, stroke: '#000000', sw: 2, dash: 'solid', op: 1 };
+    z.exec([{ k: 'add', o: { ...base, id: 'smA', type: 'rect', x: 0, y: 0, w: 400, h: 300, fill: '#e03131', z: 9.96e6 } },
+      { k: 'add', o: { ...base, id: 'smM', type: 'ellipse', x: 100, y: 80, w: 160, h: 120, fill: '#40c057', z: 9.96e6 + 1 } }]);
+    z.select(['smA', 'smM']);
+  });
+  await tap('Mask');
+  await settle();
+  await tap('Sharp edge'); // a tap on the value: a 10 px soft edge
+  await settle();
+  const soft = await page.evaluate(() => {
+    const g = document.querySelector('[data-id="smA"]');
+    return { mf: window.zibzo.S.doc.objects.smM.mf, clip: g.getAttribute('clip-path'), mask: g.getAttribute('mask'), blur: !!g.querySelector('mask feGaussianBlur') };
+  });
+  assert.deepEqual(soft, { mf: 10, clip: null, mask: 'url(#mk-smA-0)', blur: true });
+  await tap('+');
+  await tap('Fade: none');
+  await settle();
+  const fade = await page.evaluate(() => {
+    const o = window.zibzo.S.doc.objects.smM, g = document.querySelector('[data-id="smA"]');
+    return { mf: o.mf, mg: o.mg, grad: !!g.querySelector('mask linearGradient'), svg: /<mask [^>]*id="mk-smA-0"/.test(window.zibzo.toSVG()) };
+  });
+  assert.deepEqual(fade, { mf: 12, mg: 'linear', grad: true, svg: true });
+  // the fade's dots, while the mask is edited: dragging the end one moves mgp
+  await tap('Edit mask');
+  await settle();
+  const f2 = await page.locator('#everything g[data-h="f2"]').boundingBox();
+  assert.ok(f2 && (await page.locator('#everything g[data-h="f1"]').count()) === 1, 'both fade dots show');
+  // (unlike a sharp mask, a soft one keeps working while edited: its softness and fade are seen as they are set)
+  assert.equal(await page.evaluate(() => document.querySelector('[data-id="smA"]').getAttribute('mask')), 'url(#mk-smA-0)');
+  await page.mouse.move(f2.x + f2.width / 2, f2.y + f2.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(f2.x + f2.width / 2 - 40, f2.y + f2.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await settle();
+  const moved = await page.evaluate(() => window.zibzo.S.doc.objects.smM.mgp);
+  assert.ok(Array.isArray(moved) && moved.length === 4 && moved[2] < 1, JSON.stringify(moved));
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/soft-mask.png` });
+  await tap('Done');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/soft-mask-info.png` });
+  await page.evaluate(() => { const z = window.zibzo; z.exec(['smA', 'smM'].map((id) => ({ k: 'del', id }))); z.select([]); });
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

@@ -970,12 +970,30 @@ Select the masked group and the \ui{Info} panel has a \ui{Mask} section:
         selected group, and again for its points): the piece is seen whole, so you can work on all of it, and the mask
         cannot be picked then. The same in a tab where a masked object is open alone (\btn{Open_alone}{Open alone}).
   \item[Delete mask] removes the mask: everything shows whole again, and the group stays.
+  \item[Soft edge] (\textbf{\(-\)}, the value, \textbf{\(+\)}) blurs the mask's border, so what it shows fades out
+        gently instead of stopping at a sharp line: the value is how wide the fading border is, in px. A tap on the value
+        turns it on (10\,px) or back to \emph{Sharp edge}; \textbf{\(-\)} and \textbf{\(+\)} make it narrower or wider.
+  \item[Fade] makes the mask's strength fade along a gradient: everything shows at the start and nothing at the end.
+        A tap goes through \emph{none}, \emph{linear} (from one side to the other) and \emph{radial} (from a center
+        outward). While the mask is edited, two dots joined by a teal \emph{mask fade} line set the gradient, as the
+        dots of a fill gradient do (Section~\ref{sec:fill}): drag them to move its start and end (linear) or its
+        center and size (radial). An inverted mask fades the other way: it hides fully at the start and not at all at
+        the end. Soft edge and Fade go together, and both move, turn, stretch and flip with the mask.
 \end{description}
+A soft mask (with a Soft edge or a Fade) keeps working while it is edited or its outline is shown, so you see its
+softness while you set it; a sharp mask then shows the hidden part under the veil instead.
+
+The selection frame of a masked group holds only what shows (the box of the mask, or of the pieces inside it), and the
+alignment guides (\btn{Guides}{Guides}) and snapping use that box too, so a masked picture lines up by what you see,
+not by the parts hidden around it. While the mask is edited, the frame holds everything again.
 
 \btn{Ungroup}{Ungroup} on a masked group also releases the mask: it becomes an ordinary shape again. Masks can be
 nested: a masked group inside another masked group is cut by both. Everything is one step of \btn{Undo}{Undo}, is
 saved with the drawing and is seen by the other tabs and people in the room. Every export keeps the mask: SVG and PNG
 with a clip path, PDF and EPS with a clipping path, TikZ with \verb|\clip| (an inverted mask uses the even-odd rule).
+A soft mask is exact in SVG, PNG and PDF (an SVG mask, a PDF soft mask; in PDF the soft edge is a fine gray
+picture of the border); \textbf{EPS and TikZ have no soft masks}, so there (and in the \LaTeX\ + PSfrag export) it
+comes out as an ordinary sharp mask, without its Soft edge and Fade.
 In the \LaTeX\ + PSfrag export, a masked text or formula stays drawn in the EPS, so it is cut too. A piece picked inside a masked group and copied, saved as PDF or dragged out comes out cut by the masks around it, as it shows.
 
 \paragraph{Lens and Mask shortcuts.}\index{mask!shortcut}\index{lens!shortcut}

@@ -21,7 +21,7 @@ import { SIDES_MAX, convertSelection, endSidesDrag, infoKind, setArrow, setCorne
 import { addNode, canSimplify, cancelBezier, enterNodeEdit, finishBezier, leaveNodeEdit, popBezier, removeNode, simplifyCurve, smoothNode, toggleClosed } from './bezier.js';
 import { openEditor } from './textbox.js';
 import { gapFromT, label, tFromGap } from './object-buttons.js';
-import { deleteMask, doneMask, editMask, invertMask, maskOfSel, maskOutline } from './mask.js';
+import { cycleMaskFade, deleteMask, doneMask, editMask, invertMask, maskOfSel, maskOutline, setMaskSoft, stepMaskSoft } from './mask.js';
 
 // ---- painel Info (setas)
 
@@ -306,6 +306,17 @@ function buildMaskSection(body, width, m) {
   y += 38;
   textButton(body, pad, y, half, m.mks ? 'Hide outline' : 'Show outline', () => maskOutline(m.id), 'The mask shape\'s own stroke, drawn on top (off: the mask is invisible)');
   textButton(body, pad + half + 6, y, half, 'Delete mask', () => deleteMask(m.id), 'Remove the mask: everything shows whole again (the group stays)');
+  // soft mask: the Soft edge (− value +; a tap on the value turns it off, or back on at 10 px) and the Fade
+  y += 38;
+  const inner = width - 2 * pad, sw = 36, soft = m.mf || 0;
+  textButton(body, pad, y, sw, '−', () => stepMaskSoft(m.id, -1), 'Soft edge: narrower');
+  textButton(body, pad + sw + 4, y, inner - 2 * sw - 8, soft ? `Soft edge ${soft} px` : 'Sharp edge', () => setMaskSoft(m.id, soft ? 0 : 10),
+    soft ? `Soft edge: the border fades over ${soft} px. Tap to make it sharp` : 'Sharp edge. Tap for a soft edge (10 px), − and + change it');
+  textButton(body, pad + inner - sw, y, sw, '+', () => stepMaskSoft(m.id, 1), 'Soft edge: wider');
+  y += 38;
+  const fade = m.mg === 'linear' ? 'Fade: linear' : m.mg === 'radial' ? 'Fade: radial' : 'Fade: none';
+  textButton(body, pad, y, inner, fade, () => cycleMaskFade(m.id),
+    'The mask fades from full strength to none along a gradient. Tap: none, linear, radial. Edit the mask to drag its two dots');
   return y + 32 + 2;
 }
 

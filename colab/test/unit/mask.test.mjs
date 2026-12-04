@@ -2,9 +2,9 @@
 // lenses (the mask itself is not bent by its group's lens).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyOp, bentByLens, cleanDoc, drawingBox, maskSegs, masksOf, sortedObjects, toSVG } from '../../public/shared.js';
+import { applyOp, bentByLens, cleanDoc, drawingBox, flipPatch, maskSegs, masksOf, sortedObjects, toSVG } from '../../public/shared.js';
 import { presetWarp } from '../../public/warp.js';
-import { toEPS, toPDF, toPSfrag, toTikZ } from '../../public/export.js';
+import { softMaskImage, toEPS, toPDF, toPSfrag, toTikZ } from '../../public/export.js';
 
 const L = [{ id: 'base', name: 'Level', visible: true, locked: false }];
 const doc = (objects) => cleanDoc({ v: 1, layers: L, objects: Object.fromEntries(objects.map((o, i) => [o.id, { layer: 'base', z: i + 1, stroke: '#000000', sw: 2, ...o }])) });
@@ -114,4 +114,55 @@ test('save and load keep the mask (cleanDoc accepts it; a bad value is refused)'
   assert.equal(back.objects.m.mask, 'in');
   assert.equal(back.objects.m.mks, true);
   assert.equal(applyOp(back, { k: 'set', id: 'm', p: { mask: 'sideways' } }), 'bad');
+});
+
+// ---- soft masks (2026-12-04): Soft edge (`mf`) and Fade (`mg`, `mgp`)
+
+test('soft mask props: kept when valid; a shape with bad ones is refused, as with any bad property', () => {
+  const d = doc(pic({ mf: 12, mg: 'radial', mgp: [0.2, 0.5, 0.9, 0.5] }));
+  assert.deepEqual([d.objects.m.mf, d.objects.m.mg, d.objects.m.mgp], [12, 'radial', [0.2, 0.5, 0.9, 0.5]]);
+  for (const p of [{ mf: -3 }, { mg: 'conic' }, { mgp: [1, 2] }]) assert.equal(doc(pic(p)).objects.m, undefined, JSON.stringify(p));
+});
+
+test('soft mask in SVG: an SVG <mask> (blur for the soft edge, gray gradient for the fade) instead of a clip path', () => {
+  const svg = toSVG(doc(pic({ mf: 10, mg: 'linear' })));
+  assert.match(svg, /<mask id="mk-a-0"[^>]*maskUnits="userSpaceOnUse"/);
+  assert.match(svg, /<feGaussianBlur stdDeviation="5"/, 'sd = half the soft edge');
+  assert.match(svg, /<linearGradient id="mk-a-0-f"[^>]*gradientUnits="userSpaceOnUse"/);
+  assert.match(svg, /<g mask="url\(#mk-a-0\)">/);
+  assert.doesNotMatch(svg, /clip-path="url\(#mk-a-0\)"/);
+  // the inverted one: white everywhere, the shape black (fading to white)
+  const inv = toSVG(doc(pic({ mask: 'out', mg: 'radial' })));
+  assert.match(inv, /<radialGradient id="mk-a-0-f"[^>]*>\s*<stop offset="0" stop-color="#000000"/);
+});
+
+test('soft mask in PDF: a luminosity soft mask (gray shading for the fade, gray image for the soft edge); EPS and TikZ stay sharp', () => {
+  const fade = toPDF(doc(pic({ mg: 'linear' })), { compress: false });
+  assert.match(fade, /\/SMask << \/S \/Luminosity/);
+  assert.match(fade, /\/ShadingType 2 \/ColorSpace \/DeviceGray [^\n]*\/C0 \[1\] \/C1 \[0\]/);
+  const soft = toPDF(doc(pic({ mf: 10 })), { compress: false });
+  assert.match(soft, /\/SMask << \/S \/Luminosity/);
+  assert.match(soft, /\/Subtype \/Image [^\n]*\/ColorSpace \/DeviceGray/);
+  // EPS and TikZ have no soft masks: the same as the sharp mask
+  assert.equal(toEPS(doc(pic({ mf: 10, mg: 'linear' }))), toEPS(doc(pic())));
+  assert.equal(toTikZ(doc(pic({ mf: 10, mg: 'linear' }))), toTikZ(doc(pic())));
+});
+
+test('softMaskImage: full inside, none far outside, half on the edge; inverted is the other way round; the fade dims it', () => {
+  const sq = [['M', 0, 0], ['L', 100, 0], ['L', 100, 100], ['L', 0, 100], ['Z']];
+  const im = softMaskImage(sq, 10, null, false);
+  const at = (I, x, y) => I.data[Math.floor((y - I.y) * (I.W / I.w)) * I.W + Math.floor((x - I.x) * (I.W / I.w))];
+  assert.equal(at(im, 50, 50), 255);
+  assert.ok(at(im, -16, 50) < 3, String(at(im, -16, 50)));
+  assert.ok(Math.abs(at(im, 0.2, 50) - 128) < 20, String(at(im, 0.2, 50)));
+  const inv = softMaskImage(sq, 10, null, true);
+  assert.equal(at(inv, 50, 50), 0);
+  // a linear fade from x = 0 (full) to x = 100 (none)
+  const f = softMaskImage(sq, 0, { kind: 'linear', m: [100, 0, 0, 100, 0, 0] }, false);
+  assert.ok(at(f, 10, 50) > 220 && Math.abs(at(f, 50, 50) - 128) < 6 && at(f, 95, 50) < 20, [at(f, 10, 50), at(f, 50, 50), at(f, 95, 50)].join());
+});
+
+test('a mirrored mask mirrors its fade', () => {
+  const d = doc(pic({ mg: 'linear', mgp: [0.1, 0.5, 0.8, 0.5] }));
+  assert.deepEqual(flipPatch(d.objects.m, 'x', { x: 100, y: 50 }).mgp, [0.9, 0.5, 0.2, 0.5]);
 });

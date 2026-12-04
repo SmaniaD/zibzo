@@ -129,6 +129,30 @@ export function maskOutline(id) {
   exec([{ k: 'set', id, p: { mks: !m.mks } }]);
   refreshInfo();
 }
+// Soft edge: the width of the blurred border (px; 0 = sharp), one step up or down (finer steps when small)
+export const SOFT_STEPS = [0, 1, 2, 3, 4, 6, 8, 10, 12, 16, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200];
+export function stepMaskSoft(id, dir) {
+  const m = S.doc.objects[id];
+  if (!isMask(m)) return;
+  const v = m.mf || 0;
+  const to = dir > 0 ? SOFT_STEPS.find((s) => s > v) ?? v : [...SOFT_STEPS].reverse().find((s) => s < v) ?? 0;
+  setMaskSoft(id, to);
+}
+export function setMaskSoft(id, v) {
+  const m = S.doc.objects[id];
+  if (!isMask(m) || (m.mf || 0) === v) return;
+  exec([{ k: 'set', id, p: { mf: v } }]);
+  refreshInfo();
+}
+// Fade: none -> linear -> radial -> none (its points stay, so a fade switched back on is where it was)
+export function cycleMaskFade(id) {
+  const m = S.doc.objects[id];
+  if (!isMask(m)) return;
+  const to = m.mg === 'linear' ? 'radial' : m.mg === 'radial' ? '' : 'linear';
+  exec([{ k: 'set', id, p: { mg: to, ...(m.mgp?.length && to ? { mgp: [] } : {}) } }]);
+  toast(to ? `Mask fade: ${to}${S.ui.maskEdit === id ? ': drag its two dots' : '. Edit the mask to drag its two dots'}` : 'Mask fade off');
+  refreshInfo();
+}
 // Delete: the shape goes away and everything shows whole again (the group stays)
 export function deleteMask(id) {
   const m = S.doc.objects[id];

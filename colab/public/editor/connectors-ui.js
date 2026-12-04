@@ -272,7 +272,7 @@ export function selectAction(e) {
   }
   if (h === 'p1' || h === 'p2') return endpointAction(h);
   if (h === 'm1' || h === 'm2') return magnetAction(h, e);
-  if (h === 'g1' || h === 'g2' || h === 'l1' || h === 'l2') return gradAction(h, e);
+  if (h === 'g1' || h === 'g2' || h === 'l1' || h === 'l2' || h === 'f1' || h === 'f2') return gradAction(h, e);
   if (h === 'po') return patternMoveAction(e);
   if (h === 'pm') return bendAction();
   if (h && /^wp\d+$/.test(h)) return lensAction(+h.slice(2), e);
