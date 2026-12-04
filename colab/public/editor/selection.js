@@ -14,7 +14,7 @@ import { drawBezierMarks } from './bezier.js';
 import { selFrame } from './actions.js';
 import { membersIn, unitOf } from './groups.js';
 import { queueButtonStates } from './button-state.js';
-import { bentByLens, gIn, isMask, maskSegs } from '../shared.js';
+import { bentByLens, gIn, isMask, maskSegs, warped } from '../shared.js';
 import { magnets } from './connectors-ui.js';
 import { BLUE, G, S, focus, panels, r2, toScreen, toWorld } from './state.js';
 import { inFocus, isTexty, layerOf, maskViewed, nodes, syncMaskViews, usable } from './render.js';
@@ -303,9 +303,10 @@ function editChips(objs) {
   if (!lastFrame || !objs.length || S.ui.editing || focus?.shape) return;
   const list = [];
   const m = maskOfSel(objs), editing = !!m && S.ui.maskEdit === m.id;
-  // the pieces' lens (a mask takes no part in it); the mask's own lens has its chip, "Lens (mask)", only while the mask is edited
+  // the pieces' lens (a mask takes no part in it); the mask's own lens has its chip, "Lens (mask)", only while the mask is
+  // edited and when it has a lens (or its grid is open; a first lens comes from the Lens button)
   if (editChipOn('lens') && !editing && (S.ui.lens || objs.some((o) => !isMask(o) && bentByLens(o)))) list.push(['lens', !!S.ui.lens]);
-  if (editChipOn('lens') && editing) list.push(['mlens', !!S.ui.lens]);
+  if (editChipOn('lens') && editing && (warped(m) || S.ui.lens)) list.push(['mlens', !!S.ui.lens]);
   if (editChipOn('mask') && m) list.push(['mask', editing]);
   if (!list.length) return;
   const [, ne, se, sw] = lastFrame, len = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);

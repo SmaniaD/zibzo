@@ -954,8 +954,8 @@ com eles. Com um só objeto ou grupo selecionado (ou com um grupo por cima), \bt
 em volta e já a abre para edição.
 
 A máscara vem \emph{depois} das lentes (Seção~\ref{sec:lens}): os objetos são entortados primeiro e depois cortados
-pela máscara, que fica como você a desenhou (uma lente no grupo inteiro não entorta a máscara; uma lente só na máscara
-entorta). Uma máscara positiva também ajusta a página exportada ao que aparece.
+pela máscara, que fica como você a desenhou (uma lente no grupo mascarado não entorta a máscara dele; uma lente só na máscara
+entorta, e também uma lente num grupo maior que contém o grupo mascarado, que entorta tudo dentro dele). Uma máscara positiva também ajusta a página exportada ao que aparece.
 
 Selecione o grupo mascarado e o painel \ui{Info} tem uma seção de máscara:
 \begin{description}
@@ -964,9 +964,9 @@ Selecione o grupo mascarado e o painel \ui{Info} tem uma seção de máscara:
         também pode tocar nas peças mascaradas e movê-las ou mudá-las, para ajustar peças e máscara juntas; a máscara
         continua à mostra. \ui{Done}, o atalho \textbf{Mask} de novo ou um toque fora do grupo termina. Funciona do
         mesmo jeito num grupo aberto sozinho na própria aba. O que você desenha durante a edição entra no grupo
-        mascarado, então também é cortado pela máscara. Para dar outra forma à máscara, desenhe essa forma,
-        selecione-a junto com a máscara (\keys{Shift}+toque na linha tracejada da máscara) e toque em \btn{Unite}{Unite}: a forma unida vira a
-        máscara (\btn{Subtract}{Subtract} e \btn{Intersect}{Intersect} funcionam do mesmo jeito).
+        mascarado, então também é cortado pela máscara. Uma máscara nunca entra em
+        \btn{Unite}{Unite}, \btn{Subtract}{Subtract} ou \btn{Intersect}{Intersect} (eles ficam cinza quando uma máscara está
+        selecionada): para mudar a forma dela, mova seus pontos ou alças, ou apague-a e mascare de novo com a forma nova.
   \item[Invert mask] (inverter) alterna entre mostrar só o que está dentro da forma e escondê-lo.
   \item[Show outline] (mostrar contorno) deixa o contorno da máscara na tela (desligado no início, a máscara é
         invisível): uma linha verde-azulada de traço e ponto, com uma pequena etiqueta \emph{mask} (ou
@@ -991,8 +991,8 @@ Quando a seleção tem uma lente ou uma máscara, pequenas etiquetas \textbf{Len
 aparecem logo fora do canto de baixo à direita da moldura. Um toque em \textbf{Mask} edita a máscara (o mesmo que
 \ui{Edit mask}) e outro toque termina; enquanto a máscara é editada, \textbf{\(\rightleftarrows\) Invert}, ao lado, inverte a máscara (e desfaz), e
 \textbf{\(\times\) Delete} apaga a máscara (o mesmo que \ui{Delete mask}). Um toque
-em \textbf{Lens} abre a grade da lente e outro toque fecha; enquanto a máscara é editada, \textbf{Lens (mask)}
-abre a lente própria da máscara, na máscara sozinha (para dar uma a ela ou mudá-la). Enquanto está
+em \textbf{Lens} abre a grade da lente e outro toque fecha; enquanto a máscara é editada e tem lente própria, \textbf{Lens (mask)}
+abre essa lente, na máscara sozinha (para dar a primeira lente à máscara, use \btn{Lens}{Lens} enquanto ela é editada). Enquanto está
 aberta, a etiqueta fica branca com borda colorida. Para escondê-las, desmarque \ui{Lens} ou \ui{Mask} no fim de
 \ui{Shortcuts on the selection\ldots} (Seção~\ref{sec:dragout}): no menu \btn{Theme}{Theme}, no menu do botão direito
 de uma seleção ou com o botão direito na etiqueta. A escolha fica guardada no navegador.

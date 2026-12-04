@@ -2098,7 +2098,7 @@ test('Lens and Mask shortcut chips at the frame\'s bottom-right corner open the 
   const click = async (h) => { const b = await page.locator(`[data-h="${h}"]`).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(150); };
   await click('chip-mask');
   assert.equal(await page.evaluate(() => window.zibzo.S.ui.maskEdit), 'chM');
-  assert.deepEqual(await chips(), ['chip-mlens', 'chip-mask', 'chip-minv', 'chip-mdel']);
+  assert.deepEqual(await chips(), ['chip-mask', 'chip-minv', 'chip-mdel']);
   // Invert, beside Mask: flips the mask, and back
   await click('chip-minv');
   assert.equal(await page.evaluate(() => window.zibzo.S.doc.objects.chM.mask), 'out');
@@ -2108,7 +2108,7 @@ test('Lens and Mask shortcut chips at the frame\'s bottom-right corner open the 
   await page.evaluate(() => window.zibzo.select(['chA'], true, true));
   await settle();
   assert.equal(await page.evaluate(() => window.zibzo.S.ui.maskEdit), 'chM');
-  assert.deepEqual(await chips(), ['chip-mlens', 'chip-mask', 'chip-minv', 'chip-mdel']);
+  assert.deepEqual(await chips(), ['chip-mask', 'chip-minv', 'chip-mdel']);
   await click('chip-mask'); // done
   const after = await page.evaluate(() => ({ edit: window.zibzo.S.ui.maskEdit, sel: [...window.zibzo.S.sel].sort() }));
   assert.deepEqual(after, { edit: null, sel: ['chA', 'chM'] });
@@ -2160,6 +2160,35 @@ test('a lens on a masked group bends the pieces, never their mask (the mask cuts
   });
 });
 
+test('a lens on a group around a masked group bends the inner mask too (only the masked group\'s own lens leaves it alone)', async () => {
+  await closeAll();
+  await page.evaluate(async () => {
+    const z = window.zibzo, M = await import('/editor/mask.js'), C = await import('/editor/commands.js');
+    const base = { layer: z.S.layer, stroke: '#000000', sw: 2, dash: 'solid', op: 1 };
+    const v = z.S.view, X = (sx) => (sx - v.x) / v.k, Y = (sy) => (sy - v.y) / v.k, D = (d) => d / v.k;
+    z.exec([{ k: 'add', o: { ...base, id: 'olA', type: 'rect', x: X(450), y: Y(250), w: D(200), h: D(120), fill: '#e03131', z: 9.1e6 } },
+      { k: 'add', o: { ...base, id: 'olM', type: 'ellipse', x: X(480), y: Y(260), w: D(150), h: D(100), fill: '#40c057', z: 9.1e6 + 1 } },
+      { k: 'add', o: { ...base, id: 'olB', type: 'rect', x: X(680), y: Y(250), w: D(80), h: D(120), fill: '#1971c2', z: 9.1e6 + 2 } }]);
+    z.select(['olA', 'olM']); M.maskSelection();
+    z.select(['olA', 'olM', 'olB']); C.groupSelection();
+  });
+  await settle();
+  await page.evaluate(async () => (await import('/editor/lens.js')).openLens({ left: 200, right: 240, top: 100, bottom: 120 }));
+  await page.waitForTimeout(200);
+  const ib = await page.locator('text=/Bulge/').last().boundingBox();
+  await page.mouse.click(ib.x + ib.width / 2, ib.y + ib.height / 2);
+  await settle();
+  const r = await page.evaluate(async () => {
+    const sh = await import('/shared.js'), o = window.zibzo.S.doc.objects;
+    return { piece: sh.bentByLens(o.olA), other: sh.bentByLens(o.olB), mask: sh.bentByLens(o.olM), nested: o.olM.group.split('/').length };
+  });
+  assert.deepEqual(r, { piece: true, other: true, mask: true, nested: 2 });
+  await page.evaluate(async () => {
+    (await import('/editor/lens.js')).setLens(false); (await import('/editor/palettes.js')).closePopup();
+    const z = window.zibzo; z.exec(['olA', 'olB', 'olM'].map((id) => ({ k: 'del', id }))); z.select([]);
+  });
+});
+
 test('the mask\'s own lens: a "Lens (mask)" chip, only while the mask is edited, opens it on the mask alone; no export labels while the mask is edited', async () => {
   await closeAll();
   await page.evaluate(async () => {
@@ -2192,7 +2221,7 @@ test('the mask\'s own lens: a "Lens (mask)" chip, only while the mask is edited,
   });
 });
 
-test('while a mask is edited: a new shape joins the masked group, and Unite with the mask makes a bigger mask', async () => {
+test('while a mask is edited: a new shape joins the masked group; a mask never takes part in Unite/Subtract/Intersect', async () => {
   await closeAll();
   const r = await page.evaluate(async () => {
     const z = window.zibzo, M = await import('/editor/mask.js'), R = await import('/editor/render.js'), C = await import('/editor/commands.js'), SH = await import('/shared.js');
@@ -2205,16 +2234,16 @@ test('while a mask is edited: a new shape joins the masked group, and Unite with
     const joined = z.S.doc.objects.adN.group === g && SH.masksOf(z.S.doc, z.S.doc.objects.adN).map((m) => m.id).join();
     z.select(['adM', 'adN'], true, true);
     await C.combineSelection('unite');
-    const res = Object.values(z.S.doc.objects).find((o) => o.mask && !o.cmp);
-    const out = { joined, res: res && { group: res.group === g, mask: res.mask, edit: z.S.ui.maskEdit === res.id }, cuts: SH.masksOf(z.S.doc, z.S.doc.objects.adA).map((m) => m.id === res?.id) };
-    M.doneMask(res.id);
-    z.exec(Object.values(z.S.doc.objects).filter((o) => o.group === g || o.cmp === res.id || o.id === res.id).map((o) => ({ k: 'del', id: o.id }))); z.select([]);
+    const o = z.S.doc.objects;
+    const out = { joined, kept: !o.adM.cmp && !o.adN.cmp && o.adM.mask, results: Object.values(o).filter((x) => x.live).length, edit: z.S.ui.maskEdit };
+    M.doneMask('adM');
+    z.exec(Object.values(z.S.doc.objects).filter((o) => o.group === g).map((o) => ({ k: 'del', id: o.id }))); z.select([]);
     return out;
   });
-  assert.deepEqual(r, { joined: 'adM', res: { group: true, mask: 'in', edit: true }, cuts: [true] });
+  assert.deepEqual(r, { joined: 'adM', kept: 'in', results: 0, edit: 'adM' });
 });
 
-test('mask edit with the real tools: picking Ellipse keeps the edit, the drawn circle joins alone, Shift+tap on the outline and Unite', async () => {
+test('mask edit with the real tools: picking Ellipse keeps the edit, the drawn circle joins alone, Shift+tap on the outline, no Unite with the mask, Delete chip', async () => {
   await closeAll();
   await page.evaluate(async () => {
     const z = window.zibzo, M = await import('/editor/mask.js');
@@ -2236,15 +2265,18 @@ test('mask edit with the real tools: picking Ellipse keeps the edit, the drawn c
   await page.evaluate(async () => (await import('/editor/cursor.js')).setTool('select'));
   await page.keyboard.down('Shift'); await page.mouse.click(421, 325); await page.keyboard.up('Shift'); await settle();
   assert.deepEqual((await st()).sel.sort(), [drawn.n, 'rtM'].sort(), 'Shift+tap on the mask outline adds the mask');
+  // Unite with the mask is refused (and its button greys out): the mask stays as it was
+  assert.equal(await page.evaluate(() => window.zibzo.S.ui.maskEdit), 'rtM');
   await page.evaluate(async () => (await import('/editor/commands.js')).combineSelection('unite'));
   await settle();
-  const r = await page.evaluate(() => { const z = window.zibzo, m = Object.values(z.S.doc.objects).find((o) => o.mask && !o.cmp); return { mask: m.mask, edit: z.S.ui.maskEdit === m.id, id: m.id, g: m.group }; });
-  assert.deepEqual({ mask: r.mask, edit: r.edit }, { mask: 'in', edit: true });
+  const r = await page.evaluate(() => { const z = window.zibzo, m = z.S.doc.objects.rtM; return { mask: m.mask, cmp: !!m.cmp, edit: z.S.ui.maskEdit === m.id, id: m.id, g: m.group }; });
+  assert.deepEqual({ mask: r.mask, cmp: r.cmp, edit: r.edit }, { mask: 'in', cmp: false, edit: true });
+  await page.evaluate(() => window.zibzo.select(['rtM'], true, true)); await settle();
   // "✕ Delete", beside Invert: the mask goes, the pieces stay (uncut), the edit ends; Undo brings the mask back
   const bd = await page.locator('[data-h="chip-mdel"]').boundingBox();
   await page.mouse.click(bd.x + bd.width / 2, bd.y + bd.height / 2); await settle();
   const del = await page.evaluate((id) => ({ gone: !window.zibzo.S.doc.objects[id], edit: window.zibzo.S.ui.maskEdit, sel: window.zibzo.S.sel.size }), r.id);
-  assert.deepEqual(del, { gone: true, edit: null, sel: 1 }); // (the circle went into the mask: the red rectangle is left)
+  assert.deepEqual(del, { gone: true, edit: null, sel: 2 }); // (the red rectangle and the circle are left)
   await page.evaluate(() => window.zibzo.undo());
   assert.equal(await page.evaluate((id) => window.zibzo.S.doc.objects[id]?.mask, r.id), 'in');
   await page.evaluate(async (r) => {

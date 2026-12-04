@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022) (preloaded format=pdflatex 2023.3.10)  4 DEC 2026 15:43
+This is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022) (preloaded format=pdflatex 2023.3.10)  4 DEC 2026 17:18
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -2061,12 +2061,12 @@ Package pdftex.def Info: icons/Unite.png  used on input line 968.
 <icons/Subtract.png, id=837, 136.51pt x 140.525pt>
 File: icons/Subtract.png Graphic file (type png)
 <use icons/Subtract.png>
-Package pdftex.def Info: icons/Subtract.png  used on input line 969.
+Package pdftex.def Info: icons/Subtract.png  used on input line 968.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
 <icons/Intersect.png, id=838, 136.51pt x 140.525pt>
 File: icons/Intersect.png Graphic file (type png)
 <use icons/Intersect.png>
-Package pdftex.def Info: icons/Intersect.png  used on input line 969.
+Package pdftex.def Info: icons/Intersect.png  used on input line 968.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
  [27 <./img/lens.jpg> <./img/lens-menu.png (PNG copy)> <./icons/Mask.png (PNG c
 opy)>]
@@ -2081,6 +2081,10 @@ Package pdftex.def Info: icons/Ungroup.png  used on input line 982.
 File: icons/Undo.png Graphic file (type png)
 <use icons/Undo.png>
 Package pdftex.def Info: icons/Undo.png  used on input line 984.
+(pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
+File: icons/Lens.png Graphic file (type png)
+<use icons/Lens.png>
+Package pdftex.def Info: icons/Lens.png  used on input line 995.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
 File: icons/Theme.png Graphic file (type png)
 <use icons/Theme.png>
@@ -2100,6 +2104,8 @@ File: icons/Lock.png Graphic file (type png)
 <use icons/Lock.png>
 Package pdftex.def Info: icons/Lock.png  used on input line 1007.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
+ [28 <./icons/Unite.png (PNG copy)> <./icons/Subtract.png (PNG copy)> <./icons/
+Intersect.png (PNG copy)>]
 File: icons/Lock.png Graphic file (type png)
 <use icons/Lock.png>
 Package pdftex.def Info: icons/Lock.png  used on input line 1015.
@@ -2116,8 +2122,6 @@ File: icons/Lock.png Graphic file (type png)
 <use icons/Lock.png>
 Package pdftex.def Info: icons/Lock.png  used on input line 1019.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
- [28 <./icons/Unite.png (PNG copy)> <./icons/Subtract.png (PNG copy)> <./icons/
-Intersect.png (PNG copy)>]
 File: icons/Open_alone.png Graphic file (type png)
 <use icons/Open_alone.png>
 Package pdftex.def Info: icons/Open_alone.png  used on input line 1025.
@@ -2815,7 +2819,7 @@ re/qhvr.pfb></usr/local/texlive/2022/texmf-dist/fonts/type1/public/tex-gyre/qpl
 b.pfb></usr/local/texlive/2022/texmf-dist/fonts/type1/public/tex-gyre/qplr.pfb>
 </usr/local/texlive/2022/texmf-dist/fonts/type1/public/tex-gyre/qplri.pfb></usr
 /local/texlive/2022/texmf-dist/fonts/type1/urw/zapfding/uzdr.pfb>
-Output written on zibzo-manual-pt.pdf (77 pages, 10231863 bytes).
+Output written on zibzo-manual-pt.pdf (77 pages, 10231850 bytes).
 PDF statistics:
  2128 PDF objects out of 2487 (max. 8388607)
  1696 compressed objects within 17 object streams

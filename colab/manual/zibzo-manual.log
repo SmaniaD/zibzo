@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022) (preloaded format=pdflatex 2023.3.10)  4 DEC 2026 15:43
+This is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022) (preloaded format=pdflatex 2023.3.10)  4 DEC 2026 17:18
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -2103,6 +2103,10 @@ File: icons/Undo.png Graphic file (type png)
 <use icons/Undo.png>
 Package pdftex.def Info: icons/Undo.png  used on input line 976.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
+File: icons/Lens.png Graphic file (type png)
+<use icons/Lens.png>
+Package pdftex.def Info: icons/Lens.png  used on input line 987.
+(pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
 File: icons/Theme.png Graphic file (type png)
 <use icons/Theme.png>
 Package pdftex.def Info: icons/Theme.png  used on input line 989.
@@ -2831,11 +2835,11 @@ Package rerunfilecheck Info: File `zibzo-manual.out' has not changed.
 (rerunfilecheck)             Checksum: D41D8CD98F00B204E9800998ECF8427E;0.
  ) 
 Here is how much of TeX's memory you used:
- 43035 strings out of 476024
- 876720 string characters out of 5790018
+ 43039 strings out of 476024
+ 876758 string characters out of 5790018
  1922388 words of memory out of 5000000
  61936 multiletter control sequences out of 15000+600000
- 621224 words of font info for 322 fonts, out of 8000000 for 9000
+ 621428 words of font info for 324 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
  108i,21n,124p,10603b,2477s stack positions out of 10000i,1000n,20000p,200000b,200000s
 {/usr/local/texlive/2022/texmf-dist/fonts/enc/dvips/lm/lm-ec.enc}{/usr/local/
@@ -2854,7 +2858,7 @@ re/qhvr.pfb></usr/local/texlive/2022/texmf-dist/fonts/type1/public/tex-gyre/qpl
 b.pfb></usr/local/texlive/2022/texmf-dist/fonts/type1/public/tex-gyre/qplr.pfb>
 </usr/local/texlive/2022/texmf-dist/fonts/type1/public/tex-gyre/qplri.pfb></usr
 /local/texlive/2022/texmf-dist/fonts/type1/urw/zapfding/uzdr.pfb>
-Output written on zibzo-manual.pdf (76 pages, 10216885 bytes).
+Output written on zibzo-manual.pdf (76 pages, 10216843 bytes).
 PDF statistics:
  2121 PDF objects out of 2487 (max. 8388607)
  1690 compressed objects within 17 object streams

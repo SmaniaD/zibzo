@@ -309,7 +309,7 @@ let textOutliner = null;
 export const setTextOutliner = (fn) => { textOutliner = fn; };
 export const bentByLens = (o) => warped(o) || gwarped(o);
 // (a mask is never bent by its group's lens: it cuts the bent drawing as drawn, see maskSegs)
-export const gwarped = (o) => hasGWarp(o) && !isMask(o) && WARPABLE.has(o.type) && o.gw.some((e) => !isFlat(gwLens(e.slice(1))));
+export const gwarped = (o) => hasGWarp(o) && WARPABLE.has(o.type) && o.gw.some((e) => !isFlat(gwLens(e.slice(1))));
 // the whole bending of an object (its own lens, then the group's), in its own space; null = none
 export function lensOf(o) {
   const own = warped(o), grp = gwarped(o);
@@ -378,7 +378,9 @@ export function maskSegs(m) {
   return segs;
 }
 function maskSegs0(m) {
-  const flat = { ...m, mask: '', mks: false, gw: [], fill: '#000000', hatch: 'solid', hcol: '', grad: 'none', hlum: 0 };
+  // (the lenses it carries are its own and those of groups around its own: a group's lens never reaches its own
+  // mask, see openLens in editor/lens.js)
+  const flat = { ...m, mask: '', mks: false, fill: '#000000', hatch: 'solid', hcol: '', grad: 'none', hlum: 0 };
   let out = [];
   const put = (segs, M) => {
     for (const g of segs) out.push(g.length < 3 ? g : [g[0], ...g.slice(1).flatMap((v, i, a) => (i % 2 ? [] : [M[0] * v + M[2] * a[i + 1] + M[4], M[1] * v + M[3] * a[i + 1] + M[5]]))]);

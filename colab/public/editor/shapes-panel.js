@@ -58,7 +58,7 @@ const LENS_TAG = '#7048e8'; // the lens grid's violet (lens.js)
 const MASK_TAG = '#0c8599'; // the Mask tag's teal (apart from the lens's violet)
 function rowLens(o) {
   if (hasWarp(o) && !isFlat(o.wp)) return { ids: [o.id] };
-  const list = hasGWarp(o) && !isMask(o) ? o.gw.filter((e) => !isFlat(gwLens(e.slice(1)))) : [];
+  const list = hasGWarp(o) ? o.gw.filter((e) => !isFlat(gwLens(e.slice(1)))) : [];
   if (!list.length) return null;
   const k = list[list.length - 1][0];
   const all = Object.values(S.doc.objects).filter((x) => hasGWarp(x) && x.gw.some((e) => e[0] === k));

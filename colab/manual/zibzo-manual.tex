@@ -947,7 +947,8 @@ selected keeps its group), so the mask moves, turns, stretches, flips, copies an
 object or group selected (or a group on top), \btn{Mask}{Mask} makes a new oval mask around it and opens it for editing.
 
 The mask goes on \emph{after} the lenses (Section~\ref{sec:lens}): the objects are bent first and then cut by the mask,
-which stays as you drew it (a lens on the whole group does not bend the mask; a lens on the mask alone does). A
+which stays as you drew it (a lens on the masked group does not bend its mask; a lens on the mask alone does, and so does a lens on a
+bigger group that holds the masked one, which bends everything inside it). A
 positive mask also trims the exported page to what shows.
 
 Select the masked group and the \ui{Info} panel has a \ui{Mask} section:
@@ -956,10 +957,9 @@ Select the masked group and the \ui{Info} panel has a \ui{Mask} section:
         its points (\ui{Edit points}) while the group shows the result live. While editing you can also tap the masked
         pieces and move or change them, to fit them and the mask together; the mask stays shown. \ui{Done}, the
         \textbf{Mask} shortcut again, or a tap outside the group ends it. It works the same in a group open alone in
-        its own tab. Whatever you draw while editing joins the masked group, so it is cut by the mask too. To give the
-        mask another shape, draw that shape, select it together with the mask (\keys{Shift}+tap on its dashed line) and tap
-        \btn{Unite}{Unite}: the united shape becomes the mask (\btn{Subtract}{Subtract} and \btn{Intersect}{Intersect}
-        work the same way).
+        its own tab. Whatever you draw while editing joins the masked group, so it is cut by the mask too. A mask never takes
+        part in \btn{Unite}{Unite}, \btn{Subtract}{Subtract} or \btn{Intersect}{Intersect} (they grey out when a mask is
+        selected): to change its shape, move its points or handles, or delete it and mask again with the new shape.
   \item[Invert mask] switches between showing only what is inside the shape and hiding it.
   \item[Show outline] keeps the mask's outline on the screen (off by default, the mask is invisible): a teal
         dash-dot line with a small \emph{mask} (or \emph{inverted mask}) label along it, and what the mask cuts away
@@ -983,8 +983,8 @@ When the selection has a lens or a mask, small labels \textbf{Lens} (violet) and
 the bottom right corner of its frame. A tap on \textbf{Mask} edits the mask (the same as \ui{Edit mask}) and another tap
 ends it; while the mask is edited, \textbf{\(\rightleftarrows\) Invert}, beside it, inverts the mask (and back), and
 \textbf{\(\times\) Delete} deletes it (the same as \ui{Delete mask}). A tap on \textbf{Lens} opens the
-lens grid and another tap closes it; while the mask is edited, \textbf{Lens (mask)} opens the mask's own lens, on the
-mask alone (to give it one or change it). While it is open the label is white with a
+lens grid and another tap closes it; while the mask is edited and has a lens of its own, \textbf{Lens (mask)} opens that lens, on the
+mask alone (to give the mask a first lens, use \btn{Lens}{Lens} while it is edited). While it is open the label is white with a
 coloured border. To hide them, untick \ui{Lens} or \ui{Mask} at the end of \ui{Shortcuts on the selection\ldots}
 (Section~\ref{sec:dragout}): in the \btn{Theme}{Theme} menu, in the right-click menu of a selection, or with a right-click
 on the label. The choice is kept in the browser.

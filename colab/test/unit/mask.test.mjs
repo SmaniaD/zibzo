@@ -49,17 +49,16 @@ test('the mask is never printed, even with its outline on (the outline is for th
   assert.equal(toTikZ(d), toTikZ(off));
 });
 
-test('maskSegs: the outline in drawing coordinates, turned with the shape; a group lens does not bend it', () => {
+test('maskSegs: the outline in drawing coordinates, turned with the shape; the lenses it carries bend it', () => {
   const d = doc(pic({ rot: 90 }));
   const xs = maskSegs(d.objects.m).flatMap((g) => g.filter((v, i) => i % 2 === 1));
   // a 100 × 60 oval turned a quarter about its middle (100, 50): 60 wide
   assert.ok(Math.abs(Math.min(...xs) - 70) < 0.01 && Math.abs(Math.max(...xs) - 130) < 0.01, JSON.stringify([Math.min(...xs), Math.max(...xs)]));
   const W = presetWarp('bulge', 4, 4, 0.8);
   const bent = { ...d.objects.m, rot: 0, gw: [['k1', 100, 50, 1, 1, 0, ...W]] };
-  assert.deepEqual(maskSegs(bent), maskSegs({ ...d.objects.m, rot: 0 }));
-  // nor is it drawn bent (its outline, when shown, is the shape that cuts); its own lens still bends it
-  assert.equal(bentByLens(bent), false);
-  assert.equal(bentByLens({ ...bent, mask: '' }), true);
+  // a lens of a group around the masked one (its own group's lens never reaches it: see openLens) bends it
+  assert.notDeepEqual(maskSegs(bent), maskSegs({ ...d.objects.m, rot: 0 }));
+  assert.equal(bentByLens(bent), true);
   // a mask alone (Edit mask) can have its own lens: it is drawn bent and cuts bent
   const own = { ...d.objects.m, rot: 0, wp: W };
   assert.equal(bentByLens(own), true);
