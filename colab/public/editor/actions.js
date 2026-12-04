@@ -5,7 +5,7 @@ import { refreshCursor, setCursor } from './cursor.js';
 import { enterNodeEdit, hasPoints } from './bezier.js';
 import { editTex, editText } from './textbox.js';
 import { alignBox, alignTargets, clearGuides, drawGuides, snapN, snapPt, snapStep } from './snap.js';
-import { LINE_HEIGHT, aabb, boxCenter, corners, gDepth, gTurn, lineCurve, lineFrame, localBox, rotatePoint, scaleLine, textLines, unionBox } from '../shared.js';
+import { LINE_HEIGHT, aabb, boxCenter, corners, shownBox, gDepth, gTurn, lineCurve, lineFrame, localBox, rotatePoint, scaleLine, textLines, unionBox } from '../shared.js';
 import { baseDepth, selUnit, unitRot } from './groups.js';
 import { clamp } from '../ui.js';
 import { snapAngle } from './theme.js';
@@ -134,8 +134,10 @@ export function resizeAction(h, e) {
   // it is a rotated group), described in its own frame, around the same center.
   const F = single ? null : selFrame(objs);
   const rot = single ? objs[0].rot || 0 : F.rot;
-  const b0 = single ? localBox(objs[0]) : { x: F.c.x - F.w / 2, y: F.c.y - F.h / 2, w: F.w, h: F.h };
-  const c0 = boxCenter(b0);
+  // (one object with a lens: the frame is the box of the bent drawing, shownBox, which may sit off the
+  // object's center; c0 stays the center the object turns around)
+  const b0 = single ? shownBox(objs[0]) : { x: F.c.x - F.w / 2, y: F.c.y - F.h / 2, w: F.w, h: F.h };
+  const c0 = single ? boxCenter(localBox(objs[0])) : boxCenter(b0), bc = boxCenter(b0);
   const x1 = b0.x, y1 = b0.y, x2 = b0.x + b0.w, y2 = b0.y + b0.h;
   const W = h.includes('w'), E = h.includes('e'), N = h.includes('n'), So = h.includes('s');
   // text, formula and sets with something rotated only stretch uniformly (otherwise the rotated one would skew)
@@ -148,7 +150,7 @@ export function resizeAction(h, e) {
     move(ev) {
       let p = rotatePoint(toWorld(ev.clientX, ev.clientY), c0, -rot); // pointer in the object's frame
       if (!rot) p = snapPt(p); // the side being pulled stops on a grid line (a rotated object can't)
-      if (wrap) { transient([{ k: 'set', id: snap[0].id, p: wrapPatch(snap[0], b0, c0, rot, E ? p.x - x1 : x2 - p.x, E) }]); return; }
+      if (wrap) { const lb = localBox(objs[0]); transient([{ k: 'set', id: snap[0].id, p: wrapPatch(snap[0], lb, c0, rot, E ? p.x - lb.x : lb.x + lb.w - p.x, E) }]); return; }
       const MIN = 2 / S.view.k;
       let nx1 = x1, ny1 = y1, nx2 = x2, ny2 = y2;
       if (W) nx1 = Math.min(p.x, x2 - MIN);
@@ -161,13 +163,15 @@ export function resizeAction(h, e) {
         // keeps the proportions (always, when there is text)
         const f = (W || E) && (N || So) ? Math.max((nx2 - nx1) / b0.w, (ny2 - ny1) / b0.h) : W || E ? (nx2 - nx1) / b0.w : (ny2 - ny1) / b0.h;
         const w = b0.w * f, hh = b0.h * f;
-        if (W) nx1 = nx2 - w; else if (E) nx2 = nx1 + w; else { nx1 = c0.x - w / 2; nx2 = c0.x + w / 2; }
-        if (N) ny1 = ny2 - hh; else if (So) ny2 = ny1 + hh; else { ny1 = c0.y - hh / 2; ny2 = c0.y + hh / 2; }
+        if (W) nx1 = nx2 - w; else if (E) nx2 = nx1 + w; else { nx1 = bc.x - w / 2; nx2 = bc.x + w / 2; }
+        if (N) ny1 = ny2 - hh; else if (So) ny2 = ny1 + hh; else { ny1 = bc.y - hh / 2; ny2 = bc.y + hh / 2; }
       }
-      // the new box in the rotated frame; re-center so the opposite corner stays put
+      // the new box in the rotated frame; moved so the opposite corner stays put: the turning center (c0) goes
+      // where the stretch takes it (k), and the object turns around it at its new place
       const w = nx2 - nx1, hh = ny2 - ny1;
-      const c = rotatePoint({ x: (nx1 + nx2) / 2, y: (ny1 + ny2) / 2 }, c0, rot);
-      const b1 = { x: c.x - w / 2, y: c.y - hh / 2, w, h: hh };
+      const k = { x: nx1 + (c0.x - x1) * (b0.w > 0 ? w / b0.w : 1), y: ny1 + (c0.y - y1) * (b0.h > 0 ? hh / b0.h : 1) };
+      const c = rotatePoint(k, c0, rot);
+      const b1 = { x: nx1 + c.x - k.x, y: ny1 + c.y - k.y, w, h: hh };
       transient(snap.filter((o) => S.doc.objects[o.id]).map((o) => ({ k: 'set', id: o.id, p: mapPatch(o, b0, b1) })));
     },
     up() { tx.commit(); adoptPatScale(); },

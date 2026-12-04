@@ -427,9 +427,9 @@ function renderOverlay() {
   if (S.ui.lens && !objs.some(lensable)) setLens(false); // nothing to bend: lens editing ends
   if (objs.length && objs.every((o) => o.lock)) {
     // locked: only the frame, no handles, and the closed padlock in the corner (tap unlocks)
-    const F = objs.length === 1 && objs[0].type !== 'line' ? { c: boxCenter(localBox(objs[0])), w: localBox(objs[0]).w, h: localBox(objs[0]).h, rot: objs[0].rot || 0 } : selFrame(objs);
-    const cs = frameCorners(F);
-    frame(cs, F.rot, { handles: false });
+    const one = objs.length === 1 && objs[0].type !== 'line', F = one ? null : selFrame(objs);
+    const cs = one ? corners(objs[0]) : frameCorners(F); // (one object: its box as seen, lens included)
+    frame(cs, one ? objs[0].rot || 0 : F.rot, { handles: false });
     const ne = toScreen(cs[1]);
     const g = el('g', { transform: `translate(${r2(ne.x + 16)} ${r2(ne.y - 16)})`, 'data-h': 'unlock' }, ov.sel);
     el('title', null, g).textContent = 'Locked: tap to unlock';

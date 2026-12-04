@@ -1869,6 +1869,55 @@ test('Simplify on a curve with too many points: fewer points, same shape, one un
   await settle();
 });
 
+test('Selection frame of an object bent by a lens hugs the bent drawing (own lens, rotated, group lens); stretching keeps the opposite side', async () => {
+  // Daniel (2026-12-04): the frame sat around the straight shape, not around what the lens shows
+  await closeAll();
+  const out = await page.evaluate(async () => {
+    const z = window.zibzo, W = await import('/warp.js'), SH = await import('/shared.js'), A = await import('/editor/actions.js'), ST = await import('/editor/state.js');
+    const base = { layer: z.S.layer, stroke: '#000000', fill: '#ffd43b', sw: 2, dash: 'solid', op: 1, z: 5e6 };
+    const frame = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    // screen points along the drawn outline and the dashed frame's corners, both turned back by `rot`
+    const turn = (q, rot) => { const a = (-rot * Math.PI) / 180; return { x: q.x * Math.cos(a) - q.y * Math.sin(a), y: q.x * Math.sin(a) + q.y * Math.cos(a) }; };
+    const bbox = (pts) => { const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
+    const shape = (id, rot) => {
+      const p = document.querySelector(`[data-id="${id}"] path`), M = p.getScreenCTM(), L = p.getTotalLength(), pts = [];
+      for (let i = 0; i <= 600; i++) pts.push(turn(p.getPointAtLength((L * i) / 600).matrixTransform(M), rot));
+      return bbox(pts);
+    };
+    const sel = (rot) => {
+      const pg = [...document.querySelectorAll('polygon[stroke-dasharray="6 4"]')].find((e) => e.closest('svg') && !e.classList.contains('lens'));
+      const pts = pg.getAttribute('points').trim().split(/\s+/).map((s) => { const [x, y] = s.split(',').map(Number); return turn({ x, y }, rot); });
+      return bbox(pts);
+    };
+    const diff = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+    const got = {};
+    z.exec([{ k: 'add', o: { ...base, id: 'lfA', type: 'rect', x: 200, y: 200, w: 240, h: 140, wp: W.presetWarp('arc', 4, 4, 0.8) } }]);
+    z.select(['lfA']); await frame();
+    got.own = diff(shape('lfA', 0), sel(0));
+    z.exec([{ k: 'set', id: 'lfA', p: { rot: 25 } }]); await frame();
+    got.rotated = diff(shape('lfA', 25), sel(25));
+    // a lens over a group (its piece on the object)
+    const o = z.S.doc.objects.lfA, b = SH.localBox(o), I = { box: b, c: SH.boxCenter(b), rot: 25 };
+    z.exec([{ k: 'set', id: 'lfA', p: { gw: [[W.newLensKey(), ...W.makeGWarp({ c: { x: I.c.x + 60, y: I.c.y - 20 }, w: 500, h: 360, rot: 0 }, I, W.presetWarp('wave', 4, 4, 0.7))]] } }]);
+    await frame();
+    got.group = diff(shape('lfA', 25), sel(25));
+    // stretching by the right handle: the left side of the frame stays where it was
+    const left0 = sel(25)[0];
+    const lb = SH.shownBox(z.S.doc.objects.lfA), c = SH.boxCenter(SH.localBox(z.S.doc.objects.lfA));
+    const e = SH.rotatePoint({ x: lb.x + lb.w + 60, y: lb.y + lb.h / 2 }, c, 25), s = ST.toScreen(e);
+    const act = A.resizeAction('e', {});
+    act.move({ clientX: s.x, clientY: s.y }); act.up(); await frame();
+    got.left = Math.abs(sel(25)[0] - left0);
+    got.grew = SH.shownBox(z.S.doc.objects.lfA).w - lb.w;
+    got.follow = diff(shape('lfA', 25), sel(25));
+    z.exec([{ k: 'del', id: 'lfA' }]); z.select([]);
+    return got;
+  });
+  for (const k of ['own', 'rotated', 'group', 'follow']) assert.ok(out[k] < 3, `${k}: frame ${out[k]} px off the bent drawing`);
+  assert.ok(out.left < 2, `left side moved ${out.left} px`);
+  assert.ok(Math.abs(out.grew - 60) < 2, `grew ${out.grew}`);
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

@@ -18,6 +18,7 @@
 //   {k:'lmove',id, to}       moves the level to another position
 
 import { MAX_LENSES, bendPattern, flipGWarp, flipWarp, gwLens, gwWorld, makeGWarp, newLensKey, parseMatrix, gwMap, hasGWarp, hasWarp, isFlat, isGWarp, isWarp, warpBox, warpEls, warpGrid, warpMap } from './warp.js';
+import { parsePath } from './pathsegs.js';
 import { apply as wapply, cellMatrix, copies, domain, fixDef, inv, isGroupId, polyBox } from './wallpaper.js';
 
 export const MAX_OBJECTS = 20000;
@@ -1043,18 +1044,14 @@ export function lineMargin(o) {
 export function lineFrame(o, pad = 0) {
   const dx = o.x2 - o.x1, dy = o.y2 - o.y1, c = Math.hypot(dx, dy);
   const ux = c > 1e-6 ? dx / c : 1, uy = c > 1e-6 ? dy / c : 0;
-  const mx = (o.x1 + o.x2) / 2, my = (o.y1 + o.y2) / 2, hw = lineMargin(o), cv = lineCurve(o);
+  const mx = (o.x1 + o.x2) / 2, my = (o.y1 + o.y2) / 2;
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
-  const N = cv.arc ? 48 : 1;
-  for (let i = 0; i <= N; i++) {
-    const p = cv.at((cv.len * i) / N);
-    // half width of the drawing on each side, perpendicular to the curve
-    const qx = cv.arc ? (p.x - cv.arc.cx) / cv.arc.r : cv.n.x, qy = cv.arc ? (p.y - cv.arc.cy) / cv.arc.r : cv.n.y;
-    for (const k of [-1, 1]) {
-      const X = p.x + qx * hw * k - mx, Y = p.y + qy * hw * k - my;
-      const lx = X * ux + Y * uy, ly = -X * uy + Y * ux; // in the chord's frame
-      if (lx < x1) x1 = lx; if (lx > x2) x2 = lx; if (ly < y1) y1 = ly; if (ly > y2) y2 = ly;
-    }
+  // both sides of the body, along the curve (with a lens: bent as it is seen)
+  const P = linePts(o, bentByLens(o) ? lensOf(o).map : null);
+  for (let i = 0; i < P.length; i += 2) {
+    const X = P[i] - mx, Y = P[i + 1] - my;
+    const lx = X * ux + Y * uy, ly = -X * uy + Y * ux; // in the chord's frame
+    if (lx < x1) x1 = lx; if (lx > x2) x2 = lx; if (ly < y1) y1 = ly; if (ly > y2) y2 = ly;
   }
   const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
   return {
@@ -1346,9 +1343,76 @@ export function rotatePoint(p, c, deg) {
 
 export const boxCenter = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 
-// the 4 corners already rotated: nw, ne, se, sw
+// ---- the drawing as a lens shows it: points along its bent outline, in the object's own space (before its
+// rotation), as a flat list [x, y, x, y...]; null = no lens bends it. Taken from the bent drawing itself (the
+// main outline, without the pattern), so the selection frame, the alignment guides and the page box hug what is
+// seen. Kept per shape (its rotation and pattern don't change it).
+const bentCache = new Map();
+export function bentPts(o) {
+  if (!bentByLens(o)) return null;
+  if (o.type === 'line') return linePts(o, lensOf(o).map);
+  const key = JSON.stringify({ ...o, rot: 0, hatch: '', htl: '', id: '' });
+  const had = bentCache.get(key);
+  if (had) return had;
+  const out = [];
+  const mesh = o.type === 'image' ? imageMesh(o) : null;
+  if (mesh) for (const t of mesh) for (const q of t.tri) out.push(q[0], q[1]);
+  else if (o.type !== 'tex') {
+    // the main outline (not the background, pattern or light and shade copies; a text: its letters)
+    const els = spec({ ...o, hatch: '', htl: '' }).els.filter((e) => e.tag === 'path' && !e.defs && !e.under && !e.lum && e.a?.d);
+    for (const e of els) {
+      let x = 0, y = 0;
+      for (const sg of parsePath(e.a.d)) {
+        if (sg[0] === 'M' || sg[0] === 'L') { x = sg[1]; y = sg[2]; out.push(x, y); }
+        else if (sg[0] === 'C') {
+          for (let i = 1; i <= 8; i++) {
+            const t = i / 8, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+            out.push(a * x + b * sg[1] + c * sg[3] + d * sg[5], a * y + b * sg[2] + c * sg[4] + d * sg[6]);
+          }
+          x = sg[5]; y = sg[6];
+        }
+      }
+    }
+  }
+  if (!out.length) {
+    // (a formula, or a text whose letters aren't read yet: the box's edges taken through the lens)
+    const b = localBox(o), m = lensOf(o).map;
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16;
+      for (const [x, y] of [[b.x + t * b.w, b.y], [b.x + t * b.w, b.y + b.h], [b.x, b.y + t * b.h], [b.x + b.w, b.y + t * b.h]]) out.push(...m(x, y));
+    }
+    return out; // (not kept: the letters may arrive)
+  }
+  if (bentCache.size > 300) bentCache.clear();
+  bentCache.set(key, out);
+  return out;
+}
+// a line/arrow: points along both sides of its body (half width lineMargin), taken through `map` when given
+function linePts(o, map) {
+  const hw = lineMargin(o), cv = lineCurve(o), N = cv.arc || map ? 48 : 1, out = [];
+  for (let i = 0; i <= N; i++) {
+    const p = cv.at((cv.len * i) / N);
+    const qx = cv.arc ? (p.x - cv.arc.cx) / cv.arc.r : cv.n.x, qy = cv.arc ? (p.y - cv.arc.cy) / cv.arc.r : cv.n.y;
+    for (const k of [-1, 1]) {
+      const x = p.x + qx * hw * k, y = p.y + qy * hw * k;
+      if (map) out.push(...map(x, y)); else out.push(x, y);
+    }
+  }
+  return out;
+}
+// the object's box as it is seen, before its rotation: with a lens, around the bent drawing (it may stick out
+// of the straight box, or sit off its center); without, localBox
+export function shownBox(o) {
+  const P = bentPts(o);
+  if (!P) return localBox(o);
+  const b = ptsBox(P);
+  return { x: b.x, y: b.y, w: Math.max(b.w, 1e-6), h: Math.max(b.h, 1e-6) };
+}
+
+// the 4 corners already rotated: nw, ne, se, sw (of the box as seen, shownBox; the rotation still turns around
+// the straight box's center)
 export function corners(o) {
-  const b = localBox(o), c = boxCenter(b), r = o.rot || 0;
+  const b = shownBox(o), c = boxCenter(localBox(o)), r = o.rot || 0;
   return [
     rotatePoint({ x: b.x, y: b.y }, c, r),
     rotatePoint({ x: b.x + b.w, y: b.y }, c, r),
@@ -1357,27 +1421,20 @@ export function corners(o) {
   ];
 }
 
-// axis-aligned box containing the rotated object
+// axis-aligned box containing the rotated object (with a lens: around the bent drawing)
 export function aabb(o) {
-  if (!o.rot && !warped(o) && !gwarped(o)) return localBox(o);
-  const cs = corners(o);
-  // with a lens: its control points too (the bent drawing stays inside them); with a group's lens: points along
-  // the bent edges of its box
-  if (warped(o) && !gwarped(o)) { const b = localBox(o), c = boxCenter(b); for (const row of warpGrid(o.wp, warpBox(b))) for (const p of row) cs.push(rotatePoint(p, c, o.rot || 0)); }
-  if (gwarped(o)) {
-    const b = localBox(o), c = boxCenter(b), m = lensOf(o).map;
-    for (let i = 0; i <= 8; i++) {
-      const t = i / 8;
-      for (const [x, y] of [[b.x + t * b.w, b.y], [b.x + t * b.w, b.y + b.h], [b.x, b.y + t * b.h], [b.x + b.w, b.y + t * b.h]]) {
-        const q = m(x, y);
-        cs.push(rotatePoint({ x: q[0], y: q[1] }, c, o.rot || 0));
-      }
-    }
-  }
+  const P = bentPts(o);
+  if (!P) return o.rot ? ptsBoxOf(corners(o)) : localBox(o);
+  if (!o.rot || o.type === 'line') return { ...ptsBox(P) };
+  const c = boxCenter(localBox(o)), R = [];
+  for (let i = 0; i < P.length; i += 2) { const q = rotatePoint({ x: P[i], y: P[i + 1] }, c, o.rot); R.push(q.x, q.y); }
+  return { ...ptsBox(R) };
+}
+const ptsBoxOf = (cs) => {
   const xs = cs.map((p) => p.x), ys = cs.map((p) => p.y);
   const x = Math.min(...xs), y = Math.min(...ys);
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
-}
+};
 
 export function unionBox(a, b) {
   if (!a) return b;
