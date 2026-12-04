@@ -1,5 +1,5 @@
 const { chromium } = require('playwright');
-const BASE = 'http://localhost:3000/';
+const BASE = process.env.ZBASE || 'http://localhost:8000/';
 let n = 0;
 async function open(opts = {}) {
   const b = opts.browser || await chromium.launch();
@@ -15,7 +15,9 @@ async function open(opts = {}) {
   const room = opts.room || ('r' + Date.now().toString(36) + (n++));
   await p.goto(BASE + '?room=' + room + (opts.q || ''));
   await p.waitForFunction(() => window.zibzo && window.zibzo.S.doc);
-  await p.waitForTimeout(1200);
+  // the splash screen (logo, 1.6 s) covers the canvas and takes the first taps
+  await p.waitForFunction(() => !document.querySelector('#splash.on'), null, { timeout: 5000 }).catch(() => {});
+  await p.waitForTimeout(800);
   return { b, ctx, p, room };
 }
 let idn = 0;

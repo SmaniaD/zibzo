@@ -315,13 +315,24 @@ export function openPopup(x, y, items, RW = 250) {
   else closePopup();
   const RH = 44;
   S.ui.popup = el('g', null, G.top);
-  ui(el('rect', { width: RW, height: items.length * RH + 12, rx: 10, fill: 'var(--popup)', stroke: 'var(--panel-edge)', 'stroke-width': 1 }, S.ui.popup), {});
-  items.forEach(([text, run], i) => {
+  const back = el('rect', { width: RW, height: items.length * RH + 12, rx: 10, fill: 'var(--popup)', stroke: 'var(--panel-edge)', 'stroke-width': 1 }, S.ui.popup);
+  ui(back, {});
+  const rows = items.map(([text, run], i) => {
     const row = el('g', { transform: `translate(6 ${6 + i * RH})` }, S.ui.popup);
-    el('rect', { width: RW - 12, height: RH - 4, rx: 7, fill: 'url(#gradOff)', 'fill-opacity': 0.9 }, row);
-    el('text', { x: 14, y: 25, 'font-size': 14, fill: 'var(--ink)', 'pointer-events': 'none' }, row).textContent = text;
+    const bg = el('rect', { width: RW - 12, height: RH - 4, rx: 7, fill: 'url(#gradOff)', 'fill-opacity': 0.9 }, row);
+    const t = el('text', { x: 14, y: 25, 'font-size': 14, fill: 'var(--ink)', 'pointer-events': 'none' }, row);
+    t.textContent = text;
     ui(row, { tap() { closePopup(); run(); } });
+    return [bg, t];
   });
+  // a row whose text is longer than the menu widens the whole menu (up to the window's width), so nothing is cut
+  let widest = 0;
+  for (const [, t] of rows) { try { widest = Math.max(widest, t.getComputedTextLength()); } catch { /* not laid out */ } }
+  if (widest + 40 > RW) {
+    RW = Math.min(Math.ceil(widest + 40), window.innerWidth - 12);
+    back.setAttribute('width', RW);
+    for (const [bg] of rows) bg.setAttribute('width', RW - 12);
+  }
   const px = clamp(x, 6, window.innerWidth - RW - 6), py = clamp(y, 6, window.innerHeight - items.length * RH - 18);
   S.ui.popup.setAttribute('transform', `translate(${px} ${py})`);
 }

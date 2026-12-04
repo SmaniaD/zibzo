@@ -1,5 +1,5 @@
 const { open, shot, add } = require('./lib.cjs');
-const { demo, btn, box, union, selectIds, scr, formula } = require('./demo.cjs');
+const { demo, btn, box, union, selectIds, scr, formula, infoTop } = require('./demo.cjs');
 const only = process.argv[2];
 const run = (name) => !only || only.split(',').includes(name);
 const hideChip = (p) => p.evaluate(() => { const t = [...document.querySelectorAll('title')].find((t) => t.textContent.startsWith('Tap to copy the link')); t.parentNode.style.display = 'none'; });
@@ -7,17 +7,19 @@ const hideChip = (p) => p.evaluate(() => { const t = [...document.querySelectorA
   const { chromium } = require('playwright');
   const browser = await chromium.launch();
   if (run('star')) {
-    const { ctx, p } = await open({ browser, vp: { width: 1440, height: 1300 } });
+    const { ctx, p } = await open({ browser, vp: { width: 1440, height: 2200 } });
     await hideChip(p);
     await p.keyboard.press('s');
     await p.mouse.move(520, 380); await p.mouse.down(); await p.mouse.move(700, 560, { steps: 6 }); await p.mouse.up();
     await p.waitForTimeout(400);
     await shot(p, 'star-canvas', { x: 480, y: 330, width: 280, height: 280 });
-    await shot(p, 'info-star', union([await box(p, '[data-panel=info]')], 2));
+    await infoTop(p);
+    await shot(p, 'info-star', union([await box(p, '[data-panel=info]')], 1, { width: 1440, height: 2200 }));
     await p.keyboard.press('g');
     await p.mouse.move(820, 380); await p.mouse.down(); await p.mouse.move(1000, 560, { steps: 6 }); await p.mouse.up();
     await p.waitForTimeout(400);
-    await shot(p, 'info-poly', union([await box(p, '[data-panel=info]')], 2));
+    await infoTop(p);
+    await shot(p, 'info-poly', union([await box(p, '[data-panel=info]')], 1, { width: 1440, height: 2200 }));
     await ctx.close();
   }
   if (run('formula')) {
@@ -31,7 +33,7 @@ const hideChip = (p) => p.evaluate(() => { const t = [...document.querySelectorA
     await ctx.close();
   }
   if (run('nodes')) {
-    const { ctx, p } = await open({ browser, vp: { width: 1440, height: 1300 } });
+    const { ctx, p } = await open({ browser, vp: { width: 1440, height: 2200 } });
     await hideChip(p);
     await p.keyboard.press('b');
     const pts = [[450, 500, 0], [560, 360, 1], [700, 520, 1], [820, 380, 0]];
@@ -48,7 +50,7 @@ const hideChip = (p) => p.evaluate(() => { const t = [...document.querySelectorA
     await p.mouse.dblclick(450, 500);
     await p.waitForTimeout(400);
     await shot(p, 'nodes-canvas', { x: 400, y: 300, width: 520, height: 280 });
-    await shot(p, 'info-nodes', union([await box(p, '[data-panel=info]')], 2));
+    await shot(p, 'info-nodes', union([await box(p, '[data-panel=info]')], 1, { width: 1440, height: 2200 }));
     await ctx.close();
   }
   if (run('bool')) {
@@ -76,7 +78,7 @@ const hideChip = (p) => p.evaluate(() => { const t = [...document.querySelectorA
     rid = await p.evaluate(() => Object.values(window.zibzo.S.doc.objects).find((o) => o.live && !o.cmp).id);
     await selectIds(p, [rid]);
     await shot(p, 'bool-result', clip);
-    await shot(p, 'info-bool', union([await box(p, '[data-panel=info]')], 2));
+    await shot(p, 'info-bool', union([await box(p, '[data-panel=info]')], 1, { width: 1440, height: 2200 }));
     const [np] = await Promise.all([ctx.waitForEvent('page'), p.evaluate((id) => window.zibzo.openShapeTab(id), rid)]);
     await np.waitForFunction(() => window.zibzo && window.zibzo.S.doc);
     await np.waitForTimeout(2500);

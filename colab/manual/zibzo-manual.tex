@@ -161,7 +161,7 @@
   \node[anchor=north,inner sep=0pt,blur shadow={shadow blur steps=10,shadow xshift=2pt,shadow yshift=-3pt,shadow opacity=40}]
      at ([yshift=-15.3cm]current page.north) {\includegraphics[width=16.5cm]{img/overview}};
   \node[anchor=south west,text=zgrey,font=\sffamily\small] at ([xshift=2.6cm,yshift=1.8cm]current page.south west)
-    {smaniad.github.io/zibzo \quad$\cdot$\quad Version \zibzoversion \quad$\cdot$\quad November 2026 \quad$\cdot$\quad \copyright\ 2026 Daniel Smania \quad$\cdot$\quad MIT License};
+    {smaniad.github.io/zibzo \quad$\cdot$\quad Version \zibzoversion \quad$\cdot$\quad December 2026 \quad$\cdot$\quad \copyright\ 2026 Daniel Smania \quad$\cdot$\quad MIT License};
 \end{tikzpicture}
 \end{titlepage}
 
@@ -279,10 +279,17 @@ Everything in this manual works in both modes, except where a section says other
 \chapter{Getting started}\label{ch:start}
 
 \section{Opening zibzo}\label{sec:open}
-Open \url{https://smaniad.github.io/zibzo/} in the browser. The window fills with the
-\term{canvas}, a sheet with a light grid, and with \emph{palettes}\index{palette} of buttons around it
-(Figure~\ref{fig:screen}). The first time, a message at the bottom points to the help button
-\btn{Help}{Help}.
+Open \url{https://smaniad.github.io/zibzo/} in the browser. After the logo, the \term{start screen}\index{start screen}
+asks \ui{What are we drawing today?} (Figure~\ref{fig:start}): type a name and tap \ui{Create} (or just tap it, and the
+drawing is called \file{draw} and six random digits), tap one of the recent drawings to continue it, or open one from this
+device, from GitHub or Dropbox, or from a file (Chapter~\ref{ch:files}).
+
+\begin{figure}[!htbp]\centering\framed{width=0.8\linewidth}{start-screen}
+\caption{The start screen, with two recent drawings.}\label{fig:start}\end{figure}
+
+The drawing opens: the window fills with the \term{canvas}, a sheet with a light grid, and with
+\emph{palettes}\index{palette} of buttons around it (Figure~\ref{fig:screen}). The first time, a message at the bottom
+points to the help button \btn{Help}{Help}.
 
 \begin{figure}[!htbp]\centering
 \framed{width=\linewidth}{labels}
@@ -293,8 +300,9 @@ is online; bottom right: the zoom.}\label{fig:screen}
 
 The parts of the window are:
 \begin{description}
-  \item[Objects palette] (left) --- what a tap or a drag on the canvas does: select, pan, erase, draw a shape, write text, and so on (Chapter~\ref{ch:tools}).
-  \item[Modify palette] (top) --- undo and redo, delete, duplicate, group, flip, combine, order, open alone, lock, copy style (Chapter~\ref{ch:select}).
+  \item[Objects palette] (left) --- what a tap or a drag on the canvas does: select, pan, erase, draw a shape, write text, add an image or a tiling (Chapter~\ref{ch:tools}).
+  \item[My Stuff palette] (under \ui{Modify}, once you make your first button) --- your style, object and tiling buttons (Section~\ref{sec:mystuff}).
+  \item[Modify palette] (top) --- undo and redo, delete, duplicate, group, flip, combine, order, open alone, lens, lock, copy style, copy object (Chapter~\ref{ch:select}).
   \item[Config palette] (bottom) --- fit, grid, snap, guides, background, finger mode, library, cloud, open, export, help and theme.
   \item[Levels panel] --- the levels (layers) of the drawing (Chapter~\ref{ch:levels}).
   \item[Styles panel] --- stroke, fill, line type and opacity of what you draw or select (Chapter~\ref{ch:styles}).
@@ -569,7 +577,7 @@ can be edited like any other, with the current stroke and fill. The box \ui{Hold
 \ui{Pen} section turns this off.
 
 \begin{figure}[!htbp]\centering
-\begin{subfigure}[b]{0.62\linewidth}\centering\framed{width=\linewidth}{pen-tips}\caption{Round pen, fountain pen and brush (with pressure); marker and pencil; a circle drawn by hand and held at the end (left) and the same scribble not held (right); a highlighter stroke behind a text.}\end{subfigure}\hspace{6mm}
+\begin{subfigure}[b]{0.62\linewidth}\centering\framed{width=\linewidth}{pen-tips}\caption{Round pen, fountain pen and brush; marker and pencil; a circle drawn by hand and held at the end (left) and the same scribble not held (right); a highlighter stroke behind a text.}\end{subfigure}\hspace{6mm}
 \begin{subfigure}[b]{0.25\linewidth}\centering\framed{width=\linewidth}{pen-panel}\caption{The \ui{Pen} section of \ui{Styles}.}\end{subfigure}
 \caption{Pen tips, smoothing and perfect shapes.}\label{fig:pentips}
 \end{figure}
@@ -735,8 +743,8 @@ JPEG. Images no longer used are dropped when the drawing is opened again.
 
 \begin{figure}[!htbp]\centering
 \framed{width=\linewidth}{images}
-\caption{Images in a drawing: a PNG with a red frame, a selected one rotated, flipped, with a dashed frame at 50\,\% opacity, a
-JPG and the first page of a PDF. The \ui{Info} panel shows the stored size of the image; \ui{Styles} the frame and its opacity.}\label{fig:images}
+\caption{Images in a drawing: a PNG with a red frame; a JPG, selected, rotated, flipped, with a dashed frame and at 50\,\%
+opacity; and the first page of a PDF. The \ui{Info} panel shows the stored size of the image; \ui{Styles} the frame and its opacity.}\label{fig:images}
 \end{figure}
 
 % ================================================================ 5
@@ -844,6 +852,9 @@ appear in the order you ticked them, the first outside the top left corner and t
 Unticking all of them hides the labels. The choice is kept in the browser. Each label behaves like the PDF one: drag in
 Chrome and Edge, click to download elsewhere (see the note below), the file is made when the pointer reaches it.
 
+\begin{figure}[!htbp]\centering\framed{width=0.36\linewidth}{dragout}
+\caption{A selection with three drag-out labels: \textbf{PDF}, \textbf{EPS} and \textbf{PNG}.}\label{fig:dragout}\end{figure}
+
 \begin{note}[Dragging the PDF works only in Chrome and Edge, in a normal tab]
 Browsers differ here, so the label and the menu change with where zibzo is running:
 \begin{center}\small
@@ -912,8 +923,9 @@ its own; it bends everything on top of what the inner lenses did. Selecting an i
 lens to edit; selecting the whole group, the outer one. Up to 8 group lenses can stack on one object.
 
 \begin{figure}[ht]\centering
-\includegraphics[width=0.55\linewidth]{img/lens.jpg}
-\caption{One \ui{Arc} lens over a group: a hatched rectangle, a dotted ellipse and a text. The hatching, the dots and the letters bend too.}\label{fig:lens}
+\begin{subfigure}[b]{0.66\linewidth}\centering\framed{width=\linewidth}{lens}\caption{One \ui{Arc} lens over a group: a hatched rectangle, a dotted ellipse and a text. The hatching, the dots and the letters bend too.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.28\linewidth}\centering\framed{width=\linewidth}{lens-menu}\caption{The menu of \btn{Lens}{Lens}.}\end{subfigure}
+\caption{The lens: its grid over a group, and its menu.}\label{fig:lens}
 \end{figure}
 
 Behind the scenes, everything under a lens becomes shapes before it bends: the outline of the object, the letters of a
@@ -1105,7 +1117,7 @@ symmetries make the rest.
 \end{enumerate}
 
 \shot[0.9\linewidth]{tiling-chooser}{Choosing one of the 17 symmetry groups.}{fig:tilechooser}
-\shot{tiling-tab}{A tiling's tab: the motif (here the bird and a red dot) drawn in the orange piece, the copies
+\shot{tiling-tab}{A tiling's tab: the motif (here the bird) drawn in the orange piece, the copies
 around it, the symmetry lines, the \ui{Tiling} panel and the blue dot that sets the size of the cell.}{fig:tiletab}
 
 \paragraph{The lattice.}\index{tiling!lattice} The blue dot at the end of the first side of the cell sets its
@@ -1175,8 +1187,7 @@ the shade of where it falls, so the change goes in small steps. In a tiling's ta
 rectangle three cells wide.
 
 \begin{note}
-For now, what crosses the edge of the orange piece is copied as it is (it is not cut at the edge), so a motif that
-spills over overlaps its neighbours. Images are not used in motifs yet.
+Images are not used in motifs yet.
 \end{note}
 
 \section{Line types and opacity}\label{sec:linetypes}\index{line type}\index{dashes}\index{opacity}
@@ -1214,7 +1225,7 @@ Style buttons are stored in the browser, like the palettes, so they are there fo
 inside the drawings, so opening a drawing in another browser brings them along (Section~\ref{sec:kit}).
 
 \begin{figure}[!htbp]\centering\framed{width=0.5\linewidth}{copystyle}
-\caption{Two style buttons taken from the sphere and from the green box, next to a palette.}\label{fig:copystyle}\end{figure}
+\caption{Two style buttons taken from the sphere and from the green box, in the \ui{My Stuff} palette below \ui{Modify}.}\label{fig:copystyle}\end{figure}
 
 \section{Object buttons (copy object)}\label{sec:copyobject}\index{copy object|textbf}\index{object buttons}
 \btn{Copy_object}{Copy object} keeps a copy of objects in a button, to stamp it again later. Select one or more objects
@@ -1235,7 +1246,7 @@ pattern is a tiling keeps that tiling in its button: while you edit the tiling's
 copy placed in a drawing that doesn't have the tiling brings it along.
 
 \begin{figure}[!htbp]\centering\framed{width=0.6\linewidth}{copyobject}
-\caption{Two object buttons, taken from the grouped box and from the green circle, under \ui{Copy object}; the circle's
+\caption{Two object buttons in \ui{My Stuff}, taken from the grouped box and from the green circle; the circle's
 button is being dragged onto the drawing.}\label{fig:copyobject}\end{figure}
 
 \section{My Stuff: your own buttons, and tiling buttons}\label{sec:mystuff}\index{My Stuff palette|textbf}\index{tiling button}\index{tiling!button}

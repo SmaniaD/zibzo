@@ -57,11 +57,11 @@ const hideChip = (p) => p.evaluate(() => { const t = [...document.querySelectorA
     await A.ctx.close(); await B.ctx.close();
   }
   if (run('library')) {
-    const { ctx, p } = await open({ browser, q: '&mode=local', room: 'field-of-a-sphere' });
+    const { ctx, p } = await open({ browser, room: 'field-of-a-sphere' });
     await demo(p, { noTex: true });
     await p.waitForTimeout(800);
     const p2 = await ctx.newPage();
-    await p2.goto('http://localhost:3000/?room=boolean-demo&mode=local');
+    await p2.goto((process.env.ZBASE || 'http://localhost:8000/') + '?room=boolean-demo');
     await p2.waitForFunction(() => window.zibzo && window.zibzo.S.doc);
     await p2.waitForTimeout(800);
     await add(p2, [

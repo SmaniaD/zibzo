@@ -38,12 +38,17 @@ Useful macros: `\btn{Icon_file}{Name}` (a button with its icon, indexed), `\keys
 The scripts drive the real app with Playwright (Chromium), at 1440×900 and 2× pixel density:
 
 ```
-cd colab && node server.mjs                      # in one terminal
+cd colab/public && python3 -m http.server 8000   # in one terminal (the app, no server; use localhost, not [::])
+cd colab && node server.mjs                      # only for the collab shot: ZBASE=http://localhost:3000/ node s3.cjs collab
 cd colab/manual/screenshots && mkdir -p ../shots ../icons-new
-node s1.cjs && node s2.cjs && node s3.cjs        # write ../shots/*.png
+node s1.cjs && node s2.cjs && node s3.cjs && node s-styles.cjs && node s-text.cjs && node s4.cjs   # write ../shots/*.png
+python3 crop.py && python3 crop4.py              # cut them into ../img and ../../../docs/screenshots (README)
 node help-local.cjs                              # icons and help-local.json; then: python3 gen-buttons.py
 ```
 
-The shots land in `shots/`; copy (and crop, see `crop.py`) the ones you want into `img/`. The demo drawing
+Each script takes an optional comma-separated list of scenes (`node s4.cjs lens,mystuff`). `s4.cjs` (start screen,
+lens, My Stuff, object buttons, magnets, images, pen tips, tilings, help header, drag-out labels) needs three sample
+files in `shots/`: `img-a.png`, `img-b.jpg` and `img-c.pdf` (any small images; the manual uses `img/example-flag.pdf`
+as the PDF). `crop4.py` lists every image of `img/` with its crop box. The demo drawing
 (the charged sphere) is built by `demo.cjs`. The images in `img/` were converted to JPEG where large, to keep
 the PDF near 6 MB (it is stored offline by the app).

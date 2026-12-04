@@ -30,7 +30,7 @@ async function demo(p, opts = {}) {
     { type: 'line', x1: -300, y1: -90, x2: -110, y2: -90, stroke: '#495057', sw: 1.5, dash: 'dash', h1: 'bar', h2: 'open' },
     { type: 'rect', x: 215, y: -225, w: 200, h: 78, rr: 12, stroke: '#2b8a3e', sw: 2, fill: '#ebfbee' },
     { type: 'text', x: -330, y: 238, size: 22, text: 'Grounded plate', font: 'palatino', italic: true, stroke: ink },
-    { type: 'text', x: -95, y: -190, size: 22, text: 'Charged sphere', font: 'palatino', stroke: '#862e9c', bold: true },
+    { type: 'text', x: -95, y: -200, size: 22, text: 'Charged sphere', font: 'palatino', stroke: '#862e9c', bold: true },
   ]);
   await p.keyboard.press('0');
   await p.waitForTimeout(500);
@@ -65,4 +65,13 @@ function union(bs, pad = 8, vp = { width: 1440, height: 1600 }) {
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }
 async function selectIds(p, ids) { await p.evaluate((ids) => window.zibzo.select(ids), ids); await p.waitForTimeout(400); }
-module.exports = { demo, formula, btn, box, union, selectIds, scr };
+// drags the Info panel by its title to the top left of the window, so it is not cut by the window's bottom
+async function infoTop(p) {
+  const b = await p.locator('[data-panel=info]').first().boundingBox();
+  if (!b || !b.width) return;
+  await p.mouse.move(b.x + 60, b.y + 12); await p.mouse.down();
+  await p.mouse.move(b.x + 60, Math.max(140, b.y - 200), { steps: 5 });
+  await p.mouse.move(1000, 160, { steps: 8 }); await p.mouse.up();
+  await p.waitForTimeout(400);
+}
+module.exports = { infoTop, demo, formula, btn, box, union, selectIds, scr };

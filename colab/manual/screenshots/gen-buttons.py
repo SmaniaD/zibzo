@@ -6,8 +6,8 @@ def esc(s):
     s = s.replace('—', '---')
     s = re.sub(r'\(([^()]*?(Ctrl|Shift|Delete|\b[A-Z]\b)[^()]*)\)', lambda m: '(\\keys{' + m.group(1) + '})' if len(m.group(1)) < 22 else m.group(0), s)
     return s.replace('(?)', '(\\keys{?})')
-groups = [('Objects palette', ['Select', 'Pan', 'Eraser', 'Pen', 'Ellipse', 'Line', 'Arrow', 'Rectangle', 'Polygon', 'Star', 'Polyline', 'Curve', 'Text', 'Formula']),
-          ('Modify palette', ['Undo', 'Redo', 'Delete', 'Duplicate', 'Group', 'Ungroup', 'Flip H', 'Flip V', 'Unite', 'Subtract', 'Intersect', 'To front', 'To back', 'Open alone', 'Lock', 'Copy style', 'Copy object']),
+groups = [('Objects palette', ['Select', 'Pan', 'Eraser', 'Pen', 'Ellipse', 'Line', 'Arrow', 'Rectangle', 'Polygon', 'Star', 'Polyline', 'Curve', 'Text', 'Formula', 'Image', 'Tiling']),
+          ('Modify palette', ['Undo', 'Redo', 'Delete', 'Duplicate', 'Group', 'Ungroup', 'Flip H', 'Flip V', 'Unite', 'Subtract', 'Intersect', 'To front', 'To back', 'Open alone', 'Lens', 'Lock', 'Copy style', 'Copy object']),
           ('Config palette', ['Fit', 'Grid', 'Snap', 'Guides', 'Background', 'Finger', 'Library', 'Cloud', 'Open', 'Export', 'Help', 'Theme'])]
 by = {x['name']: x for x in a}
 out = []

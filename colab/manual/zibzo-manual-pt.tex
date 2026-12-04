@@ -163,7 +163,7 @@
   \node[anchor=north,inner sep=0pt,blur shadow={shadow blur steps=10,shadow xshift=2pt,shadow yshift=-3pt,shadow opacity=40}]
      at ([yshift=-15.3cm]current page.north) {\includegraphics[width=16.5cm]{img/overview}};
   \node[anchor=south west,text=zgrey,font=\sffamily\small] at ([xshift=2.6cm,yshift=1.8cm]current page.south west)
-    {smaniad.github.io/zibzo \quad$\cdot$\quad Versão \zibzoversion \quad$\cdot$\quad novembro de 2026 \quad$\cdot$\quad \copyright\ 2026 Daniel Smania \quad$\cdot$\quad Licença MIT};
+    {smaniad.github.io/zibzo \quad$\cdot$\quad Versão \zibzoversion \quad$\cdot$\quad dezembro de 2026 \quad$\cdot$\quad \copyright\ 2026 Daniel Smania \quad$\cdot$\quad Licença MIT};
 \end{tikzpicture}
 \end{titlepage}
 
@@ -281,10 +281,17 @@ Tudo neste manual funciona nos dois modos, exceto onde uma seção diz o contrá
 \chapter{Primeiros passos}\label{ch:start}
 
 \section{Abrindo o zibzo}\label{sec:open}
-Abra \url{https://smaniad.github.io/zibzo/} no navegador. A janela mostra a
-\term{tela de desenho}, uma folha com uma grade clara, e as \emph{paletas}\index{paleta} de botões em volta dela
-(Figura~\ref{fig:screen}). Na primeira vez, uma mensagem embaixo aponta para o botão de ajuda
-\btn{Help}{Help}.
+Abra \url{https://smaniad.github.io/zibzo/} no navegador. Depois do logotipo, a \term{tela inicial}\index{tela inicial}
+pergunta \ui{What are we drawing today?} (Figura~\ref{fig:start}): digite um nome e toque em \ui{Create} (ou só toque, e o
+desenho se chama \file{draw} e seis algarismos sorteados), toque num dos desenhos recentes para continuá-lo, ou abra um
+deste aparelho, do GitHub ou do Dropbox, ou de um arquivo (Capítulo~\ref{ch:files}).
+
+\begin{figure}[!htbp]\centering\framed{width=0.8\linewidth}{start-screen}
+\caption{A tela inicial, com dois desenhos recentes.}\label{fig:start}\end{figure}
+
+O desenho se abre: a janela mostra a \term{tela de desenho}, uma folha com uma grade clara, e as
+\emph{paletas}\index{paleta} de botões em volta dela (Figura~\ref{fig:screen}). Na primeira vez, uma mensagem embaixo
+aponta para o botão de ajuda \btn{Help}{Help}.
 
 \begin{figure}[!htbp]\centering
 \framed{width=\linewidth}{labels}
@@ -295,8 +302,9 @@ está conectado; embaixo à direita: o zoom.}\label{fig:screen}
 
 As partes da janela são:
 \begin{description}
-  \item[Paleta Objects] (objetos, à esquerda) --- o que um toque ou um arrasto na tela faz: selecionar, deslocar, apagar, desenhar uma forma, escrever texto e assim por diante (Capítulo~\ref{ch:tools}).
-  \item[Paleta Modify] (modificar, em cima) --- desfazer e refazer, apagar, duplicar, agrupar, espelhar, combinar, ordenar, abrir sozinho, travar, copiar estilo (Capítulo~\ref{ch:select}).
+  \item[Paleta Objects] (objetos, à esquerda) --- o que um toque ou um arrasto na tela faz: selecionar, deslocar, apagar, desenhar uma forma, escrever texto, pôr uma imagem ou um azulejamento (Capítulo~\ref{ch:tools}).
+  \item[Paleta My Stuff] (minhas coisas, embaixo da \ui{Modify}, quando você faz o primeiro botão) --- seus botões de estilo, de objeto e de azulejamento (Seção~\ref{sec:mystuff}).
+  \item[Paleta Modify] (modificar, em cima) --- desfazer e refazer, apagar, duplicar, agrupar, espelhar, combinar, ordenar, abrir sozinho, lente, travar, copiar estilo, copiar objeto (Capítulo~\ref{ch:select}).
   \item[Paleta Config] (embaixo) --- enquadrar, grade, encaixe, guias, fundo, modo do dedo, biblioteca, nuvem, abrir, exportar, ajuda e tema.
   \item[Painel Levels] (níveis) --- os níveis (camadas) do desenho (Capítulo~\ref{ch:levels}).
   \item[Painel Styles] (estilos) --- traço, preenchimento, tipo de linha e opacidade do que você desenha ou seleciona (Capítulo~\ref{ch:styles}).
@@ -570,7 +578,7 @@ se edita como qualquer outro, com o traço e o preenchimento atuais. A caixa \ui
 seção \ui{Pen} desliga isso.
 
 \begin{figure}[!htbp]\centering
-\begin{subfigure}[b]{0.62\linewidth}\centering\framed{width=\linewidth}{pen-tips}\caption{Caneta redonda, tinteiro e pincel (com pressão); marcador e lápis; um círculo feito à mão e segurado no fim (à esquerda) e o mesmo rabisco sem segurar (à direita); um traço de marca-texto atrás de um texto.}\end{subfigure}\hspace{6mm}
+\begin{subfigure}[b]{0.62\linewidth}\centering\framed{width=\linewidth}{pen-tips}\caption{Caneta redonda, tinteiro e pincel; marcador e lápis; um círculo feito à mão e segurado no fim (à esquerda) e o mesmo rabisco sem segurar (à direita); um traço de marca-texto atrás de um texto.}\end{subfigure}\hspace{6mm}
 \begin{subfigure}[b]{0.25\linewidth}\centering\framed{width=\linewidth}{pen-panel}\caption{A seção \ui{Pen} do painel \ui{Styles}.}\end{subfigure}
 \caption{Pontas da caneta, suavização e formas perfeitas.}\label{fig:pentips}
 \end{figure}
@@ -737,8 +745,8 @@ um PNG pesado sem transparência. As imagens que não são mais usadas somem qua
 
 \begin{figure}[!htbp]\centering
 \framed{width=\linewidth}{images}
-\caption{Imagens num desenho: um PNG com moldura vermelha, um selecionado, girado, espelhado e com moldura tracejada a 50\,\% de
-opacidade, um JPG e a primeira página de um PDF. O painel \ui{Info} mostra o tamanho guardado da imagem; o \ui{Styles}, a moldura
+\caption{Imagens num desenho: um PNG com moldura vermelha; um JPG, selecionado, girado, espelhado, com moldura tracejada e a
+50\,\% de opacidade; e a primeira página de um PDF. O painel \ui{Info} mostra o tamanho guardado da imagem; o \ui{Styles}, a moldura
 e a opacidade dela.}\label{fig:images}
 \end{figure}
 
@@ -849,6 +857,9 @@ esquerda e os outros abaixo dele, ao longo do lado esquerdo. Desmarcar todos esc
 no navegador. Cada etiqueta funciona como a do PDF: arrastar no Chrome e no Edge, clicar para baixar nos outros (veja a nota
 abaixo), e o arquivo é feito quando o ponteiro chega nela.
 
+\begin{figure}[!htbp]\centering\framed{width=0.36\linewidth}{dragout}
+\caption{Uma seleção com três etiquetas de arrastar: \textbf{PDF}, \textbf{EPS} e \textbf{PNG}.}\label{fig:dragout}\end{figure}
+
 \begin{note}[Arrastar o PDF só funciona no Chrome e no Edge, em aba normal]
 Os navegadores diferem aqui, então a etiqueta e o menu mudam conforme onde o zibzo está rodando:
 \begin{center}\small
@@ -918,8 +929,9 @@ ela entorta tudo por cima do que as lentes de dentro fizeram. Selecionando de no
 para editar; selecionando o grupo inteiro, a de fora. Até 8 lentes de grupo podem se empilhar num objeto.
 
 \begin{figure}[ht]\centering
-\includegraphics[width=0.55\linewidth]{img/lens.jpg}
-\caption{Uma lente \ui{Arc} sobre um grupo: um retângulo hachurado, uma elipse pontilhada e um texto. A hachura, os pontos e as letras também entortam.}\label{fig:lens}
+\begin{subfigure}[b]{0.66\linewidth}\centering\framed{width=\linewidth}{lens}\caption{Uma lente \ui{Arc} sobre um grupo: um retângulo hachurado, uma elipse pontilhada e um texto. A hachura, os pontos e as letras também entortam.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.28\linewidth}\centering\framed{width=\linewidth}{lens-menu}\caption{O menu do \btn{Lens}{Lens}.}\end{subfigure}
+\caption{A lente: a grade dela sobre um grupo, e o menu.}\label{fig:lens}
 \end{figure}
 
 Por dentro, tudo o que está sob uma lente vira forma antes de entortar: o contorno do objeto, as letras de um texto ou
@@ -1112,7 +1124,7 @@ simetrias fazem o resto.
 \end{enumerate}
 
 \shot[0.9\linewidth]{tiling-chooser}{Escolhendo um dos 17 grupos de simetria.}{fig:tilechooser}
-\shot{tiling-tab}{A aba de um azulejamento: o motivo (aqui o passarinho e um ponto vermelho) desenhado no pedaço laranja, as cópias
+\shot{tiling-tab}{A aba de um azulejamento: o motivo (aqui o passarinho) desenhado no pedaço laranja, as cópias
 em volta, as linhas de simetria, o painel \ui{Tiling} e o ponto azul que define o tamanho da célula.}{fig:tiletab}
 
 \paragraph{A rede.}\index{azulejamento!rede} O ponto azul na ponta do primeiro lado da célula define o
@@ -1184,8 +1196,7 @@ o tom do lugar onde ela cai, então a mudança vai em pequenos degraus. Na aba d
 retângulo de três células de largura.
 
 \begin{note}
-Por enquanto, o que passa da borda do pedaço laranja é copiado como está (não é cortado na borda), então um motivo que
-transborda se sobrepõe aos vizinhos. Imagens ainda não entram nos motivos.
+Imagens ainda não entram nos motivos.
 \end{note}
 
 \section{Tipos de linha e opacidade}\label{sec:linetypes}\index{tipo de linha}\index{tracejado}\index{opacidade}
@@ -1223,7 +1234,7 @@ Os botões de estilo ficam guardados no navegador, como as paletas, então estã
 são salvos dentro dos desenhos, e abrir um desenho em outro navegador os traz junto (Seção~\ref{sec:kit}).
 
 \begin{figure}[!htbp]\centering\framed{width=0.5\linewidth}{copystyle}
-\caption{Dois botões de estilo tirados da esfera e da caixa verde, ao lado de uma paleta.}\label{fig:copystyle}\end{figure}
+\caption{Dois botões de estilo tirados da esfera e da caixa verde, na paleta \ui{My Stuff} embaixo da \ui{Modify}.}\label{fig:copystyle}\end{figure}
 
 \section{Botões de objeto (copiar objeto)}\label{sec:copyobject}\index{copiar objeto|textbf}\index{botões de objeto}
 \btn{Copy_object}{Copy object} guarda uma cópia de objetos num botão, para carimbá-la de novo depois. Selecione um ou
@@ -1245,7 +1256,7 @@ azulejamento no botão: enquanto você edita o motivo, a figura do botão acompa
 tem o azulejamento o traz junto.
 
 \begin{figure}[!htbp]\centering\framed{width=0.6\linewidth}{copyobject}
-\caption{Dois botões de objeto, tirados da caixa agrupada e do círculo verde, embaixo do \ui{Copy object}; o botão do
+\caption{Dois botões de objeto na \ui{My Stuff}, tirados da caixa agrupada e do círculo verde; o botão do
 círculo está sendo arrastado até o desenho.}\label{fig:copyobject}\end{figure}
 
 \section{My Stuff: seus botões, e botões de azulejamento}\label{sec:mystuff}\index{paleta My Stuff|textbf}\index{botão de azulejamento}\index{azulejamento!botão}
