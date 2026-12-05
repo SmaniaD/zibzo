@@ -1391,8 +1391,12 @@ function epsOf({ box, nodes: all, bg, doc }, title, fonts = {}) {
   // a color of a pattern with light and shade (lumc): its gradient, in the space of the shape that holds the pattern
   const lumShade = (v, op) => {
     const to = (x) => v.lumc.map((q) => q + (x - q) * v.lum.s);
-    return `zL${v.at} setmatrix [${mat(gradMatrix(IDENT, v.lum))}] concat ${shading(v.lum, f, (c) => mix(c, op), [to(1), v.lumc, v.lumc, to(0)])} shfill`;
+    const sd = shading(v.lum, f, (c) => mix(c, op), [to(1), v.lumc, v.lumc, to(0)]);
+    // (each shading written once, in the prolog: the same colors come back in every cell)
+    if (!lumShades.has(sd)) { lumShades.set(sd, `zS${lumShades.size}`); imgDefs.push(`/${lumShades.get(sd)} ${sd} def`); }
+    return `zL${v.at} setmatrix [${mat(gradMatrix(IDENT, v.lum))}] concat ${lumShades.get(sd)} shfill`;
   };
+  const lumShades = new Map();
   const paint = (n, op) => {
     let fill = '';
     if (n.fill && n.fill.lumc) fill = `gsave clip ${lumShade(n.fill, op)} grestore\n`;
