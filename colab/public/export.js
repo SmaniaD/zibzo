@@ -20,7 +20,7 @@
 //
 // Used by the server (/api/room/<name>.pdf, .eps, .tikz and .tex) and by the browser (download button).
 
-import { FONTS, UNI2SYM, bentByLens, charWidth, imageMesh, docBg, drawingBox, faceId, fillLayers, hatchDot, hatchWidth, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textLayout, textLines, textPaint, textWidth, hasMath, withTileDoc } from './shared.js';
+import { FONTS, UNI2SYM, bentByLens, isSoftMask, maskFade, masksOf, maskSegs, charWidth, imageMesh, docBg, drawingBox, faceId, fillLayers, hatchDot, hatchWidth, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textLayout, textLines, textPaint, textWidth, hasMath, withTileDoc } from './shared.js';
 import { unzlibSync, zlibSync } from './vendor/fflate/fflate.js';
 import { parsePath, shapeSegs } from './pathsegs.js';
 
@@ -586,8 +586,8 @@ function imageNodes(o, img) {
 }
 
 // the whole drawing: the box (the same as the SVG) and the objects in the order they are painted
-// lumTiles false: patterns with light and shade stay whole (the PDF paints them with a soft mask)
-function scene(doc, margin, { lumTiles: tiles = true } = {}) {
+// lumTiles false: patterns with light and shade stay whole (the PDF expands them itself, with smooth gradients: see lumPath)
+function scene(doc, margin, { lumTiles: tiles = true, soft = false } = {}) {
   const box = drawingBox(doc, margin), by = sortedObjects(doc), nodes = [], img = Object.assign(imageLookup(doc), { doc });
   // chosen background (doc.bg): a page-sized rectangle, painted before everything.
   // Transparent or not chosen: nothing behind, as it always was.
@@ -598,7 +598,21 @@ function scene(doc, margin, { lumTiles: tiles = true } = {}) {
   }
   for (const l of doc.layers) {
     if (!l.visible) continue;
-    for (const o of by.get(l.id)) { const n = objectNode(o, img), lt = tiles ? lumTiles : (k) => [k]; if (Array.isArray(n)) nodes.push(...n.flatMap(lt)); else if (n) nodes.push(...lt(n)); }
+    for (const o of by.get(l.id)) {
+      const n = objectNode(o, img), lt = tiles ? lumTiles : (k) => [k];
+      let list = Array.isArray(n) ? n.flatMap(lt) : n ? lt(n) : [];
+      // masks (see masksOf): the object inside a clip per mask, the inner one first. An inverted mask clips to the
+      // page box with the shape as a hole (even-odd rule)
+      const mks = list.length ? masksOf(doc, o) : [];
+      for (let i = mks.length - 1; i >= 0; i--) {
+        const m = mks[i], segs = maskSegs(m), out = m.mask === 'out';
+        const X = box.x - 10, Y = box.y - 10, X2 = box.x + box.w + 10, Y2 = box.y + box.h + 10;
+        // a soft mask (Soft edge, Fade) where the format has soft masks (PDF); elsewhere (EPS, TikZ) a sharp one
+        if (soft && isSoftMask(m)) list = [{ t: 'smask', segs, out, feather: m.mf > 0 ? m.mf : 0, fade: maskFade(m), page: { x: X, y: Y, w: X2 - X, h: Y2 - Y }, kids: list }];
+        else list = [{ t: 'clip', segs: out ? [['M', X, Y], ['L', X2, Y], ['L', X2, Y2], ['L', X, Y2], ['Z'], ...segs] : segs, ...(out ? { eo: true } : {}), kids: list }];
+      }
+      nodes.push(...list);
+    }
   }
   return { box, nodes, bg, doc };
 }
@@ -608,8 +622,13 @@ function scene(doc, margin, { lumTiles: tiles = true } = {}) {
 // toward white or black by where the cell's middle falls on the gradient (linear or radial; in steps,
 // one per cell). A { t: 'clip', segs,
 // kids } node: paints kids only inside the path.
-function lumTiles(n) {
-  if (n.t === 'q' || n.t === 'alpha') return [{ ...n, kids: n.kids.flatMap(lumTiles) }];
+// smooth (PDF): instead of a tint per cell, every plain color c of the motif becomes smooth(c), a paint the PDF
+// fills or strokes with a gradient of its own (c toward white at the light end, toward black at the dark end), so
+// the light and shade is continuous with no soft mask (readers draw soft masks over patterns very differently,
+// worst when the PDF is placed inside another one, as LaTeX does). Pieces with a gradient of their own, and
+// texts, keep the tint of where their cell falls.
+function lumTiles(n, smooth = null) {
+  if (n.t === 'q' || n.t === 'alpha') return [{ ...n, kids: n.kids.flatMap((k) => lumTiles(k, smooth)) }];
   const p = n.t === 'path' && n.fill && n.fill.pat;
   if (!p || !p.lum) return [n];
   const M = p.m, det = M[0] * M[3] - M[1] * M[2];
@@ -672,6 +691,7 @@ function lumTiles(n) {
       t0 = Math.max(0, t0); t9 = Math.min(1, t9);
       const place = (kids) => within(clips, { t: 'q', m, kids });
       const steps = t9 > t0 ? Math.min(40, Math.ceil((t9 - t0) * 40)) : 1;
+      if (smooth) { out.push(place(smoothNodes([k], smooth, tintAt(along((x0 + x9) / 2, (y0 + y9) / 2))))); continue; }
       if (steps <= 1 || budget < steps) { out.push(place(tintNodes([k], tintAt(along((x0 + x9) / 2, (y0 + y9) / 2))))); continue; }
       budget -= steps;
       const W = 4 * (Math.hypot(x9 - x0, y9 - y0) + Math.sqrt(dd));
@@ -690,13 +710,45 @@ function lumTiles(n) {
     const t = Math.min(1, Math.max(0, along(cx, cy)));
     // (the tint in 1/40 steps, too small to see: cells of the same tint are written the same, which compresses well)
     const to = t < 0.5 ? [1, 1, 1] : [0, 0, 0], k = Math.round(40 * L * Math.abs(1 - 2 * t)) / 40;
-    cells.push({ t: 'q', m, kids: [{ t: 'q', m: IDENT, clip: [0, 0, G, G], kids: tintNodes(p.kids, (c) => c.map((v, q) => v + (to[q] - v) * k)) }] });
+    const tint = (c) => c.map((v, q) => v + (to[q] - v) * k);
+    cells.push({ t: 'q', m, kids: [{ t: 'q', m: IDENT, clip: [0, 0, G, G], kids: smooth ? smoothNodes(p.kids, smooth, tint) : tintNodes(p.kids, tint) }] });
   }
   return [{ t: 'clip', segs: n.segs, kids: cells }, ...(n.stroke ? [{ ...n, fill: null }] : [])];
 }
-// the same nodes with every color passed through f (gradient ends too)
+// the same nodes with every plain color c (fill or stroke of a shape) made smooth(c); gradient ends and texts tinted by f
+function smoothNodes(list, smooth, f) {
+  return list.map((n) => {
+    const out = { ...n };
+    if (n.kids) out.kids = smoothNodes(n.kids, smooth, f);
+    const paint = (c) => (Array.isArray(c) ? (n.t === 'path' ? smooth(c) : f(c)) : tintPaint(c, f));
+    if ('fill' in n) out.fill = paint(n.fill);
+    if ('stroke' in n) out.stroke = paint(n.stroke);
+    return out;
+  });
+}
+// EPS and PDF: a pattern whose motif has a gradient is drawn cell by cell, clipped to the shape, instead of as a
+// pattern. Readers place a gradient inside a pattern cell differently: from EPS, ps2pdf makes it a shading pattern
+// inside a tiling pattern, which poppler shrank to a sharp half red, half yellow (PSfrag export); in a PDF placed in
+// LaTeX, PDFium turned some copies' gradients the wrong way.
+// (lumTiles with a light and shade of strength 0: the same cells, colors untouched; too many cells: left as it is)
+const hasGrad = (list) => list.some((n) => (n.fill && (n.fill.grad || (n.fill.pat && hasGrad(n.fill.pat.kids || [])))) || (n.stroke && n.stroke.grad) || (n.kids && hasGrad(n.kids)));
+function expandGradPatterns(n) {
+  if (n.kids) return [{ ...n, kids: n.kids.flatMap(expandGradPatterns) }];
+  const p = n.t === 'path' && n.fill && n.fill.pat;
+  if (!p || p.lum || p.bent || !hasGrad(p.kids || [])) return [n];
+  const out = lumTiles({ ...n, fill: { pat: { ...p, lum: { s: 0, kind: 'linear', x1: 0, y1: 0, x2: 1, y2: 0, m: IDENT } } } });
+  return out.length === 1 && out[0].fill && out[0].fill.pat ? [n] : out.flatMap(expandGradPatterns);
+}
+// a fill or stroke passed through f: a color, the ends of a gradient, or every color of a pattern inside the motif
+function tintPaint(c, f) {
+  if (Array.isArray(c)) return f(c);
+  if (c && c.grad) return { grad: { ...c.grad, c1: f(c.grad.c1), c2: f(c.grad.c2) } };
+  if (c && c.pat) return { pat: { ...c.pat, kids: tintNodes(c.pat.kids || [], f), ...(Array.isArray(c.pat.color) ? { color: f(c.pat.color) } : {}) } };
+  return c;
+}
+// the same nodes with every color passed through f (gradient ends and inner patterns too)
 function tintNodes(list, f) {
-  const paint = (c) => (Array.isArray(c) ? f(c) : c && c.grad ? { grad: { ...c.grad, c1: f(c.grad.c1), c2: f(c.grad.c2) } } : c);
+  const paint = (c) => tintPaint(c, f);
   return list.map((n) => {
     const out = { ...n };
     if (n.kids) out.kids = tintNodes(n.kids, f);
@@ -819,8 +871,107 @@ function a85(b) {
 }
 
 export function toPDF(doc, opts = {}) { return withTileDoc(doc, () => toPDF0(doc, opts), false); }
+// A soft-edged mask as a gray image (PDF): the shape (nonzero rule, 4 rows a pixel, exact along the row) times the
+// fade's strength, blurred (three box blurs ≈ a Gaussian of sd = feather / 2, as the screen's feGaussianBlur), and
+// for an inverted mask the other way round (1 - it; the page outside the image is white). In the shape's space:
+// { x, y, w, h } the box it covers, { W, H, data } its pixels (the 1st row on top). null: nothing to show.
+export function softMaskImage(segs, feather, fade, out, maxSide = 1200, scale = 2) {
+  const pts = [], polys = [];
+  let cur = null, sx = 0, sy = 0, px = 0, py = 0;
+  for (const g of segs) {
+    if (g[0] === 'M') { cur = [[g[1], g[2]]]; polys.push(cur); sx = px = g[1]; sy = py = g[2]; }
+    else if (g[0] === 'L') { cur.push([g[1], g[2]]); px = g[1]; py = g[2]; }
+    else if (g[0] === 'C') {
+      for (let k = 1; k <= 16; k++) {
+        const t = k / 16, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+        cur.push([a * px + b * g[1] + c * g[3] + d * g[5], a * py + b * g[2] + c * g[4] + d * g[6]]);
+      }
+      px = g[5]; py = g[6];
+    } else if (cur) { px = sx; py = sy; }
+  }
+  for (const q of polys) pts.push(...q);
+  if (!pts.length) return null;
+  const sd = feather / 2, e = 3 * sd + 2;
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+  for (const [x, y] of pts) { x1 = Math.min(x1, x); x2 = Math.max(x2, x); y1 = Math.min(y1, y); y2 = Math.max(y2, y); }
+  x1 -= e; y1 -= e; x2 += e; y2 += e;
+  const bw = x2 - x1, bh = y2 - y1, sc = Math.min(scale, maxSide / Math.max(bw, bh));
+  const W = Math.max(1, Math.ceil(bw * sc)), H = Math.max(1, Math.ceil(bh * sc));
+  const cov = new Float32Array(W * H), SUB = 4;
+  // edges in pixels: [x0, y0, x1, y1, winding]
+  const edges = [];
+  for (const q of polys) {
+    for (let i = 0; i < q.length; i++) {
+      const A = q[i], B = q[(i + 1) % q.length];
+      const ax = (A[0] - x1) * sc, ay = (A[1] - y1) * sc, bx = (B[0] - x1) * sc, by = (B[1] - y1) * sc;
+      if (ay !== by) edges.push(ay < by ? [ax, ay, bx, by, 1] : [bx, by, ax, ay, -1]);
+    }
+  }
+  const xs = [];
+  for (let j = 0; j < H; j++) {
+    for (let k = 0; k < SUB; k++) {
+      const y = j + (k + 0.5) / SUB;
+      xs.length = 0;
+      for (const [ax, ay, bx, by, w] of edges) if (y >= ay && y < by) xs.push([ax + ((y - ay) / (by - ay)) * (bx - ax), w]);
+      xs.sort((a, b) => a[0] - b[0]);
+      let wind = 0;
+      for (let i = 0; i + 1 < xs.length; i++) {
+        wind += xs[i][1];
+        if (!wind) continue;
+        const a = Math.max(0, xs[i][0]), b = Math.min(W, xs[i + 1][0]);
+        if (b <= a) continue;
+        const row = j * W, ia = Math.floor(a), ib = Math.floor(b), add = 1 / SUB;
+        if (ia === ib) { cov[row + ia] += (b - a) * add; continue; }
+        cov[row + ia] += (ia + 1 - a) * add;
+        for (let x = ia + 1; x < ib && x < W; x++) cov[row + x] += add;
+        if (ib < W) cov[row + ib] += (b - ib) * add;
+      }
+    }
+  }
+  if (fade) {
+    const [a, b, c, d, ex, fy] = fade.m, det = a * d - b * c;
+    if (det) {
+      for (let j = 0; j < H; j++) {
+        for (let i = 0; i < W; i++) {
+          const k = j * W + i;
+          if (!cov[k]) continue;
+          const X = x1 + (i + 0.5) / sc - ex, Y = y1 + (j + 0.5) / sc - fy;
+          const u = (d * X - c * Y) / det, v = (-b * X + a * Y) / det;
+          const t = Math.min(1, Math.max(0, fade.kind === 'radial' ? Math.hypot(u, v) : u));
+          cov[k] *= 1 - t;
+        }
+      }
+    }
+  }
+  // three box blurs (widths after Kovesi) along rows, then columns
+  const sig = sd * sc;
+  if (sig > 0.2) {
+    const n = 3, wi = Math.floor(Math.sqrt((12 * sig * sig) / n + 1)), wl = wi % 2 ? wi : wi - 1, wu = wl + 2;
+    const m = Math.round((12 * sig * sig - n * wl * wl - 4 * n * wl - 3 * n) / (-4 * wl - 4));
+    const tmp = new Float32Array(Math.max(W, H));
+    const pass = (r, len, stride, start) => {
+      if (r < 1) return;
+      for (let i = 0; i < len; i++) tmp[i] = cov[start + i * stride];
+      let acc = 0;
+      const at = (i) => (i < 0 || i >= len ? 0 : tmp[i]), iarr = 1 / (2 * r + 1);
+      for (let i = -r; i <= r; i++) acc += at(i);
+      for (let i = 0; i < len; i++) { cov[start + i * stride] = acc * iarr; acc += at(i + r + 1) - at(i - r); }
+    };
+    for (let p = 0; p < n; p++) {
+      const r = ((p < m ? wl : wu) - 1) / 2;
+      for (let j = 0; j < H; j++) pass(r, W, 1, j * W);
+      for (let i = 0; i < W; i++) pass(r, H, W, i);
+    }
+  }
+  const data = new Uint8Array(W * H);
+  for (let k = 0; k < W * H; k++) { const v = Math.min(1, Math.max(0, cov[k])); data[k] = Math.round(255 * (out ? 1 - v : v)); }
+  return { x: x1, y: y1, w: W / sc, h: H / sc, W, H, data };
+}
+
 function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = true } = {}) {
-  const { box, nodes } = scene(doc, margin, { lumTiles: false });
+  // (a tiling whose motif has a gradient is drawn cell by cell, as in EPS: PDFium turned some copies' gradients the
+  // wrong way once the PDF sat inside a LaTeX document, i.e. a gradient in a pattern cell inside a form)
+  const sc = scene(doc, margin, { lumTiles: false, soft: true }), box = sc.box, nodes = sc.nodes.flatMap(expandGradPatterns);
   const W = box.w * PT, H = box.h * PT;
   // from the SVG space (px, y down) to the page's (pt, y up)
   const page0 = [PT, 0, 0, -PT, -box.x * PT, (box.y + box.h) * PT];
@@ -837,6 +988,16 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
     const b = new Uint8Array(data.length);
     for (let i = 0; i < data.length; i++) b[i] = data.charCodeAt(i);
     return stream(`${dict} /Filter [/ASCII85Decode /FlateDecode]`, a85(zlibSync(b, { level: 9 })));
+  };
+  // Patterns and forms get resources of their own, holding only what their content uses: sharing the page's
+  // dictionary makes a loop (a pattern listed in the resources it uses), which Ghostscript reports as an error
+  // (and its 10.06 crashes on). The dictionaries are written at the end, when the fonts are known: {RES<n>} marks them
+  // (braces never occur in ASCII85).
+  const ownRes = [];
+  const xstream = (dict, data) => {
+    const names = new Set(data.match(/\/[FGPSX][A-Za-z0-9]*/g) || []);
+    ownRes.push(names);
+    return zstream(dict.replace('@RES', `{RES${ownRes.length - 1}}`), data);
   };
   add(''); add(''); add(''); add(''); add(''); // 1 catalog, 2 pages, 3 page, 4 content, 5 resources
   const RES = 5;
@@ -875,11 +1036,21 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
   // matrix of a pattern in PDF is counted from the page, not from where it is used
   // the painter's colors (shape or text): the fill (color, pattern or gradient) and the stroke
   const inCell = (fn) => { const b = base; base = IDENT; try { return fn(); } finally { base = b; } };
+  // a color of a pattern with light and shade (see lumTiles, smooth): a shading pattern from the color toward white
+  // (light end) and toward black (dark end), placed by the gradient of the shape that holds the pattern (v.at)
+  const lumPats = new Map();
+  const lumPaint = (v) => {
+    const g = v.lum, c = v.lumc, to = (x) => c.map((q) => q + (x - q) * g.s);
+    const body = `<< /PatternType 2 /Shading ${shading(g, f, undefined, [to(1), c, c, to(0)])} /Matrix [${mat(gradMatrix(v.at, g))}] >>`;
+    if (!lumPats.has(body)) { const id = add(body); pats.push(id); lumPats.set(body, id); }
+    return lumPats.get(body);
+  };
   const paint = (n, ctm) => {
     let s = '';
-    if (n.fill && n.fill.pat) {
+    if (n.fill && n.fill.lumc) s += `/Pattern cs /P${lumPaint(n.fill)} scn\n`;
+    else if (n.fill && n.fill.pat) {
       const p = n.fill.pat;
-      const id = add(zstream(`/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /Matrix [${mat(mul(base, mul(ctm, p.m)))}] /Resources ${RES} 0 R`, inCell(() => draw(p.kids, IDENT))));
+      const id = add(xstream(`/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /Matrix [${mat(mul(base, mul(ctm, p.m)))}] /Resources @RES`, inCell(() => draw(p.kids, IDENT))));
       pats.push(id);
       s += `/Pattern cs /P${id} scn\n`;
     } else if (n.fill && n.fill.grad) {
@@ -888,7 +1059,7 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
       pats.push(id);
       s += `/Pattern cs /P${id} scn\n`;
     } else if (n.fill) s += `${n.fill.map(f).join(' ')} rg\n`;
-    if (n.stroke) s += `${n.stroke.map(f).join(' ')} RG ${f(n.sw)} w ${n.cap} J ${n.join} j [${n.dash ? n.dash.map(f).join(' ') : ''}] 0 d\n`;
+    if (n.stroke) s += `${n.stroke.lumc ? `/Pattern CS /P${lumPaint(n.stroke)} SCN` : `${n.stroke.map(f).join(' ')} RG`} ${f(n.sw)} w ${n.cap} J ${n.join} j [${n.dash ? n.dash.map(f).join(' ') : ''}] 0 d\n`;
     return s;
   };
   // A form drawn in the page's own space (its matrix undoes the current one, as for 'alpha'), made a soft mask
@@ -897,33 +1068,38 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
   const softMask = (content, ctm) => {
     const M = mul(base, ctm), det = M[0] * M[3] - M[1] * M[2];
     const I = [M[3] / det, -M[1] / det, -M[2] / det, M[0] / det, (M[2] * M[5] - M[3] * M[4]) / det, (M[1] * M[4] - M[0] * M[5]) / det];
-    const id = add(zstream(`/Type /XObject /Subtype /Form /BBox [${base === page0 ? `0 0 ${f(W)} ${f(H)}` : '-100000 -100000 100000 100000'}] /Matrix [${I.map((v) => +v.toFixed(6)).join(' ')}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources ${RES} 0 R`, `q\n${mat(M)} cm\n${content}Q`));
+    const id = add(xstream(`/Type /XObject /Subtype /Form /BBox [${base === page0 ? `0 0 ${f(W)} ${f(H)}` : '-100000 -100000 100000 100000'}] /Matrix [${I.map((v) => +v.toFixed(6)).join(' ')}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources @RES`, `q\n${mat(M)} cm\n${content}Q`));
     const key = `mask${masks++}`;
     gs.set(key, add(`<< /Type /ExtGState /SMask << /S /Luminosity /G ${id} 0 R >> >>`));
     return gs.get(key);
   };
-  // Pattern with light and shade (p.lum), as on the screen (shared.js lumLayer): a smooth gradient seen only where the
-  // pattern is (a soft mask: the same pattern, all white). A hatching (one color) is the gradient itself, from its
-  // color toward white at the start and toward black at the end; a tiling keeps its colors and gets a white /
-  // black veil on top, strongest at the ends, none in the middle.
+  // Pattern with light and shade (p.lum), as on the screen (shared.js lumLayer): the cells that cover the shape are drawn
+  // one by one, clipped to it, and each piece of the motif is painted with its color going smoothly toward white and
+  // black along the shape's gradient (lumTiles with smooth paints, lumPaint): the same look as the screen's veil, with
+  // ordinary gradients only, which every reader draws the same, also inside another PDF.
   const lumPath = (n, ctm) => {
-    const p = n.fill.pat, lum = p.lum, L = lum.s, M = mul(base, ctm);
-    if (!(M[0] * M[3] - M[1] * M[2])) return '';
-    const plain = { ...p, lum: null };
-    const fillWith = (pat) => draw([{ ...n, stroke: null, fill: { pat } }], ctm);
-    const white = fillWith({ ...plain, kids: tintNodes(p.kids, () => [1, 1, 1]) });
-    const shade = (stops) => `${pdfPath(n.segs)}W n\n${lum.kind === 'radial' ? mat(lum.m) + ' cm\n' : ''}/S${shadeRef(lum, stops)} sh\n`;
-    let s = '';
-    if (lum.one) {
-      const c = p.color, to = (v) => c.map((x) => x + (v - x) * L);
-      s += `q /G${softMask(white, ctm)} gs\n${shade([to(1), c, c, to(0)])}Q\n`;
-    } else {
-      // the veil's strength (gray) masks the white pattern, which then masks the veil's colors
-      const ramp = softMask(shade([[L, L, L], [0, 0, 0], [0, 0, 0], [L, L, L]]), ctm);
-      s += fillWith(plain) + `q /G${softMask(`q /G${ramp} gs\n${white}Q\n`, ctm)} gs\n${shade([[1, 1, 1], [1, 1, 1], [0, 0, 0], [0, 0, 0]])}Q\n`;
+    const lum = n.fill.pat.lum, at = mul(base, ctm);
+    return draw(lumTiles(n, (c) => ({ lumc: c, lum, at })), ctm);
+  };
+  // A soft mask's content (luminosity: white shows, black hides), in the space the masked object is drawn in.
+  // Sharp edge: the shape painted white (or, inverted, black over a white page), through a gray shading for the
+  // fade. Soft edge: a gray image of the blurred shape (see softMaskImage), painted over its box.
+  const grayShade = (kind, a, b) => {
+    const sd = `<< /ShadingType ${kind === 'radial' ? 3 : 2} /ColorSpace /DeviceGray /Coords [${kind === 'radial' ? '0 0 0 0 0 1' : '0 0 1 0'}] /Function << /FunctionType 2 /Domain [0 1] /C0 [${a}] /C1 [${b}] /N 1 >> /Extend [true true] >>`;
+    if (!shades.has(sd)) shades.set(sd, add(sd));
+    return shades.get(sd);
+  };
+  const smaskContent = (n) => {
+    const P = n.page, under = n.out ? `1 g ${f(P.x)} ${f(P.y)} ${f(P.w)} ${f(P.h)} re f\n` : '';
+    if (n.feather > 0) {
+      const im = softMaskImage(n.segs, n.feather, n.fade, n.out);
+      if (!im) return under;
+      const id = add(stream(`/Type /XObject /Subtype /Image /Width ${im.W} /Height ${im.H} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter [/ASCII85Decode /FlateDecode]`, a85(zlibSync(im.data, { level: 9 }))));
+      forms.push(id);
+      return `${under}q ${mat([im.w, 0, 0, -im.h, im.x, im.y + im.h])} cm /X${id} Do Q\n`;
     }
-    if (n.stroke) s += paint({ ...n, fill: null }, ctm) + pdfPath(n.segs) + 'S\n';
-    return s;
+    if (!n.fade) return `${under}${n.out ? 0 : 1} g\n${pdfPath(n.segs)}f\n`;
+    return `${under}q\n${pdfPath(n.segs)}W n\n${mat(n.fade.m)} cm\n/S${grayShade(n.fade.kind, n.out ? 0 : 1, n.out ? 1 : 0)} sh\nQ\n`;
   };
   const draw = (list, ctm) => {
     let s = '';
@@ -942,14 +1118,33 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
         if (!det) continue;
         const I = [M[3] / det, -M[1] / det, -M[2] / det, M[0] / det, (M[2] * M[5] - M[3] * M[4]) / det, (M[1] * M[4] - M[0] * M[5]) / det];
         if (!gs.has(key)) gs.set(key, add(`<< /Type /ExtGState /ca ${key} /CA ${key} >>`));
-        const id = add(zstream(`/Type /XObject /Subtype /Form /BBox [${base === page0 ? `0 0 ${f(W)} ${f(H)}` : '-100000 -100000 100000 100000'}] /Matrix [${I.map((v) => +v.toFixed(6)).join(' ')}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources ${RES} 0 R`, `q\n${mat(M)} cm\n${draw(n.kids, ctm)}Q`));
+        const id = add(xstream(`/Type /XObject /Subtype /Form /BBox [${base === page0 ? `0 0 ${f(W)} ${f(H)}` : '-100000 -100000 100000 100000'}] /Matrix [${I.map((v) => +v.toFixed(6)).join(' ')}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources @RES`, `q\n${mat(M)} cm\n${draw(n.kids, ctm)}Q`));
         forms.push(id);
         s += `q /G${gs.get(key)} gs /X${id} Do Q\n`;
       } else if (n.t === 'clip') {
-        s += `q\n${pdfPath(n.segs)}W n\n${draw(n.kids, ctm)}Q\n`;
+        s += `q\n${pdfPath(n.segs)}${n.eo ? 'W*' : 'W'} n\n${draw(n.kids, ctm)}Q\n`;
+      } else if (n.t === 'smask') {
+        const M = mul(base, ctm);
+        if (!(M[0] * M[3] - M[1] * M[2])) continue;
+        // the masked part as a transparency group (a form): a soft mask set in the graphics state replaces the one
+        // already there, so nested soft masks drawn straight would keep only the inner one; a group starts with no
+        // soft mask inside, and the outer one cuts the whole group
+        const det = M[0] * M[3] - M[1] * M[2], I = [M[3] / det, -M[1] / det, -M[2] / det, M[0] / det, (M[2] * M[5] - M[3] * M[4]) / det, (M[1] * M[4] - M[0] * M[5]) / det];
+        const id = add(xstream(`/Type /XObject /Subtype /Form /BBox [${base === page0 ? `0 0 ${f(W)} ${f(H)}` : '-100000 -100000 100000 100000'}] /Matrix [${I.map((v) => +v.toFixed(6)).join(' ')}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources @RES`, `q\n${mat(M)} cm\n${draw(n.kids, ctm)}Q`));
+        forms.push(id);
+        s += `q /G${softMask(smaskContent(n), ctm)} gs /X${id} Do Q\n`;
       } else if (n.t === 'path' && n.fill && n.fill.grad) {
         const g = n.fill.grad, gm = g.kind === 'radial' ? g.m : IDENT;
         s += `q\n${pdfPath(n.segs)}W n\n${isIdent(gm) ? '' : mat(gm) + ' cm\n'}/S${shadeRef(g)} sh\nQ\n`;
+        if (n.stroke) s += paint({ ...n, fill: null }, ctm) + pdfPath(n.segs) + 'S\n';
+      } else if (n.t === 'path' && n.fill && n.fill.lumc) {
+        // a piece of a pattern with light and shade (lumPath): its own gradient painted inside it (sh, no pattern
+        // object), placed by the shape's gradient: the matrix goes from here back to that shape's space
+        const v = n.fill, C = mul(base, ctm), det = C[0] * C[3] - C[1] * C[2];
+        if (!det) continue;
+        const Ci = [C[3] / det, -C[1] / det, -C[2] / det, C[0] / det, (C[2] * C[5] - C[3] * C[4]) / det, (C[1] * C[4] - C[0] * C[5]) / det];
+        const to = (x) => v.lumc.map((q) => q + (x - q) * v.lum.s);
+        s += `q\n${pdfPath(n.segs)}W n\n${mat(mul(Ci, gradMatrix(v.at, v.lum)))} cm\n/S${shadeRef(v.lum, [to(1), v.lumc, v.lumc, to(0)])} sh\nQ\n`;
         if (n.stroke) s += paint({ ...n, fill: null }, ctm) + pdfPath(n.segs) + 'S\n';
       } else if (n.t === 'path') {
         s += paint(n, ctm);
@@ -981,7 +1176,7 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
     flush();
     const key = f(n.op);
     if (!gs.has(key)) gs.set(key, add(`<< /Type /ExtGState /ca ${key} /CA ${key} >>`));
-    const id = add(zstream(`/Type /XObject /Subtype /Form /BBox [0 0 ${f(W)} ${f(H)}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources ${RES} 0 R`, `q\n${mat(base)} cm\n${draw(n.kids, IDENT)}Q`));
+    const id = add(xstream(`/Type /XObject /Subtype /Form /BBox [0 0 ${f(W)} ${f(H)}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources @RES`, `q\n${mat(base)} cm\n${draw(n.kids, IDENT)}Q`));
     forms.push(id);
     page += `q /G${gs.get(key)} gs /X${id} Do Q\n`;
   }
@@ -996,6 +1191,20 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
   objs[3] = zstream('', page);
   const dict = (prefix, ids) => ids.map((id) => `/${prefix}${id} ${id} 0 R`).join(' ');
   objs[4] = `<< /Font << ${fontRefs.join(' ')} >> /ExtGState << ${dict('G', [...gs.values()])} >> /Pattern << ${dict('P', pats)} >> /Shading << ${dict('S', [...shades.values()])} >> /XObject << ${dict('X', forms)} >> >>`;
+
+  const fontRef = new Map(fontRefs.map((r) => { const m = /^\/(\S+) (.*)$/.exec(r); return [m[1], m[2]]; }));
+  const kinds = { G: ['ExtGState', new Set(gs.values())], P: ['Pattern', new Set(pats)], S: ['Shading', new Set(shades.values())], X: ['XObject', new Set(forms)] };
+  const resIds = ownRes.map((names) => {
+    const parts = { Font: [], ExtGState: [], Pattern: [], Shading: [], XObject: [] };
+    for (const nm of names) {
+      const k = nm.slice(1);
+      if (fontRef.has(k)) { parts.Font.push(`/${k} ${fontRef.get(k)}`); continue; }
+      const kind = kinds[k[0]], id = Number(k.slice(1));
+      if (kind && /^\d+$/.test(k.slice(1)) && kind[1].has(id)) parts[kind[0]].push(`/${k} ${id} 0 R`);
+    }
+    return add(`<< ${Object.entries(parts).filter(([, v]) => v.length).map(([t, v]) => `/${t} << ${v.join(' ')} >>`).join(' ')} >>`);
+  });
+  for (let i = 0; i < objs.length; i++) if (objs[i].includes('{RES')) objs[i] = objs[i].replace(/\{RES(\d+)\}/, (_, j) => `${resIds[+j]} 0 R`);
 
   let out = '%PDF-1.4\n';
   const offsets = [];
@@ -1013,7 +1222,8 @@ function toEPS0(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) {
   return epsOf(scene(doc, margin), title, fonts);
 }
 
-function epsOf({ box, nodes, bg, doc }, title, fonts = {}) {
+function epsOf({ box, nodes: all, bg, doc }, title, fonts = {}) {
+  const nodes = all.flatMap(expandGradPatterns);
   const usedFaces = new Set();
   // images: each one's data goes once in the prologue, kept in a reusable "file"
   // (ReusableStreamDecode, level 3); each use rewinds it and paints. Transparency:
@@ -1084,7 +1294,7 @@ function epsOf({ box, nodes, bg, doc }, title, fonts = {}) {
         if (!isIdent(n.m)) s += `[${mat(n.m)}] concat\n`;
         s += draw(n.kids, op) + 'grestore\n';
       } else if (n.t === 'clip') {
-        s += `gsave\n${path(n.segs)}clip newpath\n${draw(n.kids, op)}grestore\n`;
+        s += `gsave\n${path(n.segs)}${n.eo ? 'eoclip' : 'clip'} newpath\n${draw(n.kids, op)}grestore\n`;
       } else if (n.t === 'path') {
         s += path(n.segs) + paint(n, op);
       } else if (n.t === 'img') {
@@ -1312,7 +1522,7 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
     let s = '';
     for (const n of list) {
       if (n.t === 'clip') {
-        s += `${pad}\\begin{scope}\n${pad}  \\clip ${pathOf(n.segs, ctm)};\n${draw(n.kids, ctm, pad + '  ')}${pad}\\end{scope}\n`;
+        s += `${pad}\\begin{scope}${n.eo ? '[even odd rule]' : ''}\n${pad}  \\clip ${pathOf(n.segs, ctm)};\n${draw(n.kids, ctm, pad + '  ')}${pad}\\end{scope}\n`;
       } else if (n.t === 'alpha') {
         const inner = draw(n.kids, ctm, pad + '  ');
         if (inner) s += `${pad}\\begin{scope}[transparency group, opacity=${n2(n.op)}]\n${inner}${pad}\\end{scope}\n`;

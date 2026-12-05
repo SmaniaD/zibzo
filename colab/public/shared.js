@@ -18,7 +18,7 @@
 //   {k:'lmove',id, to}       moves the level to another position
 
 import { MAX_LENSES, bendPattern, flipGWarp, flipWarp, gwLens, gwWorld, makeGWarp, newLensKey, parseMatrix, gwMap, hasGWarp, hasWarp, isFlat, isGWarp, isWarp, warpBox, warpEls, warpGrid, warpMap } from './warp.js';
-import { parsePath } from './pathsegs.js';
+import { parsePath, shapeSegs } from './pathsegs.js';
 import { apply as wapply, cellMatrix, copies, domain, fixDef, inv, isGroupId, polyBox } from './wallpaper.js';
 
 export const MAX_OBJECTS = 20000;
@@ -293,6 +293,18 @@ const COMMON = {
   // Lenses over a whole group (or several objects): each member carries its piece of each, placed in its own
   // space, inner first (see warp.js, isGWarp). [] or absent = none. Applied after the object's own lens.
   gw: isGWarp,
+  // Mask: this shape clips the other members of its group (at any depth inside it). 'in' = only what falls
+  // inside the shape shows (positive mask); 'out' = what falls inside it is hidden (negative, inverted mask).
+  // The shape itself is not drawn; `mks` = its stroke shows (only the stroke, never the fill). It clips the
+  // drawing as it is seen, after the lenses: a group lens doesn't bend the mask (its own lens does). See masksOf.
+  mask: (v) => v === '' || v === 'in' || v === 'out',
+  mks: bool,
+  // Soft mask: `mf` = Soft edge, the width of the blurred border (px; 0 or absent = sharp); `mg` = Fade, the mask's
+  // strength fading along a gradient ('linear' or 'radial'; '' or absent = none), `mgp` its two points as fractions of
+  // the mask's box (like `gpts`: full strength at the first, none at the second; [] = automatic). See maskClips.
+  mf: num(0, 500),
+  mg: (v) => v === '' || v === 'linear' || v === 'radial',
+  mgp: (v) => Array.isArray(v) && (v.length === 0 || (v.length === 4 && v.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 50))),
 };
 // the types the lens bends (a text bends as outlines, see setTextOutliner; an image as a mesh, see imageMesh)
 export const WARPABLE = new Set(['rect', 'ellipse', 'path', 'bezier', 'line', 'tex', 'text', 'image']);
@@ -302,6 +314,7 @@ export const warped = (o) => hasWarp(o) && WARPABLE.has(o.type) && !isFlat(o.wp)
 let textOutliner = null;
 export const setTextOutliner = (fn) => { textOutliner = fn; };
 export const bentByLens = (o) => warped(o) || gwarped(o);
+// (a mask is never bent by its group's lens: it cuts the bent drawing as drawn, see maskSegs)
 export const gwarped = (o) => hasGWarp(o) && WARPABLE.has(o.type) && o.gw.some((e) => !isFlat(gwLens(e.slice(1))));
 // the whole bending of an object (its own lens, then the group's), in its own space; null = none
 export function lensOf(o) {
@@ -323,6 +336,187 @@ export function lensOf(o) {
   const map = maps.length === 1 ? maps[0] : (x, y) => { let p = [x, y]; for (const m of maps) p = m(p[0], p[1]); return p; };
   return { map, b, n: Math.min(4, n) + maps.length - 1 }; // (more lenses: cut a little finer)
 }
+// ---- masks: a shape with `mask` set clips the other members of its group (see COMMON). The masks are found by
+// group path, through an index of the drawing's masks (rebuilt only when an op touches a mask, see applyOp).
+// the shapes that can be a mask (an image can't)
+export const MASKABLE = new Set(['rect', 'ellipse', 'path', 'bezier', 'line', 'text', 'tex']);
+export const isMask = (o) => !!o && (o.mask === 'in' || o.mask === 'out') && !!o.group && !o.cmp;
+let maskGen = 0;
+const maskIdx = new WeakMap(); // doc.objects -> { gen, by: group path -> [mask ids] }
+function maskIndex(objects) {
+  const c = maskIdx.get(objects);
+  if (c && c.gen === maskGen) return c.by;
+  const by = new Map();
+  for (const id in objects) {
+    const o = objects[id];
+    if (!isMask(o)) continue;
+    if (!by.has(o.group)) by.set(o.group, []);
+    by.get(o.group).push(id);
+  }
+  maskIdx.set(objects, { gen: maskGen, by });
+  return by;
+}
+// the masks that clip this object, outer group first ([] = none). A mask is clipped only by the masks of the
+// groups outside its own (not by itself or by the other masks of its group).
+export function masksOf(doc, o) {
+  if (!o || !o.group || !doc?.objects) return [];
+  const by = maskIndex(doc.objects);
+  if (!by.size) return [];
+  const parts = gParts(o.group), out = [], own = isMask(o) ? o.group : null;
+  for (let i = 1; i <= parts.length; i++) {
+    const key = parts.slice(0, i).join('/');
+    if (key === own) break;
+    for (const id of by.get(key) || []) {
+      const m = doc.objects[id];
+      if (m && m.id !== o.id && (m.tl || '') === (o.tl || '')) out.push(m);
+    }
+  }
+  return out;
+}
+// the mask's outline in drawing coordinates (its rotation and its own lens applied; not its group's lenses), as
+// path segments (M, L, C, Z). A text masks with its letters (as outlines, once the fonts are read).
+const maskSegCache = new WeakMap(); // mask object -> { sig, segs } (every member of its group asks for it)
+export function maskSegs(m) {
+  const sig = JSON.stringify(m), c = maskSegCache.get(m);
+  if (c && c.sig === sig && (m.type !== 'text' || c.outlined)) return c.segs;
+  const segs = maskSegs0(m);
+  maskSegCache.set(m, { sig, segs, outlined: m.type !== 'text' || !!(textOutliner && textOutliner(m)) });
+  return segs;
+}
+function maskSegs0(m) {
+  // (the lenses it carries are its own and those of groups around its own: a group's lens never reaches its own
+  // mask, see openLens in editor/lens.js)
+  const flat = { ...m, mask: '', mks: false, fill: '#000000', hatch: 'solid', hcol: '', grad: 'none', hlum: 0 };
+  let out = [];
+  const put = (segs, M) => {
+    for (const g of segs) out.push(g.length < 3 ? g : [g[0], ...g.slice(1).flatMap((v, i, a) => (i % 2 ? [] : [M[0] * v + M[2] * a[i + 1] + M[4], M[1] * v + M[3] * a[i + 1] + M[5]]))]);
+  };
+  const s = spec(flat);
+  const R = parseMatrix(s.transform || '');
+  if (m.type === 'text' && !s.els.some((e) => e.textOutline)) {
+    const d = textOutliner ? textOutliner(m) : null;
+    if (d) put(parsePath(d), R);
+    else { const b = localBox(m); put([['M', b.x, b.y], ['L', b.x + b.w, b.y], ['L', b.x + b.w, b.y + b.h], ['L', b.x, b.y + b.h], ['Z']], R); }
+    return out;
+  }
+  for (const e of s.els) {
+    if (e.defs || e.under || e.lum || e.lines || e.tree) continue;
+    const segs = shapeSegs(e.tag, e.a);
+    if (!segs.length) continue;
+    put(segs, e.a.transform ? matMul(R, parseMatrix(e.a.transform)) : R);
+  }
+  // a figure made of open strokes (pen, line): each piece closed, so the mask has an inside
+  out = out.flatMap((g, i, a) => (g[0] === 'M' && i > 0 && a[i - 1][0] !== 'Z' ? [['Z'], g] : [g]));
+  if (out.length && out[out.length - 1][0] !== 'Z') out.push(['Z']);
+  return out;
+}
+const segsD = (segs) => segs.map((g) => g[0] + g.slice(1).map((v) => +v.toFixed(2)).join(' ')).join('');
+// For SVG (the screen and the SVG file): the clip paths of an object's masks, with ids `mk-<id>-<n>`, outer first;
+// `inv`: the transform that undoes the object's own (its rotation), since an SVG clip path is read in the space of
+// the element it clips. Chained (each clipped by the one before; the screen): { defs: [[tag, attrs, kids]], url };
+// nested = true (the SVG file: Inkscape and librsvg ignore a clip-path set on a clipPath, so the file wraps the
+// object in one <g clip-path> per mask instead): { defs, urls } (outer first). null: no masks.
+export const MASK_FAR = 1e6; // the far edge of an inverted mask (everything outside the shape)
+// `raster(m)`: (the screen) the soft edge as a ready gray picture { href, x, y, w, h } (fade and inversion in it), drawn
+// once for all the pieces the mask cuts, instead of a blur filter per piece (slow with many pieces); null = the filter
+export function maskClips(o, masks, inv = null, nested = false, raster = null) {
+  if (!masks.length) return null;
+  const defs = [], urls = [];
+  let prev = null, prevSoft = null;
+  masks.forEach((m, i) => {
+    const out = m.mask === 'out', F = MASK_FAR, id = `mk-${o.id}-${i}`;
+    if (isSoftMask(m)) {
+      // a soft mask (Soft edge, Fade): an SVG <mask>, its shape painted white (or, inverted, black over white),
+      // blurred for the soft edge, through a gray gradient for the fade
+      const im = raster && m.mf > 0 ? raster(m) : null;
+      const kids = im ? softMaskPicture(m, im) : softMaskTree(m, id);
+      // (a positive mask shows nothing outside its picture: the region kept to it, much less for the browser to paint)
+      // Otherwise the object's own reach (a square about its middle as wide as its box's diagonal, which holds it however
+      // it is turned): Safari draws a huge mask region coarsely, in blocks
+      let R = { x: -F, y: -F, width: 2 * F, height: 2 * F };
+      if (im && m.mask !== 'out' && !inv) R = { x: +im.x.toFixed(2), y: +im.y.toFixed(2), width: +im.w.toFixed(2), height: +im.h.toFixed(2) };
+      else if (!nested) {
+        const b = aabb(o), r = Math.hypot(b.w, b.h) / 2 + (o.sw || 0) + 8, cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+        if (Number.isFinite(r) && r > 4) R = { x: +(cx - r).toFixed(2), y: +(cy - r).toFixed(2), width: +(2 * r).toFixed(2), height: +(2 * r).toFixed(2) };
+      }
+      defs.push(['mask', { id, maskUnits: 'userSpaceOnUse', ...R }, [['g', { ...(inv ? { transform: inv } : {}), ...(prevSoft && !nested ? { mask: `url(#${prevSoft})` } : {}) }, kids]]]);
+      prevSoft = id;
+      urls.push({ a: 'mask', url: `url(#${id})` });
+      return;
+    }
+    const d = (out ? `M${-F} ${-F}H${F}V${F}H${-F}Z` : '') + segsD(maskSegs(m));
+    defs.push(['clipPath', { id, clipPathUnits: 'userSpaceOnUse', ...(prev && !nested ? { 'clip-path': `url(#${prev})` } : {}) }, [['path', { d: d || 'M0 0Z', 'clip-rule': out ? 'evenodd' : 'nonzero', ...(inv ? { transform: inv } : {}) }, []]]]);
+    prev = id;
+    urls.push({ a: 'clip-path', url: `url(#${id})` });
+  });
+  return nested ? { defs, urls } : { defs, url: prev ? `url(#${prev})` : null, murl: prevSoft ? `url(#${prevSoft})` : null };
+}
+
+// ---- soft masks: `mf` = Soft edge (the width of the blurred border, in px of the drawing; 0 = sharp), `mg` = Fade
+// (a gradient of the mask's strength, 'linear' or 'radial', `mgp` its two points as fractions of the mask's box, like
+// a fill gradient's `gpts`: full at the first, none at the second)
+export const isSoftMask = (m) => isMask(m) && (m.mf > 0 || m.mg === 'linear' || m.mg === 'radial');
+// the fade's points: those set, or across the box (linear, left to right) / from the middle to the edge (radial)
+export const fadePts = (m) => (m.mgp?.length === 4 ? m.mgp : m.mg === 'radial' ? [0.5, 0.5, 1, 0.5] : [0, 0.5, 1, 0.5]);
+// The fade in drawing coordinates: the matrix that takes the unit gradient (linear: from (0, 0) to (1, 0); radial: the
+// circle of radius 1 about (0, 0)) where it goes, turned with the mask. null: no fade.
+export function maskFade(m) {
+  if (m.mg !== 'linear' && m.mg !== 'radial') return null;
+  // (the box the fill gradient uses: the same handles move it, see gradFrame in selection.js)
+  const b = gradBox(m), [u1, v1, u2, v2] = fadePts(m), r = ((m.rot || 0) * Math.PI) / 180, c = boxCenter(localBox(m));
+  const R = [Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), c.x - Math.cos(r) * c.x + Math.sin(r) * c.y, c.y - Math.sin(r) * c.x - Math.cos(r) * c.y];
+  const x1 = b.x + u1 * b.w, y1 = b.y + v1 * b.h, x2 = b.x + u2 * b.w, y2 = b.y + v2 * b.h;
+  let L;
+  if (m.mg === 'radial') {
+    const rr = Math.max(Math.hypot(u2 - u1, v2 - v1), 0.005);
+    L = [rr * b.w, 0, 0, rr * b.h, x1, y1];
+  } else {
+    const dx = x2 - x1 || 0.5, dy = y2 - y1;
+    L = [dx, dy, -dy, dx, x1, y1];
+  }
+  return { kind: m.mg, m: mulM(R, L) };
+}
+const mulM = (A, B) => [A[0] * B[0] + A[2] * B[1], A[1] * B[0] + A[3] * B[1], A[0] * B[2] + A[2] * B[3], A[1] * B[2] + A[3] * B[3], A[0] * B[4] + A[2] * B[5] + A[4], A[1] * B[4] + A[3] * B[5] + A[5]];
+// the <mask>'s content from a ready picture (see maskClips' raster): for an inverted mask, white around the picture
+function softMaskPicture(m, im) {
+  const F = MASK_FAR, kids = [];
+  if (m.mask === 'out') kids.push(['rect', { x: -F, y: -F, width: 2 * F, height: 2 * F, fill: '#ffffff' }, []]);
+  kids.push(['image', { href: im.href, x: +im.x.toFixed(2), y: +im.y.toFixed(2), width: +im.w.toFixed(2), height: +im.h.toFixed(2), preserveAspectRatio: 'none' }, []]);
+  return kids;
+}
+// the <mask>'s content (in drawing coordinates): see maskClips
+function softMaskTree(m, id) {
+  const out = m.mask === 'out', F = MASK_FAR, segs = maskSegs(m), d = segsD(segs) || 'M0 0Z', fade = maskFade(m), kids = [];
+  const on = out ? '#000000' : '#ffffff', off = out ? '#ffffff' : '#000000';
+  if (out) kids.push(['rect', { x: -F, y: -F, width: 2 * F, height: 2 * F, fill: '#ffffff' }, []]);
+  let fill = on;
+  const defs = [];
+  if (fade) {
+    const gid = `${id}-f`, gt = `matrix(${fade.m.map((v) => +v.toFixed(5)).join(' ')})`;
+    const stops = [['stop', { offset: 0, 'stop-color': on }, []], ['stop', { offset: 1, 'stop-color': off }, []]];
+    defs.push(fade.kind === 'radial'
+      ? ['radialGradient', { id: gid, gradientUnits: 'userSpaceOnUse', cx: 0, cy: 0, r: 1, gradientTransform: gt }, stops]
+      : ['linearGradient', { id: gid, gradientUnits: 'userSpaceOnUse', x1: 0, y1: 0, x2: 1, y2: 0, gradientTransform: gt }, stops]);
+    fill = `url(#${gid})`;
+  }
+  const a = { d, fill };
+  if (m.mf > 0) {
+    // the blur's reach: the shape's box and three times the blur around it (a filter's region, kept small)
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+    for (const g of segs) for (let i = 1; i + 1 < g.length; i += 2) { x1 = Math.min(x1, g[i]); x2 = Math.max(x2, g[i]); y1 = Math.min(y1, g[i + 1]); y2 = Math.max(y2, g[i + 1]); }
+    const sd = m.mf / 2, e = 3 * sd + 2;
+    if (Number.isFinite(x1)) {
+      defs.push(['filter', { id: `${id}-b`, filterUnits: 'userSpaceOnUse', x: +(x1 - e).toFixed(2), y: +(y1 - e).toFixed(2), width: +(x2 - x1 + 2 * e).toFixed(2), height: +(y2 - y1 + 2 * e).toFixed(2) }, [['feGaussianBlur', { stdDeviation: +sd.toFixed(3) }, []]]]);
+      a.filter = `url(#${id}-b)`;
+    }
+  }
+  if (defs.length) kids.unshift(['defs', {}, defs]);
+  kids.push(['path', a, []]);
+  return kids;
+}
+// the inverse of spec's transform (a rotation about a point), for maskClips
+export const undoRotate = (t) => { const m = /rotate\(([-\d.e]+) ([-\d.e]+) ([-\d.e]+)\)/.exec(t || ''); return m ? `rotate(${-m[1]} ${m[2]} ${m[3]})` : null; };
+
 // ---- an image under a lens: no format can bend pixels, so the image is cut into a mesh of small triangles,
 // each one painted as the whole image taken by the affine map that carries that triangle where the lens puts
 // it, and clipped to it (fine enough that the straight pieces read as a smooth bend). In the object's own space
@@ -749,6 +943,7 @@ export function applyOp(doc, op) {
         if (n >= MAX_OBJECTS && countObjects(doc, true) >= MAX_OBJECTS) return 'bad';
         objCount.set(doc.objects, objCount.get(doc.objects) + 1);
       }
+      if (o.mask || doc.objects[o.id]?.mask) maskGen++;
       doc.objects[o.id] = o;
       return 'ok';
     }
@@ -759,12 +954,14 @@ export function applyOp(doc, op) {
       const p = cleanPatch(o.type, op.p);
       if (!p) return 'bad';
       if (p.layer !== undefined && layerIndex(doc, p.layer) < 0) return 'bad';
+      if (o.mask || p.mask) maskGen++; // (the index of masks is rebuilt: see masksOf)
       Object.assign(o, p);
       return 'ok';
     }
     case 'del': {
       if (!isId(op.id)) return 'bad';
       if (!doc.objects[op.id]) return 'gone';
+      if (doc.objects[op.id].mask) maskGen++;
       delete doc.objects[op.id];
       if (objCount.has(doc.objects)) objCount.set(doc.objects, objCount.get(doc.objects) - 1);
       return 'ok';
@@ -793,6 +990,7 @@ export function applyOp(doc, op) {
       doc.layers.splice(i, 1);
       for (const id in doc.objects) if (doc.objects[id].layer === op.id) delete doc.objects[id];
       objCount.delete(doc.objects);
+      maskGen++;
       return 'ok';
     }
     case 'img': {
@@ -1500,6 +1698,8 @@ export function flipPatch(o, axis, c, g = 0, base = 0) {
   // the linear gradient also mirrors (in the object's frame)
   if (o.grad === 'linear') { const ga = o.gang || 0; p.gang = rd(((((axis === 'x' ? 180 - ga : -ga) + 180) % 360) + 360) % 360 - 180); }
   if (o.gpts?.length === 4) p.gpts = o.gpts.map((v, i) => (i % 2 === k ? Math.round((1 - v) * 1e4) / 1e4 : v));
+  // a mask's fade too (its points sit on the mask's box, like a gradient's)
+  if (o.mgp?.length === 4) p.mgp = o.mgp.map((v, i) => (i % 2 === k ? Math.round((1 - v) * 1e4) / 1e4 : v));
   // the lens mirrors with the drawing (a formula's letters don't mirror, so neither does its lens)
   // (an image's vertical mirror is a horizontal one plus a half turn: in its own space, its lens mirrors left-right)
   const kl = o.type === 'image' ? 0 : k;
@@ -1994,6 +2194,8 @@ function lumLayer(o, els, inner, white, side, col = null) {
 }
 
 export function spec(o, img = null) {
+  // a mask (shown with `mks`, or while it is edited): only its stroke
+  if (o.mask) o = { ...o, fill: 'none', hatch: 'solid', hcol: '', grad: 'none', hlum: 0 };
   const paintA = {
     stroke: o.stroke,
     'stroke-width': o.sw,
@@ -2245,7 +2447,13 @@ export function spec(o, img = null) {
       els.splice(i, 0, { tag: 'mask', defs: true, geo: [], a: { id: `m-${o.id}`, maskUnits: 'userSpaceOnUse', x: -1e6, y: -1e6, width: 2e6, height: 2e6 }, tree: [[e.tag, geoA, e.tree || []]] });
       const layer = { tag: e.tag, a: { ...e.a, fill: `url(#hl-${o.id})`, stroke: 'none', 'stroke-width': null, 'stroke-dasharray': null, mask: `url(#m-${o.id})` }, geo: e.geo, ...(e.tree ? { tree: e.tree } : {}), lum: true };
       // a hatching's own tinted layer: it replaces the plain pattern, under the shape's outline
-      if (lumMask === 'own') { e.a.fill = 'none'; els.splice(i + 1, 0, layer); } else els.splice(i + 2, 0, layer);
+      if (lumMask === 'own') { e.a.fill = 'none'; els.splice(i + 1, 0, layer); }
+      else {
+        // the layer goes above the pattern but under the outline (a thick stroke would show the light motif through it)
+        const outline = e.a.stroke && e.a.stroke !== 'none' ? [{ tag: e.tag, a: { ...e.a, fill: 'none' }, geo: e.geo, ...(e.tree ? { tree: e.tree } : {}), lum: true }] : [];
+        if (outline.length) e.a = { ...e.a, stroke: 'none' };
+        els.splice(i + 2, 0, layer, ...outline);
+      }
     }
   }
   if (under) {
@@ -2282,7 +2490,7 @@ export function sortedObjects(doc, members = false) {
   const by = new Map(doc.layers.map((l) => [l.id, []]));
   for (const id in doc.objects) {
     const o = doc.objects[id];
-    if ((o.cmp || o.tl) && !members) continue;
+    if ((o.cmp || o.tl || isMask(o)) && !members) continue; // (a mask is never printed: its outline is for the screen only)
     const arr = by.get(o.layer);
     if (arr) arr.push(o);
   }
@@ -2304,13 +2512,27 @@ const treeText = ([tag, a, kids]) =>
 // The whole drawing as an SVG file (levels become <g>, which Inkscape reads as layers).
 // The box of what is exported: everything visible, plus a margin, in whole numbers.
 // It is the same for all formats (SVG, PDF, EPS, PNG, JPG), so they have the same size.
+const cutBox = (a, c) => {
+  if (!a || !c) return null;
+  const x = Math.max(a.x, c.x), y = Math.max(a.y, c.y), X = Math.min(a.x + a.w, c.x + c.w), Y = Math.min(a.y + a.h, c.y + c.h);
+  return X > x && Y > y ? { x, y, w: X - x, h: Y - y } : null;
+};
+const segsBox = (segs) => {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const g of segs) for (let i = 1; i + 1 < g.length; i += 2) { x0 = Math.min(x0, g[i]); x1 = Math.max(x1, g[i]); y0 = Math.min(y0, g[i + 1]); y1 = Math.max(y1, g[i + 1]); }
+  return Number.isFinite(x0) ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+};
 export function drawingBox(doc, margin = 20) {
   const by = sortedObjects(doc);
   let box = null;
   for (const l of doc.layers) {
     if (!l.visible) continue;
     for (const o of by.get(l.id)) {
-      const b = aabb(o), m = o.type === 'text' || o.type === 'tex' ? (o.ow > 0 && o.stroke !== 'none' ? (o.ow * o.size) / 2 : 0) : o.type === 'line' ? lineMargin(o) : o.type === 'image' && o.stroke === 'none' ? 0 : o.sw / 2;
+      let b = aabb(o);
+      // what a positive mask hides doesn't count (the box of the mask's outline)
+      for (const k of masksOf(doc, o)) if (k.mask === 'in') b = cutBox(b, segsBox(maskSegs(k)));
+      if (!b) continue;
+      const m = o.type === 'text' || o.type === 'tex' ? (o.ow > 0 && o.stroke !== 'none' ? (o.ow * o.size) / 2 : 0) : o.type === 'line' ? lineMargin(o) : o.type === 'image' && o.stroke === 'none' ? 0 : o.sw / 2;
       box = unionBox(box, { x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m });
     }
   }
@@ -2326,7 +2548,7 @@ function toSVG0(doc, { margin = 20, fontCSS = '' } = {}) {
   const { x, y, w, h } = drawingBox(doc, margin);
   const out = [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}">`,
   ];
   if (fontCSS) out.push(`  <defs><style>${fontCSS}</style></defs>`);
   // chosen background: a page-sized rectangle, before everything (outside the levels)
@@ -2344,7 +2566,8 @@ function toSVG0(doc, { margin = 20, fontCSS = '' } = {}) {
       while (k < open.length && k < want.length && open[k] === want[k]) k++;
       while (open.length > k) { open.pop(); out.push(pad() + '</g>'); }
       while (open.length < want.length) { out.push(pad() + `<g data-group="${esc(want[open.length])}">`); open.push(want[open.length]); }
-      const s = spec(o, img);
+      // masks: one <g clip-path> per mask around the object, outer first, in the drawing's space (no transform)
+      const s = spec(o, img), mk = maskClips(o, masksOf(doc, o), null, true);
       const ga = (s.opacity !== undefined ? ` opacity="${s.opacity}"` : '') + (s.transform ? ` transform="${s.transform}"` : '');
       const parts = s.els.map((e) => {
         const attrs = attrText(e.a);
@@ -2354,11 +2577,15 @@ function toSVG0(doc, { margin = 20, fontCSS = '' } = {}) {
         }
         return `<${e.tag}${attrs}/>`;
       });
-      out.push(ga || parts.length > 1 ? `${pad()}<g${ga}>${parts.join('')}</g>` : `${pad()}${parts[0]}`);
+      let body = ga || parts.length > 1 ? `<g${ga}>${parts.join('')}</g>` : parts[0];
+      if (mk) body = `<defs>${mk.defs.map(treeText).join('')}</defs>` + mk.urls.reduceRight((inner, u) => `<g ${u.a}="${u.url}">${inner}</g>`, body);
+      out.push(pad() + body);
     }
     while (open.length) { open.pop(); out.push(pad() + '</g>'); }
     out.push('  </g>');
   });
   out.push('</svg>', '');
-  return out.join('\n');
+  // images (and the mesh of a bent image) link their picture with xlink:href: Inkscape 1.2 and other older
+  // readers ignore a plain href (SVG 2); browsers read both. (The screen keeps href: it sets attributes one by one.)
+  return out.join('\n').replace(/<(image|use)( [^>]*?)? href="/g, '<$1$2 xlink:href="');
 }

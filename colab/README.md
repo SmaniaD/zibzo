@@ -232,7 +232,9 @@ has the same box as the SVG (the drawing plus a 20 px margin), so they overlay e
 - **TikZ** (`.tikz`) — the drawing as a `tikzpicture`, to `\input` in a LaTeX document
   that loads `tikz` (and `amsmath`/`amssymb` if there are formulas). **LaTeX** (`.tex`) — the
   same picture inside a complete `standalone` document that compiles by itself (tested with
-  pdflatex and xelatex) into a PDF of exactly the size of the drawing. In both, the point
+  pdflatex and xelatex) into a PDF of exactly the size of the drawing. Big or complicated
+  drawings (tilings with light and shade, many shapes) must be compiled with **lualatex**:
+  pdflatex and xelatex run out of memory ("TeX capacity exceeded"). In both, the point
   is that **formulas go as their LaTeX code and text as text**, so they are typeset by
   LaTeX in the fonts of the document, instead of being outlines. Shapes, arrows, dashes,
   rotation and opacity (a transparency group) are the same as in the SVG; hatch fills are
@@ -409,6 +411,11 @@ test/unit/          tests without a browser (node --test): drawing model, geomet
                     pen curve fitting, and every export compared with saved copies in snapshots/
 test/smoke/         the real app in a headless Chromium (Playwright): draw, type, formula, select,
                     undo, group, help, all 12 Export menu items, reload, zero console errors
+test/visual/        visual export tests: sample drawings (scenes.mjs, and real ones in drawings/) exported to SVG, PDF, EPS, TikZ,
+                    PSfrag and PNG, also the PDF and the EPS placed in LaTeX documents (pdflatex, and
+                    latex + dvips + ps2pdf), turned into pictures and compared with reference/ pixel by
+                    pixel; every PDF is also drawn by pdf.js, PDFium (Chrome), MuPDF and Ghostscript and
+                    compared with poppler's picture (readers must agree)
 ```
 
 The interface is in English; the comments in the code are still in Portuguese.
@@ -424,7 +431,25 @@ npm run test:update  # after a change that alters an export on purpose: saves th
                      # in test/unit/snapshots/ (check the diff before committing)
 ```
 
-GitHub runs both on every push (`.github/workflows/tests.yml`).
+Visual export tests (about two minutes; TikZ is compiled with lualatex) also need poppler-utils, Ghostscript and TeX Live
+(on Ubuntu: `apt install poppler-utils ghostscript texlive-latex-extra texlive-pictures
+texlive-pstricks texlive-fonts-recommended lmodern texlive-luatex texlive-font-utils mupdf-tools`) and, for the PDFium pictures, `pip install pypdfium2`.
+Formats whose programs are missing are skipped.
+The reference pictures depend on the machine's fonts and programs; the ones in git are made on the
+GitHub runner: a push whose last commit message has `[update refs]` (or Actions > Tests > Run workflow with
+"update references") remakes and commits them, then runs the tests.
+
+```
+npm run test:visual          # every sample drawing in every format, compared with test/visual/reference/
+npm run test:visual:update   # after a change that alters the pictures on purpose: saves the new references
+                             # (look at test/visual/out/report.html before committing them)
+```
+
+A picture fails when more than 0.1% of its pixels differ (`VISUAL_TOLERANCE=0.5` to loosen);
+test/visual/out/report.html shows reference, current and the differences in red.
+
+GitHub runs all of them on every push (`.github/workflows/tests.yml`); when the visual test fails,
+the report is attached to the run as the `visual-report` artifact.
 
 ## License
 

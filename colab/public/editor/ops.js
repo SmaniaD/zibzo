@@ -18,7 +18,7 @@ import { clamp } from '../ui.js';
 import { nodesPatch } from './bezier.js';
 import { compoundShape, loadPaper, membersOf } from '../boolean.js';
 import { S, focus, pageUrl, r2, room } from './state.js';
-import { curLevel, drawObject, inFocus, layerOf, metrics, nodeFor, nodes, placeObject, setLevel, showHide, syncFocus, syncLayers } from './render.js';
+import { curLevel, drawObject, inFocus, layerOf, maskTouched, metrics, nodeFor, nodes, placeObject, setLevel, showHide, syncFocus, syncLayers } from './render.js';
 
 // ------------------------------------------------------------- operations
 
@@ -83,9 +83,19 @@ function reflect(op) {
 
 export function apply(op) {
   const tiles = tilesTouched(op); // (before: a deleted motif piece still says which tiling it was in)
+  const was = op.k === 'set' || op.k === 'del' || op.k === 'add' ? S.doc.objects[op.id ?? op.o?.id] : null;
+  const wasMask = was?.mask ? was.group || '' : null; // (a set changes the object in place: its group before)
   if (applyOp(S.doc, op) !== 'ok') return false;
   S.rev++; // the drawing changed (my change or someone else's): the GitHub dot gets to know
   reflect(op);
+  // a mask changed: the members of its group (before and after) clip again; it shows or hides itself
+  const now = op.k === 'del' ? null : S.doc.objects[op.id ?? op.o?.id];
+  if (wasMask !== null || now?.mask) {
+    maskTouched(wasMask);
+    if (now?.mask) maskTouched(now.group);
+    const g = now && nodes.get(now.id);
+    if (g && showHide(now, g)) drawObject(now, g);
+  }
   redrawTiles(tiles);
   ghDot();
   if (focus?.shape) queueShapesPanel();
@@ -119,7 +129,7 @@ export function imgOps(objs) {
 }
 // current value of a property, with the optional ones' default (arrow in the old format: open head at the end)
 export const current = (o, k) => o[k] ?? (k === 'h2' && o.arrow ? 'open' : UNSET[k]);
-const UNSET = { wp: [], gw: [], htl: '', hts: 1, pfix: false, hlum: 0, hlang: 0, hlk: 'linear', hlpts: [], hox: 0, hoy: 0, tl: '', flip: false, fo: 1, so: 1, fa: 1, pa: 1, hw: 0, dl: 1, dg: 1, rot: 0, grot: 0, grots: [], slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', c1: '', c2: '', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false, al: 'l', tw: 0, tm: 0, nib: 'round', nang: 45 }; // value of an optional property the object doesn't have yet
+const UNSET = { wp: [], gw: [], htl: '', hts: 1, pfix: false, hlum: 0, hlang: 0, hlk: 'linear', hlpts: [], hox: 0, hoy: 0, tl: '', flip: false, fo: 1, so: 1, fa: 1, pa: 1, hw: 0, dl: 1, dg: 1, rot: 0, grot: 0, grots: [], slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', c1: '', c2: '', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, mask: '', mks: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false, al: 'l', tw: 0, tm: 0, nib: 'round', nang: 45 }; // value of an optional property the object doesn't have yet
 
 // the op that undoes `op`, computed BEFORE applying it
 function inverse(op) {

@@ -2,7 +2,7 @@
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { dragOutMenu } from './drag-out.js';
-import { drawingBox, imageId, imageOf, toSVG } from '../shared.js';
+import { drawingBox, imageId, imageOf, masksOf, toSVG } from '../shared.js';
 import { isImageFile, readImage } from '../images.js';
 import { membersOf } from '../boolean.js';
 import { exportDoc, exportPDF, saveFile } from './files.js';
@@ -87,7 +87,14 @@ export function selectionObjects() {
   selected().forEach(add);
   return out;
 }
-export const selectionDoc = (objs) => ({ ...S.doc, bg: 'none', objects: Object.fromEntries(objs.map((o) => [o.id, o])) });
+// the selection as a drawing of its own (for the PDF, PNG, drag-out files); seen = true also brings the masks of the
+// groups around the selection (never drawn: they only cut), so pieces picked inside a masked group come out as seen
+// (not in a tab of its own, where a piece is seen whole)
+export function selectionDoc(objs, seen = true) {
+  const objects = Object.fromEntries(objs.map((o) => [o.id, o]));
+  if (seen && !focus) for (const o of objs) for (const m of masksOf(S.doc, o)) objects[m.id] ||= m;
+  return { ...S.doc, bg: 'none', objects };
+}
 
 // the SVG painted on a canvas -> PNG (Blob)
 async function selectionPNG(doc, scale = 2) {
@@ -307,7 +314,7 @@ function contextMenu(x, y) {
     items.push(['Copy object (make a button)', () => copyObjectFrom([...S.sel])]);
     if (canDragOut()) items.push(['Drag selection as PDF…', () => dragOutPDF(x, y)]);
     items.push(['Save selection as PDF', exportSelectionPDF]);
-    items.push(['Drag-out shortcuts…', () => dragOutMenu(x + 4, y + 4)]);
+    items.push(['Shortcuts on the selection…', () => dragOutMenu(x + 4, y + 4)]);
   } else if (anyLocked()) items.push(['Unlock all  (Ctrl+Shift+L)', lockSelection]);
   openPopup(x + 4, y + 4, items, 250);
 }

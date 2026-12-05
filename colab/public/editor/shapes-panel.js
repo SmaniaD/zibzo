@@ -3,7 +3,7 @@
 
 import { membersOf } from '../boolean.js';
 import { button, clamp, el, icon, setAttrs, store, ui } from '../ui.js';
-import { BOPS, aabb, boxCenter, localBox, spec } from '../shared.js';
+import { BOPS, aabb, boxCenter, isMask, localBox, masksOf, spec } from '../shared.js';
 import { S, focus, panels, r2, uid } from './state.js';
 import { buildTree, curLevel, drawObject, nodes, setLevel } from './render.js';
 import { breakCompound, current, exec, isLive, isPoly, isStar, pick } from './ops.js';
@@ -55,6 +55,7 @@ function toggleButton(body, x, y, w, text, title, on, tap) {
 // The lens on a shape of the tree (a flat one doesn't count): its own (wp), else the outermost of those it
 // shares with other shapes (gw). ids: the objects to select to edit it; out: it also covers shapes of other levels.
 const LENS_TAG = '#7048e8'; // the lens grid's violet (lens.js)
+const MASK_TAG = '#0c8599'; // the Mask tag's teal (apart from the lens's violet)
 function rowLens(o) {
   if (hasWarp(o) && !isFlat(o.wp)) return { ids: [o.id] };
   const list = hasGWarp(o) ? o.gw.filter((e) => !isFlat(gwLens(e.slice(1)))) : [];
@@ -151,8 +152,11 @@ export function buildShapesPanel(body, width) {
     // a shape bent by a lens gets a violet "Lens" tag on the right (the texts are cut short before it);
     // tapping the tag selects the shape and opens its lens for editing
     const tagX = (r.root ? inner : inner - 20) - 40;
-    const txt = lens ? el('svg', { x: tx, y: 0, width: Math.max(10, tagX - 4 - tx), height: RH - 4, overflow: 'hidden', 'pointer-events': 'none' }, bg) : bg;
-    const t0 = lens ? 0 : tx;
+    // a "Mask" tag before it: the combined shape is cut by a mask of its group ('cut'), or is itself a mask ('self')
+    // (only the whole shape can be: the shapes kept inside it are in no group)
+    const mk = !r.root ? null : isMask(m) ? 'self' : masksOf(S.doc, m).length ? 'cut' : null, mkX = tagX - 46;
+    const txt = lens || mk ? el('svg', { x: tx, y: 0, width: Math.max(10, (mk ? mkX : tagX) - 4 - tx), height: RH - 4, overflow: 'hidden', 'pointer-events': 'none' }, bg) : bg;
+    const t0 = lens || mk ? 0 : tx;
     el('text', { x: t0, y: 15, 'font-size': 12, fill: 'currentColor', 'pointer-events': 'none', 'font-weight': on || level ? 'bold' : 'normal', opacity: m.boff ? 0.45 : 1 }, txt)
       .textContent = r.root ? 'Result' : shapeName(m);
     el('text', { x: t0, y: 29, 'font-size': 10.5, fill: 'currentColor', 'pointer-events': 'none', opacity: 0.75 }, txt)
@@ -191,6 +195,16 @@ export function buildShapesPanel(body, width) {
           openLens(at);
         },
       });
+    }
+    if (mk) {
+      const tg = el('g', { transform: `translate(${mkX} 8)`, class: 'mask-tag' }, row);
+      const tip = mk === 'self' ? 'This combined shape is a mask: its shapes here change the mask, and the masked group follows'
+        : 'Cut by a mask: in the drawing, select its group and use Edit mask in Info';
+      el('title', null, tg).textContent = tip;
+      el('rect', { x: -2, y: -6, width: 46, height: RH - 4, fill: 'transparent' }, tg); // touch area
+      el('rect', { width: 42, height: 18, rx: 9, fill: mk === 'self' ? MASK_TAG : 'none', stroke: mk === 'self' ? 'white' : MASK_TAG, 'stroke-width': mk === 'self' ? 1 : 1.5 }, tg);
+      el('text', { x: 21, y: 13, 'font-size': 11, 'font-weight': 'bold', 'text-anchor': 'middle', fill: mk === 'self' ? 'white' : 'currentColor', 'pointer-events': 'none' }, tg).textContent = 'Mask';
+      ui(tg, { tap() { toast(mk === 'self' ? 'This combined shape is a mask: change its shapes here and the mask follows' : 'Cut by a mask: in the drawing, select its group and tap Edit mask in Info'); } });
     }
     const small = (x, ic, title, tap) => {
       const g = el('g', { transform: `translate(${x} 5)` }, row);

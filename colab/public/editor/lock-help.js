@@ -174,7 +174,7 @@ const SHORT = {
   polygon: 'Polygon', star: 'Star', polyline: 'Polyline', bezier: 'Curve', text: 'Text', tex: 'Formula', image: 'Image',
   undo: 'Undo', redo: 'Redo', duplicate: 'Duplicate', copystyle: 'Copy style', copyobject: 'Copy object', group: 'Group', ungroup: 'Ungroup',
   flipH: 'Flip H', flipV: 'Flip V', unite: 'Unite', intersect: 'Intersect', subtract: 'Subtract', trash: 'Delete',
-  front: 'To front', back: 'To back', lockobj: 'Lock', isolate: 'Open alone', lens: 'Lens', tiling: 'Tiling', fit: 'Fit', grid: 'Grid', background: 'Background',
+  front: 'To front', back: 'To back', lockobj: 'Lock', isolate: 'Open alone', lens: 'Lens', mask: 'Mask', tiling: 'Tiling', fit: 'Fit', grid: 'Grid', background: 'Background',
   snap: 'Snap', align: 'Guides', finger: 'Finger', theme: 'Theme', library: 'Library', import: 'Open', github: 'Cloud',
   export: 'Export', help: 'Help',
 };

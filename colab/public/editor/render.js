@@ -1,7 +1,7 @@
 // render.js — drawing on screen: objects become SVG elements, level highlight, isolation tab
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
-import { FONTS, fontFaceCSS, fontsUsed, gIn, gParts, layerIndex, localBox, nibOf, setTextMeasurer, sortedObjects, spec, textFont } from '../shared.js';
+import { aabb, fontFaceCSS, FONTS, fontsUsed, gDepth, gIn, gParts, gPatch, gRots, isMask, isSoftMask, layerIndex, maskFade, localBox, maskClips, maskSegs, masksOf, nibOf, setTextMeasurer, sortedObjects, spec, textFont, undoRotate } from '../shared.js';
 import { clamp, el, setAttrs, store } from '../ui.js';
 import { queueOverlay, select } from './selection.js';
 import { memberLook, queueShapesPanel } from './shapes-panel.js';
@@ -11,6 +11,7 @@ import { net } from './net.js';
 import { nextZ } from './commands.js';
 import { toast } from './chips.js';
 import { applyBg } from './theme.js';
+import { softMaskImage } from '../export.js';
 import { G, S, focus, pageUrl, panels, params, r2, room, tiling, uid } from './state.js';
 
 // --------------------------------------------------- objetos -> elementos
@@ -23,7 +24,7 @@ const fontSig = (o) => { const f = textFont(o); return `${f.family}${f.bold ? 'b
 
 export const layerOf = (id) => S.doc.layers[layerIndex(S.doc, id)];
 function remeasureTexts() {
-  for (const o of Object.values(S.doc.objects)) if (o.type === 'text' && nodes.has(o.id)) { metrics.delete(o.id); drawObject(o, nodes.get(o.id)); }
+  for (const o of Object.values(S.doc.objects)) if (o.type === 'text' && nodes.has(o.id)) { metrics.delete(o.id); drawObject(o, nodes.get(o.id)); if (isMask(o)) maskTouched(o.group); }
   queueOverlay();
 }
 // before exporting: the fonts loaded and the texts measured with them
@@ -134,6 +135,9 @@ export function drawObject(o, g) {
   if (g._id && dimmed(o.layer)) o = { ...o, stroke: grayer(o.stroke, hl.amount), fill: grayer(o.fill, hl.amount), fill2: grayer(o.fill2, hl.amount), hcol: o.hcol && grayer(o.hcol, hl.amount) };
   if (focus?.shape && o.cmp === curLevel()) o = memberLook(o, g);
   if (o.type === 'image' && g._id && dimmed(o.layer)) o = { ...o, op: Math.max(0.05, o.op * (1 - hl.amount)) }; // image outside the highlight: more faded
+  // a mask is never drawn in its own colors: its outline (Show outline, Edit mask) is drawn over everything by the
+  // overlay, in the mask look, with its "mask" label (maskOutlines in selection.js); the element stays for the taps
+  if (isMask(o)) o = { ...o, stroke: 'none', fill: 'none', fill2: undefined, pat: undefined };
   let s = spec(o, imgLook);
   const sig = o.type + s.els.map((e) => e.tag).join();
   if (g._sig !== sig) {
@@ -191,6 +195,130 @@ export function drawObject(o, g) {
     setAttrs(hit, { x: b.x, y: b.y, width: b.w, height: b.h });
   });
   setAttrs(g, { opacity: s.opacity, transform: s.transform });
+  syncMaskClip(o, g, s.transform);
+}
+
+// The masks over an object (see masksOf in shared.js): their clip paths, kept in a <defs> of the object's own <g>
+// (rebuilt only when they change), and the <g> clipped by them. Cheap: the masks' group calls it for every member
+// when a mask moves or changes (see maskTouched).
+export function syncMaskClip(o, g, transform = g.getAttribute('transform')) {
+  // a mask being shown (Show outline, Edit mask) does not cut on the screen: what it will cut stays visible under its
+  // gray veil (maskOutlines in selection.js); the exports always cut
+  // A soft mask (Soft edge, Fade) keeps working while it is shown or edited, so that its softness and its fade are seen
+  // as they are set (only a piece edited alone shows whole)
+  const shown = (m) => maskViewed(m) || (!isSoftMask(m) && (m.mks || S.ui.maskEdit === m.id));
+  const mk = g._id !== o.id ? null : maskClips(o, masksOf(S.doc, o).filter((m) => !shown(m)), undoRotate(transform), false, softPicture);
+  const key = mk ? JSON.stringify(mk.defs) : '';
+  if (g._mkey !== key || (mk && g._mdefs?.parentNode !== g)) {
+    g._mkey = key;
+    if (!mk) { g._mdefs?.remove(); g._mdefs = null; }
+    else {
+      if (g._mdefs?.parentNode !== g) g._mdefs = el('defs', null, g);
+      g._mdefs.textContent = '';
+      buildTree(mk.defs, g._mdefs);
+      // Chrome does not repaint a mask used inside another mask (nested soft masks) when the soft edge's picture
+      // finishes loading: the pieces stayed hidden until the next change. The masks are set again once it has loaded.
+      for (const im of g._mdefs.querySelectorAll('image')) im.addEventListener('load', () => remask(g), { once: true });
+    }
+  }
+  setAttrs(g, { 'clip-path': mk ? mk.url : null, mask: mk ? mk.murl : null }); // (sharp masks clip; soft ones mask)
+}
+const remasking = new Set();
+function remask(g) {
+  if (!remasking.size) requestAnimationFrame(() => { // (all the pieces loaded by then at once: one layout)
+    const els = [...remasking].filter((g) => g.isConnected).flatMap((g) => [g, ...g.querySelectorAll('[mask]')]).map((e) => [e, e.getAttribute('mask')]).filter(([, v]) => v);
+    remasking.clear();
+    for (const [e] of els) e.removeAttribute('mask');
+    G.canvas.getBoundingClientRect(); // (the layout in between, or nothing changes)
+    for (const [e, v] of els) e.setAttribute('mask', v);
+  });
+  remasking.add(g);
+}
+// The soft edge of a mask on the screen, as a gray picture (softMaskImage, with the fade and inversion in it) behind a
+// short blob: URL, made once for every piece the mask cuts (a blur filter per piece makes each frame of a drag slow
+// with many pieces). Its sharpness follows the zoom in steps (powers of two), so zooming doesn't redraw it every time.
+const softPics = new Map(); // key -> { href, x, y, w, h }
+// the oldest pictures no piece shows any more are let go
+function pruneSoftPics() {
+  for (const [k, p] of softPics) {
+    if (softPics.size <= 24) break;
+    if (document.querySelector(`image[href="${p.href}"]`)) continue;
+    softPics.delete(k);
+    URL.revokeObjectURL(p.href);
+  }
+}
+function softPicture(m) {
+  const segs = maskSegs(m), k = S.view.k * (window.devicePixelRatio || 1);
+  const scale = Math.min(4, Math.max(0.25, 2 ** Math.ceil(Math.log2(k || 1))));
+  const key = JSON.stringify([segs, m.mf, m.mg || '', m.mgp || [], m.mask, m.rot || 0, scale]);
+  const hit = softPics.get(key);
+  if (hit) { softPics.delete(key); softPics.set(key, hit); return hit; } // (most recent last)
+  const im = softMaskImage(segs, m.mf, maskFade(m), m.mask === 'out', 1600, scale);
+  if (!im) return null;
+  const c = document.createElement('canvas');
+  c.width = im.W; c.height = im.H;
+  const cx = c.getContext('2d'), id = cx.createImageData(im.W, im.H);
+  for (let i = 0; i < im.data.length; i++) { const v = im.data[i]; id.data[4 * i] = id.data[4 * i + 1] = id.data[4 * i + 2] = v; id.data[4 * i + 3] = 255; }
+  cx.putImageData(id, 0, 0);
+  const bin = atob(c.toDataURL('image/png').split(',')[1]), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const pic = { href: URL.createObjectURL(new Blob([bytes], { type: 'image/png' })), x: im.x, y: im.y, w: im.w, h: im.h };
+  softPics.set(key, pic);
+  if (softPics.size > 24) setTimeout(pruneSoftPics); // (after the new defs are in place)
+  return pic;
+}
+// A piece of the mask's group being edited alone (selected inside the opened group: its points, its text...): the
+// mask shows as in Edit mask, outline and veil, the whole piece visible, but the mask itself stays untouchable
+export function maskViewed(m) {
+  // the same in a tab where a masked object (or a group inside the masked one) is open alone: its masks are seen
+  const f = focus && !focus.shape && S.doc.objects[focus.id];
+  if (f && !isMask(f) && gIn(f.group, m.group) && !S.ui.maskEdit) return true;
+  if (S.ui.maskEdit || !S.sel.size || !(S.ui.nodeEdit || (S.ui.drill && gIn(S.ui.drill, m.group)))) return false;
+  for (const id of S.sel) { const o = S.doc.objects[id]; if (!o || isMask(o) || !gIn(o.group, m.group)) return false; }
+  return true;
+}
+// The masks that cut an object as it is seen now (positive ones, not being edited or looked at: then everything shows)
+export const cuttingMasks = (o) => masksOf(S.doc, o).filter((m) => m.mask === 'in' && S.ui.maskEdit !== m.id && !maskViewed(m));
+// a mask's outline points (drawing coordinates; the control points of its curves too, so a box around them holds it)
+export const maskPts = (m) => maskSegs(m).flatMap((g) => { const q = []; for (let i = 1; i + 1 < g.length; i += 2) q.push({ x: g[i], y: g[i + 1] }); return q; });
+// The box of an object as it shows: cut down to its positive masks (a mask itself has none, unless it is being edited
+// or looked at); null = nothing of it shows. For the alignment guides and snapping, like the selection frame.
+export function seenBox(o) {
+  if (isMask(o)) return S.ui.maskEdit === o.id || maskViewed(o) ? aabb(o) : null;
+  let b = aabb(o);
+  for (const m of cuttingMasks(o)) {
+    const P = maskPts(m);
+    if (!P.length) continue;
+    const x1 = Math.max(b.x, Math.min(...P.map((p) => p.x))), y1 = Math.max(b.y, Math.min(...P.map((p) => p.y)));
+    const x2 = Math.min(b.x + b.w, Math.max(...P.map((p) => p.x))), y2 = Math.min(b.y + b.h, Math.max(...P.map((p) => p.y)));
+    if (x2 < x1 || y2 < y1) return null;
+    b = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+  }
+  return b;
+}
+let viewedKey = '';
+// the selection changed: the masks seen that way are redrawn (their pieces lose or get back their cut)
+export function syncMaskViews() {
+  const groups = new Set();
+  if (!S.ui.maskEdit && (S.ui.drill || S.ui.nodeEdit)) for (const o of Object.values(S.doc.objects)) if (isMask(o) && maskViewed(o)) groups.add(o.group);
+  const key = [...groups].sort().join('|');
+  if (key === viewedKey) return;
+  for (const g of [...viewedKey.split('|'), ...groups]) maskTouched(g);
+  viewedKey = key;
+}
+// a mask changed (or stopped being one): the members of its group get their clip again (next frame, once)
+const maskQueue = new Set();
+export function maskTouched(group) {
+  if (!group) return;
+  if (!maskQueue.size) requestAnimationFrame(() => {
+    const groups = [...maskQueue];
+    maskQueue.clear();
+    for (const id in S.doc.objects) {
+      const o = S.doc.objects[id], g = nodes.get(id);
+      if (g && groups.some((k) => gIn(o.group, k))) syncMaskClip(o, g);
+    }
+  });
+  maskQueue.add(group);
 }
 
 // ---- isolation tab: who shows up
@@ -199,9 +327,11 @@ export function drawObject(o, g) {
 // its shapes tab.
 // The motifs of tilings (`tl`) only appear in their tiling's tab.
 export const inFocus = (o) => {
+  if (isMask(o) && !o.mks && S.ui.maskEdit !== o.id) return false; // a mask is not drawn (only its stroke, if asked)
   if (tiling) return o.tl === tiling.id && !o.cmp;
   if (!focus) return !o.cmp && !o.tl;
   if (focus.shape) return o.id === focus.id || o.cmp === curLevel();
+  if (S.doc.objects[focus.id]?.cmp) return o.id === focus.id; // a shape kept in a combined one, open alone (from its shapes tab)
   return !o.cmp && (o.tl || '') === focusTl() && (o.id === focus.id || (!!focus.gid && gIn(o.group, focus.gid)));
 };
 // The tiling whose motif holds the object (or group) open alone in this tab ('' = the drawing's own)
@@ -306,6 +436,9 @@ export function newProps() {
   const T = focusTl() ? { tl: focusTl() } : {};
   if (focus?.shape) return { ...memberSlot(), cmp: curLevel(), bop: 'unite', ...T };
   const slot = focus && focusSlots(1);
+  // while a mask is edited, what is drawn joins its group (and so is cut by it); in its own tab it does anyway
+  const me = !focus && S.ui.maskEdit && S.doc.objects[S.ui.maskEdit];
+  if (me?.group) return { layer: me.layer, z: nextZ(), ...gPatch(gParts(me.group), gRots(me).slice(0, gDepth(me.group))) };
   if (!slot) return { layer: S.layer, z: nextZ() };
   if (!focus.gid && !focus.pending) focus.pending = uid();
   return { layer: slot.layer, z: slot.zs[0], group: focus.gid || focus.pending, ...T };

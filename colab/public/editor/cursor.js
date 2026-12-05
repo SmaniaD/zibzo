@@ -29,6 +29,7 @@ import { finishBezier } from './bezier.js';
 import { liftAction } from './palettes.js';
 import { tilingButton } from './tiling.js';
 import { lensButton } from './lens.js';
+import { maskSelection } from './mask.js';
 
 // ---- mouse cursor: shows what the click will do. Only mouse, trackpad and hovering
 // pen (touch has no cursor). Drawings in the style of the button icons: dark
@@ -67,7 +68,7 @@ function selectCursor(t) {
   if (n && S.ui.nodeEdit) return n[0] === 'd' ? 'pointer' : CURSORS.fine; // points and control points: thin cross
   const hg = t.closest?.('[data-h]'), h = hg?.getAttribute('data-h');
   if (h === 'rot') return CURSORS.rotate;
-  if (h === 'lock' || h === 'unlock') return 'pointer';
+  if (h === 'lock' || h === 'unlock' || h === 'chip-lens' || h === 'chip-mlens' || h === 'chip-mask' || h === 'chip-minv' || h === 'chip-mdel') return 'pointer';
   if (h && h in HANDLE_DIR) { // resize arrow that follows the rotated frame
     const r = +(/rotate\(([-\d.e]+)/.exec(hg.getAttribute('transform') || '')?.[1] || 0);
     return RESIZE_CURSORS[Math.round((((HANDLE_DIR[h] + r) % 180) + 180) % 180 / 45) % 4];
@@ -188,6 +189,7 @@ export function makeButtons() {
   act('theme', 'Interface theme (and restore the default palettes)', themeMenu);
   act('isolate', 'Open the selected object or group alone in another tab', openIsolated);
   act('lens', 'Lens: bend the selection (a shape, text, formula or a whole group) with a grid of points (drag the points, or pick a ready-made lens in the menu); the objects themselves stay as they were, and exports come out bent', lensButton);
+  act('mask', 'Mask: show only what is inside a shape (or, inverted, hide it). Select the objects with the mask shape on top (or only the objects, for a new oval mask); it applies over lenses. In Info: Edit, Invert or Delete the mask', maskSelection);
   // the padlock can also be dragged onto an object: locks it (or unlocks, if it was already locked)
   actionButtons.lockobj = add('lockobj', {
     title: 'Lock / unlock the selection (Ctrl+Shift+L): a locked object can still be selected, but not moved, resized, restyled or erased. With nothing selected: tap it, then tap an object to lock or unlock that one (Ctrl+Shift+L with nothing selected unlocks everything). Or drag this onto an object to lock it, or onto a locked one to unlock it',

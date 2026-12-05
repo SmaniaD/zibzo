@@ -6,9 +6,9 @@ import { APP_VERSION, APP_VERSION_LABEL, LEGACY_VERSION, compareVersions, fileAp
 import { repoFile } from '../../public/github.js';
 import { sampleDoc } from './fixtures.mjs';
 
-test('the current version is 0.15 beta', () => {
-  assert.equal(APP_VERSION, '0.15');
-  assert.equal(APP_VERSION_LABEL, '0.15 beta');
+test('the current version is 0.16 beta', () => {
+  assert.equal(APP_VERSION, '0.16');
+  assert.equal(APP_VERSION_LABEL, '0.16 beta');
 });
 
 test('a file without a version counts as 0.1', () => {

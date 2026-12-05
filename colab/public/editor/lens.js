@@ -4,9 +4,10 @@
 // over all of them, each member carrying its piece in `gw` (see warp.js). One op per member per drag, so undo
 // and the other tabs/people get it like any other change.
 import { el } from '../ui.js';
-import { WARPABLE, aabb, boxCenter, localBox, rotatePoint, unionBox } from '../shared.js';
+import { WARPABLE, aabb, boxCenter, isMask, localBox, rotatePoint, unionBox } from '../shared.js';
 import { WARP_PRESETS, gwLens, gwWorld, hasGWarp, hasWarp, makeGWarp, MAX_LENSES, newLensKey, presetWarp, resizeWarp, restWarp, warpBox, warpGrid, warpMap, warpSegs } from '../warp.js';
 import { selFrame } from './actions.js';
+import { baseGroup, selUnit } from './groups.js';
 import { S, actionButtons, focus, r2, toScreen, toWorld } from './state.js';
 import { beginTx, exec, transient } from './ops.js';
 import { ov, queueOverlay, select, selected } from './selection.js';
@@ -94,7 +95,11 @@ const thick = (F) => ({ ...F, w: Math.max(F.w, F.h * 0.2, 1), h: Math.max(F.h, F
 // frame: the box it works on (b, unrotated around c) and its angle; wp: nx, ny and the offsets;
 // ops(wp): the changes that give it that lens; key: the property written.
 function current() {
-  const objs = selected(), T = objs.filter(lensable);
+  // a group's lens never bends that group's own mask (the mask cuts after the lens); masks of groups inside it bend
+  // with everything else. The same for a loose selection: masks of the open level (the one the pieces are picked in)
+  // stay straight, masks of groups inside the selection bend. A mask alone (Edit mask) takes its own lens.
+  const objs = selected(), level = objs.length > 1 ? selUnit(objs) || baseGroup() : null;
+  const T = objs.filter((o) => lensable(o) && !(objs.length > 1 && isMask(o) && o.group === level));
   if (!T.length) return null;
   if (objs.length === 1) {
     const o = T[0], I = info(o);

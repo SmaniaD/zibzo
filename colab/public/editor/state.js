@@ -132,6 +132,7 @@ export const S = {
     uiDrag: null, // a button or palette cover being held/dragged
     spaceDown: false, // space bar pressed: dragging pans
     editing: null, // the open text box (see openEditor); null = nobody typing
+    maskEdit: null, // the mask being edited (id): it shows its outline and is selected alone (see mask.js)
     lens: false, // lens editing: the selected object shows its lens grid (see lens.js)
     bez: null, // curve being built: { nodes, g, path, hover }
     nodeEdit: null, // editing a curve's points: { id, active: index of the highlighted node }

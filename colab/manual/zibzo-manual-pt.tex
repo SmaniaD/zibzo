@@ -235,24 +235,31 @@ programa de desenho genérico é a atenção à maneira como as figuras científ
 \end{itemize}
 
 \section{Alguns exemplos}\label{sec:examples}\index{exemplos}
-As quatro figuras abaixo foram desenhadas no \zibzo\ e exportadas em PDF. Cada uma usa só as ferramentas
+As seis figuras abaixo foram desenhadas no \zibzo\ e exportadas em PDF. Cada uma usa só as ferramentas
 deste manual: formas simples combinadas em formas complexas, gradientes, padrões e transparência, e textos e
 fórmulas \LaTeX\ que recebem contorno, preenchimento e padrão como qualquer outra forma.
 
 \begin{figure}[!htbp]\centering
-\newlength{\exw}\setlength{\exw}{\dimexpr0.42\linewidth-6mm\relax}
+\newlength{\exw}\setlength{\exw}{\dimexpr0.31\linewidth-6mm\relax}
 \newcommand{\example}[1]{\tikz\node[fill=white,inner sep=3mm,draw=black!15,line width=0.4pt,blur shadow={shadow blur steps=6,shadow xshift=0.8pt,shadow yshift=-0.8pt,shadow opacity=20}]{\parbox[c][\exw][c]{\exw}{\centering\includegraphics[width=\exw,height=\exw,keepaspectratio]{img/#1}}};}
-\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-space}
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-space}
   \caption{Uma nave de retângulos arredondados e círculos sobre um gradiente radial; um padrão sobre um
   gradiente no planeta, e transparência na nave (Capítulo~\ref{ch:styles}).}\end{subfigure}\hfill
-\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-shape}
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-shape}
   \caption{Um contorno complexo recortado de retângulos e círculos simples (Capítulo~\ref{ch:boolean}),
-  preenchido com um gradiente radial sob um padrão de pontos.}\end{subfigure}\\[10mm]
-\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-symbols}
+  preenchido com um gradiente radial sob um padrão de pontos.}\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-symbols}
   \caption{Símbolos MathJax com contorno, preenchimento, gradiente e padrão (Seção~\ref{sec:textstyle}),
-  sobre um fundo xadrez semitransparente.}\end{subfigure}\hfill
-\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-flag}
-  \caption{Seis retângulos e um texto em negrito: uma figura limpa feita em um minuto.}\end{subfigure}
+  sobre um fundo xadrez semitransparente.}\end{subfigure}\\[8mm]
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-flag}
+  \caption{Seis retângulos e um texto em negrito: uma figura limpa feita em um minuto.}\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-vases}
+  \caption{Cinco vasos, cada um com seu azulejamento (Seção~\ref{sec:tilings}), entortados por lentes
+  (Seção~\ref{sec:lens}), de modo que os motivos se estreitam no gargalo; embaixo, um azulejamento de flores com luz e
+  sombra, numa moldura grossa arredondada.}\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-sphere}
+  \caption{Um azulejamento de bolinhas coloridas com luz e sombra e, por cima, um círculo com um azulejamento de
+  estrelas cuja luz e sombra radial o transforma numa esfera (Seção~\ref{sec:tilings}).}\end{subfigure}
 \caption{Figuras desenhadas no \zibzo.}\label{fig:examples}
 \end{figure}
 
@@ -485,6 +492,9 @@ recolhem com um toque na setinha. \ui{Info} só aparece quando tem algo a mostra
         uma curva e assim por diante. Escolher uma ferramenta não abre o painel: ele aparece quando o objeto é
         criado (já sai selecionado), e os valores que você ajusta ali valem também para os próximos que desenhar.
 \end{itemize}
+O título diz do que se trata: \emph{Info: Arrow} (seta), \emph{Info: Rectangle} (retângulo), \emph{Info: Formula}
+(fórmula), \emph{Info: Group} (grupo), \emph{Info: Masked group} (grupo mascarado), \emph{Info: 3 objects} (3 objetos),
+\emph{Info: Curve points} enquanto edita pontos, e assim por diante.
 \ui{Info} não abre por cima da seleção: quando o lugar onde você o deixou cobriria os objetos selecionados, ele
 vai para o lugar livre mais próximo (ao lado, acima ou abaixo deles, ou um canto da tela) e volta ao seu lugar quando
 a seleção acaba. Na aleta, a gaveta escorrega ao longo da borda. Enquanto você arrasta um objeto, um ponto ou uma
@@ -688,6 +698,9 @@ Polilinhas, polígonos, curvas e traços livres podem ser remodelados ponto a po
   \item \ui{Corner $\leftrightarrow$ smooth} troca o tipo do ponto (ou dê um toque duplo no ponto);
   \item \ui{Close shape} / \ui{Open shape}, e \ui{Done} (ou \keys{Esc}, ou um toque fora) para terminar.
 \end{itemize}
+Uma curva aberta cujo último ponto está em cima do primeiro (a poucos pixels na tela) só parece fechada. Arrastar uma
+ponta até a outra, terminar a curva com o último ponto posto sobre o primeiro, ou \ui{Close shape} junta os dois num ponto
+só e fecha a curva, que então pode ser preenchida (\ui{Fill} e \ui{Pattern} aparecem no \ui{Styles}).
 Uma polilinha é simplesmente uma curva em que todos os pontos são cantos, então qualquer canto pode virar suave depois.
 
 \paragraph{Simplificar.}\index{simplificar uma curva}\index{pontos!simplificar}
@@ -846,11 +859,11 @@ primeira vez, o navegador pede licença para ler a área de transferência (o Sa
 guardado até a seleção ou o desenho mudarem, então não pesa enquanto você trabalha. O menu do botão direito tem o mesmo para
 a seleção e para o desenho inteiro (o desenho inteiro é o mesmo PDF de \ui{Download} $\to$ \ui{PDF}).
 
-\paragraph{Escolher os atalhos de arrastar.}\index{atalhos de arrastar}\index{EPS!arrastar para outro programa}\index{PNG!arrastar para outro programa}\index{PSfrag!arrastar}
+\paragraph{Escolher os atalhos de arrastar.}\label{sec:dragout}\index{atalhos de arrastar}\index{EPS!arrastar para outro programa}\index{PNG!arrastar para outro programa}\index{PSfrag!arrastar}
 As etiquetas podem ser de outros formatos também: \textbf{PDF}, \textbf{EPS}, \textbf{SVG}, \textbf{PNG} (3$\times$, fundo
 transparente), \textbf{JPG} (3$\times$), \textbf{TikZ}, \textbf{TeX} (\LaTeX\ autônomo), \textbf{PSfrag} (o zip \texttt{.tex} +
 \texttt{.eps} de \ui{LaTeX + PSfrag}) e \textbf{zibzo} (um arquivo de desenho só com a seleção). Escolha-os em
-\ui{Drag-out shortcuts\ldots}: no menu \btn{Theme}{Theme}, no menu do botão direito de uma seleção ou com o botão direito numa
+\ui{Shortcuts on the selection\ldots}: no menu \btn{Theme}{Theme}, no menu do botão direito de uma seleção ou com o botão direito numa
 etiqueta. Cada toque marca ou desmarca um formato; no máximo \textbf{três} aparecem de uma vez, para a moldura não ficar
 lotada (desmarque um para escolher outro). Eles aparecem na ordem em que você os marcou, o primeiro fora do canto de cima à
 esquerda e os outros abaixo dele, ao longo do lado esquerdo. Desmarcar todos esconde as etiquetas. A escolha fica guardada
@@ -928,6 +941,11 @@ As lentes se empilham: agrupe coisas que já têm lentes (próprias ou dos seus 
 ela entorta tudo por cima do que as lentes de dentro fizeram. Selecionando de novo um grupo de dentro, volta a lente dele
 para editar; selecionando o grupo inteiro, a de fora. Até 8 lentes de grupo podem se empilhar num objeto.
 
+O quadro de seleção de um objeto entortado acompanha o que você vê, e não o objeto reto debaixo da lente: ele contém o
+desenho entortado, e as guias de alinhamento (\btn{Guides}{Guides}), o encaixe, os campos numéricos do \ui{Info} e a
+página exportada usam essa mesma caixa. Esticar pelas alças estica o desenho entortado como ele aparece, e a alça de
+rotação o gira em torno do meio desse quadro.
+
 \begin{figure}[ht]\centering
 \begin{subfigure}[b]{0.66\linewidth}\centering\framed{width=\linewidth}{lens}\caption{Uma lente \ui{Arc} sobre um grupo: um retângulo hachurado, uma elipse pontilhada e um texto. A hachura, os pontos e as letras também entortam.}\end{subfigure}\hfill
 \begin{subfigure}[b]{0.28\linewidth}\centering\framed{width=\linewidth}{lens-menu}\caption{O menu do \btn{Lens}{Lens}.}\end{subfigure}
@@ -940,6 +958,87 @@ sai como caminhos comuns, então não é preciso nada de especial para abrir em 
 um texto, um retângulo com padrão etc., e pode ser editado. O gradiente entra depois da lente: fica reto e cobre a forma
 entortada, então as pontas dele ficam onde você vê a forma (arraste-as como sempre). Uma imagem também entorta: ela é cortada numa malha fina de triângulos pequenos, cada um desenhado como um pedaço reto da imagem, então os pixels acompanham a lente em todas as exportações. \ui{Unite}, \ui{Subtract} e \ui{Intersect} usam o contorno entortado de uma forma com lente (o que você vê), e \ui{Pattern to shapes}, \ui{Tiling to shapes} e \ui{Text to shapes} mantêm a lente: as formas novas a dividem com a forma original, como uma lente só, que continua editável. \btn{Copy_style}{Copy style} também copia a lente própria do objeto (seção \ui{Lens} do botão de estilo). Um texto ou fórmula com lente é desenhado como contornos, então nem o TikZ
 nem o PSfrag o compõem de novo em \LaTeX. Um padrão muito fino num objeto grande (mais de umas 20\,000 peças) fica reto.
+
+\section{Máscara: mostrar só parte de um desenho}\label{sec:mask}\index{máscara|textbf}\index{máscara de recorte|see{máscara}}
+\btn{Mask}{Mask} mostra só o que fica dentro de uma forma, como olhar por uma janela; invertida, esconde o que está
+dentro da forma e mostra o resto, como um furo. Nada é cortado: os objetos continuam inteiros por baixo, então você
+pode movê-los, editá-los ou mudar o estilo, mudar a máscara ou tirá-la quando quiser.
+
+Ponha por cima a forma que será a janela, selecione-a junto com o que ela deve mascarar e toque em \btn{Mask}{Mask}.
+A forma de cima (qualquer forma, curva, traço da caneta, seta grossa, texto ou fórmula) vira a máscara: ela some, e os
+outros objetos aparecem só dentro dela (Figura~\ref{fig:mask}). Eles vão para um grupo com a sua máscara (um grupo
+inteiro selecionado mantém o seu grupo), então a máscara se move, gira, estica, espelha, é copiada e é apagada junto
+com eles. Com um só objeto ou grupo selecionado (ou com um grupo por cima), \btn{Mask}{Mask} cria uma nova máscara oval
+em volta e já a abre para edição.
+
+A máscara vem \emph{depois} das lentes (Seção~\ref{sec:lens}): os objetos são entortados primeiro e depois cortados
+pela máscara, que fica como você a desenhou (uma lente no grupo mascarado não entorta a máscara dele; uma lente só na máscara
+entorta, e também uma lente num grupo maior, ou numa seleção, que contém o grupo mascarado, que entorta tudo dentro dele). Uma máscara positiva também ajusta a página exportada ao que aparece.
+
+Selecione o grupo mascarado e o painel \ui{Info} tem uma seção de máscara:
+\begin{description}
+  \item[Edit mask] (editar) seleciona só a máscara e mostra o contorno dela (veja \ui{Show outline}): mova, mude o tamanho,
+        gire ou edite os pontos (\ui{Edit points}) enquanto o grupo mostra o resultado ao vivo. Durante a edição você
+        também pode tocar nas peças mascaradas e movê-las ou mudá-las, para ajustar peças e máscara juntas; a máscara
+        continua à mostra. \ui{Done}, o atalho \textbf{Mask} de novo ou um toque fora do grupo termina. Funciona do
+        mesmo jeito num grupo aberto sozinho na própria aba. O que você desenha durante a edição entra no grupo
+        mascarado, então também é cortado pela máscara. Uma máscara nunca entra em
+        \btn{Unite}{Unite}, \btn{Subtract}{Subtract} ou \btn{Intersect}{Intersect} (eles ficam cinza quando uma máscara está
+        selecionada): para mudar a forma dela, mova seus pontos ou alças, ou apague-a e mascare de novo com a forma nova.
+  \item[Invert mask] (inverter) alterna entre mostrar só o que está dentro da forma e escondê-lo.
+  \item[Show outline] (mostrar contorno) deixa o contorno da máscara na tela (desligado no início, a máscara é
+        invisível): uma linha verde-azulada de traço e ponto, com uma pequena etiqueta \emph{mask} (ou
+        \emph{inverted mask}) ao longo dela, e o que a máscara corta ainda desenhado, sob um véu cinza translúcido
+        (mais leve sobre as peças mascaradas do que sobre os outros objetos), para ver logo qual lado fica escondido
+        e o que sai. É só para a tela: o contorno nunca é exportado nem impresso.
+        O mesmo visual aparece sozinho quando você edita uma peça de um grupo mascarado sozinha (toque duplo nela
+        com o grupo selecionado, e outro para os pontos dela): a peça aparece inteira, para trabalhar nela toda, e a
+        máscara não pode ser pega. O mesmo numa aba com um objeto mascarado aberto sozinho (\btn{Open_alone}{Open alone}).
+  \item[Delete mask] (apagar) tira a máscara: tudo volta a aparecer inteiro, e o grupo continua.
+  \item[Soft edge] (borda suave: \textbf{\(-\)}, o valor, \textbf{\(+\)}) desfoca a borda da máscara, e o que ela mostra
+        some aos poucos em vez de parar numa linha nítida: o valor é a largura da borda que esmaece, em px. Um toque no
+        valor liga (10\,px) ou volta a \emph{Sharp edge} (borda nítida); \textbf{\(-\)} e \textbf{\(+\)} estreitam ou
+        alargam.
+  \item[Fade] (degradê) faz a força da máscara diminuir ao longo de um degradê: tudo aparece no começo e nada no fim.
+        Um toque passa por \emph{none} (nenhum), \emph{linear} (de um lado ao outro) e \emph{radial} (de um centro para
+        fora). Enquanto a máscara é editada, dois pontos ligados por uma linha verde-azulada \emph{mask fade} ajustam o
+        degradê, como os pontos do degradê do fundo (Seção~\ref{sec:fill}): arraste-os para mudar o começo e o fim
+        (linear) ou o centro e o tamanho (radial). A máscara invertida esmaece ao contrário: esconde tudo no começo e
+        nada no fim. Borda suave e degradê podem ir juntos, e os dois se movem, giram, esticam e espelham com a máscara.
+\end{description}
+Uma máscara suave (com borda suave ou degradê) continua agindo enquanto é editada ou com o contorno à mostra, para você
+ver a suavidade enquanto ajusta; uma máscara nítida mostra nessa hora a parte escondida sob o véu.
+
+A moldura de seleção de um grupo mascarado envolve só o que aparece (a caixa da máscara, ou das peças dentro dela), e as
+guias de alinhamento (\btn{Guides}{Guides}) e o encaixe usam essa caixa também, então um desenho mascarado se alinha
+pelo que se vê, não pelas partes escondidas em volta. Enquanto a máscara é editada, a moldura volta a envolver tudo.
+
+\btn{Ungroup}{Ungroup} num grupo mascarado também solta a máscara: ela volta a ser uma forma comum. Máscaras podem ser
+aninhadas: um grupo mascarado dentro de outro grupo mascarado é cortado pelas duas. Tudo é um passo de
+\btn{Undo}{Undo}, é salvo com o desenho e é visto pelas outras abas e pessoas da sala. Todas as exportações mantêm a
+máscara: SVG e PNG com um \emph{clip path}, PDF e EPS com um caminho de recorte, TikZ com \verb|\clip| (a máscara
+invertida usa a regra par-ímpar). A máscara suave sai exata em SVG, PNG e PDF (uma \emph{mask} do SVG, uma
+\emph{soft mask} do PDF; no PDF a borda suave é uma imagem cinza fina da borda); \textbf{EPS e TikZ não têm máscara
+suave}, então neles (e na exportação \LaTeX\ + PSfrag) ela sai como máscara nítida comum, sem borda suave nem degradê.
+Na exportação \LaTeX\ + PSfrag, um texto ou fórmula mascarado continua desenhado no
+EPS, para ser cortado também. Uma peça escolhida dentro de um grupo mascarado e copiada, salva como PDF ou arrastada para fora sai cortada pelas máscaras em volta dela, como aparece.
+
+\paragraph{Atalhos Lens e Mask.}\index{máscara!atalho}\index{lente!atalho}
+Quando a seleção tem uma lente ou uma máscara, pequenas etiquetas \textbf{Lens} (violeta) e \textbf{Mask} (verde-azulado)
+aparecem logo fora do canto de baixo à direita da moldura. Um toque em \textbf{Mask} edita a máscara (o mesmo que
+\ui{Edit mask}) e outro toque termina; enquanto a máscara é editada, \textbf{\(\rightleftarrows\) Invert}, ao lado, inverte a máscara (e desfaz), e
+\textbf{\(\times\) Delete} apaga a máscara (o mesmo que \ui{Delete mask}). Um toque
+em \textbf{Lens} abre a grade da lente e outro toque fecha; enquanto a máscara é editada e tem lente própria, \textbf{Lens (mask)}
+abre essa lente, na máscara sozinha (para dar a primeira lente à máscara, use \btn{Lens}{Lens} enquanto ela é editada). Enquanto está
+aberta, a etiqueta fica branca com borda colorida. Para escondê-las, desmarque \ui{Lens} ou \ui{Mask} no fim de
+\ui{Shortcuts on the selection\ldots} (Seção~\ref{sec:dragout}): no menu \btn{Theme}{Theme}, no menu do botão direito
+de uma seleção ou com o botão direito na etiqueta. A escolha fica guardada no navegador.
+
+\begin{figure}[ht]\centering
+\begin{subfigure}[b]{0.62\linewidth}\centering\framed{width=\linewidth}{mask}\caption{À esquerda: um retângulo hachurado entortado por uma lente e um círculo azul, vistos por uma máscara oval. À direita: uma máscara invertida feita de um texto recorta as letras de um retângulo.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.32\linewidth}\centering\framed{width=\linewidth}{info-mask}\caption{A seção de máscara do \ui{Info}.}\end{subfigure}
+\caption{Máscaras.}\label{fig:mask}
+\end{figure}
 
 \section{Travar objetos}\label{sec:lock}\index{travar!um objeto|textbf}
 \btn{Lock}{Lock} (\keys{Ctrl+Shift+L}) trava a seleção. Um objeto travado continua no desenho e nas exportações, e
@@ -986,7 +1085,9 @@ mesma fileira de botões, cada um com uma legenda em cima (Figura~\ref{fig:style
 Um toque num botão abre as opções num \term{popover} ao lado do painel (Figura~\ref{fig:stylespopover}): a grade de
 cores, um controle deslizante, ou os quadrinhos dos tipos de linha, de preenchimento ou de padrão. Escolher algo ali o
 fecha; um toque em qualquer outro lugar também. \ui{Fill} e \ui{Pattern} só aparecem quando a seleção (ou a ferramenta)
-pode ter preenchimento. Um toque no título de uma seção a recolhe ou expande; recolhida, ela ainda mostra um resumo dos
+pode ter preenchimento. Uma curva ou polilinha aberta não tem; assim que ela é fechada (com um toque no primeiro ponto, ou
+com \ui{Close shape}), as duas seções aparecem, e somem de novo quando ela é aberta. Enquanto você põe os pontos de uma
+curva nova, a anterior deixa de estar selecionada, e o \ui{Styles} ajusta a nova, \ui{Fill} e \ui{Pattern} inclusive. Um toque no título de uma seção a recolhe ou expande; recolhida, ela ainda mostra um resumo dos
 seus valores. O navegador lembra quais seções estão recolhidas. Os ajustes que só fazem sentido para a escolha atual
 ficam abaixo dos botões: o espaçamento do tracejado, o espaçamento do padrão, o tamanho do azulejamento e a luz e sombra.
 
@@ -1112,7 +1213,7 @@ simetrias fazem o resto.
         domínio fundamental em laranja, os espelhos em linhas vermelhas, as reflexões deslizantes em verde tracejado e os centros de rotação em pequenas
         marcas roxas (uma lente para meia volta; triângulo, quadrado ou hexágono para um terço, um quarto e um
         sexto de volta). Cada cartão tem o nome cristalográfico (\ui{p4m}), a notação de Conway (\ui{*442}), um apelido e a rede.
-        Os grupos mais usados vêm primeiro.
+        Cada figura mostra uma célula inteira da rede, para ver de relance o que se repete. Os grupos mais usados vêm primeiro.
   \item Escolha um. O azulejamento nasce com um passarinho como motivo (corpo, asa e olho: três formas comuns), as formas selecionadas o recebem como padrão e
         abre a \term{aba do azulejamento} (Figura~\ref{fig:tiletab}).
   \item Nessa aba, desenhe com as ferramentas de sempre dentro do pedaço laranja. Todo traço, forma, texto ou fórmula feito
@@ -1191,8 +1292,9 @@ de volta.
 junto no arquivo \file{.zibzo}, para as outras abas e pessoas no mesmo desenho, e com
 \btn{Copy_style}{Copy style}: um botão de estilo feito de uma forma com azulejamento leva o azulejamento junto, e funciona em qualquer
 desenho; quando você muda o motivo, a cópia do botão acompanha a mudança. SVG, PNG e JPG mostram exatamente. PDF e EPS repetem como um padrão de verdade; o TikZ desenha a célula de novo em cada
-lugar onde ela se repete, recortada na forma. Com luz e sombra, SVG e PNG são contínuos; PDF, EPS e TikZ dão a cada célula
-o tom do lugar onde ela cai, então a mudança vai em pequenos degraus. Na aba de um azulejamento, \ui{Export} exporta uma amostra, um
+lugar onde ela se repete, recortada na forma. Com luz e sombra, SVG, PNG e PDF são contínuos (no PDF cada pedaço do motivo
+recebe um degradê próprio, e assim todo leitor de PDF mostra, também dentro de um documento \LaTeX); EPS e TikZ dão a cada célula o tom do lugar onde ela cai, então a mudança
+vai em pequenos degraus. Na aba de um azulejamento, \ui{Export} exporta uma amostra, um
 retângulo de três células de largura.
 
 \begin{note}
@@ -1474,6 +1576,7 @@ da etiqueta, como no botão \ui{Lens}. \ui{Result} sempre tem a etiqueta (só o 
 entortar a forma combinada inteira, ou editar a sua lente, sem sair da aba; as formas de dentro ficam como estão. O botão
 \ui{Lens} faz o mesmo quando nada está selecionado na aba, e tocar na linha \ui{Result} também seleciona a forma inteira (para a
 lente, os estilos ou o tamanho; ela se apaga no desenho, não aqui). O menu da lente abre colado na etiqueta ou no botão tocado.
+Quando a forma combinada inteira é cortada por uma máscara (Seção~\ref{sec:mask})\index{máscara!no painel Shapes}, \ui{Result} mostra também uma etiqueta \ui{Mask} verde-azulada, só com o contorno; preenchida quando a própria forma combinada é uma máscara, e então mudar as formas aqui muda a máscara. As formas de dentro não estão em grupo, então só \ui{Result} pode ter essa etiqueta; a máscara em si é editada no desenho (\ui{Edit mask} no \ui{Info}).
 \ui{Make plain curve} incorpora todas as lentes como aparecem e não deixa lente nenhuma: as lentes das formas de dentro, a
 lente da própria forma inteira e as lentes dos grupos ou seleções em que ela está (até uma sobre o desenho todo) passam a
 fazer parte dos pontos da curva. Um padrão dentro dela deixa de ser entortado. \ui{Separate shapes} passa a lente da forma inteira para cada forma, que continuam entortadas do mesmo jeito.
@@ -1725,8 +1828,7 @@ O desenho como SVG simples. Cada nível vira um \verb|<g>|, que o Inkscape lê c
 
 \section{PDF}\index{PDF}
 Um PDF vetorial escrito diretamente pelo zibzo. A página tem exatamente o tamanho do desenho (1\,px $=$ 0,75\,pt). Formas,
-setas, tracejados, degradês (sombreamentos do PDF), padrões (padrões de ladrilho de verdade), rotação, opacidade e fórmulas ficam como na
-tela. O texto é texto de verdade, selecionável e pesquisável, com as fontes incluídas embutidas.
+setas, tracejados, degradês (sombreamentos do PDF), padrões (padrões de ladrilho de verdade), a luz e sombra dos padrões (contínua, como na tela), rotação, opacidade e fórmulas ficam como na tela. O texto é texto de verdade, selecionável e pesquisável, com as fontes incluídas embutidas.
 
 \section{EPS}\index{EPS}
 PostScript encapsulado com as mesmas formas e a mesma caixa delimitadora. Os degradês usam PostScript nível 3. O PostScript não tem
@@ -1741,10 +1843,14 @@ desenho. Nos dois, \textbf{as fórmulas vão como código \LaTeX\ e o texto como
 seu documento. As coordenadas são os px do desenho (\verb|x=0.75bp, y=-0.75bp|).
 Um desenho com \textbf{imagens}\index{imagem!no TikZ} é baixado como \file{.zip}: o arquivo \file{.tikz} ou \file{.tex} e as imagens
 (\file{<nome>-1.png}, \file{<nome>-2.jpg}, \ldots), postas com \verb|\includegraphics|; deixe tudo na mesma pasta.
-Um \textbf{desenho grande}\index{LuaLaTeX} (uma forma grande preenchida com um azulejamento, sobretudo com luz e sombra, que é desenhada célula
-por célula) gera uma figura grande, e o pdf\LaTeX\ e o Xe\LaTeX\ param com ``TeX capacity exceeded''. Compile com \textbf{Lua\LaTeX}
-(no Overleaf: Menu $\to$ Compiler $\to$ LuaLaTeX), que usa a memória de que precisar; o arquivo avisa isso nas primeiras linhas, e a
-mensagem do download também.
+\begin{note}[Desenhos grandes ou complicados: compile com Lua\LaTeX]\index{LuaLaTeX}
+Um \textbf{desenho grande ou complicado} (muitas formas, uma forma grande preenchida com um azulejamento, sobretudo com luz e sombra, que
+é desenhada célula por célula) gera uma figura grande, e o pdf\LaTeX\ e o Xe\LaTeX\ param com ``TeX capacity exceeded''.
+\textbf{Compile com Lua\LaTeX} (\verb|lualatex arquivo.tex|; no Overleaf: Menu $\to$ Compiler $\to$ LuaLaTeX), que usa a memória
+de que precisar. Isso vale para o \file{.tex} independente e para um \file{.tikz} posto no seu próprio documento: aí o
+\emph{documento inteiro} tem de ser compilado com Lua\LaTeX. O arquivo avisa isso nas primeiras linhas, e a mensagem do download
+também. Na dúvida, use Lua\LaTeX: ele compila qualquer exportação TikZ do zibzo, pequena ou grande.
+\end{note}
 
 \begin{lstlisting}[language={[LaTeX]TeX},morekeywords={input,usepackage,includegraphics}]
 \documentclass{article}

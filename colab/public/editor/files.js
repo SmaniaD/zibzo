@@ -87,15 +87,19 @@ export async function imageBlob(doc, kind, scale, transparent = false) {
   const box = drawingBox(doc);
   // browser canvases have a size limit (the iPad's is the tightest)
   const k = Math.min(scale, 8192 / box.w, 8192 / box.h, Math.sqrt(16e6 / (box.w * box.h)));
-  const url = URL.createObjectURL(new Blob([toSVG(doc, { fontCSS: await embeddedFontCSS(doc) })], { type: 'image/svg+xml' }));
+  const W = Math.max(1, Math.round(box.w * k)), H = Math.max(1, Math.round(box.h * k));
+  // the SVG asks for the canvas size itself (same viewBox): Safari draws an SVG image at its own size and then
+  // scales the bitmap, which left patterns and tilings blurred at 2x and more
+  const svg = toSVG(doc, { fontCSS: await embeddedFontCSS(doc) }).replace(/(<svg [^>]*?) width="[^"]*" height="[^"]*">/, `$1 width="${W}" height="${H}">`);
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   return new Promise((resolve, reject) => {
     const img = new Image();
     const fail = () => { URL.revokeObjectURL(url); reject(new Error('Could not create the image')); };
     // with images inside the SVG, a pause before painting (Safari may still be opening the images)
     img.onload = () => setTimeout(() => {
       const c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round(box.w * k));
-      c.height = Math.max(1, Math.round(box.h * k));
+      c.width = W;
+      c.height = H;
       const g = c.getContext('2d');
       if (!transparent || kind === 'jpg') { g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); }
       g.drawImage(img, 0, 0, c.width, c.height);

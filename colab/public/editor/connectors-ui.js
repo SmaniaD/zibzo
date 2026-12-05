@@ -90,6 +90,28 @@ function magnetIcon(parent, ang, on) {
 }
 
 // the two magnets of the selected line (green = that end is linked)
+// the shortcut chips (see editChips in selection.js)
+async function chipTap(kind, at) {
+  if (kind === 'lens') {
+    const L = await import('./lens.js');
+    if (S.ui.lens) { (await import('./palettes.js')).closePopup(); return L.setLens(false); }
+    return L.openLens(at);
+  }
+  const M = await import('./mask.js'), m = M.maskOfSel();
+  if (!m) return;
+  if (kind === 'minv') return M.invertMask(m.id);
+  if (kind === 'mdel') return M.deleteMask(m.id);
+  if (kind === 'mlens') {
+    // the mask's own lens: the mask alone (Edit mask), with its lens open; tapped again: the lens closes
+    const L = await import('./lens.js');
+    if (S.ui.lens && S.ui.maskEdit === m.id) { (await import('./palettes.js')).closePopup(); return L.setLens(false); }
+    if (S.ui.lens) L.setLens(false);
+    if (!(S.sel.size === 1 && S.sel.has(m.id))) M.editMask(m.id); // (the lens of the mask itself)
+    return L.openLens(at);
+  }
+  if (S.ui.maskEdit === m.id) M.doneMask(m.id); else M.editMask(m.id);
+}
+
 export function magnets(o) {
   for (const [m, c] of [['m1', 'c1'], ['m2', 'c2']]) {
     const on = Array.isArray(o[c]) && canHold(S.doc.objects[o[c][0]]);
@@ -240,12 +262,17 @@ export function selectAction(e) {
   if (h === 'unlock') {
     return { move() {}, up(ev) { if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 12) lockSelection(); }, cancel() {} };
   }
+  if (h === 'chip-lens' || h === 'chip-mlens' || h === 'chip-mask' || h === 'chip-minv' || h === 'chip-mdel') {
+    // the Lens / Mask shortcut beside the frame: a tap opens that lens or mask (tapped while editing: done)
+    const at = t.closest('[data-h]').getBoundingClientRect();
+    return { move() {}, up(ev) { if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 12) chipTap(h.slice(5), at); }, cancel() {} };
+  }
   if (h === 'lock') {
     return { move() {}, up(ev) { if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 12) toggleScaleLock(); }, cancel() {} };
   }
   if (h === 'p1' || h === 'p2') return endpointAction(h);
   if (h === 'm1' || h === 'm2') return magnetAction(h, e);
-  if (h === 'g1' || h === 'g2' || h === 'l1' || h === 'l2') return gradAction(h, e);
+  if (h === 'g1' || h === 'g2' || h === 'l1' || h === 'l2' || h === 'f1' || h === 'f2') return gradAction(h, e);
   if (h === 'po') return patternMoveAction(e);
   if (h === 'pm') return bendAction();
   if (h && /^wp\d+$/.test(h)) return lensAction(+h.slice(2), e);

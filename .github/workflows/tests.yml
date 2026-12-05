@@ -1,6 +1,10 @@
 # Roda os testes do zibzo a cada push e em cada pull request que mexa em colab/.
 #   npm test          testes sem navegador (shared.js, connect.js, fit.js, exportações)
 #   npm run test:smoke  o app de verdade num Chromium sem janela (desenhar, desfazer, exportar...)
+#   npm run test:visual every export of sample drawings rasterized (several PDF readers, also inside LaTeX) and compared with reference pictures
+# The reference pictures depend on the fonts and programs of the machine, so they are made here. A push whose last commit message
+# has [update refs] (a change of the drawing on purpose) remakes them, commits them and then runs all the tests; so does running
+# this workflow by hand (Actions > Tests > Run workflow) with "update references". Other pushes are only compared with them.
 name: Tests
 
 on:
@@ -9,12 +13,18 @@ on:
   pull_request:
     paths: ['colab/**', '.github/workflows/tests.yml']
   workflow_dispatch:
+    inputs:
+      update_references:
+        description: Remake the visual test reference pictures on this runner and commit them to the branch
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   test:
+    if: ${{ !inputs.update_references && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[update refs]')) }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -28,3 +38,62 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm test
       - run: npm run test:smoke
+      - name: Install poppler, Ghostscript, MuPDF and TeX Live (visual export tests)
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends poppler-utils ghostscript texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-pictures texlive-pstricks texlive-fonts-recommended lmodern texlive-luatex texlive-font-utils mupdf-tools
+      - name: Install PDFium (Chrome's PDF reader, for the visual tests)
+        run: pip install pypdfium2==5.14.0 pillow
+      - run: npm run test:visual
+        if: ${{ !cancelled() }}
+      - name: Upload the visual report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-report
+          path: colab/test/visual/out/
+
+  update-references:
+    if: ${{ inputs.update_references || (github.event_name == 'push' && contains(github.event.head_commit.message, '[update refs]')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: colab
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Install poppler, Ghostscript, MuPDF, TeX Live and PDFium
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends poppler-utils ghostscript texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-pictures texlive-pstricks texlive-fonts-recommended lmodern texlive-luatex texlive-font-utils mupdf-tools
+          pip install pypdfium2==5.14.0 pillow
+      - name: Remake the reference pictures
+        # (the readers are still compared with poppler: a failure there is reported but doesn't stop the commit)
+        run: UPDATE_VISUAL=1 npm run test:visual || echo "::warning::some visual tests failed while updating, see the log"
+      - name: Commit them
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add test/visual/reference
+          if git diff --cached --quiet; then echo "references unchanged"; exit 0; fi
+          git commit -m "Visual tests: reference pictures remade on the CI runner"
+          git push
+      # (a push made with this job's token starts no new run, so the tests run here, against the new pictures)
+      - run: npm test
+        if: ${{ !cancelled() }}
+      - run: npm run test:smoke
+        if: ${{ !cancelled() }}
+      - run: npm run test:visual
+        if: ${{ !cancelled() }}
+      - name: Upload the visual report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-report
+          path: colab/test/visual/out/

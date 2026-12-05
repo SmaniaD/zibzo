@@ -559,9 +559,19 @@ const styleGroupTitle = (g) => {
 };
 // everything that changes the style rebuilds all the Styles palettes
 export function refreshStyles() {
+  shownKey = sectionsKey();
   refreshGridPop();
   for (const g of styleGroups) panels[g.id]?.refresh();
   syncColorPicker(); // the Color palette follows the color of the current tab
+}
+
+// which sections the Styles palettes show depends on the selection: Fill and Pattern only for what can be filled
+// (a closed curve, not an open one), Frame instead of Stroke for images, Pen for pen strokes. When that changes
+// without a style change (a curve closed or opened, undone, deselected, changed in another tab), they are rebuilt.
+let shownKey = '';
+const sectionsKey = () => `${canFill()}|${styleNoFill()}|${S.tool === 'pen' || styleTargets().some((o) => o.type === 'path')}`;
+export function syncStyleSections() {
+  if (sectionsKey() !== shownKey) refreshStyles();
 }
 
 export let curStyle = null; // the Styles palette being drawn (the section titles register in it)

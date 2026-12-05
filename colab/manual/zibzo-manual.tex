@@ -233,24 +233,31 @@ general drawing program is the attention to the way scientific figures are made 
 \end{itemize}
 
 \section{A few examples}\label{sec:examples}\index{examples}
-The four figures below were drawn in \zibzo\ and exported as PDF. Each was built only from the tools of this
+The six figures below were drawn in \zibzo\ and exported as PDF. Each was built only from the tools of this
 manual: simple shapes combined into complex ones, gradients, patterns and transparency, and texts and
 \LaTeX\ formulas that take a stroke, a fill and a pattern like any other shape.
 
 \begin{figure}[!htbp]\centering
-\newlength{\exw}\setlength{\exw}{\dimexpr0.42\linewidth-6mm\relax}
+\newlength{\exw}\setlength{\exw}{\dimexpr0.31\linewidth-6mm\relax}
 \newcommand{\example}[1]{\tikz\node[fill=white,inner sep=3mm,draw=black!15,line width=0.4pt,blur shadow={shadow blur steps=6,shadow xshift=0.8pt,shadow yshift=-0.8pt,shadow opacity=20}]{\parbox[c][\exw][c]{\exw}{\centering\includegraphics[width=\exw,height=\exw,keepaspectratio]{img/#1}}};}
-\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-space}
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-space}
   \caption{A spaceship of rounded rectangles and circles over a radial gradient; a pattern over a
   gradient on the planet, and transparency on the ship (Chapter~\ref{ch:styles}).}\end{subfigure}\hfill
-\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-shape}
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-shape}
   \caption{A complex outline cut from simple rectangles and circles (Chapter~\ref{ch:boolean}), filled with a
-  radial gradient under a dot pattern.}\end{subfigure}\\[10mm]
-\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-symbols}
+  radial gradient under a dot pattern.}\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-symbols}
   \caption{MathJax symbols with stroke, fill, gradient and pattern (Section~\ref{sec:textstyle}), over a
-  semi-transparent checkered background.}\end{subfigure}\hfill
-\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-flag}
-  \caption{Six rectangles and one bold text: a clean figure made in a minute.}\end{subfigure}
+  semi-transparent checkered background.}\end{subfigure}\\[8mm]
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-flag}
+  \caption{Six rectangles and one bold text: a clean figure made in a minute.}\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-vases}
+  \caption{Five vases, each with its own tiling (Section~\ref{sec:tilings}), bent by lenses
+  (Section~\ref{sec:lens}) so the motifs narrow toward the neck; below, a tiling of flowers with light and shade,
+  in a thick rounded frame.}\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-sphere}
+  \caption{A tiling of colored dots with light and shade, and over it a circle with a tiling of stars whose
+  radial light and shade turns it into a sphere (Section~\ref{sec:tilings}).}\end{subfigure}
 \caption{Figures drawn in \zibzo.}\label{fig:examples}
 \end{figure}
 
@@ -485,6 +492,9 @@ collapse with a tap on the chevron. \ui{Info} appears only when it has something
         curve, and so on. Choosing a tool does not open it: it appears when the object is created (it comes out
         selected), and the values you set there also go to the next objects you draw.
 \end{itemize}
+Its title names what it is about: \emph{Info: Arrow}, \emph{Info: Rectangle}, \emph{Info: Formula},
+\emph{Info: Group}, \emph{Info: Masked group}, \emph{Info: 3 objects}, \emph{Info: Curve points} while editing points,
+and so on.
 \ui{Info} does not open on top of the selection: when the place where you left it would cover the selected
 objects, it moves to the nearest free spot (beside, above or below them, or a corner of the screen), and goes back
 to its place when the selection is cleared. As a tab, its drawer slides along the edge instead. While you drag an
@@ -686,6 +696,9 @@ Polylines, polygons, curves and pen strokes can be reshaped point by point. Sele
   \item \ui{Corner $\leftrightarrow$ smooth} switches the point type (or double-tap the point);
   \item \ui{Close shape} / \ui{Open shape}, and \ui{Done} (or \keys{Esc}, or a tap outside) to finish.
 \end{itemize}
+An open curve whose last point lies on its first one (a few pixels apart on screen) only looks closed. Dragging one end onto
+the other, finishing the curve with its last point placed on the first one, or \ui{Close shape} joins the two into one point
+and closes the curve, which can then be filled (\ui{Fill} and \ui{Pattern} appear in \ui{Styles}).
 A polyline is simply a curve whose points are all corners, so any corner can be made smooth later.
 
 \paragraph{Simplify.}\index{simplify a curve}\index{points!simplify}
@@ -842,10 +855,10 @@ left corner of its frame. The PDF is made only when the pointer reaches the labe
 drawing changes, so it costs nothing while you work. The right-click menu has the same for the selection and for the whole
 drawing (the whole drawing is the same PDF as \ui{Download} $\to$ \ui{PDF}).
 
-\paragraph{Choosing the drag-out shortcuts.}\index{drag-out shortcuts}\index{EPS!drag to another program}\index{PNG!drag to another program}\index{PSfrag!drag out}
+\paragraph{Choosing the drag-out shortcuts.}\label{sec:dragout}\index{drag-out shortcuts}\index{EPS!drag to another program}\index{PNG!drag to another program}\index{PSfrag!drag out}
 The labels can be other formats too: \textbf{PDF}, \textbf{EPS}, \textbf{SVG}, \textbf{PNG} (3$\times$, transparent background),
 \textbf{JPG} (3$\times$), \textbf{TikZ}, \textbf{TeX} (standalone \LaTeX), \textbf{PSfrag} (the \texttt{.tex} + \texttt{.eps} zip of
-\ui{LaTeX + PSfrag}) and \textbf{zibzo} (a drawing file with only the selection). Choose them in \ui{Drag-out shortcuts\ldots}:
+\ui{LaTeX + PSfrag}) and \textbf{zibzo} (a drawing file with only the selection). Choose them in \ui{Shortcuts on the selection\ldots}:
 in the \btn{Theme}{Theme} menu, in the right-click menu of a selection, or with a right-click on a label. Each tap ticks or
 unticks a format; at most \textbf{three} show at once, so the frame doesn't get crowded (untick one to pick another). They
 appear in the order you ticked them, the first outside the top left corner and the others below it, along the left side.
@@ -922,6 +935,11 @@ Lenses stack: group things that already have lenses (their own, or their groups'
 its own; it bends everything on top of what the inner lenses did. Selecting an inner group again brings back its own
 lens to edit; selecting the whole group, the outer one. Up to 8 group lenses can stack on one object.
 
+The selection frame of a bent object follows what you see, not the straight object under the lens: it holds the bent
+drawing, and the alignment guides (\btn{Guides}{Guides}), the snapping, the number fields of \ui{Info} and the
+exported page use that same box. Stretching with the handles stretches the bent drawing as it shows, and the rotation
+handle turns it around the middle of that frame.
+
 \begin{figure}[ht]\centering
 \begin{subfigure}[b]{0.66\linewidth}\centering\framed{width=\linewidth}{lens}\caption{One \ui{Arc} lens over a group: a hatched rectangle, a dotted ellipse and a text. The hatching, the dots and the letters bend too.}\end{subfigure}\hfill
 \begin{subfigure}[b]{0.28\linewidth}\centering\framed{width=\linewidth}{lens-menu}\caption{The menu of \btn{Lens}{Lens}.}\end{subfigure}
@@ -934,6 +952,84 @@ TikZ, PNG) it comes out as ordinary paths, so nothing special is needed to open 
 a rectangle with a pattern, and so on, and can still be edited. A gradient goes on after the lens: it stays straight and
 spans the bent shape, so its ends sit where you see the shape (drag them as usual). An image bends too: it is cut into a fine mesh of small triangles, each one drawn as a straight piece of the image, so the pixels follow the lens in every export. \ui{Unite}, \ui{Subtract} and \ui{Intersect} use the bent outline of a shape with a lens (what you see), and \ui{Pattern to shapes}, \ui{Tiling to shapes} and \ui{Text to shapes} keep the lens: the new shapes share it with the original shape, as one lens you can still edit. \btn{Copy_style}{Copy style} also copies an object's own lens (section \ui{Lens} of the style button). A text or formula with a lens is drawn as outlines, so neither
 TikZ nor PSfrag sets it again in \LaTeX. A very fine pattern on a large object (more than about 20\,000 pieces) stays straight.
+
+\section{Mask: showing only part of a drawing}\label{sec:mask}\index{mask|textbf}\index{clipping mask|see{mask}}
+\btn{Mask}{Mask} shows only what falls inside a shape, like looking through a window; inverted, it hides what is inside
+the shape and shows the rest, like a hole. Nothing is cut: the objects stay whole underneath, so you can still move,
+edit or restyle them, change the mask, or take it away at any time.
+
+Put the shape that will be the window on top, select it together with what it should mask, and tap \btn{Mask}{Mask}.
+The top shape (any shape, curve, pen stroke, thick arrow, text or formula) becomes the mask: it disappears, and the
+other objects show only inside it (Figure~\ref{fig:mask}). They go into a group with their mask (a whole group
+selected keeps its group), so the mask moves, turns, stretches, flips, copies and is deleted with them. With a single
+object or group selected (or a group on top), \btn{Mask}{Mask} makes a new oval mask around it and opens it for editing.
+
+The mask goes on \emph{after} the lenses (Section~\ref{sec:lens}): the objects are bent first and then cut by the mask,
+which stays as you drew it (a lens on the masked group does not bend its mask; a lens on the mask alone does, and so does a lens on a
+bigger group, or on a selection, that holds the masked one, which bends everything inside it). A
+positive mask also trims the exported page to what shows.
+
+Select the masked group and the \ui{Info} panel has a \ui{Mask} section:
+\begin{description}
+  \item[Edit mask] selects the mask alone and shows its outline (see \ui{Show outline}): move it, resize it, turn it, or edit
+        its points (\ui{Edit points}) while the group shows the result live. While editing you can also tap the masked
+        pieces and move or change them, to fit them and the mask together; the mask stays shown. \ui{Done}, the
+        \textbf{Mask} shortcut again, or a tap outside the group ends it. It works the same in a group open alone in
+        its own tab. Whatever you draw while editing joins the masked group, so it is cut by the mask too. A mask never takes
+        part in \btn{Unite}{Unite}, \btn{Subtract}{Subtract} or \btn{Intersect}{Intersect} (they grey out when a mask is
+        selected): to change its shape, move its points or handles, or delete it and mask again with the new shape.
+  \item[Invert mask] switches between showing only what is inside the shape and hiding it.
+  \item[Show outline] keeps the mask's outline on the screen (off by default, the mask is invisible): a teal
+        dash-dot line with a small \emph{mask} (or \emph{inverted mask}) label along it, and what the mask cuts away
+        still drawn, under a translucent gray veil (lighter over the masked pieces than over the other objects), so
+        you can tell at once which side is hidden and what goes. It is for the screen only: the
+        outline is never exported or printed.
+        The same look shows by itself while you edit one piece of a masked group alone (a double tap on it in the
+        selected group, and again for its points): the piece is seen whole, so you can work on all of it, and the mask
+        cannot be picked then. The same in a tab where a masked object is open alone (\btn{Open_alone}{Open alone}).
+  \item[Delete mask] removes the mask: everything shows whole again, and the group stays.
+  \item[Soft edge] (\textbf{\(-\)}, the value, \textbf{\(+\)}) blurs the mask's border, so what it shows fades out
+        gently instead of stopping at a sharp line: the value is how wide the fading border is, in px. A tap on the value
+        turns it on (10\,px) or back to \emph{Sharp edge}; \textbf{\(-\)} and \textbf{\(+\)} make it narrower or wider.
+  \item[Fade] makes the mask's strength fade along a gradient: everything shows at the start and nothing at the end.
+        A tap goes through \emph{none}, \emph{linear} (from one side to the other) and \emph{radial} (from a center
+        outward). While the mask is edited, two dots joined by a teal \emph{mask fade} line set the gradient, as the
+        dots of a fill gradient do (Section~\ref{sec:fill}): drag them to move its start and end (linear) or its
+        center and size (radial). An inverted mask fades the other way: it hides fully at the start and not at all at
+        the end. Soft edge and Fade go together, and both move, turn, stretch and flip with the mask.
+\end{description}
+A soft mask (with a Soft edge or a Fade) keeps working while it is edited or its outline is shown, so you see its
+softness while you set it; a sharp mask then shows the hidden part under the veil instead.
+
+The selection frame of a masked group holds only what shows (the box of the mask, or of the pieces inside it), and the
+alignment guides (\btn{Guides}{Guides}) and snapping use that box too, so a masked picture lines up by what you see,
+not by the parts hidden around it. While the mask is edited, the frame holds everything again.
+
+\btn{Ungroup}{Ungroup} on a masked group also releases the mask: it becomes an ordinary shape again. Masks can be
+nested: a masked group inside another masked group is cut by both. Everything is one step of \btn{Undo}{Undo}, is
+saved with the drawing and is seen by the other tabs and people in the room. Every export keeps the mask: SVG and PNG
+with a clip path, PDF and EPS with a clipping path, TikZ with \verb|\clip| (an inverted mask uses the even-odd rule).
+A soft mask is exact in SVG, PNG and PDF (an SVG mask, a PDF soft mask; in PDF the soft edge is a fine gray
+picture of the border); \textbf{EPS and TikZ have no soft masks}, so there (and in the \LaTeX\ + PSfrag export) it
+comes out as an ordinary sharp mask, without its Soft edge and Fade.
+In the \LaTeX\ + PSfrag export, a masked text or formula stays drawn in the EPS, so it is cut too. A piece picked inside a masked group and copied, saved as PDF or dragged out comes out cut by the masks around it, as it shows.
+
+\paragraph{Lens and Mask shortcuts.}\index{mask!shortcut}\index{lens!shortcut}
+When the selection has a lens or a mask, small labels \textbf{Lens} (violet) and \textbf{Mask} (teal) show just outside
+the bottom right corner of its frame. A tap on \textbf{Mask} edits the mask (the same as \ui{Edit mask}) and another tap
+ends it; while the mask is edited, \textbf{\(\rightleftarrows\) Invert}, beside it, inverts the mask (and back), and
+\textbf{\(\times\) Delete} deletes it (the same as \ui{Delete mask}). A tap on \textbf{Lens} opens the
+lens grid and another tap closes it; while the mask is edited and has a lens of its own, \textbf{Lens (mask)} opens that lens, on the
+mask alone (to give the mask a first lens, use \btn{Lens}{Lens} while it is edited). While it is open the label is white with a
+coloured border. To hide them, untick \ui{Lens} or \ui{Mask} at the end of \ui{Shortcuts on the selection\ldots}
+(Section~\ref{sec:dragout}): in the \btn{Theme}{Theme} menu, in the right-click menu of a selection, or with a right-click
+on the label. The choice is kept in the browser.
+
+\begin{figure}[ht]\centering
+\begin{subfigure}[b]{0.62\linewidth}\centering\framed{width=\linewidth}{mask}\caption{Left: a hatched rectangle bent by a lens and a blue circle, seen through an oval mask. Right: an inverted mask made of a text cuts the letters out of a rectangle.}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.32\linewidth}\centering\framed{width=\linewidth}{info-mask}\caption{The \ui{Mask} section of \ui{Info}.}\end{subfigure}
+\caption{Masks.}\label{fig:mask}
+\end{figure}
 
 \section{Locking objects}\label{sec:lock}\index{lock!an object|textbf}
 \btn{Lock}{Lock} (\keys{Ctrl+Shift+L}) locks the selection. A locked object stays in the drawing and in the exports,
@@ -977,7 +1073,7 @@ caption above it (Figure~\ref{fig:styles}):
 \end{description}
 A tap on a button opens its choices in a \term{popover} next to the panel (Figure~\ref{fig:stylespopover}): the color
 grid, a slider, or the tiles of the line types, fill types or patterns. Choosing something there closes it; a tap
-anywhere else closes it too. \ui{Fill} and \ui{Pattern} appear only when the selection (or the tool) can have a fill.
+anywhere else closes it too. \ui{Fill} and \ui{Pattern} appear only when the selection (or the tool) can have a fill. An open curve or polyline has none; as soon as it is closed (by tapping its first point, or with \ui{Close shape}), the two sections appear, and they go away again when it is opened. While you place the points of a new curve, the previous one is let go, so \ui{Styles} sets the new one, \ui{Fill} and \ui{Pattern} included.
 A tap on a section title collapses or expands it; collapsed, it still shows a summary of its values. Which sections are
 collapsed is remembered in the browser. The settings that only make sense for the current choice sit under the buttons:
 the dash spacing of a dashed line, the pattern spacing, the tiling size and the light and shade.
@@ -1105,7 +1201,7 @@ symmetries make the rest.
         fundamental domain in orange, mirrors as red lines, glides as dashed green lines and the turn centres as small
         purple marks (a lens for a half turn, a triangle, a square or a hexagon for turns of a third, a quarter and a
         sixth). Each card has the crystallographic name (\ui{p4m}), Conway's notation (\ui{*442}), a nickname and the lattice.
-        The most used groups come first.
+        Each picture shows one whole cell of the lattice, so you see at a glance what repeats. The most used groups come first.
   \item Pick one. The tiling is born with a little bird as its motif (a body, a wing and an eye: three ordinary shapes), the selected shapes get it as their pattern, and
         the \term{tiling's tab} opens (Figure~\ref{fig:tiletab}).
   \item In that tab, draw with the usual tools inside the orange piece. Every stroke, shape, text or formula you add
@@ -1182,8 +1278,9 @@ the pattern back.
 goes with the \file{.zibzo} file, with the other tabs and people in the same drawing, and with
 \btn{Copy_style}{Copy style}: a style button made from a shape with a tiling carries the tiling, so it works in any
 drawing; when you change the motif, the button's copy follows the change. SVG, PNG and JPG show it exactly. PDF and EPS repeat it as a real pattern; TikZ draws the cell again in each place
-it repeats, clipped to the shape. With light and shade, SVG and PNG are continuous; PDF, EPS and TikZ give each cell
-the shade of where it falls, so the change goes in small steps. In a tiling's tab, \ui{Export} exports a sample, a
+it repeats, clipped to the shape. With light and shade, SVG, PNG and PDF are continuous (in PDF each piece of the
+motif gets a gradient of its own, so every PDF reader shows it, also inside a \LaTeX\ document); EPS and TikZ give each cell the shade of where it falls, so the change
+goes in small steps. In a tiling's tab, \ui{Export} exports a sample, a
 rectangle three cells wide.
 
 \begin{note}
@@ -1462,6 +1559,7 @@ the tag, as with the \ui{Lens} button. \ui{Result} always has the tag (outlined 
 whole combined shape, or to edit its lens, without leaving the tab; the shapes inside stay as they are. The \ui{Lens}
 button does the same when nothing is selected in the tab, and tapping the \ui{Result} row selects the whole shape too (for its
 lens, styles or size; it is deleted in the drawing, not here). The lens menu opens right next to the tag or button tapped.
+When the whole combined shape is cut by a mask (Section~\ref{sec:mask})\index{mask!in the Shapes panel}, \ui{Result} also shows a teal \ui{Mask} tag, outlined; filled when the combined shape is itself a mask, so changing its shapes here changes the mask. The shapes inside are in no group, so only \ui{Result} can have it; the mask itself is edited in the drawing (\ui{Edit mask} in \ui{Info}).
 \ui{Make plain curve} takes in every lens as it looks and leaves no lens: the lenses of the shapes inside, the whole
 shape's own lens and the lenses of the groups or selections it is in (up to one over the whole drawing) all become part
 of the curve's points. A pattern inside it is no longer bent. \ui{Separate shapes} gives the whole shape's lens to each shape, so they stay bent the same way.
@@ -1713,8 +1811,7 @@ The drawing as plain SVG. Each level becomes a \verb|<g>|, which Inkscape reads 
 
 \section{PDF}\index{PDF}
 A vector PDF written directly by zibzo. The page is exactly the size of the drawing (1\,px $=$ 0.75\,pt). Shapes,
-arrows, dashes, gradients (PDF shadings), patterns (real tiling patterns), rotation, opacity and formulas are as on
-screen. Text is real text, selectable and searchable, with the bundled fonts embedded.
+arrows, dashes, gradients (PDF shadings), patterns (real tiling patterns), the light and shade of patterns (smooth, as on the screen), rotation, opacity and formulas are as on screen. Text is real text, selectable and searchable, with the bundled fonts embedded.
 
 \section{EPS}\index{EPS}
 Encapsulated PostScript with the same shapes and bounding box. Gradients use PostScript level 3. PostScript has no
@@ -1729,10 +1826,14 @@ drawing. In both, \textbf{formulas go as their \LaTeX\ code and text as text}, s
 your document. Coordinates are the px of the drawing (\verb|x=0.75bp, y=-0.75bp|).
 A drawing with \textbf{images}\index{image!in TikZ} downloads as a \file{.zip}: the \file{.tikz} or \file{.tex} file and the images
 (\file{<name>-1.png}, \file{<name>-2.jpg}, \ldots), placed with \verb|\includegraphics|; keep them in the same folder.
-A \textbf{big drawing}\index{LuaLaTeX} (a large shape filled with a tiling, above all with light and shade, which is drawn cell by cell)
-makes a big picture, and pdf\LaTeX\ and Xe\LaTeX\ stop with ``TeX capacity exceeded''. Compile it with \textbf{Lua\LaTeX}
-(in Overleaf: Menu $\to$ Compiler $\to$ LuaLaTeX), which takes the memory it needs; the file says so in its first lines, and so
-does the message when it is downloaded.
+\begin{note}[Big or complicated drawings: compile with Lua\LaTeX]\index{LuaLaTeX}
+A \textbf{big or complicated drawing} (many shapes, a large shape filled with a tiling, above all with light and shade, which is
+drawn cell by cell) makes a big picture, and pdf\LaTeX\ and Xe\LaTeX\ stop with ``TeX capacity exceeded''.
+\textbf{Compile it with Lua\LaTeX} (\verb|lualatex file.tex|; in Overleaf: Menu $\to$ Compiler $\to$ LuaLaTeX), which takes the
+memory it needs. This holds for the standalone \file{.tex} and for a \file{.tikz} placed in your own document: then the
+\emph{whole document} must be compiled with Lua\LaTeX. The file says so in its first lines, and so does the message when it is
+downloaded. When in doubt, use Lua\LaTeX: it compiles every TikZ export of zibzo, small or big.
+\end{note}
 
 \begin{lstlisting}[language={[LaTeX]TeX},morekeywords={input,usepackage,includegraphics}]
 \documentclass{article}

@@ -2,7 +2,7 @@
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { clamp, el, icon, slider, store, ui } from '../ui.js';
-import { DASHES, FONTS, FONT_FAMILIES, aabb, boxCenter, gTurn, imageOf, lineFrame, localBox, rotatePoint, unionBox } from '../shared.js';
+import { DASHES, FONTS, FONT_FAMILIES, aabb, boxCenter, isMask, lineHeads, gTurn, imageOf, lineFrame, localBox, rotatePoint, unionBox } from '../shared.js';
 import { imageFile } from '../export.js';
 import { saveFile } from './files.js';
 import { dataURLBlob } from '../images.js';
@@ -10,7 +10,7 @@ import { lockSelection } from './lock-help.js';
 import { levelOf } from './levels-panel.js';
 import { curStyle, refreshStyles, secDrag } from './styles-panel.js';
 import { S, panels, r2 } from './state.js';
-import { baseDepth, unitOf } from './groups.js';
+import { baseDepth, selUnit, unitOf } from './groups.js';
 import { drawObject, isTexty } from './render.js';
 import { breakCompound, convertible, exec, isLive, isPoly, isStar, openShapeTab } from './ops.js';
 import { normDeg, scaleLocked, selected } from './selection.js';
@@ -21,6 +21,7 @@ import { SIDES_MAX, convertSelection, endSidesDrag, infoKind, setArrow, setCorne
 import { addNode, canSimplify, cancelBezier, enterNodeEdit, finishBezier, leaveNodeEdit, popBezier, removeNode, simplifyCurve, smoothNode, toggleClosed } from './bezier.js';
 import { openEditor } from './textbox.js';
 import { gapFromT, label, tFromGap } from './object-buttons.js';
+import { cycleMaskFade, deleteMask, doneMask, editMask, invertMask, maskOfSel, maskOutline, setMaskSoft, stepMaskSoft } from './mask.js';
 
 // ---- painel Info (setas)
 
@@ -274,16 +275,77 @@ function buildTexPanel(body, width) {
   return convertTextButtons(body, 8, width - 16, 10, 'formula') - 6;
 }
 
+// The panel's title names what it is about (Daniel, 2026-12-04): "Info: Arrow", "Info: Group", "Info: 3 objects"...
+export function objectName(o) {
+  if (isMask(o)) return o.mask === 'out' ? 'Inverted mask' : 'Mask';
+  if (isLive(o)) return 'Combined shape';
+  switch (o.type) {
+    case 'rect': return o.rr > 0 ? 'Rounded rectangle' : 'Rectangle';
+    case 'ellipse': return Math.abs(o.w - o.h) < 0.5 ? 'Circle' : 'Ellipse';
+    case 'line': { const arrow = lineHeads(o).some((h) => h !== 'none'); return (o.thick > 0 ? 'Thick ' : '') + (arrow ? (o.thick > 0 ? 'arrow' : 'Arrow') : (o.thick > 0 ? 'line' : 'Line')); }
+    case 'path': return 'Pen stroke';
+    case 'bezier': return isStar(o) ? 'Star' : isPoly(o) ? (o.sides === 3 ? 'Triangle' : 'Polygon') : 'Curve';
+    case 'text': return 'Text';
+    case 'tex': return 'Formula';
+    case 'image': return 'Image';
+    default: return 'Object';
+  }
+}
+export function infoTitle(objs = selected()) {
+  if (S.ui.bez) return 'Info: New curve';
+  if (S.ui.nodeEdit) { const o = S.doc.objects[S.ui.nodeEdit]; return o ? `Info: ${objectName(o)} points` : 'Info: Points'; }
+  if (!objs.length) return 'Info';
+  if (objs.length === 1) return `Info: ${objectName(objs[0])}`;
+  const k = selUnit(objs);
+  if (k && objs.every((o) => unitOf(o) === k)) return objs.some((o) => isMask(o) && o.group === k) ? 'Info: Masked group' : 'Info: Group';
+  return `Info: ${objs.length} objects`;
+}
+
 export function buildInfoPanel(body, width) {
   geoFields = new Map();
   const objs = !S.ui.bez && !S.ui.nodeEdit ? selected() : [];
+  const title = infoTitle(objs);
+  if (panels.info && panels.info.title !== title) queueMicrotask(() => panels.info?.setTitle(title));
   if (objs.length && objs.every((o) => o.lock)) return buildLockedInfo(body, width, objs);
   const top = objs.length ? buildGeoSection(body, width, objs) : 0;
   const kind = infoKind();
-  if (kind === null) return top;
-  if (!top) return buildInfoKind(body, width);
-  el('line', { x1: 8, x2: width - 8, y1: top + 2, y2: top + 2, stroke: 'var(--tile-edge)', 'stroke-width': 1 }, body);
-  return top + buildInfoKind(el('g', { transform: `translate(0 ${top})` }, body), width);
+  let h = top;
+  if (kind !== null && !top) h = buildInfoKind(body, width);
+  else if (kind !== null) {
+    el('line', { x1: 8, x2: width - 8, y1: top + 2, y2: top + 2, stroke: 'var(--tile-edge)', 'stroke-width': 1 }, body);
+    h = top + buildInfoKind(el('g', { transform: `translate(0 ${top})` }, body), width);
+  }
+  // a masked group (or its mask, being edited): the mask's own section, last
+  const mk = objs.length ? maskOfSel(objs) : null;
+  if (!mk) return h;
+  if (h) el('line', { x1: 8, x2: width - 8, y1: h + 2, y2: h + 2, stroke: 'var(--tile-edge)', 'stroke-width': 1 }, body);
+  return h + buildMaskSection(el('g', { transform: `translate(0 ${h})` }, body), width, mk);
+}
+
+// Mask: Edit (or Done, while editing), Invert, the outline on or off, Delete (see mask.js)
+function buildMaskSection(body, width, m) {
+  const pad = 8, half = (width - 2 * pad - 6) / 2, editing = S.ui.maskEdit === m.id;
+  let y = 16;
+  label(body, pad, y, m.mask === 'out' ? 'Mask (inverted): hides what is inside' : 'Mask: shows only what is inside');
+  y += 7;
+  textButton(body, pad, y, half, editing ? 'Done' : 'Edit mask', () => (editing ? doneMask(m.id) : editMask(m.id)),
+    editing ? 'Stop editing the mask: the whole masked group is selected again' : 'Select the mask shape alone, to move, resize or turn it (Edit points changes its outline)');
+  textButton(body, pad + half + 6, y, half, 'Invert mask', () => invertMask(m.id), m.mask === 'out' ? 'Show only what is inside the shape' : 'Hide what is inside the shape, show the rest');
+  y += 38;
+  textButton(body, pad, y, half, m.mks ? 'Hide outline' : 'Show outline', () => maskOutline(m.id), 'The mask shape\'s own stroke, drawn on top (off: the mask is invisible)');
+  textButton(body, pad + half + 6, y, half, 'Delete mask', () => deleteMask(m.id), 'Remove the mask: everything shows whole again (the group stays)');
+  // soft mask: the Soft edge (− value +; a tap on the value turns it off, or back on at 10 px) and the Fade
+  y += 38;
+  const inner = width - 2 * pad, sw = 36, soft = m.mf || 0;
+  textButton(body, pad, y, sw, '−', () => stepMaskSoft(m.id, -1), 'Soft edge: narrower');
+  textButton(body, pad + sw + 4, y, inner - 2 * sw - 8, soft ? `Soft edge ${soft} px` : 'Sharp edge', () => setMaskSoft(m.id, soft ? 0 : 10),
+    soft ? `Soft edge: the border fades over ${soft} px. Tap to make it sharp` : 'Sharp edge. Tap for a soft edge (10 px), − and + change it');
+  textButton(body, pad + inner - sw, y, sw, '+', () => stepMaskSoft(m.id, 1), 'Soft edge: wider');
+  y += 38;
+  const fade = m.mg === 'linear' ? 'Fade: linear' : m.mg === 'radial' ? 'Fade: radial' : 'Fade: none';
+  textButton(body, pad, y, inner, fade, () => cycleMaskFade(m.id),
+    'The mask fades from full strength to none along a gradient. Tap: none, linear, radial. Edit the mask to drag its two dots');
+  return y + 32 + 2;
 }
 
 // locked selection: the numbers are view-only, plus the closed padlock that unlocks

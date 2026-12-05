@@ -1,7 +1,7 @@
 // commands.js — style and commands: the style of new objects, delete, copy, group, flip, combine, order
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
-import { boxCenter, fillLayers, flipPatch, gDepth, gIn, gParts, gPatch, gRots, layerIndex, lineFrame, localBox, rotatePoint, shownBox, textPaint } from '../shared.js';
+import { boxCenter, fillLayers, flipPatch, gDepth, gIn, gParts, gPatch, gRots, isMask, layerIndex, lineFrame, localBox, rotatePoint, shownBox, textPaint } from '../shared.js';
 import { baseDepth, baseGroup, copyPath, unitOf } from './groups.js';
 import { clamp, store } from '../ui.js';
 import { refreshStyles } from './styles-panel.js';
@@ -269,17 +269,21 @@ export function groupSelection() {
 export function ungroupSelection() {
   if (focus?.shape) return toast('To ungroup, use the whole drawing');
   const base = baseDepth();
+  let freed = 0;
   const ops = selected().filter((o) => gDepth(o.group) > base).map((o) => {
     const parts = gParts(o.group), rots = gRots(o);
+    // the mask of the group being undone has nothing left to clip: it becomes an ordinary shape again
+    const free = o.mask && parts.length === base + 1;
+    if (free) freed++;
     parts.splice(base, 1);
     rots.splice(base, 1);
-    return { k: 'set', id: o.id, p: gPatch(parts, rots) };
+    return { k: 'set', id: o.id, p: { ...gPatch(parts, rots), ...(free ? { mask: '', mks: false } : {}) } };
   });
   if (!ops.length) return toast('No group in the selection');
   const inner = ops.some((op) => gDepth(op.p.group) > base);
   exec(ops);
   queueOverlay();
-  toast(inner ? 'Ungrouped one level (the groups inside are still groups)' : 'Ungrouped');
+  toast((inner ? 'Ungrouped one level (the groups inside are still groups)' : 'Ungrouped') + (freed ? '; the mask is an ordinary shape again' : ''));
 }
 
 // Flip the selection (axis 'x' = horizontal, 'y' = vertical). The mirror line passes through the
@@ -312,6 +316,7 @@ export async function combineSelection(kind) {
   if (S.ui.nodeEdit) leaveNodeEdit();
   // what has no "inside" (text, pen stroke, line, open curve) is left out and stays as it is
   const all = selected(), first = all.filter(canCombine), left = all.length - first.length;
+  if (all.some(isMask)) return toast('A mask cannot be combined with other shapes'); // (confusing: masks stay out of Unite, Subtract, Intersect)
   if (first.length < 2) return toast(left ? 'Select two or more shapes (rectangles, ellipses, closed curves or thick arrows); text, pen strokes, lines and open curves cannot be combined' : 'Select two or more shapes');
   let P;
   combining = true;
