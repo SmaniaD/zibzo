@@ -148,6 +148,14 @@ test('soft mask in PDF: a luminosity soft mask (gray shading for the fade, gray 
   assert.equal(toTikZ(doc(pic({ mf: 10, mg: 'linear' }))), toTikZ(doc(pic())));
 });
 
+test('nested soft masks in PDF: each masked part is a transparency group, so the outer soft mask still cuts it', () => {
+  // (a soft mask set in the graphics state replaces the one in force: drawn straight, the inner one alone would apply)
+  const pdf = toPDF(doc([...pic({ mf: 10 }), { id: 'n', type: 'rect', x: 120, y: 40, w: 120, h: 100, group: 'g1/g2', mask: 'in', mg: 'linear' }]), { compress: false });
+  const sm = [...pdf.matchAll(/(\d+) 0 obj\s*<< \/Type \/ExtGState \/SMask/g)].map((m) => m[1]);
+  assert.equal(sm.length, 3, 'a: the outer mask; b: the outer and the inner one');
+  for (const n of sm) assert.match(pdf, new RegExp(`q /G${n} gs /X\\d+ Do Q`));
+});
+
 test('softMaskImage: full inside, none far outside, half on the edge; inverted is the other way round; the fade dims it', () => {
   const sq = [['M', 0, 0], ['L', 100, 0], ['L', 100, 100], ['L', 0, 100], ['Z']];
   const im = softMaskImage(sq, 10, null, false);

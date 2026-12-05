@@ -216,9 +216,23 @@ export function syncMaskClip(o, g, transform = g.getAttribute('transform')) {
       if (g._mdefs?.parentNode !== g) g._mdefs = el('defs', null, g);
       g._mdefs.textContent = '';
       buildTree(mk.defs, g._mdefs);
+      // Chrome does not repaint a mask used inside another mask (nested soft masks) when the soft edge's picture
+      // finishes loading: the pieces stayed hidden until the next change. The masks are set again once it has loaded.
+      for (const im of g._mdefs.querySelectorAll('image')) im.addEventListener('load', () => remask(g), { once: true });
     }
   }
   setAttrs(g, { 'clip-path': mk ? mk.url : null, mask: mk ? mk.murl : null }); // (sharp masks clip; soft ones mask)
+}
+const remasking = new Set();
+function remask(g) {
+  if (!remasking.size) requestAnimationFrame(() => { // (all the pieces loaded by then at once: one layout)
+    const els = [...remasking].filter((g) => g.isConnected).flatMap((g) => [g, ...g.querySelectorAll('[mask]')]).map((e) => [e, e.getAttribute('mask')]).filter(([, v]) => v);
+    remasking.clear();
+    for (const [e] of els) e.removeAttribute('mask');
+    G.canvas.getBoundingClientRect(); // (the layout in between, or nothing changes)
+    for (const [e, v] of els) e.setAttribute('mask', v);
+  });
+  remasking.add(g);
 }
 // The soft edge of a mask on the screen, as a gray picture (softMaskImage, with the fade and inversion in it) behind a
 // short blob: URL, made once for every piece the mask cuts (a blur filter per piece makes each frame of a drag slow

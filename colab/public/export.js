@@ -1081,7 +1081,13 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
       } else if (n.t === 'smask') {
         const M = mul(base, ctm);
         if (!(M[0] * M[3] - M[1] * M[2])) continue;
-        s += `q /G${softMask(smaskContent(n), ctm)} gs\n${draw(n.kids, ctm)}Q\n`;
+        // the masked part as a transparency group (a form): a soft mask set in the graphics state replaces the one
+        // already there, so nested soft masks drawn straight would keep only the inner one; a group starts with no
+        // soft mask inside, and the outer one cuts the whole group
+        const det = M[0] * M[3] - M[1] * M[2], I = [M[3] / det, -M[1] / det, -M[2] / det, M[0] / det, (M[2] * M[5] - M[3] * M[4]) / det, (M[1] * M[4] - M[0] * M[5]) / det];
+        const id = add(zstream(`/Type /XObject /Subtype /Form /BBox [${base === page0 ? `0 0 ${f(W)} ${f(H)}` : '-100000 -100000 100000 100000'}] /Matrix [${I.map((v) => +v.toFixed(6)).join(' ')}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources ${RES} 0 R`, `q\n${mat(M)} cm\n${draw(n.kids, ctm)}Q`));
+        forms.push(id);
+        s += `q /G${softMask(smaskContent(n), ctm)} gs /X${id} Do Q\n`;
       } else if (n.t === 'path' && n.fill && n.fill.grad) {
         const g = n.fill.grad, gm = g.kind === 'radial' ? g.m : IDENT;
         s += `q\n${pdfPath(n.segs)}W n\n${isIdent(gm) ? '' : mat(gm) + ' cm\n'}/S${shadeRef(g)} sh\nQ\n`;
