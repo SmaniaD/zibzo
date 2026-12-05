@@ -365,10 +365,12 @@ function treeNode([tag, a, kids], inh, paints) {
   }
   if (tag === 'text') {
     if (typeof kids !== 'string' || !kids || !st.fill || st.fill.pat) return [];
-    return wrap([{ t: 'text', x: +a.x || 0, y: +a.y || 0, size: st.size || 16, str: kids, fill: st.fill, font: st.font || 'F1' }]);
+    return wrap(partAlpha({ t: 'text', x: +a.x || 0, y: +a.y || 0, size: st.size || 16, str: kids, fill: st.fill, font: st.font || 'F1' }, a));
   }
   const p = pathNode(tag, a, st);
-  return p ? wrap([p]) : [];
+  // (fill-opacity / stroke-opacity of a tiling's motif shape: without them a translucent shape on top of the
+  // motif came out opaque and hid the rest of the motif in PDF, EPS and TikZ)
+  return p ? wrap(partAlpha(p, a)) : [];
 }
 
 // ---------------------------------------------------------------- images
@@ -481,6 +483,23 @@ function partAlpha(n, a) {
   const half = (k) => (n.t === 'text' ? { split: k, ...(k === 'fill' ? { ostroke: n.stroke } : {}) } : {});
   return [wrap({ ...n, stroke: null, ...half('fill') }, fo), wrap({ ...n, fill: null, ...half('stroke') }, so)];
 }
+
+// EPS has no transparency: a translucent shape mixes its color with the paper, so in a tiling's motif a translucent
+// shape on top (e.g. a tinted glass over the motif) hid the shapes under it. Such a shape (one solid fill) becomes a
+// 'veil' that keeps the shapes drawn before it, at the same level, to paint them again inside it, tinted with its
+// color: the same colors as the screen where opaque shapes meet it
+function veils(list) {
+  const out = [];
+  for (const n of list) {
+    const k = n.t === 'alpha' && n.kids.length === 1 ? n.kids[0] : null;
+    if (k && k.t === 'path' && Array.isArray(k.fill) && !k.stroke && out.length) out.push({ t: 'veil', op: n.op, shape: k, under: out.slice() });
+    else out.push(n.kids && (n.t === 'q' || n.t === 'clip') ? { ...n, kids: veils(n.kids) } : n);
+  }
+  return out;
+}
+
+// whether a drawing tree has a translucent part (an 'alpha' node)
+const hasAlpha = (list) => list.some((n) => n.t === 'alpha' || (n.kids && hasAlpha(n.kids)));
 
 // The paints a tiling's cell defines for its motif (each motif shape's gradient or pattern, in the
 // cell's <defs>), so that fill="url(#...)" inside the cell finds them; without them the shape went black
@@ -1344,6 +1363,15 @@ function epsOf({ box, nodes: all, bg, doc }, title, fonts = {}) {
         s += draw(n.kids, op) + 'grestore\n';
       } else if (n.t === 'clip') {
         s += `gsave\n${path(n.segs)}${n.eo ? 'eoclip' : 'clip'} newpath\n${draw(n.kids, op)}grestore\n`;
+      } else if (n.t === 'veil') {
+        // a translucent shape of a tiling's motif over the motif drawn before it (see veils): inside the shape, its
+        // color mixed with the paper, then what is under it again, mixed with its color
+        const v = n.shape, g0 = ground;
+        s += `gsave\n${path(v.segs)}clip\n${path(v.segs)}${rgb(v.fill, op * n.op)} rg fill\n`;
+        ground = v.fill;
+        s += draw(n.under, op * (1 - n.op));
+        ground = g0;
+        s += 'grestore\n';
       } else if (n.t === 'path' && n.fill && n.fill.pat && n.fill.pat.lum) {
         // Pattern with light and shade, as in the PDF (lumPath): the cells drawn one by one, clipped to the shape, each
         // piece of the motif painted with its own gradient (its color toward white and black) placed by the shape's
@@ -1403,7 +1431,7 @@ function epsOf({ box, nodes: all, bg, doc }, title, fonts = {}) {
     else if (n.fill && n.fill.pat) {
       const p = n.fill.pat;
       // the pattern is tied to the object's space at the moment it is created (rotates along)
-      fill = `<< /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /PaintProc { pop\n${draw(p.kids, op)}} >> [${mat(p.m)}] makepattern setpattern fill\n`;
+      fill = `<< /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /PaintProc { pop\n${draw(p.kind === 'tile' ? veils(p.kids) : p.kids, op)}} >> [${mat(p.m)}] makepattern setpattern fill\n`;
     } else if (n.fill && n.fill.grad) {
       // gradient: clips to the shape and paints the shading (PostScript level 3)
       const g = n.fill.grad;
@@ -1702,7 +1730,14 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
               s += `${pad}% tiling too dense to draw cell by cell: left out\n`;
             } else {
               s += `${pad}\\begin{scope}\n${in2}\\clip ${d};\n`;
-              for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) s += draw(p.kids, mul(pm, [1, 0, 0, 1, i * p.g, j * p.g]), in2);
+              // a cell's drawing reaches into its neighbors (the copies the pattern's square cuts); opaque, drawing it
+              // twice shows nothing, but a translucent motif shape would be painted twice there: then each cell is
+              // clipped to its square, as the PDF and SVG patterns are
+              const cut = hasAlpha(p.kids);
+              for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+                const cm = mul(pm, [1, 0, 0, 1, i * p.g, j * p.g]);
+                s += cut ? `${in2}\\begin{scope}\\clip ${at(cm, 0, 0)} -- ${at(cm, p.g, 0)} -- ${at(cm, p.g, p.g)} -- ${at(cm, 0, p.g)} -- cycle;\n${draw(p.kids, cm, in2 + '  ')}${in2}\\end{scope}\n` : draw(p.kids, cm, in2);
+              }
               s += `${pad}\\end{scope}\n`;
             }
             if (n.stroke) s += `${pad}\\path[${strokeOpts(n, k).join(', ')}] ${d};\n`;

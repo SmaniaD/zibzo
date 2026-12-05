@@ -98,3 +98,21 @@ test('a shape whose tiling is gone has no pattern: no light-and-shade line, and 
   const fillEl = withTileDoc(lost, () => spec(lost.objects.r1)).els.find((e) => e.tag === 'rect');
   assert.equal(fillEl.a['fill-opacity'], 0.4);
 });
+
+test('a translucent motif shape over the rest of the motif stays translucent in PDF, TikZ and EPS (it hid the motif)', async () => {
+  const { toTikZ } = await import('../../public/export.js');
+  // the "stained glass": an orange square, then a green glass at 44% over it, both in the motif
+  const doc = tiled({ fill: '#f08c00', stroke: 'none' });
+  doc.objects.m2 = { ...base, id: 'm2', type: 'rect', tl: 't1', z: 2, x: 0, y: 0, w: 80, h: 80, stroke: 'none', fill: '#2f9e44', fa: 0.44 };
+  const pdf = text(toPDF(doc, { compress: false }));
+  assert.match(pdf, /\/ExtGState \/ca 0\.44 \/CA 0\.44/, 'PDF: the glass is a transparency group at 44%');
+  const tex = toTikZ(doc, { standalone: true });
+  assert.match(tex, /transparency group, opacity=0\.44/, 'TikZ: the glass at 44%');
+  assert.match(tex, /\\begin\{scope\}\\clip /, 'TikZ: each cell clipped to its square (else the glass is painted twice where cells overlap)');
+  const eps = toEPS(doc);
+  // EPS: the glass over the paper (white): 1 - 0.44 * (1 - 0.184) = 0.641 ...; the orange under it again, tinted by
+  // the glass: 0.941 * 0.56 + 0.184 * 0.44 = 0.608, 0.549 * 0.56 + 0.62 * 0.44 = 0.58, 0 * 0.56 + 0.267 * 0.44 = 0.117
+  assert.ok(eps.includes('0.641 0.833 0.677 rg fill'), 'EPS: the glass mixed with the paper');
+  assert.ok(eps.includes('0.608 0.58 0.117 rg'), 'EPS: the orange seen through the glass');
+  assert.ok(eps.includes('0.941 0.549 0 rg'), 'EPS: the orange outside the glass keeps its color');
+});
