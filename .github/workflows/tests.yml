@@ -1,7 +1,7 @@
 # Roda os testes do zibzo a cada push e em cada pull request que mexa em colab/.
 #   npm test          testes sem navegador (shared.js, connect.js, fit.js, exportações)
 #   npm run test:smoke  o app de verdade num Chromium sem janela (desenhar, desfazer, exportar...)
-#   npm run test:visual every export of sample drawings rasterized and compared with reference pictures
+#   npm run test:visual every export of sample drawings rasterized (several PDF readers, also inside LaTeX) and compared with reference pictures
 name: Tests
 
 on:
@@ -33,6 +33,8 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends poppler-utils ghostscript texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-pictures texlive-pstricks texlive-fonts-recommended lmodern
+      - name: Install PDFium (Chrome's PDF reader, for the visual tests)
+        run: pip install pypdfium2==5.14.0
       - run: npm run test:visual
         if: ${{ !cancelled() }}
       - name: Upload the visual report

@@ -7,6 +7,10 @@
 //
 // Rasterizers: SVG = Chromium opening the .svg file on its own; PDF = poppler (pdftoppm); EPS = Ghostscript;
 // TikZ = pdflatex then pdftoppm; PSfrag = latex + dvips + ps2pdf then pdftoppm; PNG = the app's own PNG export.
+// More readers of the PDF, because readers differ (soft masks over patterns came out black and white, or not at
+// all, in some of them): pdfjs = the PDF drawn by pdf.js (Firefox's reader, many web viewers) in Chromium;
+// pdfium = drawn by PDFium (Chrome's reader; Python package pypdfium2); pdflatex = the PDF placed in a LaTeX
+// document with \includegraphics (pdfTeX puts it in a form XObject, where readers went wrong too), drawn by PDFium.
 // (Ghostscript is not used for PDFs: it takes minutes on a tiling with light and shade.)
 // Everything at 2 pixels per drawing pixel (192 dpi for the PDF/EPS pages).
 //
@@ -26,7 +30,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { serve } from '../smoke/serve.mjs';
 import { buildScenes } from './scenes.mjs';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const PDFJS = path.join(path.dirname(require.resolve('pdfjs-dist/package.json')), 'build');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REF = path.join(HERE, 'reference');
@@ -37,11 +43,11 @@ const TOLERANCE = Number(process.env.VISUAL_TOLERANCE || 0.1); // percent of pix
 const NEAR = 48; // largest channel difference (0..255) that still counts as the same color
 const SCALE = 2; // pixels per drawing pixel
 const DPI = String(96 * SCALE); // the PDF/EPS page is in points: 1 drawing px = 0.75 pt
-const FORMATS = ['svg', 'pdf', 'eps', 'tikz', 'psfrag', 'png'];
+const FORMATS = ['svg', 'pdf', 'pdfjs', 'pdfium', 'pdflatex', 'eps', 'tikz', 'psfrag', 'png'];
 
 // programs each format needs (besides Chromium)
-const NEEDS = { svg: [], png: [], pdf: ['pdftoppm'], eps: ['gs'], tikz: ['pdflatex', 'pdftoppm'], psfrag: ['latex', 'dvips', 'ps2pdf', 'pdftoppm'] };
-const has = (cmd) => { try { execFileSync('sh', ['-c', `command -v ${cmd}`], { stdio: 'ignore' }); return true; } catch { return false; } };
+const NEEDS = { svg: [], png: [], pdf: ['pdftoppm'], pdfjs: [], pdfium: ['pypdfium2'], pdflatex: ['pdflatex', 'pypdfium2'], eps: ['gs'], tikz: ['pdflatex', 'pdftoppm'], psfrag: ['latex', 'dvips', 'ps2pdf', 'pdftoppm'] };
+const has = (cmd) => { try { execFileSync('sh', ['-c', cmd === 'pypdfium2' ? 'python3 -c "import pypdfium2"' : `command -v ${cmd}`], { stdio: 'ignore' }); return true; } catch { return false; } };
 const missing = Object.fromEntries(FORMATS.map((f) => [f, NEEDS[f].filter((c) => !has(c))]));
 
 let server, url, browser, page, scenes;
@@ -106,7 +112,38 @@ const run = (cmd, args, cwd) => {
   }
 };
 const gs = (file, png, cwd) => run('gs', ['-q', '-dSAFER', '-dBATCH', '-dNOPAUSE', '-sDEVICE=png16m', `-r${DPI}`, '-dTextAlphaBits=4', '-dGraphicsAlphaBits=4', '-dEPSCrop', `-sOutputFile=${png}`, file], cwd);
+// PDFium (pypdfium2): first page at the same resolution as pdftoppm, on white
+const PDFIUM = 'import sys, pypdfium2 as P\nd = P.PdfDocument(sys.argv[1])\nd[0].render(scale=float(sys.argv[3]) / 72, fill_color=(255, 255, 255, 255)).to_pil().save(sys.argv[2])';
+const pdfium = (file, png, cwd) => run('python3', ['-c', PDFIUM, file, png, DPI], cwd);
 const pdf = (file, png, cwd) => run('pdftoppm', ['-r', DPI, '-png', '-singlefile', file, png.replace(/\.png$/, '')], cwd);
+
+// a PDF drawn by pdf.js in Chromium, at the same resolution as pdftoppm (its first page, on white)
+async function pdfjs(file, png) {
+  const p = await browser.newPage();
+  const host = 'http://pdfjs.test/';
+  await p.route(host + '**', (r) => {
+    const name = r.request().url().slice(host.length);
+    if (name === 'page.html') return r.fulfill({ contentType: 'text/html', body: '<!doctype html><canvas></canvas>' });
+    if (name === 'file.pdf') return r.fulfill({ contentType: 'application/pdf', body: fs.readFileSync(file) });
+    const f = path.join(PDFJS, path.basename(name));
+    return fs.existsSync(f) ? r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(f) }) : r.fulfill({ status: 404 });
+  });
+  await p.goto(host + 'page.html');
+  const b64 = await p.evaluate(async ([host, dpi]) => {
+    const P = await import(host + 'pdf.mjs');
+    P.GlobalWorkerOptions.workerSrc = host + 'pdf.worker.mjs';
+    const doc = await P.getDocument({ url: host + 'file.pdf' }).promise;
+    const pg = await doc.getPage(1), vp = pg.getViewport({ scale: dpi / 72 });
+    const c = document.querySelector('canvas');
+    c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+    const g = c.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height);
+    await pg.render({ canvas: c, canvasContext: g, viewport: vp }).promise;
+    return c.toDataURL('image/png').split(',')[1];
+  }, [host, Number(DPI)]);
+  fs.writeFileSync(png, Buffer.from(b64, 'base64'));
+  await p.close();
+}
 
 // the file of `format` turned into a PNG (path)
 async function rasterize(format, dir, name) {
@@ -125,6 +162,16 @@ async function rasterize(format, dir, name) {
     run('dvips', ['-q', `${name}.dvi`, '-o', `${name}.ps`], d);
     run('ps2pdf', [`${name}.ps`, `${name}.pdf`], d);
     pdf(`${name}.pdf`, png, d);
+  }
+  if (format === 'pdfjs') await pdfjs(path.join(dir, `${name}.pdf`), png);
+  if (format === 'pdfium') pdfium(`${name}.pdf`, png, dir);
+  if (format === 'pdflatex') {
+    const d = path.join(dir, 'pdflatex');
+    fs.mkdirSync(d, { recursive: true });
+    fs.copyFileSync(path.join(dir, `${name}.pdf`), path.join(d, 'figure.pdf'));
+    fs.writeFileSync(path.join(d, `${name}.tex`), '\\documentclass{standalone}\n\\usepackage{graphicx}\n\\begin{document}\n\\includegraphics{figure.pdf}\n\\end{document}\n');
+    run('pdflatex', ['-interaction=nonstopmode', '-halt-on-error', `${name}.tex`], d);
+    pdfium(`${name}.pdf`, png, d);
   }
   if (format === 'svg') {
     // the .svg opened alone, as a browser shows a downloaded file

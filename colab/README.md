@@ -410,7 +410,8 @@ test/unit/          tests without a browser (node --test): drawing model, geomet
 test/smoke/         the real app in a headless Chromium (Playwright): draw, type, formula, select,
                     undo, group, help, all 12 Export menu items, reload, zero console errors
 test/visual/        visual export tests: sample drawings (scenes.mjs) exported to SVG, PDF, EPS, TikZ,
-                    PSfrag and PNG, turned into pictures and compared with reference/ pixel by pixel
+                    PSfrag and PNG, turned into pictures and compared with reference/ pixel by pixel;
+                    the PDF is also read by pdf.js, by PDFium (Chrome) and inside a pdflatex document
 ```
 
 The interface is in English; the comments in the code are still in Portuguese.
@@ -428,7 +429,8 @@ npm run test:update  # after a change that alters an export on purpose: saves th
 
 Visual export tests (about 20 seconds) also need poppler-utils, Ghostscript and TeX Live
 (on Ubuntu: `apt install poppler-utils ghostscript texlive-latex-extra texlive-pictures
-texlive-pstricks texlive-fonts-recommended lmodern`). Formats whose programs are missing are skipped.
+texlive-pstricks texlive-fonts-recommended lmodern`) and, for the PDFium pictures, `pip install pypdfium2`.
+Formats whose programs are missing are skipped.
 
 ```
 npm run test:visual          # every sample drawing in every format, compared with test/visual/reference/

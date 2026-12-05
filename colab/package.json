@@ -14,6 +14,7 @@
     "test:visual:update": "UPDATE_VISUAL=1 node --test test/visual/visual.test.mjs"
   },
   "devDependencies": {
+    "pdfjs-dist": "6.5.438",
     "playwright": "1.63.0"
   },
   "engines": {
