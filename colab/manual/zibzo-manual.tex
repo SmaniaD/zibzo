@@ -233,24 +233,31 @@ general drawing program is the attention to the way scientific figures are made 
 \end{itemize}
 
 \section{A few examples}\label{sec:examples}\index{examples}
-The four figures below were drawn in \zibzo\ and exported as PDF. Each was built only from the tools of this
+The six figures below were drawn in \zibzo\ and exported as PDF. Each was built only from the tools of this
 manual: simple shapes combined into complex ones, gradients, patterns and transparency, and texts and
 \LaTeX\ formulas that take a stroke, a fill and a pattern like any other shape.
 
 \begin{figure}[!htbp]\centering
-\newlength{\exw}\setlength{\exw}{\dimexpr0.42\linewidth-6mm\relax}
+\newlength{\exw}\setlength{\exw}{\dimexpr0.31\linewidth-6mm\relax}
 \newcommand{\example}[1]{\tikz\node[fill=white,inner sep=3mm,draw=black!15,line width=0.4pt,blur shadow={shadow blur steps=6,shadow xshift=0.8pt,shadow yshift=-0.8pt,shadow opacity=20}]{\parbox[c][\exw][c]{\exw}{\centering\includegraphics[width=\exw,height=\exw,keepaspectratio]{img/#1}}};}
-\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-space}
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-space}
   \caption{A spaceship of rounded rectangles and circles over a radial gradient; a pattern over a
   gradient on the planet, and transparency on the ship (Chapter~\ref{ch:styles}).}\end{subfigure}\hfill
-\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-shape}
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-shape}
   \caption{A complex outline cut from simple rectangles and circles (Chapter~\ref{ch:boolean}), filled with a
-  radial gradient under a dot pattern.}\end{subfigure}\\[10mm]
-\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-symbols}
+  radial gradient under a dot pattern.}\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-symbols}
   \caption{MathJax symbols with stroke, fill, gradient and pattern (Section~\ref{sec:textstyle}), over a
-  semi-transparent checkered background.}\end{subfigure}\hfill
-\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-flag}
-  \caption{Six rectangles and one bold text: a clean figure made in a minute.}\end{subfigure}
+  semi-transparent checkered background.}\end{subfigure}\\[8mm]
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-flag}
+  \caption{Six rectangles and one bold text: a clean figure made in a minute.}\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-vases}
+  \caption{Five vases, each with its own tiling (Section~\ref{sec:tilings}), bent by lenses
+  (Section~\ref{sec:lens}) so the motifs narrow toward the neck; below, a tiling of flowers with light and shade,
+  in a thick rounded frame.}\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-sphere}
+  \caption{A tiling of colored dots with light and shade, and over it a circle with a tiling of stars whose
+  radial light and shade turns it into a sphere (Section~\ref{sec:tilings}).}\end{subfigure}
 \caption{Figures drawn in \zibzo.}\label{fig:examples}
 \end{figure}
 
@@ -928,6 +935,11 @@ Lenses stack: group things that already have lenses (their own, or their groups'
 its own; it bends everything on top of what the inner lenses did. Selecting an inner group again brings back its own
 lens to edit; selecting the whole group, the outer one. Up to 8 group lenses can stack on one object.
 
+The selection frame of a bent object follows what you see, not the straight object under the lens: it holds the bent
+drawing, and the alignment guides (\btn{Guides}{Guides}), the snapping, the number fields of \ui{Info} and the
+exported page use that same box. Stretching with the handles stretches the bent drawing as it shows, and the rotation
+handle turns it around the middle of that frame.
+
 \begin{figure}[ht]\centering
 \begin{subfigure}[b]{0.66\linewidth}\centering\framed{width=\linewidth}{lens}\caption{One \ui{Arc} lens over a group: a hatched rectangle, a dotted ellipse and a text. The hatching, the dots and the letters bend too.}\end{subfigure}\hfill
 \begin{subfigure}[b]{0.28\linewidth}\centering\framed{width=\linewidth}{lens-menu}\caption{The menu of \btn{Lens}{Lens}.}\end{subfigure}
@@ -1189,7 +1201,7 @@ symmetries make the rest.
         fundamental domain in orange, mirrors as red lines, glides as dashed green lines and the turn centres as small
         purple marks (a lens for a half turn, a triangle, a square or a hexagon for turns of a third, a quarter and a
         sixth). Each card has the crystallographic name (\ui{p4m}), Conway's notation (\ui{*442}), a nickname and the lattice.
-        The most used groups come first.
+        Each picture shows one whole cell of the lattice, so you see at a glance what repeats. The most used groups come first.
   \item Pick one. The tiling is born with a little bird as its motif (a body, a wing and an eye: three ordinary shapes), the selected shapes get it as their pattern, and
         the \term{tiling's tab} opens (Figure~\ref{fig:tiletab}).
   \item In that tab, draw with the usual tools inside the orange piece. Every stroke, shape, text or formula you add
@@ -1266,8 +1278,9 @@ the pattern back.
 goes with the \file{.zibzo} file, with the other tabs and people in the same drawing, and with
 \btn{Copy_style}{Copy style}: a style button made from a shape with a tiling carries the tiling, so it works in any
 drawing; when you change the motif, the button's copy follows the change. SVG, PNG and JPG show it exactly. PDF and EPS repeat it as a real pattern; TikZ draws the cell again in each place
-it repeats, clipped to the shape. With light and shade, SVG and PNG are continuous; PDF, EPS and TikZ give each cell
-the shade of where it falls, so the change goes in small steps. In a tiling's tab, \ui{Export} exports a sample, a
+it repeats, clipped to the shape. With light and shade, SVG, PNG and PDF are continuous (in PDF the pattern is
+painted through a soft mask, as on the screen); EPS and TikZ give each cell the shade of where it falls, so the change
+goes in small steps. In a tiling's tab, \ui{Export} exports a sample, a
 rectangle three cells wide.
 
 \begin{note}
@@ -1798,8 +1811,8 @@ The drawing as plain SVG. Each level becomes a \verb|<g>|, which Inkscape reads 
 
 \section{PDF}\index{PDF}
 A vector PDF written directly by zibzo. The page is exactly the size of the drawing (1\,px $=$ 0.75\,pt). Shapes,
-arrows, dashes, gradients (PDF shadings), patterns (real tiling patterns), rotation, opacity and formulas are as on
-screen. Text is real text, selectable and searchable, with the bundled fonts embedded.
+arrows, dashes, gradients (PDF shadings), patterns (real tiling patterns), the light and shade of patterns (soft
+masks, smooth as on the screen), rotation, opacity and formulas are as on screen. Text is real text, selectable and searchable, with the bundled fonts embedded.
 
 \section{EPS}\index{EPS}
 Encapsulated PostScript with the same shapes and bounding box. Gradients use PostScript level 3. PostScript has no

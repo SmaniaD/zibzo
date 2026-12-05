@@ -235,24 +235,31 @@ programa de desenho genérico é a atenção à maneira como as figuras científ
 \end{itemize}
 
 \section{Alguns exemplos}\label{sec:examples}\index{exemplos}
-As quatro figuras abaixo foram desenhadas no \zibzo\ e exportadas em PDF. Cada uma usa só as ferramentas
+As seis figuras abaixo foram desenhadas no \zibzo\ e exportadas em PDF. Cada uma usa só as ferramentas
 deste manual: formas simples combinadas em formas complexas, gradientes, padrões e transparência, e textos e
 fórmulas \LaTeX\ que recebem contorno, preenchimento e padrão como qualquer outra forma.
 
 \begin{figure}[!htbp]\centering
-\newlength{\exw}\setlength{\exw}{\dimexpr0.42\linewidth-6mm\relax}
+\newlength{\exw}\setlength{\exw}{\dimexpr0.31\linewidth-6mm\relax}
 \newcommand{\example}[1]{\tikz\node[fill=white,inner sep=3mm,draw=black!15,line width=0.4pt,blur shadow={shadow blur steps=6,shadow xshift=0.8pt,shadow yshift=-0.8pt,shadow opacity=20}]{\parbox[c][\exw][c]{\exw}{\centering\includegraphics[width=\exw,height=\exw,keepaspectratio]{img/#1}}};}
-\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-space}
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-space}
   \caption{Uma nave de retângulos arredondados e círculos sobre um gradiente radial; um padrão sobre um
   gradiente no planeta, e transparência na nave (Capítulo~\ref{ch:styles}).}\end{subfigure}\hfill
-\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-shape}
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-shape}
   \caption{Um contorno complexo recortado de retângulos e círculos simples (Capítulo~\ref{ch:boolean}),
-  preenchido com um gradiente radial sob um padrão de pontos.}\end{subfigure}\\[10mm]
-\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-symbols}
+  preenchido com um gradiente radial sob um padrão de pontos.}\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-symbols}
   \caption{Símbolos MathJax com contorno, preenchimento, gradiente e padrão (Seção~\ref{sec:textstyle}),
-  sobre um fundo xadrez semitransparente.}\end{subfigure}\hfill
-\begin{subfigure}[t]{0.42\linewidth}\centering\example{example-flag}
-  \caption{Seis retângulos e um texto em negrito: uma figura limpa feita em um minuto.}\end{subfigure}
+  sobre um fundo xadrez semitransparente.}\end{subfigure}\\[8mm]
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-flag}
+  \caption{Seis retângulos e um texto em negrito: uma figura limpa feita em um minuto.}\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-vases}
+  \caption{Cinco vasos, cada um com seu azulejamento (Seção~\ref{sec:tilings}), entortados por lentes
+  (Seção~\ref{sec:lens}), de modo que os motivos se estreitam no gargalo; embaixo, um azulejamento de flores com luz e
+  sombra, numa moldura grossa arredondada.}\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\linewidth}\centering\example{example-sphere}
+  \caption{Um azulejamento de bolinhas coloridas com luz e sombra e, por cima, um círculo com um azulejamento de
+  estrelas cuja luz e sombra radial o transforma numa esfera (Seção~\ref{sec:tilings}).}\end{subfigure}
 \caption{Figuras desenhadas no \zibzo.}\label{fig:examples}
 \end{figure}
 
@@ -934,6 +941,11 @@ As lentes se empilham: agrupe coisas que já têm lentes (próprias ou dos seus 
 ela entorta tudo por cima do que as lentes de dentro fizeram. Selecionando de novo um grupo de dentro, volta a lente dele
 para editar; selecionando o grupo inteiro, a de fora. Até 8 lentes de grupo podem se empilhar num objeto.
 
+O quadro de seleção de um objeto entortado acompanha o que você vê, e não o objeto reto debaixo da lente: ele contém o
+desenho entortado, e as guias de alinhamento (\btn{Guides}{Guides}), o encaixe, os campos numéricos do \ui{Info} e a
+página exportada usam essa mesma caixa. Esticar pelas alças estica o desenho entortado como ele aparece, e a alça de
+rotação o gira em torno do meio desse quadro.
+
 \begin{figure}[ht]\centering
 \begin{subfigure}[b]{0.66\linewidth}\centering\framed{width=\linewidth}{lens}\caption{Uma lente \ui{Arc} sobre um grupo: um retângulo hachurado, uma elipse pontilhada e um texto. A hachura, os pontos e as letras também entortam.}\end{subfigure}\hfill
 \begin{subfigure}[b]{0.28\linewidth}\centering\framed{width=\linewidth}{lens-menu}\caption{O menu do \btn{Lens}{Lens}.}\end{subfigure}
@@ -1201,7 +1213,7 @@ simetrias fazem o resto.
         domínio fundamental em laranja, os espelhos em linhas vermelhas, as reflexões deslizantes em verde tracejado e os centros de rotação em pequenas
         marcas roxas (uma lente para meia volta; triângulo, quadrado ou hexágono para um terço, um quarto e um
         sexto de volta). Cada cartão tem o nome cristalográfico (\ui{p4m}), a notação de Conway (\ui{*442}), um apelido e a rede.
-        Os grupos mais usados vêm primeiro.
+        Cada figura mostra uma célula inteira da rede, para ver de relance o que se repete. Os grupos mais usados vêm primeiro.
   \item Escolha um. O azulejamento nasce com um passarinho como motivo (corpo, asa e olho: três formas comuns), as formas selecionadas o recebem como padrão e
         abre a \term{aba do azulejamento} (Figura~\ref{fig:tiletab}).
   \item Nessa aba, desenhe com as ferramentas de sempre dentro do pedaço laranja. Todo traço, forma, texto ou fórmula feito
@@ -1280,8 +1292,9 @@ de volta.
 junto no arquivo \file{.zibzo}, para as outras abas e pessoas no mesmo desenho, e com
 \btn{Copy_style}{Copy style}: um botão de estilo feito de uma forma com azulejamento leva o azulejamento junto, e funciona em qualquer
 desenho; quando você muda o motivo, a cópia do botão acompanha a mudança. SVG, PNG e JPG mostram exatamente. PDF e EPS repetem como um padrão de verdade; o TikZ desenha a célula de novo em cada
-lugar onde ela se repete, recortada na forma. Com luz e sombra, SVG e PNG são contínuos; PDF, EPS e TikZ dão a cada célula
-o tom do lugar onde ela cai, então a mudança vai em pequenos degraus. Na aba de um azulejamento, \ui{Export} exporta uma amostra, um
+lugar onde ela se repete, recortada na forma. Com luz e sombra, SVG, PNG e PDF são contínuos (no PDF o padrão é pintado
+através de uma máscara suave, como na tela); EPS e TikZ dão a cada célula o tom do lugar onde ela cai, então a mudança
+vai em pequenos degraus. Na aba de um azulejamento, \ui{Export} exporta uma amostra, um
 retângulo de três células de largura.
 
 \begin{note}
@@ -1815,8 +1828,8 @@ O desenho como SVG simples. Cada nível vira um \verb|<g>|, que o Inkscape lê c
 
 \section{PDF}\index{PDF}
 Um PDF vetorial escrito diretamente pelo zibzo. A página tem exatamente o tamanho do desenho (1\,px $=$ 0,75\,pt). Formas,
-setas, tracejados, degradês (sombreamentos do PDF), padrões (padrões de ladrilho de verdade), rotação, opacidade e fórmulas ficam como na
-tela. O texto é texto de verdade, selecionável e pesquisável, com as fontes incluídas embutidas.
+setas, tracejados, degradês (sombreamentos do PDF), padrões (padrões de ladrilho de verdade), a luz e sombra dos padrões (máscaras
+suaves, contínuas como na tela), rotação, opacidade e fórmulas ficam como na tela. O texto é texto de verdade, selecionável e pesquisável, com as fontes incluídas embutidas.
 
 \section{EPS}\index{EPS}
 PostScript encapsulado com as mesmas formas e a mesma caixa delimitadora. Os degradês usam PostScript nível 3. O PostScript não tem
