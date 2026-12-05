@@ -436,7 +436,8 @@ Visual export tests (about two minutes; TikZ is compiled with lualatex) also nee
 texlive-pstricks texlive-fonts-recommended lmodern texlive-luatex texlive-font-utils mupdf-tools`) and, for the PDFium pictures, `pip install pypdfium2`.
 Formats whose programs are missing are skipped.
 The reference pictures depend on the machine's fonts and programs; the ones in git are made on the
-GitHub runner: Actions > Tests > Run workflow with "update references" remakes and commits them.
+GitHub runner: a push whose last commit message has `[update refs]` (or Actions > Tests > Run workflow with
+"update references") remakes and commits them, then runs the tests.
 
 ```
 npm run test:visual          # every sample drawing in every format, compared with test/visual/reference/

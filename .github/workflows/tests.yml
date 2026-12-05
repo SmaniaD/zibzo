@@ -2,8 +2,9 @@
 #   npm test          testes sem navegador (shared.js, connect.js, fit.js, exportações)
 #   npm run test:smoke  o app de verdade num Chromium sem janela (desenhar, desfazer, exportar...)
 #   npm run test:visual every export of sample drawings rasterized (several PDF readers, also inside LaTeX) and compared with reference pictures
-# The reference pictures depend on the fonts and programs of the machine: after a change of the runner image (or of an export on
-# purpose), run this workflow by hand (Actions > Tests > Run workflow) with "update references": it remakes them here and commits them.
+# The reference pictures depend on the fonts and programs of the machine, so they are made here. A push whose last commit message
+# has [update refs] (a change of the drawing on purpose) remakes them, commits them and then runs all the tests; so does running
+# this workflow by hand (Actions > Tests > Run workflow) with "update references". Other pushes are only compared with them.
 name: Tests
 
 on:
@@ -23,7 +24,7 @@ permissions:
 
 jobs:
   test:
-    if: ${{ !inputs.update_references }}
+    if: ${{ !inputs.update_references && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[update refs]')) }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -53,7 +54,7 @@ jobs:
           path: colab/test/visual/out/
 
   update-references:
-    if: ${{ inputs.update_references }}
+    if: ${{ inputs.update_references || (github.event_name == 'push' && contains(github.event.head_commit.message, '[update refs]')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -83,3 +84,16 @@ jobs:
           if git diff --cached --quiet; then echo "references unchanged"; exit 0; fi
           git commit -m "Visual tests: reference pictures remade on the CI runner"
           git push
+      # (a push made with this job's token starts no new run, so the tests run here, against the new pictures)
+      - run: npm test
+        if: ${{ !cancelled() }}
+      - run: npm run test:smoke
+        if: ${{ !cancelled() }}
+      - run: npm run test:visual
+        if: ${{ !cancelled() }}
+      - name: Upload the visual report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-report
+          path: colab/test/visual/out/
