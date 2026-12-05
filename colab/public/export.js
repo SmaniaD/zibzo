@@ -20,7 +20,7 @@
 //
 // Used by the server (/api/room/<name>.pdf, .eps, .tikz and .tex) and by the browser (download button).
 
-import { FONTS, UNI2SYM, bentByLens, isSoftMask, maskFade, masksOf, maskSegs, charWidth, imageMesh, docBg, drawingBox, faceId, fillLayers, hatchDot, hatchWidth, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textLayout, textLines, textPaint, textWidth, hasMath, withTileDoc } from './shared.js';
+import { FONTS, UNI2SYM, bentByLens, isSoftMask, maskFade, masksOf, maskSegs, charWidth, widthsOf, imageMesh, docBg, drawingBox, faceId, fillLayers, hatchDot, hatchWidth, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textLayout, textLines, textPaint, textWidth, hasMath, withTileDoc } from './shared.js';
 import { unzlibSync, zlibSync } from './vendor/fflate/fflate.js';
 import { parsePath, shapeSegs } from './pathsegs.js';
 
@@ -201,6 +201,32 @@ const PS_FONTS = {
   F6: 'Times-Bold', F7: 'Times-Italic', F8: 'Times-BoldItalic', F9: 'Courier', F10: 'Courier-Bold', F11: 'Courier-Oblique', F12: 'Courier-BoldOblique',
 };
 const SYM_FONTS = { Fsymbol: 'Symbol', Fdingbats: 'ZapfDingbats' };
+// The PDF embeds those that are used too, so print shops (which ask for every font inside the file) take it and
+// every reader and printer shows the same letters: TeX Gyre Heros, Termes and Cursor (the metrics of Helvetica,
+// Times and Courier; the outline-* files), Standard Symbols PS and D050000L. Per key: file, font name, box, ascent,
+// descent, cap height, slant, stem, flags (as in FACES) and the width table (widthsOf; null = Courier, 600 for all).
+// Without the file: the standard font, not embedded, as before.
+const STD_FACES = {
+  F1: ['outline-sans-r', 'TeXGyreHeros-Regular', [-58, -230, 1000, 961], 784, -216, 729, 0, 88, 32, 'sans'],
+  F3: ['outline-sans-b', 'TeXGyreHeros-Bold', [-53, -229, 1003, 962], 784, -216, 729, 0, 140, 32, 'sansB'],
+  F4: ['outline-sans-i', 'TeXGyreHeros-Italic', [-115, -230, 1058, 961], 784, -216, 729, -12, 88, 96, 'sans'],
+  F5: ['outline-sans-bi', 'TeXGyreHeros-BoldItalic', [-114, -230, 1069, 962], 784, -216, 729, -12, 140, 96, 'sansB'],
+  F2: ['outline-serif-r', 'TeXGyreTermes-Regular', [-70, -226, 1000, 896], 783, -217, 662, 0, 84, 32, 'serif'],
+  F6: ['outline-serif-b', 'TeXGyreTermes-Bold', [-64, -230, 1000, 931], 795, -205, 676, 0, 139, 32, 'serifB'],
+  F7: ['outline-serif-i', 'TeXGyreTermes-Italic', [-168, -235, 1120, 905], 795, -205, 653, -15, 76, 96, 'serifI'],
+  F8: ['outline-serif-bi', 'TeXGyreTermes-BoldItalic', [-200, -235, 1123, 916], 795, -205, 669, -15, 121, 96, 'serifBI'],
+  F9: ['outline-mono-r', 'TeXGyreCursor-Regular', [-12, -201, 612, 792], 814, -186, 563, 0, 51, 32, null],
+  F10: ['outline-mono-b', 'TeXGyreCursor-Bold', [-34, -250, 635, 863], 795, -205, 583, 0, 106, 32, null],
+  F11: ['outline-mono-i', 'TeXGyreCursor-Italic', [-61, -201, 767, 792], 814, -186, 563, -12, 51, 96, null],
+  F12: ['outline-mono-bi', 'TeXGyreCursor-BoldItalic', [-61, -250, 799, 873], 795, -205, 583, -12, 106, 96, null],
+  Fsymbol: ['symbol', 'StandardSymbolsPS', [-180, -293, 1090, 1010], 778, -222, 673, 0, 85, 4, 'symbol'],
+  Fdingbats: ['dingbats', 'D050000L', [-1, -144, 981, 819], 857, -143, 691, 0, 90, 4, 'dingbats'],
+};
+// the codes of Symbol and Zapf Dingbats -> glyph names in those files (their own encoding isn't stored in the CFF)
+const SYM_CODES = {
+  Fsymbol: '32 space exclam universal numbersign existential percent ampersand suchthat parenleft parenright asteriskmath plus comma minus period slash zero one two three four five six seven eight nine colon semicolon less equal greater question congruent Alpha Beta Chi Delta Epsilon Phi Gamma Eta Iota theta1 Kappa Lambda Mu Nu Omicron Pi Theta Rho Sigma Tau Upsilon sigma1 Omega Xi Psi Zeta bracketleft therefore bracketright perpendicular underscore radicalex alpha beta chi delta epsilon phi gamma eta iota phi1 kappa lambda mu nu omicron pi theta rho sigma tau upsilon omega1 omega xi psi zeta braceleft bar braceright similar 128 apple 160 Euro Upsilon1 minute lessequal fraction infinity florin club diamond heart spade arrowboth arrowleft arrowup arrowright arrowdown degree plusminus second greaterequal multiply proportional partialdiff bullet divide notequal equivalence approxequal ellipsis arrowvertex arrowhorizex carriagereturn aleph Ifraktur Rfraktur weierstrass circlemultiply circleplus emptyset intersection union propersuperset reflexsuperset notsubset propersubset reflexsubset element notelement angle gradient registerserif copyrightserif trademarkserif product radical dotmath logicalnot logicaland logicalor arrowdblboth arrowdblleft arrowdblup arrowdblright arrowdbldown lozenge angleleft registersans copyrightsans trademarksans summation parenlefttp parenleftex parenleftbt bracketlefttp bracketleftex bracketleftbt bracelefttp braceleftmid braceleftbt braceex 241 angleright integral integraltp integralex integralbt parenrighttp parenrightex parenrightbt bracketrighttp bracketrightex bracketrightbt bracerighttp bracerightmid bracerightbt',
+  Fdingbats: '32 space a1 a2 a202 a3 a4 a5 a119 a118 a117 a11 a12 a13 a14 a15 a16 a105 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26 a27 a28 a6 a7 a8 a9 a10 a29 a30 a31 a32 a33 a34 a35 a36 a37 a38 a39 a40 a41 a42 a43 a44 a45 a46 a47 a48 a49 a50 a51 a52 a53 a54 a55 a56 a57 a58 a59 a60 a61 a62 a63 a64 a65 a66 a67 a68 a69 a70 a71 a72 a73 a74 a203 a75 a204 a76 a77 a78 a79 a81 a82 a83 a84 a97 a98 a99 a100 128 a89 a90 a93 a94 a91 a92 a205 a85 a206 a86 a87 a88 a95 a96 160 space a101 a102 a103 a104 a106 a107 a108 a112 a111 a110 a109 a120 a121 a122 a123 a124 a125 a126 a127 a128 a129 a130 a131 a132 a133 a134 a135 a136 a137 a138 a139 a140 a141 a142 a143 a144 a145 a146 a147 a148 a149 a150 a151 a152 a153 a154 a155 a156 a157 a158 a159 a160 a161 a163 a164 a196 a165 a192 a166 a167 a168 a169 a170 a171 a172 a173 a162 a174 a175 a176 a177 a178 a179 a193 a180 a199 a181 a200 a182 241 a201 a183 a184 a197 a185 a194 a198 a186 a195 a187 a188 a189 a190 a191',
+};
 // The fonts that come with the editor (public/fonts/<id>.otf and .pfa): font name; the similar
 // standard one, used when the file didn't come; box, ascent, descent, cap height,
 // slant, stem and flags, for the PDF FontDescriptor. Generated from the files themselves.
@@ -247,8 +273,11 @@ export function fontFiles(doc, ext) {
   const out = new Set();
   for (const o of Object.values(doc.objects)) {
     if (o.type !== 'text') continue;
-    const id = faceOfKey(keyOf(textFont(o)));
+    const key = keyOf(textFont(o)), id = faceOfKey(key);
     if (id) out.add(id + ext);
+    // the PDF embeds the standard ones too (STD_FACES), and Symbol when a letter falls back to it
+    if (ext === '.otf' && STD_FACES[key]) out.add(STD_FACES[key][0] + ext);
+    if (ext === '.otf' && [...textLines(o).join('')].some((ch) => UNI2SYM.has(ch))) out.add('symbol.otf');
   }
   return [...out];
 }
@@ -824,6 +853,23 @@ function embedFont(add, id, fonts) {
   }
   return add(`<< /Type /Font /Subtype /Type1 /BaseFont /${name} /FirstChar 32 /LastChar 255 /Widths [${widths.join(' ')}] /Encoding /WinAnsiEncoding /FontDescriptor ${fd} 0 R >>`);
 }
+// Helvetica, Times, Courier, Symbol or Zapf Dingbats inside the PDF (see STD_FACES); null = the file didn't come
+function embedStd(add, key, fonts) {
+  const [file, name, bbox, asc, desc, cap, ia, stemv, flags, wkey] = STD_FACES[key];
+  const otf = fonts[file + '.otf'], cff = otf && cffOf(otf);
+  if (!cff) return null;
+  const data = ascii85(cff);
+  const ff = add(`<< /Subtype /Type1C /Filter /ASCII85Decode /Length ${data.length} >>\nstream\n${data}\nendstream`);
+  const fd = add(`<< /Type /FontDescriptor /FontName /${name} /Flags ${flags} /FontBBox [${bbox.join(' ')}] /ItalicAngle ${f(ia)} /Ascent ${asc} /Descent ${desc} /CapHeight ${cap} /StemV ${stemv} /FontFile3 ${ff} 0 R >>`);
+  const sym = SYM_CODES[key], widths = [];
+  for (let c = 32; c <= 255; c++) {
+    if (sym || !wkey) { widths.push(wkey ? widthsOf(wkey)[c] || 0 : 600); continue; }
+    const u = c < 128 || c >= 160 ? c : +Object.keys(CP1252).find((k) => CP1252[k] === c);
+    widths.push((u && charWidth(wkey, String.fromCodePoint(u))) || 0);
+  }
+  const enc = sym ? `<< /Type /Encoding /Differences [${sym.replace(/(^| )([A-Za-z.][^ ]*)/g, '$1/$2')}] >>` : '/WinAnsiEncoding';
+  return add(`<< /Type /Font /Subtype /Type1 /BaseFont /${name} /FirstChar 32 /LastChar 255 /Widths [${widths.join(' ')}] /Encoding ${enc} /FontDescriptor ${fd} 0 R >>`);
+}
 // the 'CFF ' table of an OpenType (bytes)
 function cffOf(otf) {
   const b = otf instanceof Uint8Array ? otf : new Uint8Array(otf);
@@ -1001,10 +1047,9 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
   };
   add(''); add(''); add(''); add(''); add(''); // 1 catalog, 2 pages, 3 page, 4 content, 5 resources
   const RES = 5;
-  // the standard fonts: objects 6 (F1) to 17 (F12), then Symbol and ZapfDingbats; those that come with the
-  // editor go at the end, only the ones used
-  const fontRefs = Object.entries(PS_FONTS).map(([k, name]) => `/${k} ${add(`<< /Type /Font /Subtype /Type1 /BaseFont /${name} /Encoding /WinAnsiEncoding >>`)} 0 R`);
-  fontRefs.push(...Object.entries(SYM_FONTS).map(([k, name]) => `/${k} ${add(`<< /Type /Font /Subtype /Type1 /BaseFont /${name} >>`)} 0 R`));
+  // the fonts, at the end, only the ones used: the standard ones embedded when their files came (embedStd), else
+  // by name; those that come with the editor (embedFont)
+  const fontRefs = [];
   const usedFaces = new Set();
   const gs = new Map(), pats = [], forms = [];
   // gradients of shapes: a shading painted inside the shape's outline (sh), in the space where the shape
@@ -1158,7 +1203,7 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
         // letters (Tr): 0 = fill, 1 = outline only, 2 = both (the outline on top, as in SVG)
         s += `BT ${paint(n, ctm).replace(/\n/g, ' ')}${n.fill && n.stroke ? 2 : n.stroke ? 1 : 0} Tr 1 0 0 -1 ${f(n.x)} ${f(n.y)} Tm`;
         for (const r of textRuns(n.str, n.font, CP1252)) {
-          if (faceOfKey(r.key)) usedFaces.add(r.key);
+          usedFaces.add(r.key);
           s += ` /${r.key} ${f(n.size)} Tf ${psBytes(r.bytes)} Tj`;
         }
         s += ' ET\n';
@@ -1181,7 +1226,11 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
     page += `q /G${gs.get(key)} gs /X${id} Do Q\n`;
   }
   flush();
-  for (const k of usedFaces) fontRefs.push(`/${k} ${embedFont(add, faceOfKey(k), fonts)} 0 R`);
+  for (const k of usedFaces) {
+    const id = faceOfKey(k), std = PS_FONTS[k] || SYM_FONTS[k];
+    const ref = id ? embedFont(add, id, fonts) : embedStd(add, k, fonts) ?? add(`<< /Type /Font /Subtype /Type1 /BaseFont /${std}${PS_FONTS[k] ? ' /Encoding /WinAnsiEncoding' : ''} >>`);
+    fontRefs.push(`/${k} ${ref} 0 R`);
+  }
 
   const safe = String(title).replace(/[^\x20-\x7e]/g, '?').replace(/[()\\]/g, '');
   const INFO = add(`<< /Title (${safe}) /Producer (zibzo) >>`);

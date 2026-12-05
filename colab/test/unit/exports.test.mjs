@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { drawingBox, toSVG } from '../../public/shared.js';
-import { toEPS, toPDF, toPSfrag, toTikZ } from '../../public/export.js';
+import { fontFiles, toEPS, toPDF, toPSfrag, toTikZ } from '../../public/export.js';
 import { sampleDoc } from './fixtures.mjs';
 
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'snapshots');
@@ -43,6 +43,23 @@ test('PDF', () => {
   assert.ok(s.startsWith('%PDF-'));
   assert.match(s, /%%EOF\s*$/);
   snapshot('sample.pdf', s);
+});
+
+test('PDF embeds Helvetica, Times, Courier and Symbol when their files come (print shops ask for every font inside)', () => {
+  const FONTS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../public/fonts');
+  const d = { v: 1, layers: [{ id: 'base', name: 'Level', visible: true, locked: false }], objects: {
+    a: { id: 'a', type: 'text', layer: 'base', x: 0, y: 0, size: 20, text: 'Hello \u03b1', font: 'sans', z: 1 },
+    b: { id: 'b', type: 'text', layer: 'base', x: 0, y: 40, size: 20, text: 'Times', font: 'serif', bold: true, z: 2 },
+    c: { id: 'c', type: 'text', layer: 'base', x: 0, y: 80, size: 20, text: 'Mono', font: 'mono', italic: true, z: 3 },
+  } };
+  const files = fontFiles(d, '.otf');
+  assert.deepEqual(files.sort(), ['outline-mono-i.otf', 'outline-sans-r.otf', 'outline-serif-b.otf', 'symbol.otf']);
+  const fonts = Object.fromEntries(files.map((f) => [f, fs.readFileSync(path.join(FONTS_DIR, f))]));
+  const s = toPDF(d, { compress: false, fonts });
+  const names = [...s.matchAll(/\/BaseFont \/(\S+)/g)].map((m) => m[1]).sort();
+  assert.deepEqual(names, ['StandardSymbolsPS', 'TeXGyreCursor-Italic', 'TeXGyreHeros-Regular', 'TeXGyreTermes-Bold']);
+  assert.equal((s.match(/\/FontFile3/g) || []).length, 4);
+  assert.match(s, /\/Differences \[32 \/space \/exclam \/universal/);
 });
 
 test('EPS', () => {

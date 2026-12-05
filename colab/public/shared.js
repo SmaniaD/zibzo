@@ -311,8 +311,11 @@ export const WARPABLE = new Set(['rect', 'ellipse', 'path', 'bezier', 'line', 't
 export const warped = (o) => hasWarp(o) && WARPABLE.has(o.type) && !isFlat(o.wp); // (a flat lens changes nothing)
 // A text's letters as one path (d, in the text's own space), for the lens; null = not ready yet. Set by the
 // editor (it reads the font files with opentype.js); exports made in the browser use it too.
-let textOutliner = null;
-export const setTextOutliner = (fn) => { textOutliner = fn; };
+let textOutliner = null, outlinerReady = null;
+export const setTextOutliner = (fn, ready) => { textOutliner = fn; outlinerReady = ready || null; };
+// resolves once every text of the drawing that needs its letters as outlines (bent by a lens, or a mask) can have
+// them: exports wait for it, so a drawing exported right after it opens isn't drawn with straight texts
+export const textOutlinesReady = (doc) => (outlinerReady ? outlinerReady(doc) : Promise.resolve());
 export const bentByLens = (o) => warped(o) || gwarped(o);
 // (a mask is never bent by its group's lens: it cuts the bent drawing as drawn, see maskSegs)
 export const gwarped = (o) => hasGWarp(o) && WARPABLE.has(o.type) && o.gw.some((e) => !isFlat(gwLens(e.slice(1))));

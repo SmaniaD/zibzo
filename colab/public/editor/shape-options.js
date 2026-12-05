@@ -2,7 +2,7 @@
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { store } from '../ui.js';
-import { LINE_HEIGHT, bezBox, boxCenter, fillLayers, gradBox, gradPts, lensCarry, localBox, rotatePoint, setTextOutliner, textFont, textLayout, textPaint } from '../shared.js';
+import { LINE_HEIGHT, bentByLens, bezBox, boxCenter, fillLayers, gradBox, gradPts, isMask, lensCarry, localBox, rotatePoint, setTextOutliner, textFont, textLayout, textPaint } from '../shared.js';
 import { enterNodeEdit, hasPoints } from './bezier.js';
 import { formulaPieces, strGlyphs, textGlyphs } from '../export.js';
 import { selUnits } from './info-panel.js';
@@ -154,7 +154,7 @@ async function glyphFont(file) {
 // files are read the first time: until then the text stays straight, and the drawing is redrawn once they are in.
 const readyFonts = new Map(); // file -> the font read (or null, if it failed)
 const segsD = (segs) => segs.map((g) => g[0] + g.slice(1).map((v) => +v.toFixed(2)).join(' ')).join('');
-function textOutline(o) {
+function outlineParts(o) {
   const lay = textLayout(o), k = o.size / 1000, parts = []; // {x, y, glyphs} and {d}
   if (lay.rich) {
     lay.runs.forEach((rs, i) => {
@@ -166,9 +166,14 @@ function textOutline(o) {
   } else {
     textGlyphs(o).forEach((glyphs, i) => parts.push({ x: lay.xs[i], y: o.y + o.size * (0.92 + LINE_HEIGHT * i), glyphs }));
   }
-  const missing = [...new Set(parts.flatMap((p) => (p.glyphs || []).map((g) => g.file)))].filter((f) => !readyFonts.has(f));
+  return parts;
+}
+const missingFonts = (parts) => [...new Set(parts.flatMap((p) => (p.glyphs || []).map((g) => g.file)))].filter((f) => !readyFonts.has(f));
+const readFonts = (files) => Promise.all(files.map((f) => glyphFont(f).catch(() => null).then((font) => readyFonts.set(f, font))));
+function textOutline(o) {
+  const parts = outlineParts(o), missing = missingFonts(parts);
   if (missing.length) {
-    Promise.all(missing.map((f) => glyphFont(f).catch(() => null).then((font) => readyFonts.set(f, font)))).then(renderAll);
+    readFonts(missing).then(renderAll);
     return null;
   }
   let d = '';
@@ -185,7 +190,10 @@ function textOutline(o) {
   }
   return d || null;
 }
-setTextOutliner(textOutline);
+// the font files of every text that is bent or masks, read (see textOutlinesReady in shared.js)
+const outlinesReady = (doc) => readFonts([...new Set(Object.values(doc.objects || {})
+  .filter((o) => o.type === 'text' && (bentByLens(o) || isMask(o))).flatMap((o) => missingFonts(outlineParts(o))))]);
+setTextOutliner(textOutline, outlinesReady);
 
 const MAX_NODES = 1900; // a curve holds at most 2000 nodes
 

@@ -122,6 +122,28 @@ export async function buildScenes() {
       { id: 'm4', type: 'text', x: 40, y: 175, size: 50, text: 'MASK', font: 'sans', bold: true, group: 'g4', mask: 'in' },
     ]),
 
+    // everything together: styled texts (tiling fill with light and shade, outline bent by a lens, gradient, pattern,
+    // a formula) inside a soft mask over a picture; pictures cut by a bent text mask with an inverted mask nested
+    // inside; transparency
+    combo: doc({
+      bg: '#ffffff', images: { iJ1: jpg, iP1: png },
+      t_t3: { g: 'p4m', a: 60 },
+    }, [
+      { id: 'k1', type: 'rect', tl: 't3', x: 4, y: 4, w: 22, h: 14, sw: 1.5, fill: '#ffd43b', grad: 'linear', fill2: '#e03131' },
+      { id: 'k2', type: 'ellipse', tl: 't3', x: 30, y: 30, w: 18, h: 18, sw: 1, stroke: '#1864ab', fill: '#74c0fc' },
+      { id: 'c0', type: 'image', img: 'iJ1', x: 10, y: 10, w: 430, h: 200, stroke: 'none', group: 'h1' },
+      { id: 'c1', type: 'text', x: 70, y: 30, size: 56, text: 'Tiling', font: 'sans', bold: true, fill: '#ffffff', hatch: 'tile', htl: 't3', hts: 0.4, hlum: 0.6, stroke: '#000000', ow: 0.03, group: 'h1' },
+      { id: 'c2', type: 'text', x: 240, y: 20, size: 56, text: 'Outline', font: 'serif', bold: true, italic: true, fill: '#ffffff', stroke: '#c92a2a', ow: 0.05, fa: 0.6, group: 'h1', wp: presetWarp('arc', 4, 4, 1) },
+      { id: 'c3', type: 'tex', x: 60, y: 105, size: 28, tex: '\\int_0^\\infty e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}', mj: f1, fill: '#e7f5ff', hatch: 'dots', hgap: 4, hw: 1.5, hcol: '#1864ab', stroke: '#1864ab', ow: 0.02, group: 'h1' },
+      { id: 'c4', type: 'text', x: 300, y: 140, size: 36, text: 'Fade', font: 'palatino', fill: '#2f9e44', grad: 'radial', fill2: '#fab005', stroke: '#000000', ow: 0.02, op: 0.8, group: 'h1' },
+      { id: 'c5', type: 'ellipse', x: 15, y: 15, w: 420, h: 190, group: 'h1', mask: 'in', mf: 16, mg: 'radial', mgp: [0.5, 0.5, 1, 0.5] },
+      { id: 'c6', type: 'image', img: 'iJ1', x: 10, y: 225, w: 300, h: 80, stroke: 'none', group: 'h2/h3' },
+      { id: 'c7', type: 'image', img: 'iP1', x: 230, y: 225, w: 100, h: 80, stroke: 'none', op: 0.6, group: 'h2/h3' },
+      { id: 'cA', type: 'ellipse', x: 120, y: 245, w: 70, h: 45, group: 'h2/h3', mask: 'out' },
+      { id: 'c8', type: 'text', x: 20, y: 228, size: 66, text: 'PRINT', font: 'sans', bold: true, group: 'h2', mask: 'in', wp: presetWarp('wave', 4, 4, 1.2) },
+      { id: 'c9', type: 'ellipse', x: 340, y: 225, w: 100, h: 80, fill: '#5f3dc4', fa: 0.5, hatch: 'tile', htl: 't3', hts: 0.3, pa: 0.8, stroke: '#000000', so: 0.7 },
+    ]),
+
     // pictures (PNG with alpha, JPG), frame, dash, rotation, flip, opacity
     images: doc({ bg: '#ffffff', images: { iP1: png, iJ1: jpg } }, [
       { type: 'image', img: 'iP1', x: 10, y: 10, w: 120, h: 90, stroke: 'none' },
