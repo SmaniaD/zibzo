@@ -691,6 +691,9 @@ Polilinhas, polígonos, curvas e traços livres podem ser remodelados ponto a po
   \item \ui{Corner $\leftrightarrow$ smooth} troca o tipo do ponto (ou dê um toque duplo no ponto);
   \item \ui{Close shape} / \ui{Open shape}, e \ui{Done} (ou \keys{Esc}, ou um toque fora) para terminar.
 \end{itemize}
+Uma curva aberta cujo último ponto está em cima do primeiro (a poucos pixels na tela) só parece fechada. Arrastar uma
+ponta até a outra, terminar a curva com o último ponto posto sobre o primeiro, ou \ui{Close shape} junta os dois num ponto
+só e fecha a curva, que então pode ser preenchida (\ui{Fill} e \ui{Pattern} aparecem no \ui{Styles}).
 Uma polilinha é simplesmente uma curva em que todos os pontos são cantos, então qualquer canto pode virar suave depois.
 
 \paragraph{Simplificar.}\index{simplificar uma curva}\index{pontos!simplificar}
@@ -1070,7 +1073,9 @@ mesma fileira de botões, cada um com uma legenda em cima (Figura~\ref{fig:style
 Um toque num botão abre as opções num \term{popover} ao lado do painel (Figura~\ref{fig:stylespopover}): a grade de
 cores, um controle deslizante, ou os quadrinhos dos tipos de linha, de preenchimento ou de padrão. Escolher algo ali o
 fecha; um toque em qualquer outro lugar também. \ui{Fill} e \ui{Pattern} só aparecem quando a seleção (ou a ferramenta)
-pode ter preenchimento. Um toque no título de uma seção a recolhe ou expande; recolhida, ela ainda mostra um resumo dos
+pode ter preenchimento. Uma curva ou polilinha aberta não tem; assim que ela é fechada (com um toque no primeiro ponto, ou
+com \ui{Close shape}), as duas seções aparecem, e somem de novo quando ela é aberta. Enquanto você põe os pontos de uma
+curva nova, a anterior deixa de estar selecionada, e o \ui{Styles} ajusta a nova, \ui{Fill} e \ui{Pattern} inclusive. Um toque no título de uma seção a recolhe ou expande; recolhida, ela ainda mostra um resumo dos
 seus valores. O navegador lembra quais seções estão recolhidas. Os ajustes que só fazem sentido para a escolha atual
 ficam abaixo dos botões: o espaçamento do tracejado, o espaçamento do padrão, o tamanho do azulejamento e a luz e sombra.
 

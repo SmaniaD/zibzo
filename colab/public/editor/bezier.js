@@ -105,6 +105,8 @@ export function drawBezierMarks() {
 export function bezierAction(e) {
   if (!S.ui.bez) {
     if (!activeLayerOK()) return null;
+    // the curve before it (left selected) lets go: Styles now sets the new one, with Fill and Pattern for when it closes
+    if (S.sel.size) select([]);
     S.ui.bez = { nodes: [], hover: null, g: el('g', null, G.drafts), tool: isPointTool(S.tool) ? S.tool : 'bezier' };
     const st = styleFor('path');
     S.ui.bez.path = el('path', { ...spec({ id: 'x', type: 'line', x1: 0, y1: 0, x2: 0, y2: 0, layer: 'x', z: 0, ...st, op: 1 }).els[0].a, d: '' }, S.ui.bez.g);
@@ -165,6 +167,8 @@ export function finishBezier(closed) {
   if (nodes.length < 18) closed = false; // with two points there is nothing to close
   cancelBezier();
   if (nodes.length < 12) return; // a single point is not a curve
+  const J = !closed && joinEnds(nodes, JOIN_PX / S.view.k);
+  if (J) { nodes.length = 0; nodes.push(...J); closed = true; } // (the last point placed on the first one)
   const st = styleFor(closed ? 'rect' : 'path');
   const o = { id: uid(), type: 'bezier', ...newProps(), ...st, nodes, closed, ...bezBox(nodes, closed) };
   if (addNew([o])) select([o.id]); // the new curve stays selected, with its data in Info
@@ -234,6 +238,18 @@ function bezierWorld(o) {
 }
 
 // saves new nodes: the box is recomputed and the rotation is baked into the points
+// An open curve whose last point lies on its first one looks closed but isn't (no fill): the two points
+// become one and the curve closes (the joined point keeps the first one's outgoing and the last one's incoming handle).
+// Returns the joined nodes, or null when the ends are apart (tol in drawing units).
+export function joinEnds(W, tol) {
+  const m = W.length / 6, L = W.length - 6;
+  if (m < 4 || Math.hypot(W[L] - W[0], W[L + 1] - W[1]) > tol) return null;
+  const J = W.slice(0, L);
+  J[2] = W[L + 2]; J[3] = W[L + 3];
+  return J;
+}
+const JOIN_PX = 6; // ends this close on screen are one point
+
 export const nodesPatch = (W, closed, parts) => {
   const nodes = W.map(r2);
   return { nodes, ...(parts ? { parts } : {}), ...bezBox(nodes, closed, parts), rot: 0 };
@@ -292,7 +308,20 @@ export function nodeAction(kind, i, e) {
       if (S.doc.objects[o.id]) transient([{ k: 'set', id: o.id, p: nodesPatch(W, o.closed, o.parts) }]);
     },
     up() {
-      if (moved) return tx.commit();
+      if (moved) {
+        // an end point dropped on the other end: the curve closes there
+        const cur = S.doc.objects[o.id], last = W0.length / 6 - 1;
+        const J = kind === 'a' && cur && !cur.closed && !cur.parts && (i === 0 || i === last) && joinEnds(bezierWorld(cur), JOIN_PX / S.view.k);
+        if (J) {
+          exec([{ k: 'set', id: o.id, p: { closed: true, ...nodesPatch(J, true) } }], { undoable: false });
+          S.ui.nodeEdit.active = Math.min(i, J.length / 6 - 1);
+          tx.before.get(o.id).closed = false; // (one undo step: the drag and the closing)
+          tx.commit();
+          panels.info.refresh();
+          return refreshStyles();
+        }
+        return tx.commit();
+      }
       const now = performance.now(), key = kind + i;
       if (kind === 'a' && lastNodeTap.key === key && now - lastNodeTap.t < 450) {
         lastNodeTap = { t: 0, key: '' };
@@ -402,7 +431,9 @@ export function toggleClosed() {
   if (!o) return;
   if (bezierRings(o.nodes.length / 6, o.parts).length > 1) return toast('A shape with holes or several pieces stays closed');
   if (!o.closed && o.nodes.length < 18) return toast('A closed shape needs at least three points');
-  exec([{ k: 'set', id: o.id, p: { closed: !o.closed, ...nodesPatch(bezierWorld(o), !o.closed) } }]);
+  const W = bezierWorld(o), J = !o.closed && !o.parts && joinEnds(W, JOIN_PX / S.view.k); // (ends on top of each other: one point)
+  if (J) S.ui.nodeEdit.active = null;
+  exec([{ k: 'set', id: o.id, p: { closed: !o.closed, ...nodesPatch(J || W, !o.closed) } }]);
   panels.info.refresh();
   refreshStyles();
 }

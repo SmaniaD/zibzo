@@ -2522,6 +2522,77 @@ test('the Info panel\'s title names what is selected: "Info: Arrow", "Info: Grou
   assert.equal(r.none, 'Info');
 });
 
+test('Styles shows Fill and Pattern as soon as a curve or polyline is closed, and hides them when it is opened (also by undo or another way)', async () => {
+  await closeAll();
+  const r = await page.evaluate(async () => {
+    const z = window.zibzo, B = await import('/editor/bezier.js'), base = { layer: z.S.layer, stroke: '#000000', sw: 2, dash: 'solid', op: 1, fill: '#ffd43b' };
+    const wait = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 30))));
+    const secs = () => [...document.querySelectorAll('#everything text')].map((t) => t.textContent).filter((t) => t === 'Fill' || t === 'Pattern').join(',');
+    const nodes = [0, 0, 0, 0, 0, 0, 120, 0, 120, 0, 120, 0, 60, 90, 60, 90, 60, 90].map((v, i) => v + (i % 2 ? 300 : 200));
+    z.exec([{ k: 'add', o: { ...base, id: 'clP', type: 'bezier', nodes, closed: false, x: 200, y: 300, w: 120, h: 90, z: 9.98e6 } }]);
+    z.select(['clP']); await wait();
+    const out = { open: secs() };
+    B.enterNodeEdit('clP'); B.toggleClosed(); await wait();
+    out.closed = secs();
+    z.undo(); await wait();
+    out.undone = secs();
+    z.exec([{ k: 'set', id: 'clP', p: { closed: true } }]); await wait(); // (no style refresh asked for: the sections follow anyway)
+    out.setClosed = secs();
+    z.exec([{ k: 'set', id: 'clP', p: { closed: false } }]); await wait();
+    out.setOpen = secs();
+    z.select([]); await wait();
+    out.none = secs();
+    z.exec([{ k: 'del', id: 'clP' }]);
+    return out;
+  });
+  assert.equal(r.open, '');
+  assert.equal(r.closed, 'Fill,Pattern');
+  assert.equal(r.undone, '');
+  assert.equal(r.setClosed, 'Fill,Pattern');
+  assert.equal(r.setOpen, '');
+  assert.equal(r.none, 'Fill,Pattern', 'nothing selected: Styles sets the next shape, which may be filled');
+});
+
+test('a curve whose last point is put on its first one closes (drawn that way, dragged there, or with Close shape): one point there, Fill and Pattern show', async () => {
+  await closeAll();
+  const r = await page.evaluate(async () => {
+    const z = window.zibzo, B = await import('/editor/bezier.js'), ST = await import('/editor/state.js');
+    const base = { layer: z.S.layer, stroke: '#000000', sw: 2, dash: 'solid', op: 1, fill: 'none' };
+    const wait = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 30))));
+    const secs = () => [...document.querySelectorAll('#everything text')].map((t) => t.textContent).filter((t) => t === 'Fill' || t === 'Pattern').join(',');
+    // (Daniel's file: the last point 0.3 px from the first, the curve left open)
+    const ends = [-49.23, -97.69, -49.23, -97.69, 23.49, -144.07, 221.31, -190.8, 370.88, -148.65, 352.52, -174.27, 197.53, 30.74, -161.65, -26.87, -149.5, 42.63, -49.27, -98.02, -73.57, -77.3, -49.27, -98.02];
+    const box = (await import('/shared.js')).bezBox(ends, false);
+    const out = {};
+    z.exec([{ k: 'add', o: { ...base, ...box, id: 'jnA', type: 'bezier', nodes: ends, closed: false, z: 9.99e6 } }]);
+    z.select(['jnA']); B.enterNodeEdit('jnA'); B.toggleClosed(); await wait();
+    const a = z.S.doc.objects.jnA;
+    out.toggle = [a.closed, a.nodes.length / 6, a.nodes[2], a.nodes[3]]; // the joined point takes the last one's incoming handle
+    out.toggleSecs = secs();
+    B.leaveNodeEdit();
+    // dragged: the last point of an open curve dropped on the first one
+    const open = [0, 0, 0, 0, 0, 0, 200, 0, 200, 0, 200, 0, 200, 150, 200, 150, 200, 150, 40, 160, 40, 160, 40, 160].map((v, i) => v + (i % 2 ? 300 : 200));
+    z.exec([{ k: 'add', o: { ...base, id: 'jnB', type: 'bezier', nodes: open, closed: false, x: 200, y: 300, w: 200, h: 160, z: 9.99e6 + 1 } }]);
+    z.select(['jnB']); B.enterNodeEdit('jnB'); await wait();
+    const scr = (x, y) => ST.toScreen({ x, y }), p0 = scr(240, 460), p1 = scr(200.5, 300.4);
+    const act = B.nodeAction('a', 3, { clientX: p0.x, clientY: p0.y });
+    act.move({ clientX: p1.x, clientY: p1.y }); act.up({ clientX: p1.x, clientY: p1.y }); await wait();
+    const b = z.S.doc.objects.jnB;
+    out.drag = [b.closed, b.nodes.length / 6];
+    out.dragSecs = secs();
+    z.undo(); await wait();
+    out.undo = [z.S.doc.objects.jnB.closed, z.S.doc.objects.jnB.nodes.length / 6];
+    B.leaveNodeEdit();
+    z.exec([{ k: 'del', id: 'jnA' }, { k: 'del', id: 'jnB' }]);
+    return out;
+  });
+  assert.deepEqual(r.toggle, [true, 3, -73.57, -77.3]);
+  assert.equal(r.toggleSecs, 'Fill,Pattern');
+  assert.deepEqual(r.drag, [true, 3]);
+  assert.equal(r.dragSecs, 'Fill,Pattern');
+  assert.deepEqual(r.undo, [false, 4], 'one undo: the drag and the closing');
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

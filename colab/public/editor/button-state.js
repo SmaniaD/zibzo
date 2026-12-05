@@ -9,6 +9,7 @@ import { selected } from './selection.js';
 import { canRedo, canUndo } from './ops.js';
 import { WARPABLE } from '../shared.js';
 import { canMask } from './mask.js';
+import { syncStyleSections } from './styles-panel.js';
 
 const RULES = {
   undo: () => canUndo(),
@@ -34,6 +35,7 @@ export function refreshButtonStates() {
   queued = false;
   const o = selected();
   for (const name in RULES) actionButtons[name]?.setEnabled(RULES[name](o));
+  syncStyleSections(); // (a curve just closed shows Fill and Pattern; one opened, no longer)
 }
 // once per frame at most (selection and history change many times in one gesture)
 export function queueButtonStates() {

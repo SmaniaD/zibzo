@@ -689,6 +689,9 @@ Polylines, polygons, curves and pen strokes can be reshaped point by point. Sele
   \item \ui{Corner $\leftrightarrow$ smooth} switches the point type (or double-tap the point);
   \item \ui{Close shape} / \ui{Open shape}, and \ui{Done} (or \keys{Esc}, or a tap outside) to finish.
 \end{itemize}
+An open curve whose last point lies on its first one (a few pixels apart on screen) only looks closed. Dragging one end onto
+the other, finishing the curve with its last point placed on the first one, or \ui{Close shape} joins the two into one point
+and closes the curve, which can then be filled (\ui{Fill} and \ui{Pattern} appear in \ui{Styles}).
 A polyline is simply a curve whose points are all corners, so any corner can be made smooth later.
 
 \paragraph{Simplify.}\index{simplify a curve}\index{points!simplify}
@@ -1058,7 +1061,7 @@ caption above it (Figure~\ref{fig:styles}):
 \end{description}
 A tap on a button opens its choices in a \term{popover} next to the panel (Figure~\ref{fig:stylespopover}): the color
 grid, a slider, or the tiles of the line types, fill types or patterns. Choosing something there closes it; a tap
-anywhere else closes it too. \ui{Fill} and \ui{Pattern} appear only when the selection (or the tool) can have a fill.
+anywhere else closes it too. \ui{Fill} and \ui{Pattern} appear only when the selection (or the tool) can have a fill. An open curve or polyline has none; as soon as it is closed (by tapping its first point, or with \ui{Close shape}), the two sections appear, and they go away again when it is opened. While you place the points of a new curve, the previous one is let go, so \ui{Styles} sets the new one, \ui{Fill} and \ui{Pattern} included.
 A tap on a section title collapses or expands it; collapsed, it still shows a summary of its values. Which sections are
 collapsed is remembered in the browser. The settings that only make sense for the current choice sit under the buttons:
 the dash spacing of a dashed line, the pattern spacing, the tiling size and the light and shade.
