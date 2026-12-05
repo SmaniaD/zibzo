@@ -1826,10 +1826,14 @@ drawing. In both, \textbf{formulas go as their \LaTeX\ code and text as text}, s
 your document. Coordinates are the px of the drawing (\verb|x=0.75bp, y=-0.75bp|).
 A drawing with \textbf{images}\index{image!in TikZ} downloads as a \file{.zip}: the \file{.tikz} or \file{.tex} file and the images
 (\file{<name>-1.png}, \file{<name>-2.jpg}, \ldots), placed with \verb|\includegraphics|; keep them in the same folder.
-A \textbf{big drawing}\index{LuaLaTeX} (a large shape filled with a tiling, above all with light and shade, which is drawn cell by cell)
-makes a big picture, and pdf\LaTeX\ and Xe\LaTeX\ stop with ``TeX capacity exceeded''. Compile it with \textbf{Lua\LaTeX}
-(in Overleaf: Menu $\to$ Compiler $\to$ LuaLaTeX), which takes the memory it needs; the file says so in its first lines, and so
-does the message when it is downloaded.
+\begin{note}[Big or complicated drawings: compile with Lua\LaTeX]\index{LuaLaTeX}
+A \textbf{big or complicated drawing} (many shapes, a large shape filled with a tiling, above all with light and shade, which is
+drawn cell by cell) makes a big picture, and pdf\LaTeX\ and Xe\LaTeX\ stop with ``TeX capacity exceeded''.
+\textbf{Compile it with Lua\LaTeX} (\verb|lualatex file.tex|; in Overleaf: Menu $\to$ Compiler $\to$ LuaLaTeX), which takes the
+memory it needs. This holds for the standalone \file{.tex} and for a \file{.tikz} placed in your own document: then the
+\emph{whole document} must be compiled with Lua\LaTeX. The file says so in its first lines, and so does the message when it is
+downloaded. When in doubt, use Lua\LaTeX: it compiles every TikZ export of zibzo, small or big.
+\end{note}
 
 \begin{lstlisting}[language={[LaTeX]TeX},morekeywords={input,usepackage,includegraphics}]
 \documentclass{article}

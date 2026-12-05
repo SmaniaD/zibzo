@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.12.5)  5 DEC 2026 10:58
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.12.5)  5 DEC 2026 12:07
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -2549,17 +2549,18 @@ File: lstmisc.sty 2023/02/27 1.9 (Carsten Heinz)
 ) [62]
 File: icons/Text.png Graphic file (type png)
 <use icons/Text.png>
-Package pdftex.def Info: icons/Text.png  used on input line 1877.
+Package pdftex.def Info: icons/Text.png  used on input line 1881.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
 File: icons/Formula.png Graphic file (type png)
 <use icons/Formula.png>
-Package pdftex.def Info: icons/Formula.png  used on input line 1877.
+Package pdftex.def Info: icons/Formula.png  used on input line 1881.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
 File: icons/Formula.png Graphic file (type png)
 <use icons/Formula.png>
-Package pdftex.def Info: icons/Formula.png  used on input line 1885.
+Package pdftex.def Info: icons/Formula.png  used on input line 1889.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
  [63]
+[64]
 chapter A.
 (./buttons-pt.tex
 File: icons/Select.png Graphic file (type png)
@@ -2626,7 +2627,7 @@ File: icons/Tiling.png Graphic file (type png)
 <use icons/Tiling.png>
 Package pdftex.def Info: icons/Tiling.png  used on input line 18.
 (pdftex.def)             Requested size: 24.1833pt x 24.18483pt.
- [64
+ [65
 
 
 ]
@@ -2706,7 +2707,7 @@ File: icons/Copy_object.png Graphic file (type png)
 <use icons/Copy_object.png>
 Package pdftex.def Info: icons/Copy_object.png  used on input line 41.
 (pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
- [65]
+ [66]
 File: icons/Fit.png Graphic file (type png)
 <use icons/Fit.png>
 Package pdftex.def Info: icons/Fit.png  used on input line 46.
@@ -2755,44 +2756,44 @@ File: icons/Theme.png Graphic file (type png)
 <use icons/Theme.png>
 Package pdftex.def Info: icons/Theme.png  used on input line 57.
 (pdftex.def)             Requested size: 23.49384pt x 24.18483pt.
-) [66]
+) [67]
 chapter B.
 File: icons/Finger.png Graphic file (type png)
 <use icons/Finger.png>
-Package pdftex.def Info: icons/Finger.png  used on input line 1979.
+Package pdftex.def Info: icons/Finger.png  used on input line 1983.
 (pdftex.def)             Requested size: 12.14163pt x 12.5pt.
-[67
+[68
 
 
-] [68]
+] [69]
 chapter C.
-[69
+[70
 
 
 ]
 
 pdfTeX warning: pdflatex (file ./img/zibzo-logo-black.pdf): PDF inclusion: foun
 d PDF version <1.7>, but at most version <1.5> allowed
-<img/zibzo-logo-black.pdf, id=1321, 1311.39937pt x 414.79968pt>
+<img/zibzo-logo-black.pdf, id=1325, 1311.39937pt x 414.79968pt>
 File: img/zibzo-logo-black.pdf Graphic file (type pdf)
 <use img/zibzo-logo-black.pdf>
-Package pdftex.def Info: img/zibzo-logo-black.pdf  used on input line 2018.
+Package pdftex.def Info: img/zibzo-logo-black.pdf  used on input line 2022.
 (pdftex.def)             Requested size: 107.93564pt x 34.14322pt.
 LaTeX Font Info:    Font shape `TS1/qhv/m/n' will be
-(Font)              scaled to size 10.07397pt on input line 2019.
-[70 <./img/zibzo-logo-black.pdf>]
+(Font)              scaled to size 10.07397pt on input line 2023.
+[71 <./img/zibzo-logo-black.pdf>]
 runsystem(makeindex -s zibzo.ist zibzo-manual-pt.idx)...executed safely (allowe
 d).
 
- (./zibzo-manual-pt.ind [71
+ (./zibzo-manual-pt.ind [72
 
 
 
 
 
 
-] [72] [73])
-[74] (./zibzo-manual-pt.aux)
+] [73] [74])
+[75] (./zibzo-manual-pt.aux)
  ***********
 LaTeX2e <2023-11-01> patch level 1
 L3 programming layer <2024-01-22>
@@ -2801,11 +2802,11 @@ Package rerunfilecheck Info: File `zibzo-manual-pt.out' has not changed.
 (rerunfilecheck)             Checksum: D41D8CD98F00B204E9800998ECF8427E;0.
  ) 
 Here is how much of TeX's memory you used:
- 43086 strings out of 476162
- 875204 string characters out of 5794814
- 1995975 words of memory out of 5000000
- 63670 multiletter control sequences out of 15000+600000
- 668578 words of font info for 341 fonts, out of 8000000 for 9000
+ 43088 strings out of 476162
+ 875226 string characters out of 5794814
+ 1997975 words of memory out of 5000000
+ 63671 multiletter control sequences out of 15000+600000
+ 668569 words of font info for 341 fonts, out of 8000000 for 9000
  16 hyphenation exceptions out of 8191
  108i,21n,124p,10906b,2477s stack positions out of 10000i,1000n,20000p,200000b,200000s
 </usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></us
@@ -2820,10 +2821,10 @@ vr.pfb></usr/share/texmf/fonts/type1/public/tex-gyre/qplb.pfb></usr/share/texmf
 /fonts/type1/public/tex-gyre/qplr.pfb></usr/share/texmf/fonts/type1/public/tex-
 gyre/qplri.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/zapfding/uzdr.pfb
 >
-Output written on zibzo-manual-pt.pdf (79 pages, 10728538 bytes).
+Output written on zibzo-manual-pt.pdf (80 pages, 10730191 bytes).
 PDF statistics:
- 2159 PDF objects out of 2487 (max. 8388607)
- 1714 compressed objects within 18 object streams
- 319 named destinations out of 1000 (max. 500000)
+ 2163 PDF objects out of 2487 (max. 8388607)
+ 1717 compressed objects within 18 object streams
+ 320 named destinations out of 1000 (max. 500000)
  65762 words of extra memory for PDF output out of 74296 (max. 10000000)
 
