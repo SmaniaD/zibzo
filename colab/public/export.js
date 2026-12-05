@@ -1268,7 +1268,7 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
 
 export function toEPS(doc, opts = {}) { return withTileDoc(doc, () => toEPS0(doc, opts), false); }
 function toEPS0(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) {
-  return epsOf(scene(doc, margin), title, fonts);
+  return epsOf(scene(doc, margin, { lumTiles: false }), title, fonts);
 }
 
 function epsOf({ box, nodes: all, bg, doc }, title, fonts = {}) {
@@ -1344,6 +1344,12 @@ function epsOf({ box, nodes: all, bg, doc }, title, fonts = {}) {
         s += draw(n.kids, op) + 'grestore\n';
       } else if (n.t === 'clip') {
         s += `gsave\n${path(n.segs)}${n.eo ? 'eoclip' : 'clip'} newpath\n${draw(n.kids, op)}grestore\n`;
+      } else if (n.t === 'path' && n.fill && n.fill.pat && n.fill.pat.lum) {
+        // Pattern with light and shade, as in the PDF (lumPath): the cells drawn one by one, clipped to the shape, each
+        // piece of the motif painted with its own gradient (its color toward white and black) placed by the shape's
+        // gradient: the shape's matrix is kept (zL<k>) and set again when each piece paints (paint, lumc)
+        const k = lumMats++;
+        s += `/zL${k} matrix currentmatrix def\n` + draw(lumTiles(n, (c) => ({ lumc: c, lum: n.fill.pat.lum, at: k })), op);
       } else if (n.t === 'path') {
         s += path(n.segs) + paint(n, op);
       } else if (n.t === 'img') {
@@ -1381,9 +1387,16 @@ function epsOf({ box, nodes: all, bg, doc }, title, fonts = {}) {
     return s;
   };
   // paints the current path: the fill (color, pattern or gradient) and then the stroke
+  let lumMats = 0;
+  // a color of a pattern with light and shade (lumc): its gradient, in the space of the shape that holds the pattern
+  const lumShade = (v, op) => {
+    const to = (x) => v.lumc.map((q) => q + (x - q) * v.lum.s);
+    return `zL${v.at} setmatrix [${mat(gradMatrix(IDENT, v.lum))}] concat ${shading(v.lum, f, (c) => mix(c, op), [to(1), v.lumc, v.lumc, to(0)])} shfill`;
+  };
   const paint = (n, op) => {
     let fill = '';
-    if (n.fill && n.fill.pat) {
+    if (n.fill && n.fill.lumc) fill = `gsave clip ${lumShade(n.fill, op)} grestore\n`;
+    else if (n.fill && n.fill.pat) {
       const p = n.fill.pat;
       // the pattern is tied to the object's space at the moment it is created (rotates along)
       fill = `<< /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /PaintProc { pop\n${draw(p.kids, op)}} >> [${mat(p.m)}] makepattern setpattern fill\n`;
@@ -1392,7 +1405,8 @@ function epsOf({ box, nodes: all, bg, doc }, title, fonts = {}) {
       const g = n.fill.grad;
       fill = `gsave clip [${mat(gradMatrix(IDENT, g))}] concat ${shading(g, f, (c) => mix(c, op))} shfill grestore\n`;
     } else if (n.fill) fill = `${rgb(n.fill, op)} rg fill\n`;
-    const stroke = n.stroke ? `${rgb(n.stroke, op)} rg ${f(n.sw)} w ${n.cap} J ${n.join} j [${n.dash ? n.dash.map(f).join(' ') : ''}] 0 d stroke\n` : '';
+    const pen = n.stroke ? `${f(n.sw)} w ${n.cap} J ${n.join} j [${n.dash ? n.dash.map(f).join(' ') : ''}] 0 d` : '';
+    const stroke = !n.stroke ? '' : n.stroke.lumc ? `gsave ${pen} strokepath clip ${lumShade(n.stroke, op)} grestore\n` : `${rgb(n.stroke, op)} rg ${pen} stroke\n`;
     return fill && stroke ? `gsave\n${fill}grestore\n${stroke}` : fill || stroke || 'n\n';
   };
   const latin = (name, as) => `/${name} findfont dup length dict begin { 1 index /FID ne { def } { pop pop } ifelse } forall /Encoding WinAnsiEnc def currentdict end /${as} exch definefont pop`;
@@ -1525,7 +1539,7 @@ const plainText = (n) => Array.isArray(n.fill) && !n.stroke && !n.pair && !n.spl
 // to go together in a .zip; `imgBase` = start of each file's name).
 export function toTikZ(doc, opts = {}) { return withTileDoc(doc, () => toTikZ0(doc, opts), false); }
 function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, files = null, imgBase = 'image' } = {}) {
-  const { box, nodes } = scene(doc, margin);
+  const { box, nodes } = scene(doc, margin, { lumTiles: false });
   const imgFiles = new Map();
   const imageFileName = (id) => {
     if (imgFiles.has(id)) return imgFiles.get(id);
@@ -1567,6 +1581,66 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
     opts.push(`text=${texColor(fill)}`, `font=\\fontsize{${n2(fs)}bp}{${n2(fs * 1.25)}bp}\\selectfont${family}`);
     return `${pad}\\node[${opts.join(', ')}] at ${at(m, x, y)} {${body}};\n`;
   };
+  // Exact gradient: clips to the shape (path d, points segs in the space ctm) and paints the gradient g in its own
+  // space (u, v), taken to the page by a matrix M (transform canvas), counted from the space S the gradient belongs to.
+  // Linear: u goes from 0 (start) to 1 (end) and v runs perpendicular; radial: the circle of radius 1 is the edge.
+  // Beyond that, the end colors continue (as in SVG and PDF). cols: [start, end], or [start, middle, end] (light
+  // and shade on a pattern: the color toward white and toward black, see lumTiles)
+  const radialShades = new Map(), shadeDecls = [];
+  const gradFill = (d, segs, ctm, S, g, cols, pad) => {
+    const [c1, c2] = [texColor(cols[0]), texColor(cols[cols.length - 1])], in2 = pad + '  ';
+    let s = '', M;
+    if (g.kind === 'radial') M = mul(S, g.m);
+    else {
+      const dx = g.x2 - g.x1, dy = g.y2 - g.y1;
+      M = mul(S, [dx, dy, -dy, dx, g.x1, g.y1]);
+    }
+    const det = M[0] * M[3] - M[1] * M[2];
+    if (Math.abs(det) < 1e-9) return `${pad}\\path[fill=${c2}] ${d};\n`;
+    // the shape's box in (u, v) space, with margin, to cover everything the clip shows
+    let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
+    for (const q of segs) for (let i = 1; i + 1 < q.length; i += 2) {
+      const x = ctm[0] * q[i] + ctm[2] * q[i + 1] + ctm[4] - M[4], y = ctm[1] * q[i] + ctm[3] * q[i + 1] + ctm[5] - M[5];
+      const u = (M[3] * x - M[2] * y) / det, v = (-M[1] * x + M[0] * y) / det;
+      u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+    }
+    const r = (v) => String(+v.toFixed(4));
+    const pu0 = r(Math.min(u0, -1) - 1), pu1 = r(Math.max(u1, 2) + 1), pv0 = r(Math.min(v0, -1) - 1), pv1 = r(Math.max(v1, 1) + 1);
+    // x = 0.75bp and y = −0.75bp: the matrix on paper has b and c with the sign flipped
+    s += `${pad}\\begin{scope}\n${in2}\\clip ${d};\n${in2}\\begin{scope}[transform canvas={cm={${r(M[0])},${r(-M[1])},${r(-M[2])},${r(M[3])},(${n2(M[4])},${n2(M[5])})}}]\n`;
+    if (g.kind === 'radial' && cols.length === 3) {
+      // three colors: a radial shading of its own (TikZ's shading square is 100bp, the circle's box its middle 50bp)
+      const rgb = (c) => `rgb(%s)=(${c.map((v) => +v.toFixed(4)).join(',')})`;
+      const body = `${rgb(cols[0]).replace('%s', '0bp')}; ${rgb(cols[1]).replace('%s', '12.5bp')}; ${rgb(cols[2]).replace('%s', '25bp')}; ${rgb(cols[2]).replace('%s', '50bp')}`;
+      if (!radialShades.has(body)) {
+        radialShades.set(body, `zibzolum${radialShades.size}`);
+        shadeDecls.push(`  \\pgfdeclareradialshading{${radialShades.get(body)}}{\\pgfpointorigin}{${body}}`);
+      }
+      s += `${in2}  \\fill[fill=${c2}] (${pu0},${pv0}) rectangle (${pu1},${pv1});\n${in2}  \\shade[shading=${radialShades.get(body)}] (0,0) circle[radius=1];\n`;
+    } else if (g.kind === 'radial') {
+      s += `${in2}  \\fill[fill=${c2}] (${pu0},${pv0}) rectangle (${pu1},${pv1});\n${in2}  \\shade[inner color=${c1}, outer color=${c2}] (0,0) circle[radius=1];\n`;
+    } else {
+      const mid = cols.length === 3 ? `middle color=${texColor(cols[1])}, ` : '';
+      s += `${in2}  \\fill[fill=${c1}] (${pu0},${pv0}) rectangle (0,${pv1});\n${in2}  \\shade[left color=${c1}, ${mid}right color=${c2}] (0,${pv0}) rectangle (1,${pv1});\n${in2}  \\fill[fill=${c2}] (1,${pv0}) rectangle (${pu1},${pv1});\n`;
+    }
+    return s + `${in2}\\end{scope}\n${pad}\\end{scope}\n`;
+  };
+  // a color of a pattern with light and shade (lumc) where a piece's middle falls on the shape's gradient (for its
+  // stroke: TikZ can't paint a stroke with a gradient); m: the piece's space
+  const lumAt = (v, m, segs) => {
+    const g = v.lum, A = v.at, det = A[0] * A[3] - A[1] * A[2];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const q of segs) for (let i = 1; i + 1 < q.length; i += 2) {
+      const X = m[0] * q[i] + m[2] * q[i + 1] + m[4], Y = m[1] * q[i] + m[3] * q[i + 1] + m[5];
+      x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y);
+    }
+    if (!det || !Number.isFinite(x0)) return v.lumc;
+    const X = (x0 + x1) / 2 - A[4], Y = (y0 + y1) / 2 - A[5], x = (A[3] * X - A[2] * Y) / det, y = (-A[1] * X + A[0] * Y) / det;
+    const R = g.m || IDENT, dx = g.x2 - g.x1, dy = g.y2 - g.y1;
+    const t = Math.min(1, Math.max(0, g.kind === 'radial' ? Math.hypot((x - R[4]) / (R[0] || 1), (y - R[5]) / (R[3] || 1)) : ((x - g.x1) * dx + (y - g.y1) * dy) / (dx * dx + dy * dy || 1)));
+    const to = t < 0.5 ? 1 : 0, k = g.s * Math.abs(1 - 2 * t);
+    return v.lumc.map((q) => q + (to - q) * k);
+  };
   const draw = (list, ctm, pad) => {
     let s = '';
     for (const n of list) {
@@ -1588,6 +1662,21 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
         } else s += draw(n.kids, m, pad);
       } else if (n.t === 'path') {
         const d = pathOf(n.segs, ctm), k = scaleOf(ctm);
+        if (n.fill && n.fill.pat && n.fill.pat.lum) {
+          // pattern with light and shade, as in the PDF (lumPath): cells drawn one by one, each piece of the motif with
+          // its own gradient (its color toward white and toward black), placed by the shape's gradient
+          s += draw(lumTiles(n, (c) => ({ lumc: c, lum: n.fill.pat.lum, at: ctm })), ctm, pad);
+          continue;
+        }
+        if ((n.fill && n.fill.lumc) || (n.stroke && n.stroke.lumc)) {
+          const v = n.fill && n.fill.lumc ? n.fill : null, sk = n.stroke && n.stroke.lumc ? { ...n, stroke: lumAt(n.stroke, ctm, n.segs) } : n;
+          if (v) {
+            const to = (x) => v.lumc.map((q) => q + (x - q) * v.lum.s);
+            s += gradFill(d, n.segs, ctm, v.at, v.lum, [to(1), v.lumc, to(0)], pad);
+          } else if (n.fill) s += `${pad}\\path[fill=${texColor(n.fill)}] ${d};\n`;
+          if (n.stroke) s += `${pad}\\path[${strokeOpts(sk, k).join(', ')}] ${d};\n`;
+          continue;
+        }
         if (n.fill && n.fill.pat) {
           // hatching: clips to the shape and strokes inside; then the outline on top
           const p = n.fill.pat, pm = mul(ctm, p.m), ox = p.m[4], oy = p.m[5];
@@ -1628,39 +1717,7 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
           }
           if (n.stroke) s += `${pad}\\path[${strokeOpts(n, k).join(', ')}] ${d};\n`;
         } else if (n.fill && n.fill.grad) {
-          // Exact gradient: clips to the shape and paints the gradient in its own space (u, v), taken to the
-          // page by a matrix M (transform canvas). Linear: u goes from 0 (start) to 1 (end) and v
-          // runs perpendicular; radial: the circle of radius 1 is the edge. Beyond that, the end colors
-          // continue (as in SVG and PDF).
-          const g = n.fill.grad, c1 = texColor(g.c1), c2 = texColor(g.c2), in2 = pad + '  ';
-          let M;
-          if (g.kind === 'radial') M = mul(ctm, g.m);
-          else {
-            const dx = g.x2 - g.x1, dy = g.y2 - g.y1;
-            M = mul(ctm, [dx, dy, -dy, dx, g.x1, g.y1]);
-          }
-          const det = M[0] * M[3] - M[1] * M[2];
-          if (Math.abs(det) < 1e-9) {
-            s += `${pad}\\path[fill=${c2}] ${d};\n`;
-          } else {
-            // the shape's box in (u, v) space, with margin, to cover everything the clip shows
-            let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
-            for (const q of n.segs) for (let i = 1; i + 1 < q.length; i += 2) {
-              const x = ctm[0] * q[i] + ctm[2] * q[i + 1] + ctm[4] - M[4], y = ctm[1] * q[i] + ctm[3] * q[i + 1] + ctm[5] - M[5];
-              const u = (M[3] * x - M[2] * y) / det, v = (-M[1] * x + M[0] * y) / det;
-              u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
-            }
-            const r = (v) => String(+v.toFixed(4));
-            const pu0 = r(Math.min(u0, -1) - 1), pu1 = r(Math.max(u1, 2) + 1), pv0 = r(Math.min(v0, -1) - 1), pv1 = r(Math.max(v1, 1) + 1);
-            // x = 0.75bp and y = −0.75bp: the matrix on paper has b and c with the sign flipped
-            s += `${pad}\\begin{scope}\n${in2}\\clip ${d};\n${in2}\\begin{scope}[transform canvas={cm={${r(M[0])},${r(-M[1])},${r(-M[2])},${r(M[3])},(${n2(M[4])},${n2(M[5])})}}]\n`;
-            if (g.kind === 'radial') {
-              s += `${in2}  \\fill[fill=${c2}] (${pu0},${pv0}) rectangle (${pu1},${pv1});\n${in2}  \\shade[inner color=${c1}, outer color=${c2}] (0,0) circle[radius=1];\n`;
-            } else {
-              s += `${in2}  \\fill[fill=${c1}] (${pu0},${pv0}) rectangle (0,${pv1});\n${in2}  \\shade[left color=${c1}, right color=${c2}] (0,${pv0}) rectangle (1,${pv1});\n${in2}  \\fill[fill=${c2}] (1,${pv0}) rectangle (${pu1},${pv1});\n`;
-            }
-            s += `${in2}\\end{scope}\n${pad}\\end{scope}\n`;
-          }
+          s += gradFill(d, n.segs, ctm, ctm, n.fill.grad, [n.fill.grad.c1, n.fill.grad.c2], pad);
           if (n.stroke) s += `${pad}\\path[${strokeOpts(n, k).join(', ')}] ${d};\n`;
         } else {
           const o = n.fill ? [`fill=${texColor(n.fill)}`] : [];
@@ -1699,8 +1756,8 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
     `  % the page: same box as the SVG and PDF exports (${box.w} x ${box.h} px = ${n2(box.w * PT)} x ${n2(box.h * PT)} bp)`,
     `  \\useasboundingbox (0,0) rectangle (${box.w},${box.h});`,
     // the coordinates count from the page corner: a drawing far from the origin doesn't
-    // exceeds TeX's size limit (~16000 pt)
-    draw(nodes, [1, 0, 0, 1, -box.x, -box.y], '  ') + '\\end{tikzpicture}',
+    // exceeds TeX's size limit (~16000 pt); the radial shadings it needs declared first
+    ((body) => [...shadeDecls, body].join('\n'))(draw(nodes, [1, 0, 0, 1, -box.x, -box.y], '  ')) + '\\end{tikzpicture}',
   ].join('\n');
   // the images are files next to it (\includegraphics looks for them in the document's folder)
   // a big picture (a tiling drawn cell by cell, light and shade): pdflatex and xelatex keep the whole
@@ -1755,7 +1812,7 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
 
 export function toPSfrag(doc, opts = {}) { return withTileDoc(doc, () => toPSfrag0(doc, opts), false); }
 function toPSfrag0(doc, { margin = 20, title = 'drawing', name = 'drawing', fonts = {} } = {}) {
-  const sc = scene(doc, margin);
+  const sc = scene(doc, margin, { lumTiles: false });
   const paper = sc.bg || [1, 1, 1];
   const labels = [];
   const n2 = (v) => String(+(+v).toFixed(2));
