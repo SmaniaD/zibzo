@@ -989,6 +989,16 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
     for (let i = 0; i < data.length; i++) b[i] = data.charCodeAt(i);
     return stream(`${dict} /Filter [/ASCII85Decode /FlateDecode]`, a85(zlibSync(b, { level: 9 })));
   };
+  // Patterns and forms get resources of their own, holding only what their content uses: sharing the page's
+  // dictionary makes a loop (a pattern listed in the resources it uses), which Ghostscript reports as an error
+  // (and its 10.06 crashes on). The dictionaries are written at the end, when the fonts are known: {RES<n>} marks them
+  // (braces never occur in ASCII85).
+  const ownRes = [];
+  const xstream = (dict, data) => {
+    const names = new Set(data.match(/\/[FGPSX][A-Za-z0-9]*/g) || []);
+    ownRes.push(names);
+    return zstream(dict.replace('@RES', `{RES${ownRes.length - 1}}`), data);
+  };
   add(''); add(''); add(''); add(''); add(''); // 1 catalog, 2 pages, 3 page, 4 content, 5 resources
   const RES = 5;
   // the standard fonts: objects 6 (F1) to 17 (F12), then Symbol and ZapfDingbats; those that come with the
@@ -1040,7 +1050,7 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
     if (n.fill && n.fill.lumc) s += `/Pattern cs /P${lumPaint(n.fill)} scn\n`;
     else if (n.fill && n.fill.pat) {
       const p = n.fill.pat;
-      const id = add(zstream(`/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /Matrix [${mat(mul(base, mul(ctm, p.m)))}] /Resources ${RES} 0 R`, inCell(() => draw(p.kids, IDENT))));
+      const id = add(xstream(`/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /Matrix [${mat(mul(base, mul(ctm, p.m)))}] /Resources @RES`, inCell(() => draw(p.kids, IDENT))));
       pats.push(id);
       s += `/Pattern cs /P${id} scn\n`;
     } else if (n.fill && n.fill.grad) {
@@ -1058,7 +1068,7 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
   const softMask = (content, ctm) => {
     const M = mul(base, ctm), det = M[0] * M[3] - M[1] * M[2];
     const I = [M[3] / det, -M[1] / det, -M[2] / det, M[0] / det, (M[2] * M[5] - M[3] * M[4]) / det, (M[1] * M[4] - M[0] * M[5]) / det];
-    const id = add(zstream(`/Type /XObject /Subtype /Form /BBox [${base === page0 ? `0 0 ${f(W)} ${f(H)}` : '-100000 -100000 100000 100000'}] /Matrix [${I.map((v) => +v.toFixed(6)).join(' ')}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources ${RES} 0 R`, `q\n${mat(M)} cm\n${content}Q`));
+    const id = add(xstream(`/Type /XObject /Subtype /Form /BBox [${base === page0 ? `0 0 ${f(W)} ${f(H)}` : '-100000 -100000 100000 100000'}] /Matrix [${I.map((v) => +v.toFixed(6)).join(' ')}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources @RES`, `q\n${mat(M)} cm\n${content}Q`));
     const key = `mask${masks++}`;
     gs.set(key, add(`<< /Type /ExtGState /SMask << /S /Luminosity /G ${id} 0 R >> >>`));
     return gs.get(key);
@@ -1108,7 +1118,7 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
         if (!det) continue;
         const I = [M[3] / det, -M[1] / det, -M[2] / det, M[0] / det, (M[2] * M[5] - M[3] * M[4]) / det, (M[1] * M[4] - M[0] * M[5]) / det];
         if (!gs.has(key)) gs.set(key, add(`<< /Type /ExtGState /ca ${key} /CA ${key} >>`));
-        const id = add(zstream(`/Type /XObject /Subtype /Form /BBox [${base === page0 ? `0 0 ${f(W)} ${f(H)}` : '-100000 -100000 100000 100000'}] /Matrix [${I.map((v) => +v.toFixed(6)).join(' ')}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources ${RES} 0 R`, `q\n${mat(M)} cm\n${draw(n.kids, ctm)}Q`));
+        const id = add(xstream(`/Type /XObject /Subtype /Form /BBox [${base === page0 ? `0 0 ${f(W)} ${f(H)}` : '-100000 -100000 100000 100000'}] /Matrix [${I.map((v) => +v.toFixed(6)).join(' ')}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources @RES`, `q\n${mat(M)} cm\n${draw(n.kids, ctm)}Q`));
         forms.push(id);
         s += `q /G${gs.get(key)} gs /X${id} Do Q\n`;
       } else if (n.t === 'clip') {
@@ -1120,7 +1130,7 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
         // already there, so nested soft masks drawn straight would keep only the inner one; a group starts with no
         // soft mask inside, and the outer one cuts the whole group
         const det = M[0] * M[3] - M[1] * M[2], I = [M[3] / det, -M[1] / det, -M[2] / det, M[0] / det, (M[2] * M[5] - M[3] * M[4]) / det, (M[1] * M[4] - M[0] * M[5]) / det];
-        const id = add(zstream(`/Type /XObject /Subtype /Form /BBox [${base === page0 ? `0 0 ${f(W)} ${f(H)}` : '-100000 -100000 100000 100000'}] /Matrix [${I.map((v) => +v.toFixed(6)).join(' ')}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources ${RES} 0 R`, `q\n${mat(M)} cm\n${draw(n.kids, ctm)}Q`));
+        const id = add(xstream(`/Type /XObject /Subtype /Form /BBox [${base === page0 ? `0 0 ${f(W)} ${f(H)}` : '-100000 -100000 100000 100000'}] /Matrix [${I.map((v) => +v.toFixed(6)).join(' ')}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources @RES`, `q\n${mat(M)} cm\n${draw(n.kids, ctm)}Q`));
         forms.push(id);
         s += `q /G${softMask(smaskContent(n), ctm)} gs /X${id} Do Q\n`;
       } else if (n.t === 'path' && n.fill && n.fill.grad) {
@@ -1166,7 +1176,7 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
     flush();
     const key = f(n.op);
     if (!gs.has(key)) gs.set(key, add(`<< /Type /ExtGState /ca ${key} /CA ${key} >>`));
-    const id = add(zstream(`/Type /XObject /Subtype /Form /BBox [0 0 ${f(W)} ${f(H)}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources ${RES} 0 R`, `q\n${mat(base)} cm\n${draw(n.kids, IDENT)}Q`));
+    const id = add(xstream(`/Type /XObject /Subtype /Form /BBox [0 0 ${f(W)} ${f(H)}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources @RES`, `q\n${mat(base)} cm\n${draw(n.kids, IDENT)}Q`));
     forms.push(id);
     page += `q /G${gs.get(key)} gs /X${id} Do Q\n`;
   }
@@ -1181,6 +1191,20 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
   objs[3] = zstream('', page);
   const dict = (prefix, ids) => ids.map((id) => `/${prefix}${id} ${id} 0 R`).join(' ');
   objs[4] = `<< /Font << ${fontRefs.join(' ')} >> /ExtGState << ${dict('G', [...gs.values()])} >> /Pattern << ${dict('P', pats)} >> /Shading << ${dict('S', [...shades.values()])} >> /XObject << ${dict('X', forms)} >> >>`;
+
+  const fontRef = new Map(fontRefs.map((r) => { const m = /^\/(\S+) (.*)$/.exec(r); return [m[1], m[2]]; }));
+  const kinds = { G: ['ExtGState', new Set(gs.values())], P: ['Pattern', new Set(pats)], S: ['Shading', new Set(shades.values())], X: ['XObject', new Set(forms)] };
+  const resIds = ownRes.map((names) => {
+    const parts = { Font: [], ExtGState: [], Pattern: [], Shading: [], XObject: [] };
+    for (const nm of names) {
+      const k = nm.slice(1);
+      if (fontRef.has(k)) { parts.Font.push(`/${k} ${fontRef.get(k)}`); continue; }
+      const kind = kinds[k[0]], id = Number(k.slice(1));
+      if (kind && /^\d+$/.test(k.slice(1)) && kind[1].has(id)) parts[kind[0]].push(`/${k} ${id} 0 R`);
+    }
+    return add(`<< ${Object.entries(parts).filter(([, v]) => v.length).map(([t, v]) => `/${t} << ${v.join(' ')} >>`).join(' ')} >>`);
+  });
+  for (let i = 0; i < objs.length; i++) if (objs[i].includes('{RES')) objs[i] = objs[i].replace(/\{RES(\d+)\}/, (_, j) => `${resIds[+j]} 0 R`);
 
   let out = '%PDF-1.4\n';
   const offsets = [];
