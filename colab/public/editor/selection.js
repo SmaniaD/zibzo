@@ -14,7 +14,7 @@ import { drawBezierMarks } from './bezier.js';
 import { selFrame } from './actions.js';
 import { membersIn, unitOf } from './groups.js';
 import { queueButtonStates } from './button-state.js';
-import { bentByLens, gIn, isMask, maskSegs, warped } from '../shared.js';
+import { bentByLens, fadePts, gIn, isMask, maskSegs, warped } from '../shared.js';
 import { magnets } from './connectors-ui.js';
 import { BLUE, G, S, focus, panels, r2, toScreen, toWorld } from './state.js';
 import { inFocus, isTexty, layerOf, maskViewed, nodes, syncMaskViews, usable } from './render.js';
@@ -221,8 +221,10 @@ const MASK_INK = '#0c8599';
 function maskOutlines() {
   if (focus?.shape) return;
   if (!document.getElementById('mkBlack')) { // (the pieces' silhouettes, black, for the veil's mask)
-    const f = el('filter', { id: 'mkBlack' }, el('defs', null, G.overlay));
-    el('feColorMatrix', { type: 'matrix', values: '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0' }, f);
+    // painted black by a style rule, not by a filter: Safari (WebKit) draws a filtered group inside a <mask> as its
+    // whole filter region (rectangles in the veil)
+    el('style', { id: 'mkBlack' }, el('defs', null, G.overlay)).textContent =
+      '.mk-sil [fill]:not([fill="none"]){fill:#000!important}.mk-sil [stroke]:not([stroke="none"]){stroke:#000!important}.mk-sil image{filter:brightness(0)}';
   }
   // the frame's handles, chips and padlock (not the frame's own move area)
   const busy = [...ov.sel.querySelectorAll('[data-h]')].map((h) => h.getBoundingClientRect()).filter((r) => r.width < 120 && r.height < 60)
@@ -247,12 +249,14 @@ function maskOutlines() {
     // other objects there, through a heavier one
     const F = 1e5, far = `M${-F} ${-F}H${F}V${F}H${-F}Z`, cut = o.mask === 'out' ? d : far + d;
     el('path', { d: cut, 'fill-rule': 'evenodd', fill: '#495057', 'fill-opacity': 0.2 }, g);
-    const mid = 'mkp-' + o.id, mk = el('mask', { id: mid, maskUnits: 'userSpaceOnUse', x: -F, y: -F, width: 2 * F, height: 2 * F }, el('defs', null, g));
-    el('rect', { x: -F, y: -F, width: 2 * F, height: 2 * F, fill: 'white' }, mk);
-    const pieces = el('g', { transform: `translate(${r2(S.view.x)} ${r2(S.view.y)}) scale(${S.view.k})`, filter: 'url(#mkBlack)' }, mk);
+    // (the mask covers only the window, in screen coordinates: Safari draws a huge mask region coarsely, in blocks)
+    const V = { x: -20, y: -20, width: innerWidth + 40, height: innerHeight + 40 };
+    const mid = 'mkp-' + o.id, mk = el('mask', { id: mid, maskUnits: 'userSpaceOnUse', ...V }, el('defs', null, g));
+    el('rect', { ...V, fill: 'white' }, mk);
+    const pieces = el('g', { transform: `translate(${r2(S.view.x)} ${r2(S.view.y)}) scale(${S.view.k})`, class: 'mk-sil' }, mk);
     for (const m of membersIn(o.group)) {
       const n = m.id !== o.id && !isMask(m) && nodes.get(m.id);
-      if (n) { const c = n.cloneNode(true); c.removeAttribute('id'); c.removeAttribute('clip-path'); pieces.appendChild(c); }
+      if (n) { const c = n.cloneNode(true); c.removeAttribute('id'); c.removeAttribute('clip-path'); c.removeAttribute('mask'); pieces.appendChild(c); }
     }
     el('path', { d: cut, 'fill-rule': 'evenodd', fill: '#495057', 'fill-opacity': 0.3, mask: `url(#${mid})` }, g);
     el('path', { d, fill: 'none', stroke: 'white', 'stroke-width': editing ? 5 : 4, 'stroke-opacity': 0.85, 'stroke-linejoin': 'round' }, g);
@@ -391,10 +395,21 @@ function gradFrame(o) {
 // light and shade of the pattern (orange line, white and black dots, named l1/l2). Each line has its
 // name written along it, so they are told apart where they cross.
 const LUM_LINE = '#e8590c';
+const FADE_LINE = '#0c8599'; // the mask's teal
 function gradHandles(o, avoid) {
-  if (!fillable(o)) return;
-  const fl = fillLayers(o), spots = [...avoid];
+  const spots = [...avoid];
   for (let i = 0; i < avoid.length; i++) spots.push({ x: (avoid[i].x + avoid[(i + 1) % avoid.length].x) / 2, y: (avoid[i].y + avoid[(i + 1) % avoid.length].y) / 2 });
+  // a mask (being edited) has no paint of its own: only its fade (f1/f2), white (it shows) to black (it hides)
+  if (isMask(o)) {
+    if (o.mg !== 'linear' && o.mg !== 'radial') return;
+    gradDraw(o, fadePts(o), o.mg, spots, {
+      names: ['f1', 'f2'], colors: o.mask === 'out' ? ['#000000', '#ffffff'] : ['#ffffff', '#000000'], line: FADE_LINE, text: 'mask fade', below: false,
+      titles: o.mg === 'radial' ? ['Mask fade center (full strength): drag to move', 'Mask fade edge (no strength): drag to change the size'] : ['Mask fade start (full strength): drag to move', 'Mask fade end (no strength): drag to move'],
+    });
+    return;
+  }
+  if (!fillable(o)) return;
+  const fl = fillLayers(o);
   const lum = fl.pat && o.hlum > 0;
   if (fl.grad) {
     gradDraw(o, gradPts(o, fl.grad), fl.grad, spots, {
@@ -504,13 +519,15 @@ function gradDraw(o, [u1, v1, u2, v2], kind, spots, d) {
 // the edge along.
 export function gradAction(which, e) {
   const o0 = selected()[0];
-  if (!o0 || !fillable(o0)) return null;
-  const lum = which[0] === 'l', fl = fillLayers(o0);
-  const kind = lum ? (fl.pat && o0.hlum > 0 ? lumKind(o0) : '') : fl.grad;
+  // f1/f2: a mask's fade (mgp; no angle of its own)
+  const fade = which[0] === 'f';
+  if (!o0 || (fade ? !isMask(o0) : !fillable(o0))) return null;
+  const lum = which[0] === 'l', fl = fade ? {} : fillLayers(o0);
+  const kind = fade ? (o0.mg === 'linear' || o0.mg === 'radial' ? o0.mg : '') : lum ? (fl.pat && o0.hlum > 0 ? lumKind(o0) : '') : fl.grad;
   if (!kind) return null;
-  const PK = lum ? 'hlpts' : 'gpts', AK = lum ? 'hlang' : 'gang', first = which[1] === '1';
-  const tx = beginTx([o0.id], () => [PK, AK]);
-  const P0 = (lum ? lumPts(o0) : gradPts(o0, kind)).slice(), s0 = toWorld(e.clientX, e.clientY);
+  const PK = fade ? 'mgp' : lum ? 'hlpts' : 'gpts', AK = fade ? null : lum ? 'hlang' : 'gang', first = which[1] === '1';
+  const tx = beginTx([o0.id], () => (AK ? [PK, AK] : [PK]));
+  const P0 = (fade ? fadePts(o0) : lum ? lumPts(o0) : gradPts(o0, kind)).slice(), s0 = toWorld(e.clientX, e.clientY);
   let last = null;
   return {
     move(ev) {
@@ -530,7 +547,7 @@ export function gradAction(which, e) {
           const r = (ang * Math.PI) / 180, cx = Math.cos(r) * len, cy = Math.sin(r) * len;
           if (first) { P[0] = P[2] - cx / W; P[1] = P[3] - cy / H; } else { P[2] = P[0] + cx / W; P[3] = P[1] + cy / H; }
         }
-        p[AK] = Math.round(normDeg(ang));
+        if (AK) p[AK] = Math.round(normDeg(ang));
       }
       p[PK] = P.map((v) => Math.round(clamp(v, -50, 50) * 1e4) / 1e4);
       last = p;
@@ -538,7 +555,7 @@ export function gradAction(which, e) {
     },
     up() {
       tx.commit();
-      if (last) { Object.assign(S.style, last); store.set('style', S.style); refreshStyles(); }
+      if (last && !fade) { Object.assign(S.style, last); store.set('style', S.style); refreshStyles(); }
     },
     cancel() { tx.revert(); },
   };

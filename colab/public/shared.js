@@ -299,6 +299,12 @@ const COMMON = {
   // drawing as it is seen, after the lenses: a group lens doesn't bend the mask (its own lens does). See masksOf.
   mask: (v) => v === '' || v === 'in' || v === 'out',
   mks: bool,
+  // Soft mask: `mf` = Soft edge, the width of the blurred border (px; 0 or absent = sharp); `mg` = Fade, the mask's
+  // strength fading along a gradient ('linear' or 'radial'; '' or absent = none), `mgp` its two points as fractions of
+  // the mask's box (like `gpts`: full strength at the first, none at the second; [] = automatic). See maskClips.
+  mf: num(0, 500),
+  mg: (v) => v === '' || v === 'linear' || v === 'radial',
+  mgp: (v) => Array.isArray(v) && (v.length === 0 || (v.length === 4 && v.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 50))),
 };
 // the types the lens bends (a text bends as outlines, see setTextOutliner; an image as a mesh, see imageMesh)
 export const WARPABLE = new Set(['rect', 'ellipse', 'path', 'bezier', 'line', 'tex', 'text', 'image']);
@@ -414,16 +420,80 @@ export const MASK_FAR = 1e6; // the far edge of an inverted mask (everything out
 export function maskClips(o, masks, inv = null, nested = false) {
   if (!masks.length) return null;
   const defs = [], urls = [];
-  let prev = null;
+  let prev = null, prevSoft = null;
   masks.forEach((m, i) => {
-    const out = m.mask === 'out', F = MASK_FAR;
+    const out = m.mask === 'out', F = MASK_FAR, id = `mk-${o.id}-${i}`;
+    if (isSoftMask(m)) {
+      // a soft mask (Soft edge, Fade): an SVG <mask>, its shape painted white (or, inverted, black over white),
+      // blurred for the soft edge, through a gray gradient for the fade
+      const kids = softMaskTree(m, id);
+      defs.push(['mask', { id, maskUnits: 'userSpaceOnUse', x: -F, y: -F, width: 2 * F, height: 2 * F }, [['g', { ...(inv ? { transform: inv } : {}), ...(prevSoft && !nested ? { mask: `url(#${prevSoft})` } : {}) }, kids]]]);
+      prevSoft = id;
+      urls.push({ a: 'mask', url: `url(#${id})` });
+      return;
+    }
     const d = (out ? `M${-F} ${-F}H${F}V${F}H${-F}Z` : '') + segsD(maskSegs(m));
-    const id = `mk-${o.id}-${i}`;
     defs.push(['clipPath', { id, clipPathUnits: 'userSpaceOnUse', ...(prev && !nested ? { 'clip-path': `url(#${prev})` } : {}) }, [['path', { d: d || 'M0 0Z', 'clip-rule': out ? 'evenodd' : 'nonzero', ...(inv ? { transform: inv } : {}) }, []]]]);
     prev = id;
-    urls.push(`url(#${id})`);
+    urls.push({ a: 'clip-path', url: `url(#${id})` });
   });
-  return nested ? { defs, urls } : { defs, url: `url(#${prev})` };
+  return nested ? { defs, urls } : { defs, url: prev ? `url(#${prev})` : null, murl: prevSoft ? `url(#${prevSoft})` : null };
+}
+
+// ---- soft masks: `mf` = Soft edge (the width of the blurred border, in px of the drawing; 0 = sharp), `mg` = Fade
+// (a gradient of the mask's strength, 'linear' or 'radial', `mgp` its two points as fractions of the mask's box, like
+// a fill gradient's `gpts`: full at the first, none at the second)
+export const isSoftMask = (m) => isMask(m) && (m.mf > 0 || m.mg === 'linear' || m.mg === 'radial');
+// the fade's points: those set, or across the box (linear, left to right) / from the middle to the edge (radial)
+export const fadePts = (m) => (m.mgp?.length === 4 ? m.mgp : m.mg === 'radial' ? [0.5, 0.5, 1, 0.5] : [0, 0.5, 1, 0.5]);
+// The fade in drawing coordinates: the matrix that takes the unit gradient (linear: from (0, 0) to (1, 0); radial: the
+// circle of radius 1 about (0, 0)) where it goes, turned with the mask. null: no fade.
+export function maskFade(m) {
+  if (m.mg !== 'linear' && m.mg !== 'radial') return null;
+  // (the box the fill gradient uses: the same handles move it, see gradFrame in selection.js)
+  const b = gradBox(m), [u1, v1, u2, v2] = fadePts(m), r = ((m.rot || 0) * Math.PI) / 180, c = boxCenter(localBox(m));
+  const R = [Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), c.x - Math.cos(r) * c.x + Math.sin(r) * c.y, c.y - Math.sin(r) * c.x - Math.cos(r) * c.y];
+  const x1 = b.x + u1 * b.w, y1 = b.y + v1 * b.h, x2 = b.x + u2 * b.w, y2 = b.y + v2 * b.h;
+  let L;
+  if (m.mg === 'radial') {
+    const rr = Math.max(Math.hypot(u2 - u1, v2 - v1), 0.005);
+    L = [rr * b.w, 0, 0, rr * b.h, x1, y1];
+  } else {
+    const dx = x2 - x1 || 0.5, dy = y2 - y1;
+    L = [dx, dy, -dy, dx, x1, y1];
+  }
+  return { kind: m.mg, m: mulM(R, L) };
+}
+const mulM = (A, B) => [A[0] * B[0] + A[2] * B[1], A[1] * B[0] + A[3] * B[1], A[0] * B[2] + A[2] * B[3], A[1] * B[2] + A[3] * B[3], A[0] * B[4] + A[2] * B[5] + A[4], A[1] * B[4] + A[3] * B[5] + A[5]];
+// the <mask>'s content (in drawing coordinates): see maskClips
+function softMaskTree(m, id) {
+  const out = m.mask === 'out', F = MASK_FAR, segs = maskSegs(m), d = segsD(segs) || 'M0 0Z', fade = maskFade(m), kids = [];
+  const on = out ? '#000000' : '#ffffff', off = out ? '#ffffff' : '#000000';
+  if (out) kids.push(['rect', { x: -F, y: -F, width: 2 * F, height: 2 * F, fill: '#ffffff' }, []]);
+  let fill = on;
+  const defs = [];
+  if (fade) {
+    const gid = `${id}-f`, gt = `matrix(${fade.m.map((v) => +v.toFixed(5)).join(' ')})`;
+    const stops = [['stop', { offset: 0, 'stop-color': on }, []], ['stop', { offset: 1, 'stop-color': off }, []]];
+    defs.push(fade.kind === 'radial'
+      ? ['radialGradient', { id: gid, gradientUnits: 'userSpaceOnUse', cx: 0, cy: 0, r: 1, gradientTransform: gt }, stops]
+      : ['linearGradient', { id: gid, gradientUnits: 'userSpaceOnUse', x1: 0, y1: 0, x2: 1, y2: 0, gradientTransform: gt }, stops]);
+    fill = `url(#${gid})`;
+  }
+  const a = { d, fill };
+  if (m.mf > 0) {
+    // the blur's reach: the shape's box and three times the blur around it (a filter's region, kept small)
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+    for (const g of segs) for (let i = 1; i + 1 < g.length; i += 2) { x1 = Math.min(x1, g[i]); x2 = Math.max(x2, g[i]); y1 = Math.min(y1, g[i + 1]); y2 = Math.max(y2, g[i + 1]); }
+    const sd = m.mf / 2, e = 3 * sd + 2;
+    if (Number.isFinite(x1)) {
+      defs.push(['filter', { id: `${id}-b`, filterUnits: 'userSpaceOnUse', x: +(x1 - e).toFixed(2), y: +(y1 - e).toFixed(2), width: +(x2 - x1 + 2 * e).toFixed(2), height: +(y2 - y1 + 2 * e).toFixed(2) }, [['feGaussianBlur', { stdDeviation: +sd.toFixed(3) }, []]]]);
+      a.filter = `url(#${id}-b)`;
+    }
+  }
+  if (defs.length) kids.unshift(['defs', {}, defs]);
+  kids.push(['path', a, []]);
+  return kids;
 }
 // the inverse of spec's transform (a rotation about a point), for maskClips
 export const undoRotate = (t) => { const m = /rotate\(([-\d.e]+) ([-\d.e]+) ([-\d.e]+)\)/.exec(t || ''); return m ? `rotate(${-m[1]} ${m[2]} ${m[3]})` : null; };
@@ -1609,6 +1679,8 @@ export function flipPatch(o, axis, c, g = 0, base = 0) {
   // the linear gradient also mirrors (in the object's frame)
   if (o.grad === 'linear') { const ga = o.gang || 0; p.gang = rd(((((axis === 'x' ? 180 - ga : -ga) + 180) % 360) + 360) % 360 - 180); }
   if (o.gpts?.length === 4) p.gpts = o.gpts.map((v, i) => (i % 2 === k ? Math.round((1 - v) * 1e4) / 1e4 : v));
+  // a mask's fade too (its points sit on the mask's box, like a gradient's)
+  if (o.mgp?.length === 4) p.mgp = o.mgp.map((v, i) => (i % 2 === k ? Math.round((1 - v) * 1e4) / 1e4 : v));
   // the lens mirrors with the drawing (a formula's letters don't mirror, so neither does its lens)
   // (an image's vertical mirror is a horizontal one plus a half turn: in its own space, its lens mirrors left-right)
   const kl = o.type === 'image' ? 0 : k;
@@ -2481,7 +2553,7 @@ function toSVG0(doc, { margin = 20, fontCSS = '' } = {}) {
         return `<${e.tag}${attrs}/>`;
       });
       let body = ga || parts.length > 1 ? `<g${ga}>${parts.join('')}</g>` : parts[0];
-      if (mk) body = `<defs>${mk.defs.map(treeText).join('')}</defs>` + mk.urls.reduceRight((inner, u) => `<g clip-path="${u}">${inner}</g>`, body);
+      if (mk) body = `<defs>${mk.defs.map(treeText).join('')}</defs>` + mk.urls.reduceRight((inner, u) => `<g ${u.a}="${u.url}">${inner}</g>`, body);
       out.push(pad() + body);
     }
     while (open.length) { open.pop(); out.push(pad() + '</g>'); }

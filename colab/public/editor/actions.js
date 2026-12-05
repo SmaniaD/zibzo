@@ -5,12 +5,12 @@ import { refreshCursor, setCursor } from './cursor.js';
 import { enterNodeEdit, hasPoints } from './bezier.js';
 import { editTex, editText } from './textbox.js';
 import { alignBox, alignTargets, clearGuides, drawGuides, snapN, snapPt, snapStep } from './snap.js';
-import { LINE_HEIGHT, aabb, boxCenter, corners, shownBox, gDepth, gTurn, lineCurve, lineFrame, localBox, rotatePoint, scaleLine, textLines, unionBox } from '../shared.js';
+import { LINE_HEIGHT, aabb, boxCenter, isMask, corners, shownBox, gDepth, gTurn, lineCurve, lineFrame, localBox, rotatePoint, scaleLine, textLines, unionBox } from '../shared.js';
 import { baseDepth, selUnit, unitRot } from './groups.js';
 import { clamp } from '../ui.js';
 import { snapAngle } from './theme.js';
 import { G, S, panels, r2, setView, toWorld } from './state.js';
-import { isTexty } from './render.js';
+import { cuttingMasks, isTexty, maskPts, maskViewed, seenBox } from './render.js';
 import { beginTx, pick, transient } from './ops.js';
 import { LINE_KEYS, framePad, geoKeys, normDeg, queueOverlay, scaleLocked, select, selectAt, selected, withGroups } from './selection.js';
 import { adoptPatScale, mapPatch, movePatch, patScale, patScaleKeys, patScaleSnap, shownCenter, turnPatch } from './commands.js';
@@ -88,9 +88,11 @@ export function moveAction(e) {
   let ref = null;
   if (objs.length === 1 && objs[0].type === 'line') ref = { x: objs[0].x1, y: objs[0].y1 };
   else { let b = null; for (const o of objs) b = unionBox(b, aabb(o)); ref = b || { x: 0, y: 0 }; }
-  // align: the box of everything being moved (a rotated object counts by its bounding box)
+  // align: the box of everything being moved, as it shows (a rotated object counts by its bounding box; a masked one,
+  // cut down to its mask)
   let box0 = null;
-  for (const o of objs) box0 = unionBox(box0, aabb(o));
+  for (const o of objs) box0 = unionBox(box0, seenBox(o));
+  if (!box0) for (const o of objs) box0 = unionBox(box0, aabb(o));
   const targets = box0 && alignTargets(new Set(tx.before.keys()), objs[0]?.layer);
   return {
     move(ev) {
@@ -281,11 +283,28 @@ function outline(o) {
 export function selFrame(objs, rot = selRot(objs)) {
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
   const O = { x: 0, y: 0 };
+  const boxOf = (pts) => {
+    let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+    for (const p of pts) { const q = rotatePoint(p, O, -rot); if (q.x < a) a = q.x; if (q.x > c) c = q.x; if (q.y < b) b = q.y; if (q.y > d) d = q.y; }
+    return { a, b, c, d };
+  };
+  // as it shows: a masked object only as far as its positive masks let it be seen; the masks themselves are not
+  // seen (unless edited or looked at, or selected on their own)
+  const masks = new Map(), allMasks = objs.every(isMask);
   for (const o of objs) {
-    for (const p of outline(o)) {
-      const q = rotatePoint(p, O, -rot);
-      if (q.x < x1) x1 = q.x; if (q.x > x2) x2 = q.x; if (q.y < y1) y1 = q.y; if (q.y > y2) y2 = q.y;
+    if (!allMasks && isMask(o) && S.ui.maskEdit !== o.id && !maskViewed(o)) continue;
+    let r = boxOf(outline(o));
+    for (const m of allMasks ? [] : cuttingMasks(o)) {
+      if (!masks.has(m.id)) masks.set(m.id, boxOf(maskPts(m)));
+      const k = masks.get(m.id);
+      if (!(k.c >= k.a)) continue;
+      r = { a: Math.max(r.a, k.a), b: Math.max(r.b, k.b), c: Math.min(r.c, k.c), d: Math.min(r.d, k.d) };
     }
+    if (r.c < r.a || r.d < r.b) continue; // (none of it shows)
+    if (r.a < x1) x1 = r.a; if (r.c > x2) x2 = r.c; if (r.b < y1) y1 = r.b; if (r.d > y2) y2 = r.d;
+  }
+  if (!(x2 >= x1)) { // nothing shows: the plain box
+    for (const o of objs) { const r = boxOf(outline(o)); if (r.a < x1) x1 = r.a; if (r.c > x2) x2 = r.c; if (r.b < y1) y1 = r.b; if (r.d > y2) y2 = r.d; }
   }
   return { c: rotatePoint({ x: (x1 + x2) / 2, y: (y1 + y2) / 2 }, O, rot), w: x2 - x1, h: y2 - y1, rot };
 }

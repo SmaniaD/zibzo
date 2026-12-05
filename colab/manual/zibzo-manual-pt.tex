@@ -977,13 +977,32 @@ Selecione o grupo mascarado e o painel \ui{Info} tem uma seção de máscara:
         com o grupo selecionado, e outro para os pontos dela): a peça aparece inteira, para trabalhar nela toda, e a
         máscara não pode ser pega. O mesmo numa aba com um objeto mascarado aberto sozinho (\btn{Open_alone}{Open alone}).
   \item[Delete mask] (apagar) tira a máscara: tudo volta a aparecer inteiro, e o grupo continua.
+  \item[Soft edge] (borda suave: \textbf{\(-\)}, o valor, \textbf{\(+\)}) desfoca a borda da máscara, e o que ela mostra
+        some aos poucos em vez de parar numa linha nítida: o valor é a largura da borda que esmaece, em px. Um toque no
+        valor liga (10\,px) ou volta a \emph{Sharp edge} (borda nítida); \textbf{\(-\)} e \textbf{\(+\)} estreitam ou
+        alargam.
+  \item[Fade] (degradê) faz a força da máscara diminuir ao longo de um degradê: tudo aparece no começo e nada no fim.
+        Um toque passa por \emph{none} (nenhum), \emph{linear} (de um lado ao outro) e \emph{radial} (de um centro para
+        fora). Enquanto a máscara é editada, dois pontos ligados por uma linha verde-azulada \emph{mask fade} ajustam o
+        degradê, como os pontos do degradê do fundo (Seção~\ref{sec:fill}): arraste-os para mudar o começo e o fim
+        (linear) ou o centro e o tamanho (radial). A máscara invertida esmaece ao contrário: esconde tudo no começo e
+        nada no fim. Borda suave e degradê podem ir juntos, e os dois se movem, giram, esticam e espelham com a máscara.
 \end{description}
+Uma máscara suave (com borda suave ou degradê) continua agindo enquanto é editada ou com o contorno à mostra, para você
+ver a suavidade enquanto ajusta; uma máscara nítida mostra nessa hora a parte escondida sob o véu.
+
+A moldura de seleção de um grupo mascarado envolve só o que aparece (a caixa da máscara, ou das peças dentro dela), e as
+guias de alinhamento (\btn{Guides}{Guides}) e o encaixe usam essa caixa também, então um desenho mascarado se alinha
+pelo que se vê, não pelas partes escondidas em volta. Enquanto a máscara é editada, a moldura volta a envolver tudo.
 
 \btn{Ungroup}{Ungroup} num grupo mascarado também solta a máscara: ela volta a ser uma forma comum. Máscaras podem ser
 aninhadas: um grupo mascarado dentro de outro grupo mascarado é cortado pelas duas. Tudo é um passo de
 \btn{Undo}{Undo}, é salvo com o desenho e é visto pelas outras abas e pessoas da sala. Todas as exportações mantêm a
 máscara: SVG e PNG com um \emph{clip path}, PDF e EPS com um caminho de recorte, TikZ com \verb|\clip| (a máscara
-invertida usa a regra par-ímpar). Na exportação \LaTeX\ + PSfrag, um texto ou fórmula mascarado continua desenhado no
+invertida usa a regra par-ímpar). A máscara suave sai exata em SVG, PNG e PDF (uma \emph{mask} do SVG, uma
+\emph{soft mask} do PDF; no PDF a borda suave é uma imagem cinza fina da borda); \textbf{EPS e TikZ não têm máscara
+suave}, então neles (e na exportação \LaTeX\ + PSfrag) ela sai como máscara nítida comum, sem borda suave nem degradê.
+Na exportação \LaTeX\ + PSfrag, um texto ou fórmula mascarado continua desenhado no
 EPS, para ser cortado também. Uma peça escolhida dentro de um grupo mascarado e copiada, salva como PDF ou arrastada para fora sai cortada pelas máscaras em volta dela, como aparece.
 
 \paragraph{Atalhos Lens e Mask.}\index{máscara!atalho}\index{lente!atalho}

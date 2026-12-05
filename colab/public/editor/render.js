@@ -1,7 +1,7 @@
 // render.js — drawing on screen: objects become SVG elements, level highlight, isolation tab
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
-import { fontFaceCSS, FONTS, fontsUsed, gDepth, gIn, gParts, gPatch, gRots, isMask, layerIndex, localBox, maskClips, masksOf, nibOf, setTextMeasurer, sortedObjects, spec, textFont, undoRotate } from '../shared.js';
+import { aabb, fontFaceCSS, FONTS, fontsUsed, gDepth, gIn, gParts, gPatch, gRots, isMask, isSoftMask, layerIndex, localBox, maskClips, maskSegs, masksOf, nibOf, setTextMeasurer, sortedObjects, spec, textFont, undoRotate } from '../shared.js';
 import { clamp, el, setAttrs, store } from '../ui.js';
 import { queueOverlay, select } from './selection.js';
 import { memberLook, queueShapesPanel } from './shapes-panel.js';
@@ -203,7 +203,9 @@ export function drawObject(o, g) {
 export function syncMaskClip(o, g, transform = g.getAttribute('transform')) {
   // a mask being shown (Show outline, Edit mask) does not cut on the screen: what it will cut stays visible under its
   // gray veil (maskOutlines in selection.js); the exports always cut
-  const shown = (m) => m.mks || S.ui.maskEdit === m.id || maskViewed(m);
+  // A soft mask (Soft edge, Fade) keeps working while it is shown or edited, so that its softness and its fade are seen
+  // as they are set (only a piece edited alone shows whole)
+  const shown = (m) => maskViewed(m) || (!isSoftMask(m) && (m.mks || S.ui.maskEdit === m.id));
   const mk = g._id !== o.id ? null : maskClips(o, masksOf(S.doc, o).filter((m) => !shown(m)), undoRotate(transform));
   const key = mk ? JSON.stringify(mk.defs) : '';
   if (g._mkey !== key || (mk && g._mdefs?.parentNode !== g)) {
@@ -215,7 +217,7 @@ export function syncMaskClip(o, g, transform = g.getAttribute('transform')) {
       buildTree(mk.defs, g._mdefs);
     }
   }
-  setAttrs(g, { 'clip-path': mk ? mk.url : null });
+  setAttrs(g, { 'clip-path': mk ? mk.url : null, mask: mk ? mk.murl : null }); // (sharp masks clip; soft ones mask)
 }
 // A piece of the mask's group being edited alone (selected inside the opened group: its points, its text...): the
 // mask shows as in Edit mask, outline and veil, the whole piece visible, but the mask itself stays untouchable
@@ -226,6 +228,25 @@ export function maskViewed(m) {
   if (S.ui.maskEdit || !S.sel.size || !(S.ui.nodeEdit || (S.ui.drill && gIn(S.ui.drill, m.group)))) return false;
   for (const id of S.sel) { const o = S.doc.objects[id]; if (!o || isMask(o) || !gIn(o.group, m.group)) return false; }
   return true;
+}
+// The masks that cut an object as it is seen now (positive ones, not being edited or looked at: then everything shows)
+export const cuttingMasks = (o) => masksOf(S.doc, o).filter((m) => m.mask === 'in' && S.ui.maskEdit !== m.id && !maskViewed(m));
+// a mask's outline points (drawing coordinates; the control points of its curves too, so a box around them holds it)
+export const maskPts = (m) => maskSegs(m).flatMap((g) => { const q = []; for (let i = 1; i + 1 < g.length; i += 2) q.push({ x: g[i], y: g[i + 1] }); return q; });
+// The box of an object as it shows: cut down to its positive masks (a mask itself has none, unless it is being edited
+// or looked at); null = nothing of it shows. For the alignment guides and snapping, like the selection frame.
+export function seenBox(o) {
+  if (isMask(o)) return S.ui.maskEdit === o.id || maskViewed(o) ? aabb(o) : null;
+  let b = aabb(o);
+  for (const m of cuttingMasks(o)) {
+    const P = maskPts(m);
+    if (!P.length) continue;
+    const x1 = Math.max(b.x, Math.min(...P.map((p) => p.x))), y1 = Math.max(b.y, Math.min(...P.map((p) => p.y)));
+    const x2 = Math.min(b.x + b.w, Math.max(...P.map((p) => p.x))), y2 = Math.min(b.y + b.h, Math.max(...P.map((p) => p.y)));
+    if (x2 < x1 || y2 < y1) return null;
+    b = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+  }
+  return b;
 }
 let viewedKey = '';
 // the selection changed: the masks seen that way are redrawn (their pieces lose or get back their cut)
