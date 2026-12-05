@@ -1760,6 +1760,7 @@ export function withTileDoc(doc, fn, masks = true) {
   tileMasks = masks;
   try { return fn(); } finally { tileDocNow = prev; tileMasks = pm; }
 }
+const tileExists = (id) => [tileDocNow, tileDoc()].some((d) => d && d['t_' + id]);
 function tileSource(id) {
   const docs = [tileDocNow, tileDoc()].filter((d) => d && d['t_' + id]);
   return docs.find((d) => Object.values(d.objects || {}).some((o) => o.tl === id)) || docs[0] || null;
@@ -1897,8 +1898,11 @@ const canFill = (o) => o.type === 'text' || o.type === 'tex' || o.type === 'rect
 export function fillLayers(o) {
   if (o.hatch === 'tile') {
     // tiling: the motif keeps its own colors (pcol only says "there is a pattern")
+    // A tiling id whose tiling is gone (deleted, or a shape pasted from another drawing) is no pattern:
+    // otherwise the shape kept the pattern's light-and-shade line and its fill ignored the Fill opacity.
     const grad = o.fill !== 'none' && (o.grad === 'linear' || o.grad === 'radial') && o.fill2 && o.fill2 !== 'none' ? o.grad : '';
-    return { base: o.fill, grad, c2: grad ? o.fill2 : o.fill, pat: o.htl ? 'tile' : '', pcol: o.htl ? '#000000' : 'none' };
+    const has = !!o.htl && tileExists(o.htl);
+    return { base: o.fill, grad, c2: grad ? o.fill2 : o.fill, pat: has ? 'tile' : '', pcol: has ? '#000000' : 'none' };
   }
   const hasPat = !!o.hatch && o.hatch !== 'solid';
   const old = hasPat && !o.hcol; // old format: hatching in the fill color, no background

@@ -87,3 +87,14 @@ test('EPS: a translucent pattern over a gradient background mixes with the gradi
   assert.ok(eps.includes('0.47 0.256 0.106 rg'), 'line color mixed with the gradient');
   assert.ok(!eps.includes('0.5 0.5 0.5 rg'));
 });
+
+test('a shape whose tiling is gone has no pattern: no light-and-shade line, and Fill opacity applies', async () => {
+  const { fillLayers, withTileDoc, spec } = await import('../../public/shared.js');
+  const doc = tiled({});
+  doc.objects.r1 = { ...doc.objects.r1, hlum: 1, fa: 0.4 };
+  assert.equal(withTileDoc(doc, () => fillLayers(doc.objects.r1)).pat, 'tile');
+  const lost = { ...doc, objects: { ...doc.objects, r1: { ...doc.objects.r1, htl: 'gone' } } };
+  assert.equal(withTileDoc(lost, () => fillLayers(lost.objects.r1)).pat, '');
+  const fillEl = withTileDoc(lost, () => spec(lost.objects.r1)).els.find((e) => e.tag === 'rect');
+  assert.equal(fillEl.a['fill-opacity'], 0.4);
+});
