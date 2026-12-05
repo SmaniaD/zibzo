@@ -1278,8 +1278,8 @@ the pattern back.
 goes with the \file{.zibzo} file, with the other tabs and people in the same drawing, and with
 \btn{Copy_style}{Copy style}: a style button made from a shape with a tiling carries the tiling, so it works in any
 drawing; when you change the motif, the button's copy follows the change. SVG, PNG and JPG show it exactly. PDF and EPS repeat it as a real pattern; TikZ draws the cell again in each place
-it repeats, clipped to the shape. With light and shade, SVG, PNG and PDF are continuous (in PDF the pattern is
-painted through a soft mask, as on the screen); EPS and TikZ give each cell the shade of where it falls, so the change
+it repeats, clipped to the shape. With light and shade, SVG, PNG and PDF are continuous (in PDF each piece of the
+motif gets a gradient of its own, so every PDF reader shows it, also inside a \LaTeX\ document); EPS and TikZ give each cell the shade of where it falls, so the change
 goes in small steps. In a tiling's tab, \ui{Export} exports a sample, a
 rectangle three cells wide.
 
@@ -1811,8 +1811,7 @@ The drawing as plain SVG. Each level becomes a \verb|<g>|, which Inkscape reads 
 
 \section{PDF}\index{PDF}
 A vector PDF written directly by zibzo. The page is exactly the size of the drawing (1\,px $=$ 0.75\,pt). Shapes,
-arrows, dashes, gradients (PDF shadings), patterns (real tiling patterns), the light and shade of patterns (soft
-masks, smooth as on the screen), rotation, opacity and formulas are as on screen. Text is real text, selectable and searchable, with the bundled fonts embedded.
+arrows, dashes, gradients (PDF shadings), patterns (real tiling patterns), the light and shade of patterns (smooth, as on the screen), rotation, opacity and formulas are as on screen. Text is real text, selectable and searchable, with the bundled fonts embedded.
 
 \section{EPS}\index{EPS}
 Encapsulated PostScript with the same shapes and bounding box. Gradients use PostScript level 3. PostScript has no

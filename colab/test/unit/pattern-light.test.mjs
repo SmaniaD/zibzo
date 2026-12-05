@@ -35,16 +35,17 @@ test('hlk and hlpts are kept by cleanObject; bad values are dropped', () => {
   assert.equal(bad?.hlpts, undefined);
 });
 
-test('PDF export paints the light and shade as a smooth gradient under a soft mask (no steps)', () => {
+test('PDF export paints the light and shade as smooth gradients, with no soft mask (no steps)', () => {
   const doc = { layers: [{ id: 'L', name: 'L', visible: true }], objects: { r1: rect({ hlum: 0.8, hlk: 'radial' }) } };
   const out = toPDF(doc, { compress: false }), pdf = typeof out === 'string' ? out : new TextDecoder('latin1').decode(out);
   assert.ok(/W n/.test(pdf), 'clip path');
-  assert.ok(/\/SMask << \/S \/Luminosity/.test(pdf), 'soft mask made of the pattern');
+  assert.ok(!/\/SMask/.test(pdf), 'no soft mask');
+  assert.ok(/W n\n[-0-9. ]+ cm\n\/S\d+ sh/.test(pdf), 'each dot is filled with its own gradient (clip, then sh)');
   // a hatching: its color (#e03131) toward white, then toward black, in one shading of two halves
   assert.match(pdf, /\/FunctionType 3 .*\/Functions \[<< \/FunctionType 2 \/Domain \[0 1\] \/C0 \[0\.976 0\.838 0\.838\] \/C1 \[0\.878 0\.192 0\.192\]/);
 });
 
-test('PDF export: a tiling with light and shade keeps its colors and gets a masked white/black veil', () => {
+test('PDF export: a tiling with light and shade paints each color of the motif toward white and black, with no soft mask', () => {
   const doc = {
     layers: [{ id: 'L', name: 'L', visible: true }], t_t1: { g: 'p4m', a: 200 },
     objects: {
@@ -53,8 +54,9 @@ test('PDF export: a tiling with light and shade keeps its colors and gets a mask
     },
   };
   const out = toPDF(doc, { compress: false }), pdf = typeof out === 'string' ? out : new TextDecoder('latin1').decode(out);
-  assert.equal((pdf.match(/\/SMask << \/S \/Luminosity/g) || []).length, 2, 'the veil strength, then the pattern');
-  assert.ok(/\/C0 \[1 0\.831 0\.231\]|1 0\.831 0\.231 rg/.test(pdf), 'the motif keeps its color');
+  assert.ok(!/\/SMask/.test(pdf), 'no soft mask');
+  // the motif's yellow (#ffd43b) is the middle of its gradient: white..yellow, then yellow..black
+  assert.match(pdf, /\/C1 \[1 0\.831 0\.231\] \/N 1 >> << \/FunctionType 2 \/Domain \[0 1\] \/C0 \[1 0\.831 0\.231\] \/C1 \[0 0 0\]/);
 });
 
 test('flipping mirrors the light and shade ends', () => {

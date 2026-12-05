@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.12.5)  5 DEC 2026 10:28
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.12.5)  5 DEC 2026 10:58
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -2599,15 +2599,15 @@ File: lstmisc.sty 2023/02/27 1.9 (Carsten Heinz)
 ) [61]
 File: icons/Text.png Graphic file (type png)
 <use icons/Text.png>
-Package pdftex.def Info: icons/Text.png  used on input line 1861.
+Package pdftex.def Info: icons/Text.png  used on input line 1860.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
 File: icons/Formula.png Graphic file (type png)
 <use icons/Formula.png>
-Package pdftex.def Info: icons/Formula.png  used on input line 1861.
+Package pdftex.def Info: icons/Formula.png  used on input line 1860.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
 File: icons/Formula.png Graphic file (type png)
 <use icons/Formula.png>
-Package pdftex.def Info: icons/Formula.png  used on input line 1869.
+Package pdftex.def Info: icons/Formula.png  used on input line 1868.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
  [62]
 chapter A.
@@ -2809,7 +2809,7 @@ Package pdftex.def Info: icons/Theme.png  used on input line 57.
 chapter B.
 File: icons/Finger.png Graphic file (type png)
 <use icons/Finger.png>
-Package pdftex.def Info: icons/Finger.png  used on input line 1963.
+Package pdftex.def Info: icons/Finger.png  used on input line 1962.
 (pdftex.def)             Requested size: 12.14163pt x 12.5pt.
 [66
 
@@ -2817,7 +2817,7 @@ Package pdftex.def Info: icons/Finger.png  used on input line 1963.
 ] [67]
 chapter C.
 
-Overfull \hbox (25.0306pt too wide) in paragraph at lines 1976--1977
+Overfull \hbox (25.0306pt too wide) in paragraph at lines 1975--1976
 \T1/qpl/m/n/10.95 (-20) The ad-dress pa-ram-e-ter [][]\T1/lmtt/m/n/10.95 ?mode=
 local []\T1/qpl/m/n/10.95 (-20) forces the app mode on the server's ad-dress, a
 nd [][]\T1/lmtt/m/n/10.95 ?mode=server
@@ -2833,10 +2833,10 @@ d PDF version <1.7>, but at most version <1.5> allowed
 <img/zibzo-logo-black.pdf, id=1318, 1311.39937pt x 414.79968pt>
 File: img/zibzo-logo-black.pdf Graphic file (type pdf)
 <use img/zibzo-logo-black.pdf>
-Package pdftex.def Info: img/zibzo-logo-black.pdf  used on input line 2002.
+Package pdftex.def Info: img/zibzo-logo-black.pdf  used on input line 2001.
 (pdftex.def)             Requested size: 107.93564pt x 34.14322pt.
 LaTeX Font Info:    Font shape `TS1/qhv/m/n' will be
-(Font)              scaled to size 10.07397pt on input line 2003.
+(Font)              scaled to size 10.07397pt on input line 2002.
 [69 <./img/zibzo-logo-black.pdf>]
 runsystem(makeindex -s zibzo.ist zibzo-manual.idx)...executed safely (allowed).
 
@@ -2876,7 +2876,7 @@ vr.pfb></usr/share/texmf/fonts/type1/public/tex-gyre/qplb.pfb></usr/share/texmf
 /fonts/type1/public/tex-gyre/qplr.pfb></usr/share/texmf/fonts/type1/public/tex-
 gyre/qplri.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/zapfding/uzdr.pfb
 >
-Output written on zibzo-manual.pdf (78 pages, 10713496 bytes).
+Output written on zibzo-manual.pdf (78 pages, 10713606 bytes).
 PDF statistics:
  2151 PDF objects out of 2487 (max. 8388607)
  1707 compressed objects within 18 object streams

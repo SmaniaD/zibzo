@@ -586,7 +586,7 @@ function imageNodes(o, img) {
 }
 
 // the whole drawing: the box (the same as the SVG) and the objects in the order they are painted
-// lumTiles false: patterns with light and shade stay whole (the PDF paints them with a soft mask)
+// lumTiles false: patterns with light and shade stay whole (the PDF expands them itself, with smooth gradients: see lumPath)
 function scene(doc, margin, { lumTiles: tiles = true, soft = false } = {}) {
   const box = drawingBox(doc, margin), by = sortedObjects(doc), nodes = [], img = Object.assign(imageLookup(doc), { doc });
   // chosen background (doc.bg): a page-sized rectangle, painted before everything.
@@ -622,8 +622,13 @@ function scene(doc, margin, { lumTiles: tiles = true, soft = false } = {}) {
 // toward white or black by where the cell's middle falls on the gradient (linear or radial; in steps,
 // one per cell). A { t: 'clip', segs,
 // kids } node: paints kids only inside the path.
-function lumTiles(n) {
-  if (n.t === 'q' || n.t === 'alpha') return [{ ...n, kids: n.kids.flatMap(lumTiles) }];
+// smooth (PDF): instead of a tint per cell, every plain color c of the motif becomes smooth(c), a paint the PDF
+// fills or strokes with a gradient of its own (c toward white at the light end, toward black at the dark end), so
+// the light and shade is continuous with no soft mask (readers draw soft masks over patterns very differently,
+// worst when the PDF is placed inside another one, as LaTeX does). Pieces with a gradient of their own, and
+// texts, keep the tint of where their cell falls.
+function lumTiles(n, smooth = null) {
+  if (n.t === 'q' || n.t === 'alpha') return [{ ...n, kids: n.kids.flatMap((k) => lumTiles(k, smooth)) }];
   const p = n.t === 'path' && n.fill && n.fill.pat;
   if (!p || !p.lum) return [n];
   const M = p.m, det = M[0] * M[3] - M[1] * M[2];
@@ -686,6 +691,7 @@ function lumTiles(n) {
       t0 = Math.max(0, t0); t9 = Math.min(1, t9);
       const place = (kids) => within(clips, { t: 'q', m, kids });
       const steps = t9 > t0 ? Math.min(40, Math.ceil((t9 - t0) * 40)) : 1;
+      if (smooth) { out.push(place(smoothNodes([k], smooth, tintAt(along((x0 + x9) / 2, (y0 + y9) / 2))))); continue; }
       if (steps <= 1 || budget < steps) { out.push(place(tintNodes([k], tintAt(along((x0 + x9) / 2, (y0 + y9) / 2))))); continue; }
       budget -= steps;
       const W = 4 * (Math.hypot(x9 - x0, y9 - y0) + Math.sqrt(dd));
@@ -704,13 +710,44 @@ function lumTiles(n) {
     const t = Math.min(1, Math.max(0, along(cx, cy)));
     // (the tint in 1/40 steps, too small to see: cells of the same tint are written the same, which compresses well)
     const to = t < 0.5 ? [1, 1, 1] : [0, 0, 0], k = Math.round(40 * L * Math.abs(1 - 2 * t)) / 40;
-    cells.push({ t: 'q', m, kids: [{ t: 'q', m: IDENT, clip: [0, 0, G, G], kids: tintNodes(p.kids, (c) => c.map((v, q) => v + (to[q] - v) * k)) }] });
+    const tint = (c) => c.map((v, q) => v + (to[q] - v) * k);
+    cells.push({ t: 'q', m, kids: [{ t: 'q', m: IDENT, clip: [0, 0, G, G], kids: smooth ? smoothNodes(p.kids, smooth, tint) : tintNodes(p.kids, tint) }] });
   }
   return [{ t: 'clip', segs: n.segs, kids: cells }, ...(n.stroke ? [{ ...n, fill: null }] : [])];
 }
-// the same nodes with every color passed through f (gradient ends too)
+// the same nodes with every plain color c (fill or stroke of a shape) made smooth(c); gradient ends and texts tinted by f
+function smoothNodes(list, smooth, f) {
+  return list.map((n) => {
+    const out = { ...n };
+    if (n.kids) out.kids = smoothNodes(n.kids, smooth, f);
+    const paint = (c) => (Array.isArray(c) ? (n.t === 'path' ? smooth(c) : f(c)) : tintPaint(c, f));
+    if ('fill' in n) out.fill = paint(n.fill);
+    if ('stroke' in n) out.stroke = paint(n.stroke);
+    return out;
+  });
+}
+// EPS: a pattern whose motif has a gradient is drawn cell by cell, clipped to the shape, instead of as a PostScript
+// pattern. A gradient (shfill) inside a pattern comes out of ps2pdf as a shading pattern inside a tiling pattern,
+// which some readers (poppler) place wrongly: the gradient shrank to a sharp half red, half yellow (PSfrag export).
+// (lumTiles with a light and shade of strength 0: the same cells, colors untouched; too many cells: left as it is)
+const hasGrad = (list) => list.some((n) => (n.fill && (n.fill.grad || (n.fill.pat && hasGrad(n.fill.pat.kids || [])))) || (n.stroke && n.stroke.grad) || (n.kids && hasGrad(n.kids)));
+function expandGradPatterns(n) {
+  if (n.kids) return [{ ...n, kids: n.kids.flatMap(expandGradPatterns) }];
+  const p = n.t === 'path' && n.fill && n.fill.pat;
+  if (!p || p.lum || p.bent || !hasGrad(p.kids || [])) return [n];
+  const out = lumTiles({ ...n, fill: { pat: { ...p, lum: { s: 0, kind: 'linear', x1: 0, y1: 0, x2: 1, y2: 0, m: IDENT } } } });
+  return out.length === 1 && out[0].fill && out[0].fill.pat ? [n] : out.flatMap(expandGradPatterns);
+}
+// a fill or stroke passed through f: a color, the ends of a gradient, or every color of a pattern inside the motif
+function tintPaint(c, f) {
+  if (Array.isArray(c)) return f(c);
+  if (c && c.grad) return { grad: { ...c.grad, c1: f(c.grad.c1), c2: f(c.grad.c2) } };
+  if (c && c.pat) return { pat: { ...c.pat, kids: tintNodes(c.pat.kids || [], f), ...(Array.isArray(c.pat.color) ? { color: f(c.pat.color) } : {}) } };
+  return c;
+}
+// the same nodes with every color passed through f (gradient ends and inner patterns too)
 function tintNodes(list, f) {
-  const paint = (c) => (Array.isArray(c) ? f(c) : c && c.grad ? { grad: { ...c.grad, c1: f(c.grad.c1), c2: f(c.grad.c2) } } : c);
+  const paint = (c) => tintPaint(c, f);
   return list.map((n) => {
     const out = { ...n };
     if (n.kids) out.kids = tintNodes(n.kids, f);
@@ -986,9 +1023,19 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
   // matrix of a pattern in PDF is counted from the page, not from where it is used
   // the painter's colors (shape or text): the fill (color, pattern or gradient) and the stroke
   const inCell = (fn) => { const b = base; base = IDENT; try { return fn(); } finally { base = b; } };
+  // a color of a pattern with light and shade (see lumTiles, smooth): a shading pattern from the color toward white
+  // (light end) and toward black (dark end), placed by the gradient of the shape that holds the pattern (v.at)
+  const lumPats = new Map();
+  const lumPaint = (v) => {
+    const g = v.lum, c = v.lumc, to = (x) => c.map((q) => q + (x - q) * g.s);
+    const body = `<< /PatternType 2 /Shading ${shading(g, f, undefined, [to(1), c, c, to(0)])} /Matrix [${mat(gradMatrix(v.at, g))}] >>`;
+    if (!lumPats.has(body)) { const id = add(body); pats.push(id); lumPats.set(body, id); }
+    return lumPats.get(body);
+  };
   const paint = (n, ctm) => {
     let s = '';
-    if (n.fill && n.fill.pat) {
+    if (n.fill && n.fill.lumc) s += `/Pattern cs /P${lumPaint(n.fill)} scn\n`;
+    else if (n.fill && n.fill.pat) {
       const p = n.fill.pat;
       const id = add(zstream(`/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /Matrix [${mat(mul(base, mul(ctm, p.m)))}] /Resources ${RES} 0 R`, inCell(() => draw(p.kids, IDENT))));
       pats.push(id);
@@ -999,7 +1046,7 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
       pats.push(id);
       s += `/Pattern cs /P${id} scn\n`;
     } else if (n.fill) s += `${n.fill.map(f).join(' ')} rg\n`;
-    if (n.stroke) s += `${n.stroke.map(f).join(' ')} RG ${f(n.sw)} w ${n.cap} J ${n.join} j [${n.dash ? n.dash.map(f).join(' ') : ''}] 0 d\n`;
+    if (n.stroke) s += `${n.stroke.lumc ? `/Pattern CS /P${lumPaint(n.stroke)} SCN` : `${n.stroke.map(f).join(' ')} RG`} ${f(n.sw)} w ${n.cap} J ${n.join} j [${n.dash ? n.dash.map(f).join(' ') : ''}] 0 d\n`;
     return s;
   };
   // A form drawn in the page's own space (its matrix undoes the current one, as for 'alpha'), made a soft mask
@@ -1013,28 +1060,13 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
     gs.set(key, add(`<< /Type /ExtGState /SMask << /S /Luminosity /G ${id} 0 R >> >>`));
     return gs.get(key);
   };
-  // Pattern with light and shade (p.lum), as on the screen (shared.js lumLayer): a smooth gradient seen only where the
-  // pattern is (a soft mask: the same pattern, all white). A hatching (one color) is the gradient itself, from its
-  // color toward white at the start and toward black at the end; a tiling keeps its colors and gets a white /
-  // black veil on top, strongest at the ends, none in the middle.
+  // Pattern with light and shade (p.lum), as on the screen (shared.js lumLayer): the cells that cover the shape are drawn
+  // one by one, clipped to it, and each piece of the motif is painted with its color going smoothly toward white and
+  // black along the shape's gradient (lumTiles with smooth paints, lumPaint): the same look as the screen's veil, with
+  // ordinary gradients only, which every reader draws the same, also inside another PDF.
   const lumPath = (n, ctm) => {
-    const p = n.fill.pat, lum = p.lum, L = lum.s, M = mul(base, ctm);
-    if (!(M[0] * M[3] - M[1] * M[2])) return '';
-    const plain = { ...p, lum: null };
-    const fillWith = (pat) => draw([{ ...n, stroke: null, fill: { pat } }], ctm);
-    const white = fillWith({ ...plain, kids: tintNodes(p.kids, () => [1, 1, 1]) });
-    const shade = (stops) => `${pdfPath(n.segs)}W n\n${lum.kind === 'radial' ? mat(lum.m) + ' cm\n' : ''}/S${shadeRef(lum, stops)} sh\n`;
-    let s = '';
-    if (lum.one) {
-      const c = p.color, to = (v) => c.map((x) => x + (v - x) * L);
-      s += `q /G${softMask(white, ctm)} gs\n${shade([to(1), c, c, to(0)])}Q\n`;
-    } else {
-      // the veil's strength (gray) masks the white pattern, which then masks the veil's colors
-      const ramp = softMask(shade([[L, L, L], [0, 0, 0], [0, 0, 0], [L, L, L]]), ctm);
-      s += fillWith(plain) + `q /G${softMask(`q /G${ramp} gs\n${white}Q\n`, ctm)} gs\n${shade([[1, 1, 1], [1, 1, 1], [0, 0, 0], [0, 0, 0]])}Q\n`;
-    }
-    if (n.stroke) s += paint({ ...n, fill: null }, ctm) + pdfPath(n.segs) + 'S\n';
-    return s;
+    const lum = n.fill.pat.lum, at = mul(base, ctm);
+    return draw(lumTiles(n, (c) => ({ lumc: c, lum, at })), ctm);
   };
   // A soft mask's content (luminosity: white shows, black hides), in the space the masked object is drawn in.
   // Sharp edge: the shape painted white (or, inverted, black over a white page), through a gray shading for the
@@ -1091,6 +1123,15 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
       } else if (n.t === 'path' && n.fill && n.fill.grad) {
         const g = n.fill.grad, gm = g.kind === 'radial' ? g.m : IDENT;
         s += `q\n${pdfPath(n.segs)}W n\n${isIdent(gm) ? '' : mat(gm) + ' cm\n'}/S${shadeRef(g)} sh\nQ\n`;
+        if (n.stroke) s += paint({ ...n, fill: null }, ctm) + pdfPath(n.segs) + 'S\n';
+      } else if (n.t === 'path' && n.fill && n.fill.lumc) {
+        // a piece of a pattern with light and shade (lumPath): its own gradient painted inside it (sh, no pattern
+        // object), placed by the shape's gradient: the matrix goes from here back to that shape's space
+        const v = n.fill, C = mul(base, ctm), det = C[0] * C[3] - C[1] * C[2];
+        if (!det) continue;
+        const Ci = [C[3] / det, -C[1] / det, -C[2] / det, C[0] / det, (C[2] * C[5] - C[3] * C[4]) / det, (C[1] * C[4] - C[0] * C[5]) / det];
+        const to = (x) => v.lumc.map((q) => q + (x - q) * v.lum.s);
+        s += `q\n${pdfPath(n.segs)}W n\n${mat(mul(Ci, gradMatrix(v.at, v.lum)))} cm\n/S${shadeRef(v.lum, [to(1), v.lumc, v.lumc, to(0)])} sh\nQ\n`;
         if (n.stroke) s += paint({ ...n, fill: null }, ctm) + pdfPath(n.segs) + 'S\n';
       } else if (n.t === 'path') {
         s += paint(n, ctm);
@@ -1154,7 +1195,8 @@ function toEPS0(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) {
   return epsOf(scene(doc, margin), title, fonts);
 }
 
-function epsOf({ box, nodes, bg, doc }, title, fonts = {}) {
+function epsOf({ box, nodes: all, bg, doc }, title, fonts = {}) {
+  const nodes = all.flatMap(expandGradPatterns);
   const usedFaces = new Set();
   // images: each one's data goes once in the prologue, kept in a reusable "file"
   // (ReusableStreamDecode, level 3); each use rewinds it and paints. Transparency:
