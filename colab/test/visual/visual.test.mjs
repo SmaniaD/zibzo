@@ -139,10 +139,11 @@ async function exportAll(doc, name) {
 
 const run = (cmd, args, cwd) => {
   try { execFileSync(cmd, args, { cwd, stdio: 'pipe', timeout: 120000 }); } catch (e) {
-    throw new Error(`${cmd} ${args.join(' ')} failed in ${cwd}:\n${String(e.stdout || '').slice(-1500)}${String(e.stderr || '').slice(-500)}`);
+    const how = e.signal ? `killed by ${e.signal}` : `exit status ${e.status}`;
+    throw new Error(`${cmd} ${args.join(' ')} failed (${how}) in ${cwd}:\n${String(e.stdout || '').slice(-1500)}${String(e.stderr || '').slice(-500)}`);
   }
 };
-const gs = (file, png, cwd) => run('gs', ['-q', '-dSAFER', '-dBATCH', '-dNOPAUSE', '-sDEVICE=png16m', `-r${DPI}`, '-dTextAlphaBits=4', '-dGraphicsAlphaBits=4', '-dEPSCrop', `-sOutputFile=${png}`, file], cwd);
+const gs = (file, png, cwd) => run('gs', ['-dSAFER', '-dBATCH', '-dNOPAUSE', '-sDEVICE=png16m', `-r${DPI}`, '-dTextAlphaBits=4', '-dGraphicsAlphaBits=4', '-dEPSCrop', `-sOutputFile=${png}`, file], cwd);
 // PDFium (pypdfium2): first page at the same resolution as pdftoppm, on white
 const PDFIUM = 'import sys, pypdfium2 as P\nd = P.PdfDocument(sys.argv[1])\nd[0].render(scale=float(sys.argv[3]) / 72, fill_color=(255, 255, 255, 255)).to_pil().save(sys.argv[2])';
 const pdfium = (file, png, cwd) => run('python3', ['-c', PDFIUM, file, png, DPI], cwd);
