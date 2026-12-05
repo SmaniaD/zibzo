@@ -1828,13 +1828,25 @@ O desenho como SVG simples. Cada nível vira um \verb|<g>|, que o Inkscape lê c
 
 \section{PDF}\index{PDF}
 Um PDF vetorial escrito diretamente pelo zibzo. A página tem exatamente o tamanho do desenho (1\,px $=$ 0,75\,pt). Formas,
-setas, tracejados, degradês (sombreamentos do PDF), padrões (padrões de ladrilho de verdade), a luz e sombra dos padrões (contínua, como na tela), rotação, opacidade e fórmulas ficam como na tela. O texto é texto de verdade, selecionável e pesquisável, com as fontes incluídas embutidas.
+setas, tracejados, degradês (sombreamentos do PDF), padrões (padrões de ladrilho de verdade), a luz e sombra dos padrões (contínua, como na tela), rotação, opacidade, máscaras (também com borda suave e degradê) e fórmulas ficam como na tela. O texto é texto de verdade, selecionável e pesquisável.
+\textbf{Todas as fontes vão dentro do arquivo}, também Helvetica, Times e Courier (como TeX Gyre Heros, Termes e Cursor, que têm as
+mesmas larguras de letra) e Symbol, então o PDF fica igual em qualquer leitor e impressora, e as gráficas, que exigem todas as fontes
+embutidas, o aceitam. Imprimi-lo, também por um driver de impressora PostScript, mantém a transparência, as máscaras suaves e a luz e
+sombra (os testes do zibzo passam cada desenho de teste pelo \verb|pdftops| e pelo \verb|ps2write| do Ghostscript, como fazem os drivers de impressão).
+\textbf{O PDF é o formato recomendado} sempre que servir: para \LaTeX\ (pdf\LaTeX, Lua\LaTeX, Xe\LaTeX), Word, apresentações e impressão.
 
 \section{EPS}\index{EPS}
-PostScript encapsulado com as mesmas formas e a mesma caixa delimitadora. Os degradês usam PostScript nível 3. O PostScript não tem
-transparência: um objeto com opacidade é desenhado na sua cor misturada à cor de fundo (branco, se nenhuma foi escolhida).
+PostScript encapsulado com as mesmas formas e a mesma caixa delimitadora. Os degradês usam PostScript nível 3.
 As imagens também vão dentro do arquivo; as partes transparentes de um PNG são recortadas (onde ele é menos da metade opaco) e o
 resto é pintado opaco.
+\begin{note}[O EPS não reproduz transparência]\index{EPS!transparência}\index{transparência!no EPS}
+O PostScript \textbf{não tem transparência}. Um objeto com opacidade é desenhado na sua cor misturada à cor de fundo (branco, se
+nenhuma foi escolhida), como um objeto \emph{opaco}: o que está embaixo dele fica escondido, não aparece através dele. Uma máscara
+com borda suave ou degradê vira uma máscara nítida. A luz e sombra dos padrões é reproduzida (cada pedaço do padrão com o seu próprio
+degradê), mas ao preço de um \textbf{arquivo muito maior} (vários MB num desenho cheio de padrões). Quando o desenho tem
+transparência, máscaras suaves ou padrões com luz e sombra, \textbf{use PDF}; deixe o EPS para os casos que precisam dele (a cadeia
+\verb|latex| $\to$ \verb|dvips|, PSfrag, uma revista que exige EPS).
+\end{note}
 
 \section{TikZ e \LaTeX\ independente}\label{sec:tikz}\index{TikZ|textbf}\index{LaTeX@\LaTeX!independente}
 \textbf{TikZ} (\file{.tikz}) é o desenho como um \verb|tikzpicture|. \textbf{\LaTeX} (\file{.tex}) é a mesma figura dentro de um
@@ -1867,7 +1879,9 @@ também. Na dúvida, use Lua\LaTeX: ele compila qualquer exportação TikZ do zi
 
 Formas, setas, tracejados, rotação e opacidade são exatos. Os padrões são desenhados linha a linha dentro da forma, então nada
 além do TikZ comum é necessário. Os degradês viram sombreamentos do TikZ ajustados à caixa da forma, e o texto estilizado é aproximado por
-uma cor. As fontes do desenho são mapeadas para os equivalentes no \LaTeX\ (Palatino para \verb|qpl|, Latin Modern para \verb|lmr|, \ldots).
+uma cor. Uma máscara com borda suave ou degradê vira uma máscara nítida. A luz e sombra dos padrões é reproduzida, cada pedaço do
+padrão com o seu próprio sombreamento, mas gera \textbf{arquivos muito grandes} (vários MB), que compilam devagar e precisam do
+Lua\LaTeX: nesses desenhos \textbf{use PDF} e inclua-o com \verb|\includegraphics|. As fontes do desenho são mapeadas para os equivalentes no \LaTeX\ (Palatino para \verb|qpl|, Latin Modern para \verb|lmr|, \ldots).
 
 \section{\LaTeX\ + PSfrag}\label{sec:psfrag}\index{PSfrag|textbf}
 Um \file{.zip} com um \file{.eps} e um \file{.tex}. No EPS, cada linha de texto e cada fórmula é uma etiqueta curta
@@ -1900,7 +1914,28 @@ Com \emph{transparente}, nada é pintado atrás do desenho: SVG, PDF, EPS, TikZ 
 branco. Um desenho em que nunca se escolheu fundo é exportado como antes: SVG, PDF, EPS e TikZ sem fundo, PNG e
 JPG sobre branco.
 
-\section{Limites a conhecer}
+\section{Qual formato? Limites e recomendações}\label{sec:exportlimits}\index{exportar!limites}\index{exportar!qual formato}
+A Tabela~\ref{tab:exportlimits} resume o que cada formato mantém. Em resumo: \textbf{use PDF}, a não ser que algo peça outro formato.
+É o único formato vetorial que mantém tudo (transparência, máscaras suaves, luz e sombra contínua) num arquivo pequeno, com
+todas as fontes dentro.
+
+\begin{table}[!htbp]\centering\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.45cm} Y Y Y Y Y@{}}
+\toprule
+\textbf{Formato} & \textbf{Transparência} (opacidade, alfa do PNG) & \textbf{Máscaras: borda suave, degradê} & \textbf{Degradês, luz e sombra} & \textbf{Fontes} & \textbf{Melhor para} \\
+\midrule
+PDF & Sim & Sim & Exatos, arquivo pequeno & Todas embutidas & \LaTeX, Word, apresentações, impressão, gráficas. \textbf{Recomendado.} \\
+SVG & Sim & Sim & Exatos & As incluídas embutidas; Helvetica, Times, Courier pelo nome & A web, Inkscape, Illustrator. \\
+PNG, JPG & Sim (JPG: fundo branco) & Sim & Exatos & Pixels & Web, conversas, documentos que só aceitam imagens. Resolução fixa. \\
+EPS & \textbf{Não}: misturada ao fundo, opaco & Não: máscara nítida & Exatos, mas a luz e sombra gera \textbf{arquivos grandes} & As incluídas embutidas; Helvetica, Times, Courier, Symbol pelo nome & A cadeia \verb|latex|$\to$\verb|dvips|, revistas que exigem EPS. \\
+\LaTeX\ + PSfrag & Como o EPS & Como o EPS & Como o EPS & Rótulos compostos pelo \LaTeX & Figuras EPS com rótulos nas fontes do documento. \\
+TikZ, \LaTeX & Sim & Não: máscara nítida & Sombreamentos; a luz e sombra gera \textbf{arquivos muito grandes} & Texto e fórmulas compostos pelo \LaTeX; texto estilizado numa cor & Figuras pequenas editadas no \LaTeX. As grandes: compile com \textbf{Lua\LaTeX}, ou use PDF. \\
+\bottomrule
+\end{tabularx}
+\caption{O que cada exportação mantém, e para que serve melhor.}\label{tab:exportlimits}
+\end{table}
+
+Outros limites a conhecer:
 \begin{itemize}
   \item O texto em PDF e EPS aceita caracteres latinos (inclusive acentos) e grego pela fonte Symbol; o resto sai como
         ``?''. As fórmulas não têm esse limite.

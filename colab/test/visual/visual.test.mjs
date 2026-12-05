@@ -57,10 +57,17 @@ const READER_TOLERANCE = Number(process.env.READER_TOLERANCE || 0.5); // percent
 const FORMATS = ['svg', 'png', 'eps', 'pdf', 'pdflatex', 'epslatex', 'epspdf', 'tikz', 'psfrag'];
 const DOCS = ['pdf', 'pdflatex', 'epslatex', 'epspdf', 'tikz', 'psfrag']; // the PDF documents among them
 const READERS = ['pdfjs', 'pdfium', 'mupdf', 'gs'];
+// the print path: the app's PDF turned into PostScript as print drivers do (poppler's pdftops, as CUPS does, and
+// Ghostscript's ps2write), which flattens its transparency (soft masks, opacity, image alpha); then drawn by gs
+const PRINTS = ['print-pdftops', 'print-ps2write'];
 // differences that are the readers' own, checked by eye: a higher tolerance (percent) for those pictures, and why
 const KNOWN = [
   { scene: 'texts', docs: ['pdf', 'pdflatex'], readers: ['pdfium', 'gs'], tolerance: 1.5,
     why: 'the outline of "Gradient" (stroked text, Tr 2): poppler draws it thinner than the screen, PDFium and MuPDF; Ghostscript thicker' },
+  { scene: 'tilings2', docs: ['pdflatex'], readers: ['mupdf'], tolerance: 30,
+    why: 'MuPDF 1.27.0 (Ubuntu, on CI) paints the translucent fills (transparency groups with /ca) of the PDF placed by pdflatex at full strength, with seams at the tiling cells; poppler, pdf.js, PDFium and Ghostscript draw that file right, and MuPDF 1.23, 1.27.1 and 1.28 draw the same drawing right' },
+  { scene: 'masks', docs: ['pdf'], readers: ['print-pdftops'], tolerance: 1.5,
+    why: 'the dots inside the "MASK" text mask: Ghostscript draws pdftops\' PostScript clip of the letters a little off (the same Ghostscript glitch as in the EPS; ps2write and the PDF itself are right)' },
 ];
 const known = (scene, doc, reader) => KNOWN.find((k) => k.scene === scene && k.docs.includes(doc) && k.readers.includes(reader));
 
@@ -69,7 +76,7 @@ const LATEX = ['latex', 'dvips', 'ps2pdf'];
 const NEEDS = {
   svg: [], png: [], eps: ['gs'], pdf: ['pdftoppm'], pdflatex: ['pdflatex', 'pdftoppm'], epslatex: [...LATEX, 'pdftoppm'],
   epspdf: ['pdflatex', 'repstopdf', 'gs', 'pdftoppm'], tikz: ['lualatex', 'pdftoppm'], psfrag: [...LATEX, 'pdftoppm'],
-  pdfjs: [], pdfium: ['pypdfium2'], mupdf: ['mutool'], gs: ['gs'],
+  pdfjs: [], pdfium: ['pypdfium2'], mupdf: ['mutool'], gs: ['gs'], 'print-pdftops': ['pdftops', 'pdfinfo', 'gs'], 'print-ps2write': ['pdfinfo', 'gs'],
 };
 const has = (cmd) => { try { execFileSync('sh', ['-c', cmd === 'pypdfium2' ? 'python3 -c "import pypdfium2"' : `command -v ${cmd}`], { stdio: 'ignore' }); return true; } catch { return false; } };
 const missing = Object.fromEntries(Object.keys(NEEDS).map((f) => [f, NEEDS[f].filter((c) => !has(c))]));
@@ -112,6 +119,7 @@ async function exportAll(doc, name) {
     const R = await import('/editor/render.js');
     const F = await import('/editor/files.js');
     await R.fontsReady();
+    await (await import('/shared.js')).textOutlinesReady(doc);
     await document.fonts.ready;
     const b64 = (data) => {
       const b = typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data);
@@ -232,6 +240,16 @@ async function readWith(reader, doc, dir, name) {
   if (reader === 'pdfium') pdfium(file, png, dir);
   if (reader === 'mupdf') mupdf(file, png, dir);
   if (reader === 'gs') gsPdf(file, png, dir);
+  if (PRINTS.includes(reader)) {
+    // PostScript rounds the page up to whole points (the drawing then sits up to 1 pt lower): draw it on the PDF's
+    // own page size, so the pictures line up (on paper the page is placed anyway)
+    const ps = path.join(dir, `${doc}-${reader}.ps`);
+    if (reader === 'print-pdftops') run('pdftops', ['-level3', file, ps], dir);
+    else run('gs', ['-dSAFER', '-dBATCH', '-dNOPAUSE', '-sDEVICE=ps2write', `-sOutputFile=${ps}`, file], dir);
+    const [w, h] = (/Page size:\s+([\d.]+) x ([\d.]+)/.exec(execFileSync('pdfinfo', [file], { encoding: 'latin1' })) || []).slice(1);
+    run('gs', ['-dSAFER', '-dBATCH', '-dNOPAUSE', '-sDEVICE=png16m', `-r${2 * DPI}`, '-dDownScaleFactor=2', '-dFIXEDMEDIA',
+      `-dDEVICEWIDTHPOINTS=${w}`, `-dDEVICEHEIGHTPOINTS=${h}`, `-sOutputFile=${png}`, ps], dir);
+  }
   return png;
 }
 
@@ -338,8 +356,9 @@ test('visual exports', async (t) => {
         assert.ok(!entry.fail, `${name} ${format}: ${entry.note}, more than ${TOLERANCE}% (see test/visual/out/report.html)`);
       });
     }
-    // the same PDF documents in the other readers, each against poppler's picture of it
-    for (const doc of DOCS) for (const reader of READERS) {
+    // the same PDF documents in the other readers, each against poppler's picture of it; the app's own PDF also
+    // through the print path
+    for (const doc of DOCS) for (const reader of [...READERS, ...(doc === 'pdf' ? PRINTS : [])]) {
       await t.test(`${name} ${doc} in ${reader}`, async (tt) => {
         const need = [...missing[doc], ...missing[reader]];
         const base = path.join(dir, `${doc}.png`);

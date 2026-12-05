@@ -1811,13 +1811,25 @@ The drawing as plain SVG. Each level becomes a \verb|<g>|, which Inkscape reads 
 
 \section{PDF}\index{PDF}
 A vector PDF written directly by zibzo. The page is exactly the size of the drawing (1\,px $=$ 0.75\,pt). Shapes,
-arrows, dashes, gradients (PDF shadings), patterns (real tiling patterns), the light and shade of patterns (smooth, as on the screen), rotation, opacity and formulas are as on screen. Text is real text, selectable and searchable, with the bundled fonts embedded.
+arrows, dashes, gradients (PDF shadings), patterns (real tiling patterns), the light and shade of patterns (smooth, as on the screen), rotation, opacity, masks (also with soft edge and fade) and formulas are as on screen. Text is real text, selectable and searchable.
+\textbf{Every font goes inside the file}, also Helvetica, Times and Courier (as TeX Gyre Heros, Termes and Cursor, which have the same
+letter widths) and Symbol, so the PDF looks the same in every reader and printer, and print shops, which ask for all fonts
+embedded, accept it. Printing it, also through a PostScript printer driver, keeps the transparency, the soft masks and the light and
+shade (zibzo's tests send every test drawing through \verb|pdftops| and Ghostscript's \verb|ps2write|, as print drivers do).
+\textbf{PDF is the recommended format} whenever it fits: for \LaTeX\ (pdf\LaTeX, Lua\LaTeX, Xe\LaTeX), Word, slides and printing.
 
 \section{EPS}\index{EPS}
-Encapsulated PostScript with the same shapes and bounding box. Gradients use PostScript level 3. PostScript has no
-transparency: an object with opacity is drawn in its color mixed with the background color (white if none was chosen).
+Encapsulated PostScript with the same shapes and bounding box. Gradients use PostScript level 3.
 Images go inside the file too; the transparent parts of a PNG are cut out (where it is less than half opaque) and the rest is
 drawn opaque.
+\begin{note}[EPS cannot reproduce transparency]\index{EPS!transparency}\index{transparency!in EPS}
+PostScript has \textbf{no transparency}. An object with opacity is drawn in its color mixed with the background color (white if
+none was chosen), as an \emph{opaque} object: whatever lies under it is hidden, not seen through it. A mask with soft edge or fade
+becomes a sharp mask. The light and shade of patterns is reproduced (each piece of the pattern with its own gradient), but at the
+cost of a \textbf{much bigger file} (several MB for a drawing full of patterns). When the drawing has transparency, soft masks or
+patterns with light and shade, \textbf{use PDF}; keep EPS for the cases that need it (the \verb|latex| $\to$ \verb|dvips| chain,
+PSfrag, a journal that asks for EPS).
+\end{note}
 
 \section{TikZ and standalone \LaTeX}\label{sec:tikz}\index{TikZ|textbf}\index{LaTeX@\LaTeX!standalone}
 \textbf{TikZ} (\file{.tikz}) is the drawing as a \verb|tikzpicture|. \textbf{\LaTeX} (\file{.tex}) is the same picture inside a
@@ -1850,7 +1862,9 @@ downloaded. When in doubt, use Lua\LaTeX: it compiles every TikZ export of zibzo
 
 Shapes, arrows, dashes, rotation and opacity are exact. Patterns are drawn line by line inside the shape, so nothing
 beyond plain TikZ is needed. Gradients become TikZ shadings fitted to the shape's box, and styled text is approximated by
-one color. The fonts of the drawing are mapped to their \LaTeX\ equivalents (Palatino to \verb|qpl|, Latin Modern to \verb|lmr|, \ldots).
+one color. A mask with soft edge or fade becomes a sharp mask. The light and shade of patterns is reproduced, each piece of the
+pattern with its own shading, but it makes \textbf{very big files} (several MB) that compile slowly and need Lua\LaTeX: for such
+drawings \textbf{use PDF} and \verb|\includegraphics| it. The fonts of the drawing are mapped to their \LaTeX\ equivalents (Palatino to \verb|qpl|, Latin Modern to \verb|lmr|, \ldots).
 
 \section{\LaTeX\ + PSfrag}\label{sec:psfrag}\index{PSfrag|textbf}
 A \file{.zip} with an \file{.eps} and a \file{.tex}. In the EPS each line of text and each formula is a short tag
@@ -1883,7 +1897,28 @@ With \emph{transparent}, nothing is painted behind the drawing: SVG, PDF, EPS, T
 white. A drawing where no background was ever chosen exports as before: SVG, PDF, EPS and TikZ without background, PNG and
 JPG on white.
 
-\section{Limits to know}
+\section{Which format? Limits and recommendations}\label{sec:exportlimits}\index{export!limits}\index{export!which format}
+Table~\ref{tab:exportlimits} sums up what each format keeps. In short: \textbf{use PDF} unless something asks for another format.
+It is the only vector format that keeps everything (transparency, soft masks, smooth light and shade) in a small file with
+every font inside.
+
+\begin{table}[!htbp]\centering\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.45cm} Y Y Y Y Y@{}}
+\toprule
+\textbf{Format} & \textbf{Transparency} (opacity, PNG alpha) & \textbf{Masks: soft edge, fade} & \textbf{Gradients, light and shade} & \textbf{Fonts} & \textbf{Best for} \\
+\midrule
+PDF & Yes & Yes & Exact, small file & All embedded & \LaTeX, Word, slides, printing, print shops. \textbf{Recommended.} \\
+SVG & Yes & Yes & Exact & Bundled ones embedded; Helvetica, Times, Courier by name & The web, Inkscape, Illustrator. \\
+PNG, JPG & Yes (JPG: white background) & Yes & Exact & Pixels & Web, chats, documents that take only images. Fixed resolution. \\
+EPS & \textbf{No}: mixed with the background, opaque & No: sharp mask & Exact, but light and shade makes \textbf{big files} & Bundled ones embedded; Helvetica, Times, Courier, Symbol by name & The \verb|latex|$\to$\verb|dvips| chain, journals that ask for EPS. \\
+\LaTeX\ + PSfrag & As EPS & As EPS & As EPS & Labels set by \LaTeX & EPS figures with labels in the document's fonts. \\
+TikZ, \LaTeX & Yes & No: sharp mask & Shadings; light and shade makes \textbf{very big files} & Text and formulas set by \LaTeX; styled text in one color & Small figures edited in \LaTeX. Big ones: compile with \textbf{Lua\LaTeX}, or use PDF. \\
+\bottomrule
+\end{tabularx}
+\caption{What each export keeps, and what it is best for.}\label{tab:exportlimits}
+\end{table}
+
+Other limits to know:
 \begin{itemize}
   \item PDF and EPS text supports Latin characters (accents included) and Greek through the Symbol font; anything else comes out as
         ``?''. Formulas have no such limit.

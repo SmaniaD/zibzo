@@ -9,7 +9,7 @@
     \subitem linked to shapes\dotfill \hyperpage{17}
     \subitem thick\dotfill \hyperpage{16}
   \item \textsf  {Arrow} button\dotfill \hyperpage{6}, \hyperpage{16}, 
-		\hyperpage{63}
+		\hyperpage{65}
   \item arrowhead\dotfill \hyperpage{16}
   \item auto-save\dotfill \hyperpage{56}
   \item Avant Garde\dotfill \hyperpage{43}
@@ -19,9 +19,9 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large B}\par\nopagebreak
 
   \item \textsf  {Background} button\dotfill \hyperpage{12}, 
-		\hyperpage{65}
+		\hyperpage{67}
   \item background color\dotfill \hyperpage{12}
-    \subitem in exports\dotfill \hyperpage{62}
+    \subitem in exports\dotfill \hyperpage{63}
   \item backup\dotfill \hyperpage{55}
   \item Bookman\dotfill \hyperpage{43}
   \item boolean operations\dotfill \hyperindexformat{\textbf}{48}
@@ -39,7 +39,7 @@
   \item clipboard\dotfill \hyperpage{24}
   \item clipping mask\dotfill \hyperindexformat{\see{mask}}{28}
   \item \textsf  {Cloud} button\dotfill \hyperpage{55}, \hyperpage{57}, 
-		\hyperpage{65}
+		\hyperpage{67}
   \item cloud saving\dotfill \hyperpage{55}
   \item collaboration\dotfill \hyperindexformat{\textbf}{58}
   \item color\dotfill \hyperpage{34}
@@ -56,15 +56,15 @@
   \item copy and paste\dotfill \hyperpage{24}
   \item copy object\dotfill \hyperindexformat{\textbf}{41}
   \item \textsf  {Copy object} button\dotfill \hyperpage{41}, 
-		\hyperpage{65}
+		\hyperpage{67}
   \item copy style\dotfill \hyperindexformat{\textbf}{40}
   \item \textsf  {Copy style} button\dotfill \hyperpage{20}, 
 		\hyperpage{27}, \hyperpage{36}, \hyperpage{39--41}, 
-		\hyperpage{65}
+		\hyperpage{67}
   \item Courier\dotfill \hyperpage{43}
   \item cursor\dotfill \hyperindexformat{\see{mouse pointer}}{8}
   \item curve\dotfill \hyperindexformat{\see{Bézier curve}}{18}
-  \item \textsf  {Curve} button\dotfill \hyperpage{18}, \hyperpage{63}
+  \item \textsf  {Curve} button\dotfill \hyperpage{18}, \hyperpage{65}
   \item cut\dotfill \hyperpage{24}
 
   \indexspace
@@ -75,7 +75,7 @@
     \subitem spacing\dotfill \hyperpage{40}
   \item deformation\dotfill \hyperindexformat{\see{lens}}{27}
   \item delete\dotfill \hyperpage{24}
-  \item \textsf  {Delete} button\dotfill \hyperpage{24}, \hyperpage{64}
+  \item \textsf  {Delete} button\dotfill \hyperpage{24}, \hyperpage{66}
   \item distribute\dotfill \hyperpage{23}
   \item drag a button onto the drawing\dotfill \hyperpage{14}
   \item drag out as PDF\dotfill \hyperpage{25}
@@ -84,7 +84,7 @@
   \item Dropbox\dotfill \hyperindexformat{\textbf}{57}
   \item duplicate\dotfill \hyperpage{24}
   \item \textsf  {Duplicate} button\dotfill \hyperpage{24}, 
-		\hyperpage{64}
+		\hyperpage{66}
 
   \indexspace
 
@@ -93,17 +93,20 @@
   \item edit points\dotfill \hyperindexformat{\textbf}{19}
   \item ellipse\dotfill \hyperpage{17}
   \item \textsf  {Ellipse} button\dotfill \hyperpage{6}, \hyperpage{17}, 
-		\hyperpage{63}
+		\hyperpage{65}
   \item envelope\dotfill \hyperindexformat{\see{lens}}{27}
   \item EPS\dotfill \hyperpage{61}
     \subitem drag to another program\dotfill \hyperpage{25}
+    \subitem transparency\dotfill \hyperpage{61}
   \item \textsf  {Eraser} button\dotfill \hyperpage{8}, \hyperpage{15}, 
-		\hyperpage{63}
+		\hyperpage{65}
   \item examples\dotfill \hyperpage{1}
   \item export\dotfill \hyperindexformat{\textbf}{60}
+    \subitem limits\dotfill \hyperpage{63}
+    \subitem which format\dotfill \hyperpage{63}
   \item \textsf  {Export} button\dotfill \hyperpage{iv}, \hyperpage{6}, 
 		\hyperpage{31}, \hyperpage{53}, \hyperpage{60}, 
-		\hyperpage{65}
+		\hyperpage{67}
 
   \indexspace
 
@@ -111,18 +114,19 @@
 
   \item fill\dotfill \hyperindexformat{\textbf}{35}
   \item finger\dotfill \hyperpage{13}
-  \item \textsf  {Finger} button\dotfill \hyperpage{13}, \hyperpage{65}, 
-		\hyperpage{67}
+  \item \textsf  {Finger} button\dotfill \hyperpage{13}, \hyperpage{67}, 
+		\hyperpage{69}
   \item \textsf  {Fit} button\dotfill \hyperpage{8}, \hyperpage{38}, 
-		\hyperpage{65}
+		\hyperpage{67}
   \item flip\dotfill \hyperpage{27}
-  \item \textsf  {Flip H} button\dotfill \hyperpage{27}, \hyperpage{64}
-  \item \textsf  {Flip V} button\dotfill \hyperpage{27}, \hyperpage{64}
+  \item \textsf  {Flip H} button\dotfill \hyperpage{27}, \hyperpage{66}
+  \item \textsf  {Flip V} button\dotfill \hyperpage{27}, \hyperpage{66}
   \item font\dotfill \hyperindexformat{\textbf}{43}
   \item formula\dotfill \hyperindexformat{\textbf}{46}
     \subitem inside a text\dotfill \hyperpage{45}
   \item \textsf  {Formula} button\dotfill \hyperpage{6}, \hyperpage{9}, 
-		\hyperpage{19}, \hyperpage{45, 46}, \hyperpage{62, 63}
+		\hyperpage{19}, \hyperpage{45, 46}, \hyperpage{62}, 
+		\hyperpage{65}
   \item fountain pen\dotfill \hyperpage{14}
   \item frame\dotfill \hyperpage{22}
   \item frame of an image\dotfill \hyperpage{20}
@@ -132,20 +136,20 @@
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large G}\par\nopagebreak
 
-  \item gestures\dotfill \hyperindexformat{\textbf}{66}
+  \item gestures\dotfill \hyperindexformat{\textbf}{68}
   \item GitHub\dotfill \hyperindexformat{\textbf}{55}
-  \item GitHub Pages\dotfill \hyperpage{68}
+  \item GitHub Pages\dotfill \hyperpage{70}
   \item gradient\dotfill \hyperindexformat{\textbf}{35}
     \subitem reverse\dotfill \hyperpage{35}
   \item grid\dotfill \hyperpage{9}
-  \item \textsf  {Grid} button\dotfill \hyperpage{9}, \hyperpage{65}
+  \item \textsf  {Grid} button\dotfill \hyperpage{9}, \hyperpage{67}
   \item group\dotfill \hyperindexformat{\textbf}{26}
     \subitem nested\dotfill \hyperpage{26}
   \item \textsf  {Group} button\dotfill \hyperpage{26}, \hyperpage{31}, 
-		\hyperpage{64}
+		\hyperpage{66}
   \item guides\dotfill \hyperindexformat{\see{smart guides}}{9}
   \item \textsf  {Guides} button\dotfill \hyperpage{9}, \hyperpage{27}, 
-		\hyperpage{29}, \hyperpage{65}
+		\hyperpage{29}, \hyperpage{67}
 
   \indexspace
 
@@ -154,7 +158,7 @@
   \item hatching\dotfill \hyperindexformat{\see{pattern}}{36}
   \item help\dotfill \hyperpage{6}
   \item \textsf  {Help} button\dotfill \hyperpage{4}, \hyperpage{6}, 
-		\hyperpage{65}
+		\hyperpage{67}
   \item Helvetica\dotfill \hyperpage{43}
   \item highlighter\dotfill \hyperindexformat{\textbf}{14}
 
@@ -166,11 +170,11 @@
     \subitem frame\dotfill \hyperpage{20}
     \subitem in TikZ\dotfill \hyperpage{61}
     \subitem size\dotfill \hyperpage{20}
-  \item \textsf  {Image} button\dotfill \hyperpage{20}, \hyperpage{64}
+  \item \textsf  {Image} button\dotfill \hyperpage{20}, \hyperpage{66}
   \item install\dotfill \hyperindexformat{\textbf}{6}
   \item intersect\dotfill \hyperpage{48}
   \item \textsf  {Intersect} button\dotfill \hyperpage{28}, 
-		\hyperpage{37}, \hyperpage{48}, \hyperpage{64}
+		\hyperpage{37}, \hyperpage{48}, \hyperpage{66}
 
   \indexspace
 
@@ -183,7 +187,7 @@
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large K}\par\nopagebreak
 
-  \item keyboard shortcuts\dotfill \hyperindexformat{\textbf}{66}
+  \item keyboard shortcuts\dotfill \hyperindexformat{\textbf}{68}
 
   \indexspace
 
@@ -198,22 +202,22 @@
     \subitem in the Shapes panel\dotfill \hyperpage{49}
     \subitem shortcut\dotfill \hyperpage{30}
   \item \textsf  {Lens} button\dotfill \hyperpage{27, 28}, 
-		\hyperpage{30}, \hyperpage{64}
+		\hyperpage{30}, \hyperpage{66}
   \item level\dotfill \hyperindexformat{\textbf}{51}
     \subitem highlight\dotfill \hyperpage{51}
   \item library\dotfill \hyperindexformat{\textbf}{54}
   \item \textsf  {Library} button\dotfill \hyperpage{6}, 
-		\hyperpage{53, 54}, \hyperpage{65}
+		\hyperpage{53, 54}, \hyperpage{67}
   \item light and shade\dotfill \hyperpage{39}
   \item line\dotfill \hyperpage{16}
-  \item \textsf  {Line} button\dotfill \hyperpage{16}, \hyperpage{63}
+  \item \textsf  {Line} button\dotfill \hyperpage{16}, \hyperpage{65}
   \item line type\dotfill \hyperpage{40}
   \item linear gradient\dotfill \hyperpage{35}
   \item lock
     \subitem a level\dotfill \hyperpage{51}
     \subitem an object\dotfill \hyperindexformat{\textbf}{30}
   \item \textsf  {Lock} button\dotfill \hyperpage{9}, \hyperpage{30}, 
-		\hyperpage{64}
+		\hyperpage{66}
   \item long press\dotfill \hyperpage{25}
   \item LuaLaTeX\dotfill \hyperpage{61}
 
@@ -226,10 +230,10 @@
   \item mask\dotfill \hyperindexformat{\textbf}{28}
     \subitem in the Shapes panel\dotfill \hyperpage{49}
     \subitem shortcut\dotfill \hyperpage{30}
-  \item \textsf  {Mask} button\dotfill \hyperpage{28}, \hyperpage{64}
+  \item \textsf  {Mask} button\dotfill \hyperpage{28}, \hyperpage{66}
   \item MathJax\dotfill \hyperpage{46}
   \item mode
-    \subitem forcing\dotfill \hyperpage{68}
+    \subitem forcing\dotfill \hyperpage{70}
     \subitem local\dotfill \hyperpage{1}
     \subitem server\dotfill \hyperpage{1}
   \item mouse pointer\dotfill \hyperindexformat{\textbf}{8}
@@ -254,9 +258,9 @@
   \item open alone\dotfill \hyperpage{31}
   \item \textsf  {Open alone} button\dotfill \hyperpage{26}, 
 		\hyperpage{29}, \hyperpage{31}, \hyperpage{37}, 
-		\hyperpage{64}
+		\hyperpage{66}
   \item \textsf  {Open} button\dotfill \hyperpage{53}, \hyperpage{58}, 
-		\hyperpage{65}
+		\hyperpage{67}
   \item opening a drawing\dotfill \hyperpage{53}
   \item outline of letters\dotfill \hyperpage{46}
 
@@ -270,7 +274,7 @@
     \subitem tab\dotfill \hyperpage{10}
   \item pan\dotfill \hyperpage{8}
   \item \textsf  {Pan} button\dotfill \hyperpage{8, 9}, \hyperpage{14}, 
-		\hyperpage{63}
+		\hyperpage{65}
   \item panel\dotfill \hyperpage{11}
   \item paste an image\dotfill \hyperpage{20}
   \item pattern\dotfill \hyperindexformat{\textbf}{36}
@@ -288,7 +292,7 @@
     \subitem and finger\dotfill \hyperpage{13}
     \subitem tips\dotfill \hyperindexformat{\textbf}{14}
   \item \textsf  {Pen} button\dotfill \hyperpage{8}, \hyperpage{14}, 
-		\hyperpage{63}
+		\hyperpage{65}
   \item pencil\dotfill \hyperpage{14}
   \item perfect shapes\dotfill \hyperpage{15}
   \item PNG\dotfill \hyperpage{62}
@@ -302,10 +306,10 @@
     \subitem free\dotfill \hyperpage{18}
     \subitem regular\dotfill \hyperpage{18}
   \item \textsf  {Polygon} button\dotfill \hyperpage{18}, 
-		\hyperpage{63}
+		\hyperpage{65}
   \item polyline\dotfill \hyperpage{18}
   \item \textsf  {Polyline} button\dotfill \hyperpage{18}, 
-		\hyperpage{63}
+		\hyperpage{65}
   \item popover\dotfill \hyperpage{32}
   \item position and size\dotfill \hyperindexformat{\textbf}{23}
   \item progressive web app\dotfill \hyperpage{6}
@@ -313,7 +317,7 @@
   \item PSfrag\dotfill \hyperindexformat{\textbf}{62}
     \subitem drag out\dotfill \hyperpage{25}
     \subitem which tool\dotfill \hyperpage{45}
-  \item publishing\dotfill \hyperpage{68}
+  \item publishing\dotfill \hyperpage{70}
   \item PWA\dotfill \hyperpage{6}
 
   \indexspace
@@ -323,8 +327,8 @@
   \item radial gradient\dotfill \hyperpage{35}
   \item rectangle\dotfill \hyperpage{17}
   \item \textsf  {Rectangle} button\dotfill \hyperpage{17}, 
-		\hyperpage{63}
-  \item \textsf  {Redo} button\dotfill \hyperpage{26}, \hyperpage{64}
+		\hyperpage{65}
+  \item \textsf  {Redo} button\dotfill \hyperpage{26}, \hyperpage{66}
   \item resize\dotfill \hyperpage{22}
   \item right-click menu\dotfill \hyperpage{25}
   \item room\dotfill \hyperpage{58}
@@ -338,7 +342,7 @@
   \item saving\dotfill \hyperpage{53}
   \item \textsf  {Select} button\dotfill \hyperpage{iv}, \hyperpage{8}, 
 		\hyperpage{14}, \hyperpage{19}, \hyperpage{22}, 
-		\hyperpage{43}, \hyperpage{63}
+		\hyperpage{43}, \hyperpage{65}
   \item selection\dotfill \hyperindexformat{\textbf}{22}
   \item server\dotfill \hyperpage{58}
   \item shape recognition\dotfill \hyperpage{15}
@@ -347,12 +351,12 @@
   \item smart guides\dotfill \hyperpage{9}
   \item smoothing\dotfill \hyperpage{15}
   \item snap\dotfill \hyperindexformat{\see{snap to grid}}{9}
-  \item \textsf  {Snap} button\dotfill \hyperpage{9}, \hyperpage{65}
+  \item \textsf  {Snap} button\dotfill \hyperpage{9}, \hyperpage{67}
   \item snap to grid\dotfill \hyperpage{9}
   \item square\dotfill \hyperpage{17}
   \item stacking order\dotfill \hyperpage{27}
   \item star\dotfill \hyperpage{18}
-  \item \textsf  {Star} button\dotfill \hyperpage{18}, \hyperpage{63}
+  \item \textsf  {Star} button\dotfill \hyperpage{18}, \hyperpage{65}
   \item start screen\dotfill \hyperpage{4}
   \item step arrows\dotfill \hyperpage{34}
   \item storage\dotfill \hyperpage{55}
@@ -364,7 +368,7 @@
     \subitem size\dotfill \hyperpage{32}
   \item subtract\dotfill \hyperpage{48}
   \item \textsf  {Subtract} button\dotfill \hyperpage{28}, 
-		\hyperpage{37}, \hyperpage{48}, \hyperpage{64}
+		\hyperpage{37}, \hyperpage{48}, \hyperpage{66}
   \item SVG\dotfill \hyperpage{60}
     \subitem as image\dotfill \hyperpage{20}
     \subitem copy to another program\dotfill \hyperpage{24}
@@ -385,11 +389,11 @@
     \subitem wrapping\dotfill \hyperpage{43}
   \item \textsf  {Text} button\dotfill \hyperpage{6}, \hyperpage{9}, 
 		\hyperpage{19}, \hyperpage{43}, \hyperpage{45, 46}, 
-		\hyperpage{62, 63}
+		\hyperpage{62}, \hyperpage{65}
   \item theme\dotfill \hyperindexformat{\textbf}{11}
   \item \textsf  {Theme} button\dotfill \hyperpage{7}, 
 		\hyperpage{10, 11}, \hyperpage{25}, \hyperpage{30}, 
-		\hyperpage{34}, \hyperpage{65}
+		\hyperpage{34}, \hyperpage{67}
   \item thickness\dotfill \hyperpage{34}
   \item TikZ\dotfill \hyperindexformat{\textbf}{61}
   \item tiling\dotfill \hyperindexformat{\textbf}{36}, \hyperpage{36}
@@ -400,15 +404,17 @@
     \subitem scaling with the shape\dotfill \hyperpage{36}
     \subitem to shapes\dotfill \hyperpage{39}
   \item \textsf  {Tiling} button\dotfill \hyperpage{36}, \hyperpage{38}, 
-		\hyperpage{64}
+		\hyperpage{66}
   \item tiling button\dotfill \hyperpage{41}
   \item tiling's tab\dotfill \hyperpage{37}
   \item Times\dotfill \hyperpage{43}
   \item \textsf  {To back} button\dotfill \hyperpage{27}, 
-		\hyperpage{64}
+		\hyperpage{66}
   \item \textsf  {To front} button\dotfill \hyperpage{27}, 
-		\hyperpage{64}
-  \item transparent background\dotfill \hyperpage{62}
+		\hyperpage{66}
+  \item transparency
+    \subitem in EPS\dotfill \hyperpage{61}
+  \item transparent background\dotfill \hyperpage{63}
 
   \indexspace
 
@@ -416,12 +422,12 @@
 
   \item \textsf  {Undo} button\dotfill \hyperpage{26, 27}, 
 		\hyperpage{29}, \hyperpage{35, 36}, \hyperpage{38, 39}, 
-		\hyperpage{64}
+		\hyperpage{66}
   \item \textsf  {Ungroup} button\dotfill \hyperpage{26}, 
-		\hyperpage{29}, \hyperpage{31}, \hyperpage{64}
+		\hyperpage{29}, \hyperpage{31}, \hyperpage{66}
   \item unite\dotfill \hyperpage{48}
   \item \textsf  {Unite} button\dotfill \hyperpage{28}, \hyperpage{37}, 
-		\hyperpage{48}, \hyperpage{64}
+		\hyperpage{48}, \hyperpage{66}
 
   \indexspace
 

@@ -150,11 +150,14 @@ test('a gradient goes on after the lens: straight, over the bent shape', () => {
   near(+flat.a.y1, 0, 1e-6);
 });
 
-test('light and shade on a bent pattern: the EPS (like PDF and TikZ) shades each piece by where it falls', () => {
+test('light and shade on a bent pattern: the EPS (like PDF and TikZ) shades each piece smoothly, by the shape\'s gradient', () => {
   const o = cleanObject({ id: 'h', type: 'rect', layer: 'L', x: 0, y: 0, w: 200, h: 120, fill: '#ffffff', hatch: 'dots', hcol: '#1971c2', hgap: 12, hlum: 1, hlk: 'linear', wp: presetWarp('arc') });
   const txt = toEPS({ v: 1, layers: [{ id: 'L', name: 'L', visible: true, locked: false }], objects: { h: o } });
-  const tints = new Set(txt.match(/[\d.]+ [\d.]+ [\d.]+ (?:setrgbcolor|rg)\b/g) || []);
-  assert.ok(tints.size >= 8, `only ${tints.size} tints`);
+  // the shape's space kept once, each piece painted with the gradient set back in it (white -> color -> black)
+  assert.equal((txt.match(/\/zL0 matrix currentmatrix def/g) || []).length, 1);
+  const pieces = (txt.match(/zL0 setmatrix [^\n]* shfill/g) || []).length;
+  assert.ok(pieces >= 8, `only ${pieces} shaded pieces`);
+  assert.match(txt, /\/FunctionType 3 \/Domain \[0 1\] \/Functions \[<< \/FunctionType 2 \/Domain \[0 1\] \/C0 \[1 1 1\]/);
 });
 
 test('a small tiling bends too (thousands of copies), each copy still cut to its domain', async () => {

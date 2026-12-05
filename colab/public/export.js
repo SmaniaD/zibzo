@@ -20,7 +20,7 @@
 //
 // Used by the server (/api/room/<name>.pdf, .eps, .tikz and .tex) and by the browser (download button).
 
-import { FONTS, UNI2SYM, bentByLens, isSoftMask, maskFade, masksOf, maskSegs, charWidth, imageMesh, docBg, drawingBox, faceId, fillLayers, hatchDot, hatchWidth, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textLayout, textLines, textPaint, textWidth, hasMath, withTileDoc } from './shared.js';
+import { FONTS, UNI2SYM, bentByLens, isSoftMask, maskFade, masksOf, maskSegs, charWidth, widthsOf, imageMesh, docBg, drawingBox, faceId, fillLayers, hatchDot, hatchWidth, imageLookup, imageOf, setFormulaFlattener, sortedObjects, spec, textFont, textLayout, textLines, textPaint, textWidth, hasMath, withTileDoc } from './shared.js';
 import { unzlibSync, zlibSync } from './vendor/fflate/fflate.js';
 import { parsePath, shapeSegs } from './pathsegs.js';
 
@@ -201,6 +201,32 @@ const PS_FONTS = {
   F6: 'Times-Bold', F7: 'Times-Italic', F8: 'Times-BoldItalic', F9: 'Courier', F10: 'Courier-Bold', F11: 'Courier-Oblique', F12: 'Courier-BoldOblique',
 };
 const SYM_FONTS = { Fsymbol: 'Symbol', Fdingbats: 'ZapfDingbats' };
+// The PDF embeds those that are used too, so print shops (which ask for every font inside the file) take it and
+// every reader and printer shows the same letters: TeX Gyre Heros, Termes and Cursor (the metrics of Helvetica,
+// Times and Courier; the outline-* files), Standard Symbols PS and D050000L. Per key: file, font name, box, ascent,
+// descent, cap height, slant, stem, flags (as in FACES) and the width table (widthsOf; null = Courier, 600 for all).
+// Without the file: the standard font, not embedded, as before.
+const STD_FACES = {
+  F1: ['outline-sans-r', 'TeXGyreHeros-Regular', [-58, -230, 1000, 961], 784, -216, 729, 0, 88, 32, 'sans'],
+  F3: ['outline-sans-b', 'TeXGyreHeros-Bold', [-53, -229, 1003, 962], 784, -216, 729, 0, 140, 32, 'sansB'],
+  F4: ['outline-sans-i', 'TeXGyreHeros-Italic', [-115, -230, 1058, 961], 784, -216, 729, -12, 88, 96, 'sans'],
+  F5: ['outline-sans-bi', 'TeXGyreHeros-BoldItalic', [-114, -230, 1069, 962], 784, -216, 729, -12, 140, 96, 'sansB'],
+  F2: ['outline-serif-r', 'TeXGyreTermes-Regular', [-70, -226, 1000, 896], 783, -217, 662, 0, 84, 32, 'serif'],
+  F6: ['outline-serif-b', 'TeXGyreTermes-Bold', [-64, -230, 1000, 931], 795, -205, 676, 0, 139, 32, 'serifB'],
+  F7: ['outline-serif-i', 'TeXGyreTermes-Italic', [-168, -235, 1120, 905], 795, -205, 653, -15, 76, 96, 'serifI'],
+  F8: ['outline-serif-bi', 'TeXGyreTermes-BoldItalic', [-200, -235, 1123, 916], 795, -205, 669, -15, 121, 96, 'serifBI'],
+  F9: ['outline-mono-r', 'TeXGyreCursor-Regular', [-12, -201, 612, 792], 814, -186, 563, 0, 51, 32, null],
+  F10: ['outline-mono-b', 'TeXGyreCursor-Bold', [-34, -250, 635, 863], 795, -205, 583, 0, 106, 32, null],
+  F11: ['outline-mono-i', 'TeXGyreCursor-Italic', [-61, -201, 767, 792], 814, -186, 563, -12, 51, 96, null],
+  F12: ['outline-mono-bi', 'TeXGyreCursor-BoldItalic', [-61, -250, 799, 873], 795, -205, 583, -12, 106, 96, null],
+  Fsymbol: ['symbol', 'StandardSymbolsPS', [-180, -293, 1090, 1010], 778, -222, 673, 0, 85, 4, 'symbol'],
+  Fdingbats: ['dingbats', 'D050000L', [-1, -144, 981, 819], 857, -143, 691, 0, 90, 4, 'dingbats'],
+};
+// the codes of Symbol and Zapf Dingbats -> glyph names in those files (their own encoding isn't stored in the CFF)
+const SYM_CODES = {
+  Fsymbol: '32 space exclam universal numbersign existential percent ampersand suchthat parenleft parenright asteriskmath plus comma minus period slash zero one two three four five six seven eight nine colon semicolon less equal greater question congruent Alpha Beta Chi Delta Epsilon Phi Gamma Eta Iota theta1 Kappa Lambda Mu Nu Omicron Pi Theta Rho Sigma Tau Upsilon sigma1 Omega Xi Psi Zeta bracketleft therefore bracketright perpendicular underscore radicalex alpha beta chi delta epsilon phi gamma eta iota phi1 kappa lambda mu nu omicron pi theta rho sigma tau upsilon omega1 omega xi psi zeta braceleft bar braceright similar 128 apple 160 Euro Upsilon1 minute lessequal fraction infinity florin club diamond heart spade arrowboth arrowleft arrowup arrowright arrowdown degree plusminus second greaterequal multiply proportional partialdiff bullet divide notequal equivalence approxequal ellipsis arrowvertex arrowhorizex carriagereturn aleph Ifraktur Rfraktur weierstrass circlemultiply circleplus emptyset intersection union propersuperset reflexsuperset notsubset propersubset reflexsubset element notelement angle gradient registerserif copyrightserif trademarkserif product radical dotmath logicalnot logicaland logicalor arrowdblboth arrowdblleft arrowdblup arrowdblright arrowdbldown lozenge angleleft registersans copyrightsans trademarksans summation parenlefttp parenleftex parenleftbt bracketlefttp bracketleftex bracketleftbt bracelefttp braceleftmid braceleftbt braceex 241 angleright integral integraltp integralex integralbt parenrighttp parenrightex parenrightbt bracketrighttp bracketrightex bracketrightbt bracerighttp bracerightmid bracerightbt',
+  Fdingbats: '32 space a1 a2 a202 a3 a4 a5 a119 a118 a117 a11 a12 a13 a14 a15 a16 a105 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26 a27 a28 a6 a7 a8 a9 a10 a29 a30 a31 a32 a33 a34 a35 a36 a37 a38 a39 a40 a41 a42 a43 a44 a45 a46 a47 a48 a49 a50 a51 a52 a53 a54 a55 a56 a57 a58 a59 a60 a61 a62 a63 a64 a65 a66 a67 a68 a69 a70 a71 a72 a73 a74 a203 a75 a204 a76 a77 a78 a79 a81 a82 a83 a84 a97 a98 a99 a100 128 a89 a90 a93 a94 a91 a92 a205 a85 a206 a86 a87 a88 a95 a96 160 space a101 a102 a103 a104 a106 a107 a108 a112 a111 a110 a109 a120 a121 a122 a123 a124 a125 a126 a127 a128 a129 a130 a131 a132 a133 a134 a135 a136 a137 a138 a139 a140 a141 a142 a143 a144 a145 a146 a147 a148 a149 a150 a151 a152 a153 a154 a155 a156 a157 a158 a159 a160 a161 a163 a164 a196 a165 a192 a166 a167 a168 a169 a170 a171 a172 a173 a162 a174 a175 a176 a177 a178 a179 a193 a180 a199 a181 a200 a182 241 a201 a183 a184 a197 a185 a194 a198 a186 a195 a187 a188 a189 a190 a191',
+};
 // The fonts that come with the editor (public/fonts/<id>.otf and .pfa): font name; the similar
 // standard one, used when the file didn't come; box, ascent, descent, cap height,
 // slant, stem and flags, for the PDF FontDescriptor. Generated from the files themselves.
@@ -247,8 +273,11 @@ export function fontFiles(doc, ext) {
   const out = new Set();
   for (const o of Object.values(doc.objects)) {
     if (o.type !== 'text') continue;
-    const id = faceOfKey(keyOf(textFont(o)));
+    const key = keyOf(textFont(o)), id = faceOfKey(key);
     if (id) out.add(id + ext);
+    // the PDF embeds the standard ones too (STD_FACES), and Symbol when a letter falls back to it
+    if (ext === '.otf' && STD_FACES[key]) out.add(STD_FACES[key][0] + ext);
+    if (ext === '.otf' && [...textLines(o).join('')].some((ch) => UNI2SYM.has(ch))) out.add('symbol.otf');
   }
   return [...out];
 }
@@ -824,6 +853,23 @@ function embedFont(add, id, fonts) {
   }
   return add(`<< /Type /Font /Subtype /Type1 /BaseFont /${name} /FirstChar 32 /LastChar 255 /Widths [${widths.join(' ')}] /Encoding /WinAnsiEncoding /FontDescriptor ${fd} 0 R >>`);
 }
+// Helvetica, Times, Courier, Symbol or Zapf Dingbats inside the PDF (see STD_FACES); null = the file didn't come
+function embedStd(add, key, fonts) {
+  const [file, name, bbox, asc, desc, cap, ia, stemv, flags, wkey] = STD_FACES[key];
+  const otf = fonts[file + '.otf'], cff = otf && cffOf(otf);
+  if (!cff) return null;
+  const data = ascii85(cff);
+  const ff = add(`<< /Subtype /Type1C /Filter /ASCII85Decode /Length ${data.length} >>\nstream\n${data}\nendstream`);
+  const fd = add(`<< /Type /FontDescriptor /FontName /${name} /Flags ${flags} /FontBBox [${bbox.join(' ')}] /ItalicAngle ${f(ia)} /Ascent ${asc} /Descent ${desc} /CapHeight ${cap} /StemV ${stemv} /FontFile3 ${ff} 0 R >>`);
+  const sym = SYM_CODES[key], widths = [];
+  for (let c = 32; c <= 255; c++) {
+    if (sym || !wkey) { widths.push(wkey ? widthsOf(wkey)[c] || 0 : 600); continue; }
+    const u = c < 128 || c >= 160 ? c : +Object.keys(CP1252).find((k) => CP1252[k] === c);
+    widths.push((u && charWidth(wkey, String.fromCodePoint(u))) || 0);
+  }
+  const enc = sym ? `<< /Type /Encoding /Differences [${sym.replace(/(^| )([A-Za-z.][^ ]*)/g, '$1/$2')}] >>` : '/WinAnsiEncoding';
+  return add(`<< /Type /Font /Subtype /Type1 /BaseFont /${name} /FirstChar 32 /LastChar 255 /Widths [${widths.join(' ')}] /Encoding ${enc} /FontDescriptor ${fd} 0 R >>`);
+}
 // the 'CFF ' table of an OpenType (bytes)
 function cffOf(otf) {
   const b = otf instanceof Uint8Array ? otf : new Uint8Array(otf);
@@ -1001,10 +1047,9 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
   };
   add(''); add(''); add(''); add(''); add(''); // 1 catalog, 2 pages, 3 page, 4 content, 5 resources
   const RES = 5;
-  // the standard fonts: objects 6 (F1) to 17 (F12), then Symbol and ZapfDingbats; those that come with the
-  // editor go at the end, only the ones used
-  const fontRefs = Object.entries(PS_FONTS).map(([k, name]) => `/${k} ${add(`<< /Type /Font /Subtype /Type1 /BaseFont /${name} /Encoding /WinAnsiEncoding >>`)} 0 R`);
-  fontRefs.push(...Object.entries(SYM_FONTS).map(([k, name]) => `/${k} ${add(`<< /Type /Font /Subtype /Type1 /BaseFont /${name} >>`)} 0 R`));
+  // the fonts, at the end, only the ones used: the standard ones embedded when their files came (embedStd), else
+  // by name; those that come with the editor (embedFont)
+  const fontRefs = [];
   const usedFaces = new Set();
   const gs = new Map(), pats = [], forms = [];
   // gradients of shapes: a shading painted inside the shape's outline (sh), in the space where the shape
@@ -1158,7 +1203,7 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
         // letters (Tr): 0 = fill, 1 = outline only, 2 = both (the outline on top, as in SVG)
         s += `BT ${paint(n, ctm).replace(/\n/g, ' ')}${n.fill && n.stroke ? 2 : n.stroke ? 1 : 0} Tr 1 0 0 -1 ${f(n.x)} ${f(n.y)} Tm`;
         for (const r of textRuns(n.str, n.font, CP1252)) {
-          if (faceOfKey(r.key)) usedFaces.add(r.key);
+          usedFaces.add(r.key);
           s += ` /${r.key} ${f(n.size)} Tf ${psBytes(r.bytes)} Tj`;
         }
         s += ' ET\n';
@@ -1181,7 +1226,11 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
     page += `q /G${gs.get(key)} gs /X${id} Do Q\n`;
   }
   flush();
-  for (const k of usedFaces) fontRefs.push(`/${k} ${embedFont(add, faceOfKey(k), fonts)} 0 R`);
+  for (const k of usedFaces) {
+    const id = faceOfKey(k), std = PS_FONTS[k] || SYM_FONTS[k];
+    const ref = id ? embedFont(add, id, fonts) : embedStd(add, k, fonts) ?? add(`<< /Type /Font /Subtype /Type1 /BaseFont /${std}${PS_FONTS[k] ? ' /Encoding /WinAnsiEncoding' : ''} >>`);
+    fontRefs.push(`/${k} ${ref} 0 R`);
+  }
 
   const safe = String(title).replace(/[^\x20-\x7e]/g, '?').replace(/[()\\]/g, '');
   const INFO = add(`<< /Title (${safe}) /Producer (zibzo) >>`);
@@ -1219,7 +1268,7 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
 
 export function toEPS(doc, opts = {}) { return withTileDoc(doc, () => toEPS0(doc, opts), false); }
 function toEPS0(doc, { margin = 20, title = 'drawing', fonts = {} } = {}) {
-  return epsOf(scene(doc, margin), title, fonts);
+  return epsOf(scene(doc, margin, { lumTiles: false }), title, fonts);
 }
 
 function epsOf({ box, nodes: all, bg, doc }, title, fonts = {}) {
@@ -1295,6 +1344,12 @@ function epsOf({ box, nodes: all, bg, doc }, title, fonts = {}) {
         s += draw(n.kids, op) + 'grestore\n';
       } else if (n.t === 'clip') {
         s += `gsave\n${path(n.segs)}${n.eo ? 'eoclip' : 'clip'} newpath\n${draw(n.kids, op)}grestore\n`;
+      } else if (n.t === 'path' && n.fill && n.fill.pat && n.fill.pat.lum) {
+        // Pattern with light and shade, as in the PDF (lumPath): the cells drawn one by one, clipped to the shape, each
+        // piece of the motif painted with its own gradient (its color toward white and black) placed by the shape's
+        // gradient: the shape's matrix is kept (zL<k>) and set again when each piece paints (paint, lumc)
+        const k = lumMats++;
+        s += `/zL${k} matrix currentmatrix def\n` + draw(lumTiles(n, (c) => ({ lumc: c, lum: n.fill.pat.lum, at: k })), op);
       } else if (n.t === 'path') {
         s += path(n.segs) + paint(n, op);
       } else if (n.t === 'img') {
@@ -1332,9 +1387,20 @@ function epsOf({ box, nodes: all, bg, doc }, title, fonts = {}) {
     return s;
   };
   // paints the current path: the fill (color, pattern or gradient) and then the stroke
+  let lumMats = 0;
+  // a color of a pattern with light and shade (lumc): its gradient, in the space of the shape that holds the pattern
+  const lumShade = (v, op) => {
+    const to = (x) => v.lumc.map((q) => q + (x - q) * v.lum.s);
+    const sd = shading(v.lum, f, (c) => mix(c, op), [to(1), v.lumc, v.lumc, to(0)]);
+    // (each shading written once, in the prolog: the same colors come back in every cell)
+    if (!lumShades.has(sd)) { lumShades.set(sd, `zS${lumShades.size}`); imgDefs.push(`/${lumShades.get(sd)} ${sd} def`); }
+    return `zL${v.at} setmatrix [${mat(gradMatrix(IDENT, v.lum))}] concat ${lumShades.get(sd)} shfill`;
+  };
+  const lumShades = new Map();
   const paint = (n, op) => {
     let fill = '';
-    if (n.fill && n.fill.pat) {
+    if (n.fill && n.fill.lumc) fill = `gsave clip ${lumShade(n.fill, op)} grestore\n`;
+    else if (n.fill && n.fill.pat) {
       const p = n.fill.pat;
       // the pattern is tied to the object's space at the moment it is created (rotates along)
       fill = `<< /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /PaintProc { pop\n${draw(p.kids, op)}} >> [${mat(p.m)}] makepattern setpattern fill\n`;
@@ -1343,7 +1409,8 @@ function epsOf({ box, nodes: all, bg, doc }, title, fonts = {}) {
       const g = n.fill.grad;
       fill = `gsave clip [${mat(gradMatrix(IDENT, g))}] concat ${shading(g, f, (c) => mix(c, op))} shfill grestore\n`;
     } else if (n.fill) fill = `${rgb(n.fill, op)} rg fill\n`;
-    const stroke = n.stroke ? `${rgb(n.stroke, op)} rg ${f(n.sw)} w ${n.cap} J ${n.join} j [${n.dash ? n.dash.map(f).join(' ') : ''}] 0 d stroke\n` : '';
+    const pen = n.stroke ? `${f(n.sw)} w ${n.cap} J ${n.join} j [${n.dash ? n.dash.map(f).join(' ') : ''}] 0 d` : '';
+    const stroke = !n.stroke ? '' : n.stroke.lumc ? `gsave ${pen} strokepath clip ${lumShade(n.stroke, op)} grestore\n` : `${rgb(n.stroke, op)} rg ${pen} stroke\n`;
     return fill && stroke ? `gsave\n${fill}grestore\n${stroke}` : fill || stroke || 'n\n';
   };
   const latin = (name, as) => `/${name} findfont dup length dict begin { 1 index /FID ne { def } { pop pop } ifelse } forall /Encoding WinAnsiEnc def currentdict end /${as} exch definefont pop`;
@@ -1476,7 +1543,7 @@ const plainText = (n) => Array.isArray(n.fill) && !n.stroke && !n.pair && !n.spl
 // to go together in a .zip; `imgBase` = start of each file's name).
 export function toTikZ(doc, opts = {}) { return withTileDoc(doc, () => toTikZ0(doc, opts), false); }
 function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, files = null, imgBase = 'image' } = {}) {
-  const { box, nodes } = scene(doc, margin);
+  const { box, nodes } = scene(doc, margin, { lumTiles: false });
   const imgFiles = new Map();
   const imageFileName = (id) => {
     if (imgFiles.has(id)) return imgFiles.get(id);
@@ -1518,6 +1585,66 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
     opts.push(`text=${texColor(fill)}`, `font=\\fontsize{${n2(fs)}bp}{${n2(fs * 1.25)}bp}\\selectfont${family}`);
     return `${pad}\\node[${opts.join(', ')}] at ${at(m, x, y)} {${body}};\n`;
   };
+  // Exact gradient: clips to the shape (path d, points segs in the space ctm) and paints the gradient g in its own
+  // space (u, v), taken to the page by a matrix M (transform canvas), counted from the space S the gradient belongs to.
+  // Linear: u goes from 0 (start) to 1 (end) and v runs perpendicular; radial: the circle of radius 1 is the edge.
+  // Beyond that, the end colors continue (as in SVG and PDF). cols: [start, end], or [start, middle, end] (light
+  // and shade on a pattern: the color toward white and toward black, see lumTiles)
+  const radialShades = new Map(), shadeDecls = [];
+  const gradFill = (d, segs, ctm, S, g, cols, pad) => {
+    const [c1, c2] = [texColor(cols[0]), texColor(cols[cols.length - 1])], in2 = pad + '  ';
+    let s = '', M;
+    if (g.kind === 'radial') M = mul(S, g.m);
+    else {
+      const dx = g.x2 - g.x1, dy = g.y2 - g.y1;
+      M = mul(S, [dx, dy, -dy, dx, g.x1, g.y1]);
+    }
+    const det = M[0] * M[3] - M[1] * M[2];
+    if (Math.abs(det) < 1e-9) return `${pad}\\path[fill=${c2}] ${d};\n`;
+    // the shape's box in (u, v) space, with margin, to cover everything the clip shows
+    let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
+    for (const q of segs) for (let i = 1; i + 1 < q.length; i += 2) {
+      const x = ctm[0] * q[i] + ctm[2] * q[i + 1] + ctm[4] - M[4], y = ctm[1] * q[i] + ctm[3] * q[i + 1] + ctm[5] - M[5];
+      const u = (M[3] * x - M[2] * y) / det, v = (-M[1] * x + M[0] * y) / det;
+      u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+    }
+    const r = (v) => String(+v.toFixed(4));
+    const pu0 = r(Math.min(u0, -1) - 1), pu1 = r(Math.max(u1, 2) + 1), pv0 = r(Math.min(v0, -1) - 1), pv1 = r(Math.max(v1, 1) + 1);
+    // x = 0.75bp and y = −0.75bp: the matrix on paper has b and c with the sign flipped
+    s += `${pad}\\begin{scope}\n${in2}\\clip ${d};\n${in2}\\begin{scope}[transform canvas={cm={${r(M[0])},${r(-M[1])},${r(-M[2])},${r(M[3])},(${n2(M[4])},${n2(M[5])})}}]\n`;
+    if (g.kind === 'radial' && cols.length === 3) {
+      // three colors: a radial shading of its own (TikZ's shading square is 100bp, the circle's box its middle 50bp)
+      const rgb = (c) => `rgb(%s)=(${c.map((v) => +v.toFixed(4)).join(',')})`;
+      const body = `${rgb(cols[0]).replace('%s', '0bp')}; ${rgb(cols[1]).replace('%s', '12.5bp')}; ${rgb(cols[2]).replace('%s', '25bp')}; ${rgb(cols[2]).replace('%s', '50bp')}`;
+      if (!radialShades.has(body)) {
+        radialShades.set(body, `zibzolum${radialShades.size}`);
+        shadeDecls.push(`  \\pgfdeclareradialshading{${radialShades.get(body)}}{\\pgfpointorigin}{${body}}`);
+      }
+      s += `${in2}  \\fill[fill=${c2}] (${pu0},${pv0}) rectangle (${pu1},${pv1});\n${in2}  \\shade[shading=${radialShades.get(body)}] (0,0) circle[radius=1];\n`;
+    } else if (g.kind === 'radial') {
+      s += `${in2}  \\fill[fill=${c2}] (${pu0},${pv0}) rectangle (${pu1},${pv1});\n${in2}  \\shade[inner color=${c1}, outer color=${c2}] (0,0) circle[radius=1];\n`;
+    } else {
+      const mid = cols.length === 3 ? `middle color=${texColor(cols[1])}, ` : '';
+      s += `${in2}  \\fill[fill=${c1}] (${pu0},${pv0}) rectangle (0,${pv1});\n${in2}  \\shade[left color=${c1}, ${mid}right color=${c2}] (0,${pv0}) rectangle (1,${pv1});\n${in2}  \\fill[fill=${c2}] (1,${pv0}) rectangle (${pu1},${pv1});\n`;
+    }
+    return s + `${in2}\\end{scope}\n${pad}\\end{scope}\n`;
+  };
+  // a color of a pattern with light and shade (lumc) where a piece's middle falls on the shape's gradient (for its
+  // stroke: TikZ can't paint a stroke with a gradient); m: the piece's space
+  const lumAt = (v, m, segs) => {
+    const g = v.lum, A = v.at, det = A[0] * A[3] - A[1] * A[2];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const q of segs) for (let i = 1; i + 1 < q.length; i += 2) {
+      const X = m[0] * q[i] + m[2] * q[i + 1] + m[4], Y = m[1] * q[i] + m[3] * q[i + 1] + m[5];
+      x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y);
+    }
+    if (!det || !Number.isFinite(x0)) return v.lumc;
+    const X = (x0 + x1) / 2 - A[4], Y = (y0 + y1) / 2 - A[5], x = (A[3] * X - A[2] * Y) / det, y = (-A[1] * X + A[0] * Y) / det;
+    const R = g.m || IDENT, dx = g.x2 - g.x1, dy = g.y2 - g.y1;
+    const t = Math.min(1, Math.max(0, g.kind === 'radial' ? Math.hypot((x - R[4]) / (R[0] || 1), (y - R[5]) / (R[3] || 1)) : ((x - g.x1) * dx + (y - g.y1) * dy) / (dx * dx + dy * dy || 1)));
+    const to = t < 0.5 ? 1 : 0, k = g.s * Math.abs(1 - 2 * t);
+    return v.lumc.map((q) => q + (to - q) * k);
+  };
   const draw = (list, ctm, pad) => {
     let s = '';
     for (const n of list) {
@@ -1539,6 +1666,21 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
         } else s += draw(n.kids, m, pad);
       } else if (n.t === 'path') {
         const d = pathOf(n.segs, ctm), k = scaleOf(ctm);
+        if (n.fill && n.fill.pat && n.fill.pat.lum) {
+          // pattern with light and shade, as in the PDF (lumPath): cells drawn one by one, each piece of the motif with
+          // its own gradient (its color toward white and toward black), placed by the shape's gradient
+          s += draw(lumTiles(n, (c) => ({ lumc: c, lum: n.fill.pat.lum, at: ctm })), ctm, pad);
+          continue;
+        }
+        if ((n.fill && n.fill.lumc) || (n.stroke && n.stroke.lumc)) {
+          const v = n.fill && n.fill.lumc ? n.fill : null, sk = n.stroke && n.stroke.lumc ? { ...n, stroke: lumAt(n.stroke, ctm, n.segs) } : n;
+          if (v) {
+            const to = (x) => v.lumc.map((q) => q + (x - q) * v.lum.s);
+            s += gradFill(d, n.segs, ctm, v.at, v.lum, [to(1), v.lumc, to(0)], pad);
+          } else if (n.fill) s += draw([{ ...n, stroke: null }], ctm, pad); // (a fill of its own: color, gradient, pattern)
+          if (n.stroke) s += `${pad}\\path[${strokeOpts(sk, k).join(', ')}] ${d};\n`;
+          continue;
+        }
         if (n.fill && n.fill.pat) {
           // hatching: clips to the shape and strokes inside; then the outline on top
           const p = n.fill.pat, pm = mul(ctm, p.m), ox = p.m[4], oy = p.m[5];
@@ -1579,39 +1721,7 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
           }
           if (n.stroke) s += `${pad}\\path[${strokeOpts(n, k).join(', ')}] ${d};\n`;
         } else if (n.fill && n.fill.grad) {
-          // Exact gradient: clips to the shape and paints the gradient in its own space (u, v), taken to the
-          // page by a matrix M (transform canvas). Linear: u goes from 0 (start) to 1 (end) and v
-          // runs perpendicular; radial: the circle of radius 1 is the edge. Beyond that, the end colors
-          // continue (as in SVG and PDF).
-          const g = n.fill.grad, c1 = texColor(g.c1), c2 = texColor(g.c2), in2 = pad + '  ';
-          let M;
-          if (g.kind === 'radial') M = mul(ctm, g.m);
-          else {
-            const dx = g.x2 - g.x1, dy = g.y2 - g.y1;
-            M = mul(ctm, [dx, dy, -dy, dx, g.x1, g.y1]);
-          }
-          const det = M[0] * M[3] - M[1] * M[2];
-          if (Math.abs(det) < 1e-9) {
-            s += `${pad}\\path[fill=${c2}] ${d};\n`;
-          } else {
-            // the shape's box in (u, v) space, with margin, to cover everything the clip shows
-            let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
-            for (const q of n.segs) for (let i = 1; i + 1 < q.length; i += 2) {
-              const x = ctm[0] * q[i] + ctm[2] * q[i + 1] + ctm[4] - M[4], y = ctm[1] * q[i] + ctm[3] * q[i + 1] + ctm[5] - M[5];
-              const u = (M[3] * x - M[2] * y) / det, v = (-M[1] * x + M[0] * y) / det;
-              u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
-            }
-            const r = (v) => String(+v.toFixed(4));
-            const pu0 = r(Math.min(u0, -1) - 1), pu1 = r(Math.max(u1, 2) + 1), pv0 = r(Math.min(v0, -1) - 1), pv1 = r(Math.max(v1, 1) + 1);
-            // x = 0.75bp and y = −0.75bp: the matrix on paper has b and c with the sign flipped
-            s += `${pad}\\begin{scope}\n${in2}\\clip ${d};\n${in2}\\begin{scope}[transform canvas={cm={${r(M[0])},${r(-M[1])},${r(-M[2])},${r(M[3])},(${n2(M[4])},${n2(M[5])})}}]\n`;
-            if (g.kind === 'radial') {
-              s += `${in2}  \\fill[fill=${c2}] (${pu0},${pv0}) rectangle (${pu1},${pv1});\n${in2}  \\shade[inner color=${c1}, outer color=${c2}] (0,0) circle[radius=1];\n`;
-            } else {
-              s += `${in2}  \\fill[fill=${c1}] (${pu0},${pv0}) rectangle (0,${pv1});\n${in2}  \\shade[left color=${c1}, right color=${c2}] (0,${pv0}) rectangle (1,${pv1});\n${in2}  \\fill[fill=${c2}] (1,${pv0}) rectangle (${pu1},${pv1});\n`;
-            }
-            s += `${in2}\\end{scope}\n${pad}\\end{scope}\n`;
-          }
+          s += gradFill(d, n.segs, ctm, ctm, n.fill.grad, [n.fill.grad.c1, n.fill.grad.c2], pad);
           if (n.stroke) s += `${pad}\\path[${strokeOpts(n, k).join(', ')}] ${d};\n`;
         } else {
           const o = n.fill ? [`fill=${texColor(n.fill)}`] : [];
@@ -1650,8 +1760,8 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
     `  % the page: same box as the SVG and PDF exports (${box.w} x ${box.h} px = ${n2(box.w * PT)} x ${n2(box.h * PT)} bp)`,
     `  \\useasboundingbox (0,0) rectangle (${box.w},${box.h});`,
     // the coordinates count from the page corner: a drawing far from the origin doesn't
-    // exceeds TeX's size limit (~16000 pt)
-    draw(nodes, [1, 0, 0, 1, -box.x, -box.y], '  ') + '\\end{tikzpicture}',
+    // exceeds TeX's size limit (~16000 pt); the radial shadings it needs declared first
+    ((body) => [...shadeDecls, body].join('\n'))(draw(nodes, [1, 0, 0, 1, -box.x, -box.y], '  ')) + '\\end{tikzpicture}',
   ].join('\n');
   // the images are files next to it (\includegraphics looks for them in the document's folder)
   // a big picture (a tiling drawn cell by cell, light and shade): pdflatex and xelatex keep the whole
@@ -1706,7 +1816,7 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
 
 export function toPSfrag(doc, opts = {}) { return withTileDoc(doc, () => toPSfrag0(doc, opts), false); }
 function toPSfrag0(doc, { margin = 20, title = 'drawing', name = 'drawing', fonts = {} } = {}) {
-  const sc = scene(doc, margin);
+  const sc = scene(doc, margin, { lumTiles: false });
   const paper = sc.bg || [1, 1, 1];
   const labels = [];
   const n2 = (v) => String(+(+v).toFixed(2));
