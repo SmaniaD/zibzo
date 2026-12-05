@@ -1677,7 +1677,7 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
           if (v) {
             const to = (x) => v.lumc.map((q) => q + (x - q) * v.lum.s);
             s += gradFill(d, n.segs, ctm, v.at, v.lum, [to(1), v.lumc, to(0)], pad);
-          } else if (n.fill) s += `${pad}\\path[fill=${texColor(n.fill)}] ${d};\n`;
+          } else if (n.fill) s += draw([{ ...n, stroke: null }], ctm, pad); // (a fill of its own: color, gradient, pattern)
           if (n.stroke) s += `${pad}\\path[${strokeOpts(sk, k).join(', ')}] ${d};\n`;
           continue;
         }
