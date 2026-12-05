@@ -837,7 +837,7 @@ export function toPDF(doc, opts = {}) { return withTileDoc(doc, () => toPDF0(doc
 // fade's strength, blurred (three box blurs ≈ a Gaussian of sd = feather / 2, as the screen's feGaussianBlur), and
 // for an inverted mask the other way round (1 - it; the page outside the image is white). In the shape's space:
 // { x, y, w, h } the box it covers, { W, H, data } its pixels (the 1st row on top). null: nothing to show.
-export function softMaskImage(segs, feather, fade, out, maxSide = 1200) {
+export function softMaskImage(segs, feather, fade, out, maxSide = 1200, scale = 2) {
   const pts = [], polys = [];
   let cur = null, sx = 0, sy = 0, px = 0, py = 0;
   for (const g of segs) {
@@ -857,7 +857,7 @@ export function softMaskImage(segs, feather, fade, out, maxSide = 1200) {
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
   for (const [x, y] of pts) { x1 = Math.min(x1, x); x2 = Math.max(x2, x); y1 = Math.min(y1, y); y2 = Math.max(y2, y); }
   x1 -= e; y1 -= e; x2 += e; y2 += e;
-  const bw = x2 - x1, bh = y2 - y1, sc = Math.min(2, maxSide / Math.max(bw, bh));
+  const bw = x2 - x1, bh = y2 - y1, sc = Math.min(scale, maxSide / Math.max(bw, bh));
   const W = Math.max(1, Math.ceil(bw * sc)), H = Math.max(1, Math.ceil(bh * sc));
   const cov = new Float32Array(W * H), SUB = 4;
   // edges in pixels: [x0, y0, x1, y1, winding]

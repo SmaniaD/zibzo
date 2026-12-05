@@ -417,7 +417,9 @@ const segsD = (segs) => segs.map((g) => g[0] + g.slice(1).map((v) => +v.toFixed(
 // nested = true (the SVG file: Inkscape and librsvg ignore a clip-path set on a clipPath, so the file wraps the
 // object in one <g clip-path> per mask instead): { defs, urls } (outer first). null: no masks.
 export const MASK_FAR = 1e6; // the far edge of an inverted mask (everything outside the shape)
-export function maskClips(o, masks, inv = null, nested = false) {
+// `raster(m)`: (the screen) the soft edge as a ready gray picture { href, x, y, w, h } (fade and inversion in it), drawn
+// once for all the pieces the mask cuts, instead of a blur filter per piece (slow with many pieces); null = the filter
+export function maskClips(o, masks, inv = null, nested = false, raster = null) {
   if (!masks.length) return null;
   const defs = [], urls = [];
   let prev = null, prevSoft = null;
@@ -426,8 +428,18 @@ export function maskClips(o, masks, inv = null, nested = false) {
     if (isSoftMask(m)) {
       // a soft mask (Soft edge, Fade): an SVG <mask>, its shape painted white (or, inverted, black over white),
       // blurred for the soft edge, through a gray gradient for the fade
-      const kids = softMaskTree(m, id);
-      defs.push(['mask', { id, maskUnits: 'userSpaceOnUse', x: -F, y: -F, width: 2 * F, height: 2 * F }, [['g', { ...(inv ? { transform: inv } : {}), ...(prevSoft && !nested ? { mask: `url(#${prevSoft})` } : {}) }, kids]]]);
+      const im = raster && m.mf > 0 ? raster(m) : null;
+      const kids = im ? softMaskPicture(m, im) : softMaskTree(m, id);
+      // (a positive mask shows nothing outside its picture: the region kept to it, much less for the browser to paint)
+      // Otherwise the object's own reach (a square about its middle as wide as its box's diagonal, which holds it however
+      // it is turned): Safari draws a huge mask region coarsely, in blocks
+      let R = { x: -F, y: -F, width: 2 * F, height: 2 * F };
+      if (im && m.mask !== 'out' && !inv) R = { x: +im.x.toFixed(2), y: +im.y.toFixed(2), width: +im.w.toFixed(2), height: +im.h.toFixed(2) };
+      else if (!nested) {
+        const b = aabb(o), r = Math.hypot(b.w, b.h) / 2 + (o.sw || 0) + 8, cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+        if (Number.isFinite(r) && r > 4) R = { x: +(cx - r).toFixed(2), y: +(cy - r).toFixed(2), width: +(2 * r).toFixed(2), height: +(2 * r).toFixed(2) };
+      }
+      defs.push(['mask', { id, maskUnits: 'userSpaceOnUse', ...R }, [['g', { ...(inv ? { transform: inv } : {}), ...(prevSoft && !nested ? { mask: `url(#${prevSoft})` } : {}) }, kids]]]);
       prevSoft = id;
       urls.push({ a: 'mask', url: `url(#${id})` });
       return;
@@ -465,6 +477,13 @@ export function maskFade(m) {
   return { kind: m.mg, m: mulM(R, L) };
 }
 const mulM = (A, B) => [A[0] * B[0] + A[2] * B[1], A[1] * B[0] + A[3] * B[1], A[0] * B[2] + A[2] * B[3], A[1] * B[2] + A[3] * B[3], A[0] * B[4] + A[2] * B[5] + A[4], A[1] * B[4] + A[3] * B[5] + A[5]];
+// the <mask>'s content from a ready picture (see maskClips' raster): for an inverted mask, white around the picture
+function softMaskPicture(m, im) {
+  const F = MASK_FAR, kids = [];
+  if (m.mask === 'out') kids.push(['rect', { x: -F, y: -F, width: 2 * F, height: 2 * F, fill: '#ffffff' }, []]);
+  kids.push(['image', { href: im.href, x: +im.x.toFixed(2), y: +im.y.toFixed(2), width: +im.w.toFixed(2), height: +im.h.toFixed(2), preserveAspectRatio: 'none' }, []]);
+  return kids;
+}
 // the <mask>'s content (in drawing coordinates): see maskClips
 function softMaskTree(m, id) {
   const out = m.mask === 'out', F = MASK_FAR, segs = maskSegs(m), d = segsD(segs) || 'M0 0Z', fade = maskFade(m), kids = [];

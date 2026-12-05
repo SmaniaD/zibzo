@@ -1,7 +1,7 @@
 // render.js — drawing on screen: objects become SVG elements, level highlight, isolation tab
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
-import { aabb, fontFaceCSS, FONTS, fontsUsed, gDepth, gIn, gParts, gPatch, gRots, isMask, isSoftMask, layerIndex, localBox, maskClips, maskSegs, masksOf, nibOf, setTextMeasurer, sortedObjects, spec, textFont, undoRotate } from '../shared.js';
+import { aabb, fontFaceCSS, FONTS, fontsUsed, gDepth, gIn, gParts, gPatch, gRots, isMask, isSoftMask, layerIndex, maskFade, localBox, maskClips, maskSegs, masksOf, nibOf, setTextMeasurer, sortedObjects, spec, textFont, undoRotate } from '../shared.js';
 import { clamp, el, setAttrs, store } from '../ui.js';
 import { queueOverlay, select } from './selection.js';
 import { memberLook, queueShapesPanel } from './shapes-panel.js';
@@ -11,6 +11,7 @@ import { net } from './net.js';
 import { nextZ } from './commands.js';
 import { toast } from './chips.js';
 import { applyBg } from './theme.js';
+import { softMaskImage } from '../export.js';
 import { G, S, focus, pageUrl, panels, params, r2, room, tiling, uid } from './state.js';
 
 // --------------------------------------------------- objetos -> elementos
@@ -206,7 +207,7 @@ export function syncMaskClip(o, g, transform = g.getAttribute('transform')) {
   // A soft mask (Soft edge, Fade) keeps working while it is shown or edited, so that its softness and its fade are seen
   // as they are set (only a piece edited alone shows whole)
   const shown = (m) => maskViewed(m) || (!isSoftMask(m) && (m.mks || S.ui.maskEdit === m.id));
-  const mk = g._id !== o.id ? null : maskClips(o, masksOf(S.doc, o).filter((m) => !shown(m)), undoRotate(transform));
+  const mk = g._id !== o.id ? null : maskClips(o, masksOf(S.doc, o).filter((m) => !shown(m)), undoRotate(transform), false, softPicture);
   const key = mk ? JSON.stringify(mk.defs) : '';
   if (g._mkey !== key || (mk && g._mdefs?.parentNode !== g)) {
     g._mkey = key;
@@ -218,6 +219,39 @@ export function syncMaskClip(o, g, transform = g.getAttribute('transform')) {
     }
   }
   setAttrs(g, { 'clip-path': mk ? mk.url : null, mask: mk ? mk.murl : null }); // (sharp masks clip; soft ones mask)
+}
+// The soft edge of a mask on the screen, as a gray picture (softMaskImage, with the fade and inversion in it) behind a
+// short blob: URL, made once for every piece the mask cuts (a blur filter per piece makes each frame of a drag slow
+// with many pieces). Its sharpness follows the zoom in steps (powers of two), so zooming doesn't redraw it every time.
+const softPics = new Map(); // key -> { href, x, y, w, h }
+// the oldest pictures no piece shows any more are let go
+function pruneSoftPics() {
+  for (const [k, p] of softPics) {
+    if (softPics.size <= 24) break;
+    if (document.querySelector(`image[href="${p.href}"]`)) continue;
+    softPics.delete(k);
+    URL.revokeObjectURL(p.href);
+  }
+}
+function softPicture(m) {
+  const segs = maskSegs(m), k = S.view.k * (window.devicePixelRatio || 1);
+  const scale = Math.min(4, Math.max(0.25, 2 ** Math.ceil(Math.log2(k || 1))));
+  const key = JSON.stringify([segs, m.mf, m.mg || '', m.mgp || [], m.mask, m.rot || 0, scale]);
+  const hit = softPics.get(key);
+  if (hit) { softPics.delete(key); softPics.set(key, hit); return hit; } // (most recent last)
+  const im = softMaskImage(segs, m.mf, maskFade(m), m.mask === 'out', 1600, scale);
+  if (!im) return null;
+  const c = document.createElement('canvas');
+  c.width = im.W; c.height = im.H;
+  const cx = c.getContext('2d'), id = cx.createImageData(im.W, im.H);
+  for (let i = 0; i < im.data.length; i++) { const v = im.data[i]; id.data[4 * i] = id.data[4 * i + 1] = id.data[4 * i + 2] = v; id.data[4 * i + 3] = 255; }
+  cx.putImageData(id, 0, 0);
+  const bin = atob(c.toDataURL('image/png').split(',')[1]), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const pic = { href: URL.createObjectURL(new Blob([bytes], { type: 'image/png' })), x: im.x, y: im.y, w: im.w, h: im.h };
+  softPics.set(key, pic);
+  if (softPics.size > 24) setTimeout(pruneSoftPics); // (after the new defs are in place)
+  return pic;
 }
 // A piece of the mask's group being edited alone (selected inside the opened group: its points, its text...): the
 // mask shows as in Edit mask, outline and veil, the whole piece visible, but the mask itself stays untouchable

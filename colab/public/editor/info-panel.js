@@ -2,7 +2,7 @@
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { clamp, el, icon, slider, store, ui } from '../ui.js';
-import { DASHES, FONTS, FONT_FAMILIES, aabb, boxCenter, gTurn, imageOf, lineFrame, localBox, rotatePoint, unionBox } from '../shared.js';
+import { DASHES, FONTS, FONT_FAMILIES, aabb, boxCenter, isMask, lineHeads, gTurn, imageOf, lineFrame, localBox, rotatePoint, unionBox } from '../shared.js';
 import { imageFile } from '../export.js';
 import { saveFile } from './files.js';
 import { dataURLBlob } from '../images.js';
@@ -10,7 +10,7 @@ import { lockSelection } from './lock-help.js';
 import { levelOf } from './levels-panel.js';
 import { curStyle, refreshStyles, secDrag } from './styles-panel.js';
 import { S, panels, r2 } from './state.js';
-import { baseDepth, unitOf } from './groups.js';
+import { baseDepth, selUnit, unitOf } from './groups.js';
 import { drawObject, isTexty } from './render.js';
 import { breakCompound, convertible, exec, isLive, isPoly, isStar, openShapeTab } from './ops.js';
 import { normDeg, scaleLocked, selected } from './selection.js';
@@ -275,9 +275,37 @@ function buildTexPanel(body, width) {
   return convertTextButtons(body, 8, width - 16, 10, 'formula') - 6;
 }
 
+// The panel's title names what it is about (Daniel, 2026-12-04): "Info: Arrow", "Info: Group", "Info: 3 objects"...
+export function objectName(o) {
+  if (isMask(o)) return o.mask === 'out' ? 'Inverted mask' : 'Mask';
+  if (isLive(o)) return 'Combined shape';
+  switch (o.type) {
+    case 'rect': return o.rr > 0 ? 'Rounded rectangle' : 'Rectangle';
+    case 'ellipse': return Math.abs(o.w - o.h) < 0.5 ? 'Circle' : 'Ellipse';
+    case 'line': { const arrow = lineHeads(o).some((h) => h !== 'none'); return (o.thick > 0 ? 'Thick ' : '') + (arrow ? (o.thick > 0 ? 'arrow' : 'Arrow') : (o.thick > 0 ? 'line' : 'Line')); }
+    case 'path': return 'Pen stroke';
+    case 'bezier': return isStar(o) ? 'Star' : isPoly(o) ? (o.sides === 3 ? 'Triangle' : 'Polygon') : 'Curve';
+    case 'text': return 'Text';
+    case 'tex': return 'Formula';
+    case 'image': return 'Image';
+    default: return 'Object';
+  }
+}
+export function infoTitle(objs = selected()) {
+  if (S.ui.bez) return 'Info: New curve';
+  if (S.ui.nodeEdit) { const o = S.doc.objects[S.ui.nodeEdit]; return o ? `Info: ${objectName(o)} points` : 'Info: Points'; }
+  if (!objs.length) return 'Info';
+  if (objs.length === 1) return `Info: ${objectName(objs[0])}`;
+  const k = selUnit(objs);
+  if (k && objs.every((o) => unitOf(o) === k)) return objs.some((o) => isMask(o) && o.group === k) ? 'Info: Masked group' : 'Info: Group';
+  return `Info: ${objs.length} objects`;
+}
+
 export function buildInfoPanel(body, width) {
   geoFields = new Map();
   const objs = !S.ui.bez && !S.ui.nodeEdit ? selected() : [];
+  const title = infoTitle(objs);
+  if (panels.info && panels.info.title !== title) queueMicrotask(() => panels.info?.setTitle(title));
   if (objs.length && objs.every((o) => o.lock)) return buildLockedInfo(body, width, objs);
   const top = objs.length ? buildGeoSection(body, width, objs) : 0;
   const kind = infoKind();

@@ -236,11 +236,8 @@ function maskOutlines() {
     if (!isMask(o) || !layerOf(o.layer)?.visible) continue;
     const viewed = !o.mks && !editing && maskViewed(o); // (a piece edited alone: its mask seen, not touchable)
     if (!(o.mks || editing || viewed) || (!viewed && !inFocus(o))) continue;
-    const d = maskSegs(o).map((g) => {
-      let s = g[0];
-      for (let i = 1; i + 1 < g.length; i += 2) { const p = toScreen({ x: g[i], y: g[i + 1] }); s += r2(p.x) + ' ' + r2(p.y) + ' '; }
-      return s;
-    }).join('');
+    const ss = maskSegs(o).map((g) => { const q = [g[0]]; for (let i = 1; i + 1 < g.length; i += 2) { const p = toScreen({ x: g[i], y: g[i + 1] }); q.push(p.x, p.y); } return q; });
+    const d = ss.map((g) => g[0] + g.slice(1).map((v) => r2(v)).join(' ')).join('');
     if (!d) continue;
     const g = el('g', { class: 'nohit mask-outline', 'pointer-events': 'none' }, ov.sel);
     if (under) ov.sel.insertBefore(g, under);
@@ -260,18 +257,46 @@ function maskOutlines() {
     }
     el('path', { d: cut, 'fill-rule': 'evenodd', fill: '#495057', 'fill-opacity': 0.3, mask: `url(#${mid})` }, g);
     el('path', { d, fill: 'none', stroke: 'white', 'stroke-width': editing ? 5 : 4, 'stroke-opacity': 0.85, 'stroke-linejoin': 'round' }, g);
-    const p = el('path', { d, fill: 'none', stroke: MASK_INK, 'stroke-width': editing ? 2 : 1.5, 'stroke-dasharray': '9 3 2 3', 'stroke-linejoin': 'round' }, g);
-    maskLabel(g, p, o.mask === 'out' ? 'inverted mask' : 'mask', busy.map((b) => ({ ...b, x: b.x - host.x, y: b.y - host.y })));
+    el('path', { d, fill: 'none', stroke: MASK_INK, 'stroke-width': editing ? 2 : 1.5, 'stroke-dasharray': '9 3 2 3', 'stroke-linejoin': 'round' }, g);
+    maskLabel(g, ss, o.mask === 'out' ? 'inverted mask' : 'mask', busy.map((b) => ({ ...b, x: b.x - host.x, y: b.y - host.y })));
   }
 }
+// a path (M/L/C/Z, absolute) as a polyline (each curve in 12 pieces)
+function flatten(segs) {
+  const out = [];
+  let sx = 0, sy = 0, px = 0, py = 0;
+  for (const g of segs) {
+    if (g[0] === 'M') { px = sx = g[1]; py = sy = g[2]; out.push({ x: px, y: py }); }
+    else if (g[0] === 'L') { px = g[1]; py = g[2]; out.push({ x: px, y: py }); }
+    else if (g[0] === 'C') {
+      for (let k = 1; k <= 12; k++) {
+        const t = k / 12, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, e = t * t * t;
+        out.push({ x: a * px + b * g[1] + c * g[3] + e * g[5], y: a * py + b * g[2] + c * g[4] + e * g[6] });
+      }
+      px = g[5]; py = g[6];
+    } else if (g[0] === 'Z') { px = sx; py = sy; out.push({ x: px, y: py }); }
+  }
+  return out;
+}
 // the label: on the straightest stretch of the outline long enough for it, upright, just outside the line
-function maskLabel(g, p, text, busy = []) {
+// (`segs`: the outline in screen coordinates, M/L/C/Z; it is walked here, since the browser's getPointAtLength is slow
+// enough to make every frame of a drag late)
+function maskLabel(g, segs, text, busy = []) {
+  const poly = flatten(segs);
   let L = 0;
-  try { L = p.getTotalLength(); } catch { return; }
+  for (let i = 1; i < poly.length; i++) L += Math.hypot(poly[i].x - poly[i - 1].x, poly[i].y - poly[i - 1].y);
   const want = text.length * 5.6 + 8;
   if (!(L > want * 1.3)) return;
-  const n = Math.min(240, Math.max(24, Math.round(L / 4))), step = L / n, pts = [];
-  for (let i = 0; i <= n; i++) pts.push(p.getPointAtLength(i * step));
+  let n = Math.min(240, Math.max(24, Math.round(L / 4)));
+  const step = L / n, pts = [];
+  // points every `step` along the outline
+  for (let i = 1, k = 0, run = 0; k <= n && i < poly.length; i++) {
+    const a = poly[i - 1], b = poly[i], d = Math.hypot(b.x - a.x, b.y - a.y);
+    while (k <= n && k * step <= run + d + 1e-9) { const t = d ? (k * step - run) / d : 0; pts.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }); k++; }
+    run += d;
+  }
+  if (pts.length < 2) return;
+  n = pts.length - 1;
   const span = Math.max(2, Math.round(want / step));
   const c = pts.reduce((m, q) => ({ x: m.x + q.x / pts.length, y: m.y + q.y / pts.length }), { x: 0, y: 0 });
   // where the label goes for a stretch a..b: outside the shape (away from the middle of the outline), 8 px off the line

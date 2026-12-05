@@ -2467,15 +2467,16 @@ test('soft mask: Info\'s Soft edge and Fade blur and fade the mask on the screen
   await settle();
   const soft = await page.evaluate(() => {
     const g = document.querySelector('[data-id="smA"]');
-    return { mf: window.zibzo.S.doc.objects.smM.mf, clip: g.getAttribute('clip-path'), mask: g.getAttribute('mask'), blur: !!g.querySelector('mask feGaussianBlur') };
+    // (on the screen the soft edge is a ready gray picture, shared by the pieces; the SVG file blurs with a filter)
+    return { mf: window.zibzo.S.doc.objects.smM.mf, clip: g.getAttribute('clip-path'), mask: g.getAttribute('mask'), pic: /^blob:/.test(g.querySelector('mask image')?.getAttribute('href') || ''), file: /feGaussianBlur/.test(window.zibzo.toSVG()) };
   });
-  assert.deepEqual(soft, { mf: 10, clip: null, mask: 'url(#mk-smA-0)', blur: true });
+  assert.deepEqual(soft, { mf: 10, clip: null, mask: 'url(#mk-smA-0)', pic: true, file: true });
   await tap('+');
   await tap('Fade: none');
   await settle();
   const fade = await page.evaluate(() => {
     const o = window.zibzo.S.doc.objects.smM, g = document.querySelector('[data-id="smA"]');
-    return { mf: o.mf, mg: o.mg, grad: !!g.querySelector('mask linearGradient'), svg: /<mask [^>]*id="mk-smA-0"/.test(window.zibzo.toSVG()) };
+    return { mf: o.mf, mg: o.mg, grad: /<linearGradient id="mk-smA-0-f"/.test(window.zibzo.toSVG()), svg: /<mask [^>]*id="mk-smA-0"/.test(window.zibzo.toSVG()) };
   });
   assert.deepEqual(fade, { mf: 12, mg: 'linear', grad: true, svg: true });
   // the fade's dots, while the mask is edited: dragging the end one moves mgp
@@ -2496,6 +2497,29 @@ test('soft mask: Info\'s Soft edge and Fade blur and fade the mask on the screen
   await tap('Done');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/soft-mask-info.png` });
   await page.evaluate(() => { const z = window.zibzo; z.exec(['smA', 'smM'].map((id) => ({ k: 'del', id }))); z.select([]); });
+});
+
+test('the Info panel\'s title names what is selected: "Info: Arrow", "Info: Group", "Info: Masked group", "Info: 2 objects"', async () => {
+  await closeAll();
+  const r = await page.evaluate(async () => {
+    const z = window.zibzo, ST = await import('/editor/state.js'), M = await import('/editor/mask.js'), base = { layer: z.S.layer, stroke: '#000000', sw: 2, dash: 'solid', op: 1 };
+    const wait = () => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 30)));
+    const title = async (ids) => { z.select(ids); ST.panels.info.refresh(); await wait(); return ST.panels.info.title; };
+    z.exec([{ k: 'add', o: { ...base, id: 'itL', type: 'line', x1: 0, y1: 0, x2: 100, y2: 0, h2: 'tri', z: 9.97e6 } },
+      { k: 'add', o: { ...base, id: 'itR', type: 'rect', x: 0, y: 50, w: 100, h: 60, fill: '#e03131', z: 9.97e6 + 1 } },
+      { k: 'add', o: { ...base, id: 'itE', type: 'ellipse', x: 20, y: 60, w: 40, h: 40, fill: '#40c057', z: 9.97e6 + 2 } }]);
+    const out = { arrow: await title(['itL']), rect: await title(['itR']), two: await title(['itL', 'itR']) };
+    z.select(['itR', 'itE']); M.maskSelection(); M.doneMask('itE'); await wait();
+    out.masked = ST.panels.info.title;
+    out.none = await title([]);
+    z.exec(['itL', 'itR', 'itE'].map((id) => ({ k: 'del', id })));
+    return out;
+  });
+  assert.equal(r.arrow, 'Info: Arrow');
+  assert.equal(r.rect, 'Info: Rectangle');
+  assert.equal(r.two, 'Info: 2 objects');
+  assert.equal(r.masked, 'Info: Masked group');
+  assert.equal(r.none, 'Info');
 });
 
 test('no console errors from start to finish', () => {
