@@ -1247,7 +1247,15 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
     if (n.fill && n.fill.lumc) s += `/Pattern cs /P${lumPaint(n.fill)} scn\n`;
     else if (n.fill && n.fill.pat) {
       const p = n.fill.pat;
-      const id = add(xstream(`/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /Matrix [${mat(mul(base, mul(ctm, p.m)))}] /Resources @RES`, inCell(() => draw(p.kids, IDENT))));
+      // the pattern's origin moved by whole cells next to the shape (the same tiling): PDFium places the cells of a
+      // pattern with transparency inside half a cell off when the origin lies far from the shape (pattern offset)
+      let PM = mul(ctm, p.m);
+      const q0 = n.segs && n.segs[0], det = PM[0] * PM[3] - PM[1] * PM[2];
+      if (q0 && det && p.g > 0) {
+        const X = q0[1] - PM[4], Y = q0[2] - PM[5], u = (PM[3] * X - PM[2] * Y) / det, v = (-PM[1] * X + PM[0] * Y) / det;
+        PM = mul(PM, [1, 0, 0, 1, Math.floor(u / p.g) * p.g, Math.floor(v / p.g) * p.g]);
+      }
+      const id = add(xstream(`/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /Matrix [${mat(mul(base, PM))}] /Resources @RES`, inCell(() => draw(p.kids, IDENT))));
       pats.push(id);
       s += `/Pattern cs /P${id} scn\n`;
     } else if (n.fill && n.fill.grad) {
