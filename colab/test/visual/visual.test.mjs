@@ -143,6 +143,9 @@ const run = (cmd, args, cwd) => {
     throw new Error(`${cmd} ${args.join(' ')} failed (${how}) in ${cwd}:\n${String(e.stdout || '').slice(-1500)}${String(e.stderr || '').slice(-500)}`);
   }
 };
+// a PDF in Ghostscript: anti-aliased by drawing at twice the resolution and scaling down (Ghostscript 10.06, on the
+// GitHub runner, crashes with -dGraphicsAlphaBits on some of these PDFs)
+const gsPdf = (file, png, cwd) => run('gs', ['-dSAFER', '-dBATCH', '-dNOPAUSE', '-sDEVICE=png16m', `-r${2 * DPI}`, '-dDownScaleFactor=2', `-sOutputFile=${png}`, file], cwd);
 const gs = (file, png, cwd) => run('gs', ['-dSAFER', '-dBATCH', '-dNOPAUSE', '-sDEVICE=png16m', `-r${DPI}`, '-dTextAlphaBits=4', '-dGraphicsAlphaBits=4', '-dEPSCrop', `-sOutputFile=${png}`, file], cwd);
 // PDFium (pypdfium2): first page at the same resolution as pdftoppm, on white
 const PDFIUM = 'import sys, pypdfium2 as P\nd = P.PdfDocument(sys.argv[1])\nd[0].render(scale=float(sys.argv[3]) / 72, fill_color=(255, 255, 255, 255)).to_pil().save(sys.argv[2])';
@@ -228,7 +231,7 @@ async function readWith(reader, doc, dir, name) {
   if (reader === 'pdfjs') await pdfjs(file, png);
   if (reader === 'pdfium') pdfium(file, png, dir);
   if (reader === 'mupdf') mupdf(file, png, dir);
-  if (reader === 'gs') gs(file, png, dir);
+  if (reader === 'gs') gsPdf(file, png, dir);
   return png;
 }
 
