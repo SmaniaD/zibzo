@@ -114,15 +114,15 @@
 \contentsline {section}{\numberline {12.4}TikZ and standalone \LaTeX }{61}{section.12.4}%
 \contentsline {section}{\numberline {12.5}\LaTeX \ + PSfrag}{62}{section.12.5}%
 \contentsline {section}{\numberline {12.6}PNG and JPG}{62}{section.12.6}%
-\contentsline {section}{\numberline {12.7}Background in the exports}{62}{section.12.7}%
-\contentsline {section}{\numberline {12.8}Limits to know}{62}{section.12.8}%
-\contentsline {chapter}{\numberline {A}Button reference}{63}{appendix.A}%
-\contentsline {chapter}{\numberline {B}Keyboard shortcuts and gestures}{66}{appendix.B}%
-\contentsline {chapter}{\numberline {C}For administrators}{68}{appendix.C}%
-\contentsline {section}{\numberline {C.1}Running your own copy}{68}{section.C.1}%
-\contentsline {section}{\numberline {C.2}Choosing the mode}{68}{section.C.2}%
-\contentsline {section}{\numberline {C.3}Files of the program}{69}{section.C.3}%
-\contentsline {section}{\numberline {C.4}License}{69}{section.C.4}%
-\contentsline {section}{\numberline {C.5}Licenses of bundled components}{69}{section.C.5}%
-\contentsline {chapter}{Index}{70}{section*.109}%
+\contentsline {section}{\numberline {12.7}Background in the exports}{63}{section.12.7}%
+\contentsline {section}{\numberline {12.8}Which format? Limits and recommendations}{63}{section.12.8}%
+\contentsline {chapter}{\numberline {A}Button reference}{65}{appendix.A}%
+\contentsline {chapter}{\numberline {B}Keyboard shortcuts and gestures}{68}{appendix.B}%
+\contentsline {chapter}{\numberline {C}For administrators}{70}{appendix.C}%
+\contentsline {section}{\numberline {C.1}Running your own copy}{70}{section.C.1}%
+\contentsline {section}{\numberline {C.2}Choosing the mode}{70}{section.C.2}%
+\contentsline {section}{\numberline {C.3}Files of the program}{71}{section.C.3}%
+\contentsline {section}{\numberline {C.4}License}{71}{section.C.4}%
+\contentsline {section}{\numberline {C.5}Licenses of bundled components}{71}{section.C.5}%
+\contentsline {chapter}{Index}{72}{section*.110}%
 \providecommand \tocbasic@end@toc@file {}\tocbasic@end@toc@file 
