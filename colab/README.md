@@ -409,6 +409,8 @@ test/unit/          tests without a browser (node --test): drawing model, geomet
                     pen curve fitting, and every export compared with saved copies in snapshots/
 test/smoke/         the real app in a headless Chromium (Playwright): draw, type, formula, select,
                     undo, group, help, all 12 Export menu items, reload, zero console errors
+test/visual/        visual export tests: sample drawings (scenes.mjs) exported to SVG, PDF, EPS, TikZ,
+                    PSfrag and PNG, turned into pictures and compared with reference/ pixel by pixel
 ```
 
 The interface is in English; the comments in the code are still in Portuguese.
@@ -424,7 +426,21 @@ npm run test:update  # after a change that alters an export on purpose: saves th
                      # in test/unit/snapshots/ (check the diff before committing)
 ```
 
-GitHub runs both on every push (`.github/workflows/tests.yml`).
+Visual export tests (about 20 seconds) also need poppler-utils, Ghostscript and TeX Live
+(on Ubuntu: `apt install poppler-utils ghostscript texlive-latex-extra texlive-pictures
+texlive-pstricks texlive-fonts-recommended lmodern`). Formats whose programs are missing are skipped.
+
+```
+npm run test:visual          # every sample drawing in every format, compared with test/visual/reference/
+npm run test:visual:update   # after a change that alters the pictures on purpose: saves the new references
+                             # (look at test/visual/out/report.html before committing them)
+```
+
+A picture fails when more than 0.1% of its pixels differ (`VISUAL_TOLERANCE=0.5` to loosen);
+test/visual/out/report.html shows reference, current and the differences in red.
+
+GitHub runs all of them on every push (`.github/workflows/tests.yml`); when the visual test fails,
+the report is attached to the run as the `visual-report` artifact.
 
 ## License
 

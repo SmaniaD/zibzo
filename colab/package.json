@@ -9,7 +9,9 @@
     "test": "node --test \"test/unit/*.test.mjs\"",
     "test:update": "UPDATE_SNAPSHOTS=1 node --test \"test/unit/*.test.mjs\"",
     "test:smoke": "node --test test/smoke/smoke.test.mjs",
-    "test:all": "npm test && npm run test:smoke"
+    "test:all": "npm test && npm run test:smoke",
+    "test:visual": "node --test test/visual/visual.test.mjs",
+    "test:visual:update": "UPDATE_VISUAL=1 node --test test/visual/visual.test.mjs"
   },
   "devDependencies": {
     "playwright": "1.63.0"
