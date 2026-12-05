@@ -29,10 +29,10 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm test
       - run: npm run test:smoke
-      - name: Install poppler, Ghostscript and TeX Live (visual export tests)
+      - name: Install poppler, Ghostscript, MuPDF and TeX Live (visual export tests)
         run: |
           sudo apt-get update -qq
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends poppler-utils ghostscript texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-pictures texlive-pstricks texlive-fonts-recommended lmodern
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends poppler-utils ghostscript texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-pictures texlive-pstricks texlive-fonts-recommended lmodern texlive-luatex texlive-font-utils mupdf-tools
       - name: Install PDFium (Chrome's PDF reader, for the visual tests)
         run: pip install pypdfium2==5.14.0
       - run: npm run test:visual

@@ -2447,7 +2447,13 @@ export function spec(o, img = null) {
       els.splice(i, 0, { tag: 'mask', defs: true, geo: [], a: { id: `m-${o.id}`, maskUnits: 'userSpaceOnUse', x: -1e6, y: -1e6, width: 2e6, height: 2e6 }, tree: [[e.tag, geoA, e.tree || []]] });
       const layer = { tag: e.tag, a: { ...e.a, fill: `url(#hl-${o.id})`, stroke: 'none', 'stroke-width': null, 'stroke-dasharray': null, mask: `url(#m-${o.id})` }, geo: e.geo, ...(e.tree ? { tree: e.tree } : {}), lum: true };
       // a hatching's own tinted layer: it replaces the plain pattern, under the shape's outline
-      if (lumMask === 'own') { e.a.fill = 'none'; els.splice(i + 1, 0, layer); } else els.splice(i + 2, 0, layer);
+      if (lumMask === 'own') { e.a.fill = 'none'; els.splice(i + 1, 0, layer); }
+      else {
+        // the layer goes above the pattern but under the outline (a thick stroke would show the light motif through it)
+        const outline = e.a.stroke && e.a.stroke !== 'none' ? [{ tag: e.tag, a: { ...e.a, fill: 'none' }, geo: e.geo, ...(e.tree ? { tree: e.tree } : {}), lum: true }] : [];
+        if (outline.length) e.a = { ...e.a, stroke: 'none' };
+        els.splice(i + 2, 0, layer, ...outline);
+      }
     }
   }
   if (under) {

@@ -726,9 +726,10 @@ function smoothNodes(list, smooth, f) {
     return out;
   });
 }
-// EPS: a pattern whose motif has a gradient is drawn cell by cell, clipped to the shape, instead of as a PostScript
-// pattern. A gradient (shfill) inside a pattern comes out of ps2pdf as a shading pattern inside a tiling pattern,
-// which some readers (poppler) place wrongly: the gradient shrank to a sharp half red, half yellow (PSfrag export).
+// EPS and PDF: a pattern whose motif has a gradient is drawn cell by cell, clipped to the shape, instead of as a
+// pattern. Readers place a gradient inside a pattern cell differently: from EPS, ps2pdf makes it a shading pattern
+// inside a tiling pattern, which poppler shrank to a sharp half red, half yellow (PSfrag export); in a PDF placed in
+// LaTeX, PDFium turned some copies' gradients the wrong way.
 // (lumTiles with a light and shade of strength 0: the same cells, colors untouched; too many cells: left as it is)
 const hasGrad = (list) => list.some((n) => (n.fill && (n.fill.grad || (n.fill.pat && hasGrad(n.fill.pat.kids || [])))) || (n.stroke && n.stroke.grad) || (n.kids && hasGrad(n.kids)));
 function expandGradPatterns(n) {
@@ -968,7 +969,9 @@ export function softMaskImage(segs, feather, fade, out, maxSide = 1200, scale = 
 }
 
 function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = true } = {}) {
-  const { box, nodes } = scene(doc, margin, { lumTiles: false, soft: true });
+  // (a tiling whose motif has a gradient is drawn cell by cell, as in EPS: PDFium turned some copies' gradients the
+  // wrong way once the PDF sat inside a LaTeX document, i.e. a gradient in a pattern cell inside a form)
+  const sc = scene(doc, margin, { lumTiles: false, soft: true }), box = sc.box, nodes = sc.nodes.flatMap(expandGradPatterns);
   const W = box.w * PT, H = box.h * PT;
   // from the SVG space (px, y down) to the page's (pt, y up)
   const page0 = [PT, 0, 0, -PT, -box.x * PT, (box.y + box.h) * PT];

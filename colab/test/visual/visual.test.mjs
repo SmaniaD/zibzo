@@ -1,17 +1,27 @@
-// Visual export tests: each sample drawing (scenes.mjs) is exported by the real app, in a headless Chromium,
+// Visual export tests: each sample drawing (scenes.mjs, plus the real drawings in drawings/*.zibzo) is exported by the real app, in a headless Chromium,
 // to SVG, PDF, EPS, LaTeX/TikZ, LaTeX + PSfrag and PNG; each file is turned into a picture by the program a
 // reader would use, and the picture is compared pixel by pixel with the reference in reference/.
 //
-//   npm run test:visual           compare (needs poppler-utils, Ghostscript and TeX Live: latex, pdflatex, dvips, ps2pdf)
+//   npm run test:visual           compare (needs poppler-utils, Ghostscript, MuPDF, TeX Live: latex, pdflatex, dvips,
+//                                 ps2pdf, epstopdf; and the Python package pypdfium2)
 //   npm run test:visual:update    write the current pictures as the new references (look at them first!)
 //
-// Rasterizers: SVG = Chromium opening the .svg file on its own; PDF = poppler (pdftoppm); EPS = Ghostscript;
-// TikZ = pdflatex then pdftoppm; PSfrag = latex + dvips + ps2pdf then pdftoppm; PNG = the app's own PNG export.
-// More readers of the PDF, because readers differ (soft masks over patterns came out black and white, or not at
-// all, in some of them): pdfjs = the PDF drawn by pdf.js (Firefox's reader, many web viewers) in Chromium;
-// pdfium = drawn by PDFium (Chrome's reader; Python package pypdfium2); pdflatex = the PDF placed in a LaTeX
-// document with \includegraphics (pdfTeX puts it in a form XObject, where readers went wrong too), drawn by PDFium.
-// (Ghostscript is not used for PDFs: it takes minutes on a tiling with light and shade.)
+// Pictures kept as references (reference/<drawing>-<name>.png):
+//   svg       the .svg opened alone in Chromium          png      the app's own PNG export
+//   eps       the .eps drawn by Ghostscript
+//   pdf       the .pdf drawn by poppler (pdftoppm)
+//   pdflatex  the .pdf placed with \includegraphics in a pdflatex document (pdfTeX puts it in a form XObject)
+//   epslatex  the .eps placed with \includegraphics in a latex document, then dvips + ps2pdf
+//   epspdf    the .eps placed in a pdflatex document (graphicx converts it with epstopdf, i.e. Ghostscript)
+//   tikz      the TikZ export compiled with lualatex      psfrag   the PSfrag export with latex + dvips + ps2pdf
+// (the PDF documents are drawn by poppler for these pictures).
+// Readers differ (soft masks over patterns came out black and white, or not at all, in some of them, and only once
+// the PDF sat inside a LaTeX document), so every PDF document above is also drawn by other readers: pdf.js
+// (Firefox's reader and many web viewers, in Chromium), PDFium (Chrome's reader, Python package pypdfium2), MuPDF
+// (mutool) and Ghostscript. Each of those pictures is compared with poppler's picture of the same file, made in
+// the same run (no reference kept), in averaged 8 x 8 pixel blocks so that hatchings placed a pixel aside or edges
+// smoothed otherwise pass: readers must agree with each other (READER_TOLERANCE percent of blocks, default 0.5;
+// KNOWN lists the differences that are the readers' own).
 // Everything at 2 pixels per drawing pixel (192 dpi for the PDF/EPS pages).
 //
 // A pixel counts as different only if no pixel within 1 px around it, in the other picture, is close in color
@@ -32,7 +42,7 @@ import { buildScenes } from './scenes.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const PDFJS = path.join(path.dirname(require.resolve('pdfjs-dist/package.json')), 'build');
+const PDFJS = path.dirname(require.resolve('pdfjs-dist/package.json')); // build/, wasm/ (image decoders), standard_fonts/, cmaps/
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REF = path.join(HERE, 'reference');
@@ -43,12 +53,26 @@ const TOLERANCE = Number(process.env.VISUAL_TOLERANCE || 0.1); // percent of pix
 const NEAR = 48; // largest channel difference (0..255) that still counts as the same color
 const SCALE = 2; // pixels per drawing pixel
 const DPI = String(96 * SCALE); // the PDF/EPS page is in points: 1 drawing px = 0.75 pt
-const FORMATS = ['svg', 'pdf', 'pdfjs', 'pdfium', 'pdflatex', 'eps', 'tikz', 'psfrag', 'png'];
+const READER_TOLERANCE = Number(process.env.READER_TOLERANCE || 0.5); // percent of pixels, reader against poppler
+const FORMATS = ['svg', 'png', 'eps', 'pdf', 'pdflatex', 'epslatex', 'epspdf', 'tikz', 'psfrag'];
+const DOCS = ['pdf', 'pdflatex', 'epslatex', 'epspdf', 'tikz', 'psfrag']; // the PDF documents among them
+const READERS = ['pdfjs', 'pdfium', 'mupdf', 'gs'];
+// differences that are the readers' own, checked by eye: a higher tolerance (percent) for those pictures, and why
+const KNOWN = [
+  { scene: 'texts', docs: ['pdf', 'pdflatex'], readers: ['pdfium', 'gs'], tolerance: 1.5,
+    why: 'the outline of "Gradient" (stroked text, Tr 2): poppler draws it thinner than the screen, PDFium and MuPDF; Ghostscript thicker' },
+];
+const known = (scene, doc, reader) => KNOWN.find((k) => k.scene === scene && k.docs.includes(doc) && k.readers.includes(reader));
 
-// programs each format needs (besides Chromium)
-const NEEDS = { svg: [], png: [], pdf: ['pdftoppm'], pdfjs: [], pdfium: ['pypdfium2'], pdflatex: ['pdflatex', 'pypdfium2'], eps: ['gs'], tikz: ['pdflatex', 'pdftoppm'], psfrag: ['latex', 'dvips', 'ps2pdf', 'pdftoppm'] };
+// programs each format or reader needs (besides Chromium)
+const LATEX = ['latex', 'dvips', 'ps2pdf'];
+const NEEDS = {
+  svg: [], png: [], eps: ['gs'], pdf: ['pdftoppm'], pdflatex: ['pdflatex', 'pdftoppm'], epslatex: [...LATEX, 'pdftoppm'],
+  epspdf: ['pdflatex', 'repstopdf', 'gs', 'pdftoppm'], tikz: ['lualatex', 'pdftoppm'], psfrag: [...LATEX, 'pdftoppm'],
+  pdfjs: [], pdfium: ['pypdfium2'], mupdf: ['mutool'], gs: ['gs'],
+};
 const has = (cmd) => { try { execFileSync('sh', ['-c', cmd === 'pypdfium2' ? 'python3 -c "import pypdfium2"' : `command -v ${cmd}`], { stdio: 'ignore' }); return true; } catch { return false; } };
-const missing = Object.fromEntries(FORMATS.map((f) => [f, NEEDS[f].filter((c) => !has(c))]));
+const missing = Object.fromEntries(Object.keys(NEEDS).map((f) => [f, NEEDS[f].filter((c) => !has(c))]));
 
 let server, url, browser, page, scenes;
 const results = []; // for the report
@@ -64,6 +88,13 @@ before(async () => {
   await page.goto(url + '?room=visual&mode=local');
   await page.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 20000 });
   scenes = await page.evaluate(`(${buildScenes})().then((s) => Object.keys(s).map((k) => [k, s[k]]))`);
+  // real drawings made in the app (drawings/*.zibzo), opened as the app opens a file
+  for (const f of fs.readdirSync(path.join(HERE, 'drawings')).filter((f) => f.endsWith('.zibzo')).sort()) {
+    const file = JSON.parse(fs.readFileSync(path.join(HERE, 'drawings', f), 'utf8'));
+    const doc = await page.evaluate(async (d) => (await import('/shared.js')).cleanDoc(d), file.doc);
+    assert.equal(Object.keys(doc.objects).length, Object.keys(file.doc.objects).length, `${f}: every object kept`);
+    scenes.push([f.replace(/\.zibzo$/, ''), doc]);
+  }
   assert.deepEqual(problems, [], 'the app opened without errors');
 });
 
@@ -125,14 +156,15 @@ async function pdfjs(file, png) {
     const name = r.request().url().slice(host.length);
     if (name === 'page.html') return r.fulfill({ contentType: 'text/html', body: '<!doctype html><canvas></canvas>' });
     if (name === 'file.pdf') return r.fulfill({ contentType: 'application/pdf', body: fs.readFileSync(file) });
-    const f = path.join(PDFJS, path.basename(name));
-    return fs.existsSync(f) ? r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(f) }) : r.fulfill({ status: 404 });
+    const f = path.join(PDFJS, path.normalize(name).replace(/^(\.\.[/\\])+/, ''));
+    const type = f.endsWith('.wasm') ? 'application/wasm' : f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : 'application/octet-stream';
+    return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ contentType: type, body: fs.readFileSync(f) }) : r.fulfill({ status: 404 });
   });
   await p.goto(host + 'page.html');
   const b64 = await p.evaluate(async ([host, dpi]) => {
-    const P = await import(host + 'pdf.mjs');
-    P.GlobalWorkerOptions.workerSrc = host + 'pdf.worker.mjs';
-    const doc = await P.getDocument({ url: host + 'file.pdf' }).promise;
+    const P = await import(host + 'build/pdf.mjs');
+    P.GlobalWorkerOptions.workerSrc = host + 'build/pdf.worker.mjs';
+    const doc = await P.getDocument({ url: host + 'file.pdf', wasmUrl: host + 'wasm/', standardFontDataUrl: host + 'standard_fonts/', cMapUrl: host + 'cmaps/', cMapPacked: true }).promise;
     const pg = await doc.getPage(1), vp = pg.getViewport({ scale: dpi / 72 });
     const c = document.querySelector('canvas');
     c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
@@ -145,34 +177,37 @@ async function pdfjs(file, png) {
   await p.close();
 }
 
+const mupdf = (file, png, cwd) => run('mutool', ['draw', '-q', '-r', DPI, '-o', png, file, '1'], cwd);
+// a LaTeX document holding one figure, with the size of the figure
+const holder = (fig) => `\\documentclass[border=0pt]{standalone}\n\\usepackage{graphicx}\n\\begin{document}\n\\includegraphics{${fig}}\n\\end{document}\n`;
+const latexPdf = (name, d) => {
+  run('latex', ['-interaction=nonstopmode', '-halt-on-error', `${name}.tex`], d);
+  run('dvips', ['-q', `${name}.dvi`, '-o', `${name}.ps`], d);
+  run('ps2pdf', [`${name}.ps`, `${name}.pdf`], d);
+};
+// the PDF document of `format` (made the first time it is asked for): its path
+function docPdf(format, dir, name) {
+  if (format === 'pdf') return path.join(dir, `${name}.pdf`);
+  const d = path.join(dir, format), file = path.join(d, `${name}.pdf`);
+  if (fs.existsSync(file)) return file;
+  fs.mkdirSync(d, { recursive: true });
+  if (format === 'pdflatex' || format === 'epspdf' || format === 'epslatex') {
+    const fig = format === 'pdflatex' ? 'figure.pdf' : 'figure.eps';
+    fs.copyFileSync(path.join(dir, `${name}.${fig.slice(-3)}`), path.join(d, fig));
+    fs.writeFileSync(path.join(d, `${name}.tex`), holder(fig));
+  }
+  if (format === 'epslatex' || format === 'psfrag') latexPdf(name, d);
+  // TikZ with lualatex, as the manual says (pdflatex runs out of memory on big drawings, like vases)
+  else run(format === 'tikz' ? 'lualatex' : 'pdflatex', ['-interaction=nonstopmode', '-halt-on-error', `${name}.tex`], d);
+  return file;
+}
+
 // the file of `format` turned into a PNG (path)
 async function rasterize(format, dir, name) {
   const png = path.join(dir, `${format}.png`);
   if (format === 'png') fs.copyFileSync(path.join(dir, `${name}.png`), png);
-  if (format === 'pdf') pdf(`${name}.pdf`, png, dir);
-  if (format === 'eps') gs(`${name}.eps`, png, dir);
-  if (format === 'tikz') {
-    const d = path.join(dir, 'tikz');
-    run('pdflatex', ['-interaction=nonstopmode', '-halt-on-error', `${name}.tex`], d);
-    pdf(`${name}.pdf`, png, d);
-  }
-  if (format === 'psfrag') {
-    const d = path.join(dir, 'psfrag');
-    run('latex', ['-interaction=nonstopmode', '-halt-on-error', `${name}.tex`], d);
-    run('dvips', ['-q', `${name}.dvi`, '-o', `${name}.ps`], d);
-    run('ps2pdf', [`${name}.ps`, `${name}.pdf`], d);
-    pdf(`${name}.pdf`, png, d);
-  }
-  if (format === 'pdfjs') await pdfjs(path.join(dir, `${name}.pdf`), png);
-  if (format === 'pdfium') pdfium(`${name}.pdf`, png, dir);
-  if (format === 'pdflatex') {
-    const d = path.join(dir, 'pdflatex');
-    fs.mkdirSync(d, { recursive: true });
-    fs.copyFileSync(path.join(dir, `${name}.pdf`), path.join(d, 'figure.pdf'));
-    fs.writeFileSync(path.join(d, `${name}.tex`), '\\documentclass{standalone}\n\\usepackage{graphicx}\n\\begin{document}\n\\includegraphics{figure.pdf}\n\\end{document}\n');
-    run('pdflatex', ['-interaction=nonstopmode', '-halt-on-error', `${name}.tex`], d);
-    pdfium(`${name}.pdf`, png, d);
-  }
+  else if (format === 'eps') gs(`${name}.eps`, png, dir);
+  else if (DOCS.includes(format)) pdf(docPdf(format, dir, name), png, dir);
   if (format === 'svg') {
     // the .svg opened alone, as a browser shows a downloaded file
     const p = await browser.newPage({ deviceScaleFactor: SCALE });
@@ -186,18 +221,45 @@ async function rasterize(format, dir, name) {
   return png;
 }
 
-// compares two PNGs (in the page, with a canvas); writes the map of differences; returns the numbers
-async function compare(refPng, curPng, diffPng) {
-  const r = await page.evaluate(async ([a, b, near]) => {
-    const load = async (b64) => {
-      const bmp = await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob());
-      const c = new OffscreenCanvas(bmp.width, bmp.height), g = c.getContext('2d');
+// the PDF document of `doc` drawn by another reader (PNG path)
+async function readWith(reader, doc, dir, name) {
+  const file = docPdf(doc, dir, name), png = path.join(dir, `${doc}-${reader}.png`);
+  if (reader === 'pdfjs') await pdfjs(file, png);
+  if (reader === 'pdfium') pdfium(file, png, dir);
+  if (reader === 'mupdf') mupdf(file, png, dir);
+  if (reader === 'gs') gs(file, png, dir);
+  return png;
+}
+
+// compares two PNGs (in the page, with a canvas); writes the map of differences; returns the numbers.
+// loose: two readers may round the page size differently: up to 3 px apart, the common part is compared
+async function compare(refPng, curPng, diffPng, loose = false) {
+  const r = await page.evaluate(async ([a, b, near, loose]) => {
+    const bitmap = async (b64) => createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob());
+    const load = (bmp, w, h) => {
+      const c = new OffscreenCanvas(w, h), g = c.getContext('2d');
       g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); // transparent = paper
       g.drawImage(bmp, 0, 0);
       return g.getImageData(0, 0, c.width, c.height);
     };
-    const A = await load(a), B = await load(b);
-    if (A.width !== B.width || A.height !== B.height) return { size: [`${A.width}×${A.height}`, `${B.width}×${B.height}`] };
+    const bA = await bitmap(a), bB = await bitmap(b);
+    const same = bA.width === bB.width && bA.height === bB.height;
+    if (!same && !(loose && Math.abs(bA.width - bB.width) <= 3 && Math.abs(bA.height - bB.height) <= 3)) return { size: [`${bA.width}×${bA.height}`, `${bB.width}×${bB.height}`] };
+    const w = Math.min(bA.width, bB.width), h = Math.min(bA.height, bB.height);
+    // between readers: each 8 x 8 block averaged (4 drawing px), so a hatching drawn with its lines a pixel aside
+    // or thinner (each reader places patterns and smooths edges its own way) gives the same color, and a missing
+    // or wrong part (no light and shade, no image, black and white) still shows
+    const shrink = (d, k = 8) => {
+      const W2 = Math.floor(d.width / k), H2 = Math.floor(d.height / k), o = new ImageData(W2, H2);
+      for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) {
+        let r = 0, g = 0, b = 0;
+        for (let v = 0; v < k; v++) for (let u = 0; u < k; u++) { const i = ((y * k + v) * d.width + x * k + u) * 4; r += d.data[i]; g += d.data[i + 1]; b += d.data[i + 2]; }
+        o.data.set([r / (k * k), g / (k * k), b / (k * k), 255], (y * W2 + x) * 4);
+      }
+      return o;
+    };
+    let A = load(bA, w, h), B = load(bB, w, h);
+    if (loose) { A = shrink(A); B = shrink(B); }
     const W = A.width, H = A.height, a8 = A.data, b8 = B.data;
     const close = (p, q, i, j) => Math.abs(p[i] - q[j]) <= near && Math.abs(p[i + 1] - q[j + 1]) <= near && Math.abs(p[i + 2] - q[j + 2]) <= near;
     // is pixel (x, y) of p matched by some pixel of q within 1 px?
@@ -225,7 +287,7 @@ async function compare(refPng, curPng, diffPng) {
     const buf = new Uint8Array(await blob.arrayBuffer());
     let t = ''; for (let i = 0; i < buf.length; i += 0x8000) t += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
     return { bad, total: W * H, map: btoa(t) };
-  }, [fs.readFileSync(refPng).toString('base64'), fs.readFileSync(curPng).toString('base64'), NEAR]);
+  }, [fs.readFileSync(refPng).toString('base64'), fs.readFileSync(curPng).toString('base64'), NEAR, loose]);
   if (r.map) fs.writeFileSync(diffPng, Buffer.from(r.map, 'base64'));
   return r;
 }
@@ -272,6 +334,31 @@ test('visual exports', async (t) => {
         assert.ok(!entry.fail, `${name} ${format}: ${entry.note}, more than ${TOLERANCE}% (see test/visual/out/report.html)`);
       });
     }
+    // the same PDF documents in the other readers, each against poppler's picture of it
+    for (const doc of DOCS) for (const reader of READERS) {
+      await t.test(`${name} ${doc} in ${reader}`, async (tt) => {
+        const need = [...missing[doc], ...missing[reader]];
+        const base = path.join(dir, `${doc}.png`);
+        if (need.length || !fs.existsSync(base)) {
+          const msg = need.length ? `needs ${need.join(', ')}` : `no poppler picture of ${doc}`;
+          if (STRICT) assert.fail(msg);
+          tt.skip(msg);
+          return;
+        }
+        const cur = await readWith(reader, doc, dir, name);
+        const entry = { name, format: `${doc} in ${reader}`, cur: path.relative(OUT, cur), ref: path.relative(OUT, base), refLabel: 'poppler' };
+        results.push(entry);
+        const diff = path.join(dir, `${doc}-${reader}-diff.png`);
+        const r = await compare(base, cur, diff, true);
+        if (r.size) { entry.note = `size ${r.size[1]}, poppler ${r.size[0]}`; entry.fail = true; assert.fail(`${name} ${doc} in ${reader}: ${entry.note}`); }
+        const pct = (100 * r.bad) / r.total;
+        entry.diff = path.relative(OUT, diff);
+        const k = known(name, doc, reader), tol = k ? k.tolerance : READER_TOLERANCE;
+        entry.note = `${r.bad} blocks differ from poppler (${pct.toFixed(3)}%)${k ? `; known: ${k.why}` : ''}`;
+        entry.fail = pct > tol;
+        assert.ok(!entry.fail, `${name} ${doc} in ${reader}: ${entry.note}, more than ${tol}% (see test/visual/out/report.html)`);
+      });
+    }
   }
 });
 
@@ -287,6 +374,6 @@ function writeReport() {
   fs.writeFileSync(path.join(OUT, 'report.html'), `<!doctype html><meta charset="utf-8"><title>zibzo visual export tests</title>
 <style>body{font:14px sans-serif;margin:16px}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px;vertical-align:top}
 th{text-align:left;white-space:nowrap}tr.fail th{background:#ffe3e3}img{max-width:420px;background:#fff}</style>
-<h1>Visual export tests</h1><p>Reference · current · differences (red). Failing rows are pink.</p>
+<h1>Visual export tests</h1><p>Reference (for "X in reader": poppler's picture of the same file) · current · differences (red). Failing rows are pink.</p>
 <table><tr><th></th><th>reference</th><th>current</th><th>differences</th></tr>${results.map((r) => `<tr class="${r.fail ? 'fail' : ''}"><th>${r.name}<br>${r.format}<br><small>${r.note || ''}</small></th><td>${img(r.ref)}</td><td>${img(r.cur)}</td><td>${img(r.diff)}</td></tr>`).join('\n')}</table>`);
 }
