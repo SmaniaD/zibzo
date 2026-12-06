@@ -1,6 +1,7 @@
 # zibzo user manual
 #   make          compile zibzo-manual.pdf (English) and zibzo-manual-pt.pdf (Portuguese)
 #                 and copy them to ../public (served by the app, also offline)
+#                 only the copies in ../public are kept in git (see .gitignore)
 #   make clean    remove the auxiliary files
 NAMES = zibzo-manual zibzo-manual-pt
 DEPS = zibzo.ist version.tex $(wildcard img/*) $(wildcard icons/*)

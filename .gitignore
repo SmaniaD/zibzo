@@ -13,3 +13,7 @@ colab/manual/zibzo-manual.idx
 colab/manual/zibzo-manual-pt.aux
 colab/manual/zibzo-manual-pt.aux
 colab/manual/zibzo-manual-pt.idx
+# the manual PDFs are built in colab/manual and copied to colab/public by make;
+# only the copies in colab/public are kept in git (served by the app and Pages)
+colab/manual/zibzo-manual.pdf
+colab/manual/zibzo-manual-pt.pdf

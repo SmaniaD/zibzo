@@ -14,6 +14,9 @@ cd colab/manual
 make            # pdflatex three times (table of contents, references, index) and copy to ../public
 ```
 
+Only the copies in `colab/public/` are committed. The PDFs that `make` leaves in this folder are
+ignored by git (`.gitignore`), so the manual is not stored twice.
+
 Needs a TeX distribution (TeX Live or MacTeX) with `tgpagella`, `tgheros`, KOMA-Script, `tcolorbox`,
 `imakeidx`, `listings` and TikZ. `makeindex` is called by `imakeidx` itself, with the style `zibzo.ist`.
 
