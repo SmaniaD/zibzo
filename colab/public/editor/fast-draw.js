@@ -3,10 +3,12 @@
 // every frame.
 //   - Moving, resizing or rotating: the object is shown as a picture of itself (made once, when the gesture starts or
 //     when the object is selected), stretched to its new box. The picture keeps the transparency.
-//   - Any other change (lens, noise, spacing...), where the drawing really changes: drawn again with the light
+//   - Editing its lens or its surface lens (noise, dew, pores): a picture of the object without its lenses, bent
+//     by the lens as a mesh of small triangles (as a bent image is drawn): the texture keeps its pieces, only bent.
+//   - Other changes that make the texture again (spacing, line width, shuffle, nodes): drawn with the light
 //     "pre-deploy" detail of the textures (far fewer pieces).
 //   - When the gesture ends and the pointer has been still for a moment, the object is drawn again in full.
-import { GEO, isTexture, localBox, boxCenter } from '../shared.js';
+import { GEO, isTexture, lensOf, localBox, boxCenter, toSVG } from '../shared.js';
 import { hasSurface } from '../surface.js';
 import { setTextureDetail, textureDetail } from '../textures.js';
 import { el, setAttrs } from '../ui.js';
@@ -16,8 +18,9 @@ import { drawObject, nodes } from './render.js';
 const SETTLE = 400; // ms after the end of the gesture before the full drawing comes back
 const MAX_SIDE = 2048; // the picture's largest side, in pixels
 
-const active = new Set(); // ids in a gesture (or waiting for the full drawing after it)
+const active = new Map(); // id -> the object when its gesture started (in a gesture, or waiting for the full drawing after it)
 const snaps = new Map(); // id -> { key, o, R, url, img (the <image> element), pending }
+const flats = new Map(); // id -> the same, of the object without its lenses (for lens editing)
 let settleTimer = 0;
 
 // an object whose drawing is costly
@@ -36,7 +39,7 @@ export function gestureStart(ids) {
   for (const id of ids) {
     const o = S.doc.objects[id];
     if (!heavy(o)) continue;
-    active.add(id);
+    if (!active.has(id)) active.set(id, { ...o });
     warm(o);
   }
 }
@@ -50,7 +53,7 @@ addEventListener('pointerup', () => gestureEnd());
 addEventListener('pointercancel', () => gestureEnd());
 function settle() {
   settleTimer = 0;
-  const ids = [...active];
+  const ids = [...active.keys()];
   active.clear();
   for (const id of ids) {
     drop(id);
@@ -84,27 +87,60 @@ function warm(o) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${R.x} ${R.y} ${R.w} ${R.h}" width="${W}" height="${H}">${c.innerHTML}</svg>`;
   const entry = { key, o: { ...o }, R, url: null, img: null, pending: true };
   snaps.set(o.id, entry);
+  raster(svg, W, H, snaps, o.id, entry);
+  warmFlat(o);
+}
+// the SVG drawn into a PNG of W × H pixels: entry.url once done (then the object is drawn again if in a gesture)
+function raster(svg, W, H, map, id, entry) {
   const src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   const im = new Image();
   im.onload = () => {
     URL.revokeObjectURL(src);
-    if (snaps.get(o.id) !== entry) return;
+    if (map.get(id) !== entry) return;
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     cv.getContext('2d').drawImage(im, 0, 0, W, H);
     cv.toBlob((b) => {
-      if (!b || snaps.get(o.id) !== entry) return;
+      if (!b || map.get(id) !== entry) return;
       entry.url = URL.createObjectURL(b);
       entry.pending = false;
       // a gesture already going on: switch to the picture now
-      const cur = S.doc.objects[o.id], gg = nodes.get(o.id);
-      if (active.has(o.id) && cur && gg) drawObject(cur, gg);
+      const cur = S.doc.objects[id], gg = nodes.get(id);
+      if (active.has(id) && cur && gg) drawObject(cur, gg);
     });
   };
-  im.onerror = () => { URL.revokeObjectURL(src); if (snaps.get(o.id) === entry) snaps.delete(o.id); };
+  im.onerror = () => { URL.revokeObjectURL(src); if (map.get(id) === entry) map.delete(id); };
   im.src = src;
 }
+// the picture of the object without its lenses (own, groups', surface) and its rotation, alone, in its own space
+const LENS_KEYS = ['wp', 'gw', 'sf'];
+function warmFlat(o) {
+  if (!LENS_KEYS.some((k) => k in o) && !o.hatch) return;
+  const key = JSON.stringify(o) + '|' + S.view.k;
+  if (flats.get(o.id)?.key === key) return;
+  dropFlat(o.id);
+  const flat = { ...o, wp: [], gw: [], rot: 0 };
+  delete flat.sf;
+  let svg;
+  try { svg = toSVG({ ...S.doc, objects: { [o.id]: flat } }); } catch { return; }
+  const vb = /viewBox="([-\d.e]+) ([-\d.e]+) ([-\d.e]+) ([-\d.e]+)"/.exec(svg);
+  if (!vb) return;
+  const R = { x: +vb[1], y: +vb[2], w: +vb[3], h: +vb[4] };
+  const k = Math.min((S.view.k || 1) * (devicePixelRatio || 1), MAX_SIDE / Math.max(R.w, R.h));
+  const W = Math.max(1, Math.round(R.w * k)), H = Math.max(1, Math.round(R.h * k));
+  svg = svg.replace(/ width="[\d.]+" height="[\d.]+"/, ` width="${W}" height="${H}"`);
+  const entry = { key, o: { ...o }, R, url: null, pending: true };
+  flats.set(o.id, entry);
+  raster(svg, W, H, flats, o.id, entry);
+}
+function dropFlat(id) {
+  const f = flats.get(id);
+  if (!f) return;
+  flats.delete(id);
+  if (f.url) URL.revokeObjectURL(f.url);
+}
 function drop(id) {
+  dropFlat(id);
   const s = snaps.get(id);
   if (!s) return;
   snaps.delete(id);
@@ -116,7 +152,51 @@ function unfast(g) {
   if (!g._fast) return;
   g._fast = false;
   for (const e of g.children) if (!e.classList.contains('fastsnap')) e.style.display = '';
+  for (const e of g.querySelectorAll(':scope > .fastsnap')) e.remove();
+}
+const hideKids = (g) => { for (const e of g.children) if (e !== g._mdefs && !e.classList.contains('fastsnap')) e.style.display = 'none'; };
+
+// only the lenses changed since the gesture started (and maybe the shape moved: then not)
+function lensOnly(a, o) {
+  if (!a) return false;
+  let lens = false;
+  for (const k of new Set([...Object.keys(a), ...Object.keys(o)])) {
+    if (JSON.stringify(a[k]) === JSON.stringify(o[k])) continue;
+    if (LENS_KEYS.includes(k)) lens = true;
+    else return false;
+  }
+  return lens;
+}
+// the flat picture bent by the object's lenses: a mesh of triangles over the picture, each showing it taken by the
+// affine map that carries the triangle where the lens puts it, cut to it (as a bent image, see imageMesh in shared.js)
+function meshDraw(o, g, f) {
+  const lens = lensOf(o), R = f.R;
   g.querySelector(':scope > image.fastsnap')?.remove();
+  let m = g.querySelector(':scope > g.fastsnap');
+  if (!m) m = el('g', { class: 'fastsnap', 'pointer-events': 'none' }, g);
+  if (!lens) { m.innerHTML = `<image href="${f.url}" x="${R.x}" y="${R.y}" width="${R.w}" height="${R.h}" preserveAspectRatio="none"/>`; return; }
+  const N = Math.min(32, 4 * lens.n + 4 + (lens.per ? 12 : 0)), P = [];
+  for (let j = 0; j <= N; j++) {
+    const row = [];
+    for (let i = 0; i <= N; i++) { const x = R.x + (i / N) * R.w, y = R.y + (j / N) * R.h; row.push([x, y, ...lens.map(x, y)]); }
+    P.push(row);
+  }
+  const id = `fs-${o.id}`, r = (v) => +v.toFixed(2), parts = [`<defs><image id="${id}" href="${f.url}" x="${R.x}" y="${R.y}" width="${R.w}" height="${R.h}" preserveAspectRatio="none"/>`], uses = [];
+  let n = 0;
+  const tri = (A, B, C) => {
+    const sx1 = B[0] - A[0], sy1 = B[1] - A[1], sx2 = C[0] - A[0], sy2 = C[1] - A[1], det = sx1 * sy2 - sx2 * sy1;
+    if (!det) return;
+    const dx1 = B[2] - A[2], dy1 = B[3] - A[3], dx2 = C[2] - A[2], dy2 = C[3] - A[3];
+    const a = (dx1 * sy2 - dx2 * sy1) / det, c = (dx2 * sx1 - dx1 * sx2) / det, b = (dy1 * sy2 - dy2 * sy1) / det, d = (dy2 * sx1 - dy1 * sx2) / det;
+    const M = [a, b, c, d, A[2] - a * A[0] - c * A[1], A[3] - b * A[0] - d * A[1]].map((v) => +v.toFixed(5));
+    const cx = (A[2] + B[2] + C[2]) / 3, cy = (A[3] + B[3] + C[3]) / 3;
+    const grow = (q) => { const L = Math.hypot(q[2] - cx, q[3] - cy) || 1; return `${r(q[2] + ((q[2] - cx) / L) * 0.8)},${r(q[3] + ((q[3] - cy) / L) * 0.8)}`; };
+    parts.push(`<clipPath id="${id}-${n}"><polygon points="${grow(A)} ${grow(B)} ${grow(C)}"/></clipPath>`);
+    uses.push(`<g clip-path="url(#${id}-${n})"><use href="#${id}" transform="matrix(${M.join(' ')})"/></g>`);
+    n++;
+  };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { tri(P[j][i], P[j][i + 1], P[j + 1][i + 1]); tri(P[j][i], P[j + 1][i + 1], P[j + 1][i]); }
+  m.innerHTML = parts.join('') + '</defs>' + uses.join('');
 }
 
 // pictures of the selected heavy objects, made when the page is idle (so a gesture can start with them ready)
@@ -146,17 +226,41 @@ function affine(a, o) {
   return moved || !pat;
 }
 
+// the light detail only for changes that make the texture again anyway (lens, surface, spacing, line width): the light
+// detail has a coarser grain, so the pieces move; for the others (light and shade, colors...) the texture is drawn as
+// it is (the same pieces, only their tone changes)
+const RESHAPE = new Set(['wp', 'gw', 'sf', 'hgap', 'hw', 'hsd', 'nodes', 'sides', 'star', 'rr', 'pts', 'parts']);
+function reshapes(a, o) {
+  if (!a || affine(a, o)) return false; // (a move or resize: its picture comes soon)
+  for (const k of new Set([...Object.keys(a), ...Object.keys(o)])) if (RESHAPE.has(k) && JSON.stringify(a[k]) !== JSON.stringify(o[k])) return true;
+  return false;
+}
+
 // Called by drawObject first: true when the object was drawn here (as its picture). Otherwise, during a gesture,
 // it returns 'lite' (draw it with the light detail) or false (as usual).
 export function fastDraw(o, g) {
   if (!active.has(o.id) || g._id !== o.id) { if (g._fast) unfast(g); return false; }
+  const start = active.get(o.id);
+  if (lensOnly(start, o)) {
+    // lens editing: the flat picture, bent (until it is ready, the drawing stays as it was)
+    const f = flats.get(o.id);
+    if (!g._fast) { hideKids(g); g._fast = true; }
+    if (f && !f.pending) meshDraw(o, g, f);
+    else if (!g.querySelector(':scope > .fastsnap')) unfast(g);
+    if (g._fast) {
+      const c = boxCenter(localBox(o));
+      setAttrs(g, { transform: o.rot ? `rotate(${+o.rot.toFixed(2)} ${+c.x.toFixed(2)} ${+c.y.toFixed(2)})` : null });
+    }
+    return g._fast || 'lite';
+  }
   const s = snaps.get(o.id);
-  if (!s || s.pending || !affine(s.o, o)) { if (g._fast) unfast(g); return 'lite'; }
+  if (!s || s.pending || !affine(s.o, o)) { if (g._fast) unfast(g); return reshapes(active.get(o.id), o) ? 'lite' : false; }
   const b0 = localBox(s.o), b1 = localBox(o);
   const fx = b0.w > 0.01 ? b1.w / b0.w : 1, fy = b0.h > 0.01 ? b1.h / b0.h : 1;
   const M = [fx, 0, 0, fy, b1.x - fx * b0.x, b1.y - fy * b0.y];
-  if (!g._fast) {
-    for (const e of g.children) if (e !== g._mdefs) e.style.display = 'none';
+  if (!g._fast || !s.img?.isConnected) {
+    unfast(g);
+    hideKids(g);
     s.img = el('image', { class: 'fastsnap', href: s.url, x: s.R.x, y: s.R.y, width: s.R.w, height: s.R.h, preserveAspectRatio: 'none', 'pointer-events': 'none' }, g);
     g._fast = true;
   }
