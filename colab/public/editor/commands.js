@@ -1,7 +1,7 @@
 // commands.js — style and commands: the style of new objects, delete, copy, group, flip, combine, order
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
-import { boxCenter, fillLayers, isTexture, flipPatch, gDepth, gIn, gParts, gPatch, gRots, isMask, layerIndex, lineFrame, localBox, rotatePoint, shownBox, textPaint } from '../shared.js';
+import { boxCenter, fillLayers, isTexture, wrapOffset, flipPatch, gDepth, gIn, gParts, gPatch, gRots, isMask, layerIndex, lineFrame, localBox, rotatePoint, shownBox, textPaint } from '../shared.js';
 import { baseDepth, baseGroup, copyPath, unitOf } from './groups.js';
 import { clamp, store } from '../ui.js';
 import { refreshStyles } from './styles-panel.js';
@@ -414,8 +414,9 @@ export function patScale(o, fx, fy = fx) {
   }
   // the offset is in the object's own frame, so each axis takes its own factor (always written, even 0:
   // otherwise keepPatterns would hold the pattern still on the page)
-  p.hox = r2((o.hox || 0) * fx);
-  p.hoy = r2((o.hoy || 0) * fy);
+  const n = { ...o, ...p };
+  p.hox = wrapOffset(n, r2((o.hox || 0) * fx));
+  p.hoy = wrapOffset(n, r2((o.hoy || 0) * fy));
   return p;
 }
 

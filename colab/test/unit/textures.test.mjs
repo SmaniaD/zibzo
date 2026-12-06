@@ -94,3 +94,10 @@ test('a texture resized with its spacing keeps its look: the same pieces, scaled
     assert.equal(a.pieces, b.pieces, kind);
   }
 });
+
+test('a hatching keeps its offset within one period (it used to grow on each resize until resizing was refused)', async () => {
+  const { wrapOffset } = await import('../../public/shared.js');
+  assert.equal(wrapOffset({ hatch: 'vert', hgap: 30.56 }, 96700.67), Math.round((96700.67 % 30.56) * 100) / 100);
+  assert.ok(wrapOffset({ hatch: 'vert', hgap: 10 }, -3) === 7);
+  assert.equal(wrapOffset({ hatch: 'voronoi', hgap: 10 }, 1234), 1234); // a texture doesn't repeat: kept
+});

@@ -263,8 +263,8 @@ const COMMON = {
   hlum: num(0, 1),
   // where the pattern (hatching or tiling) starts, moved inside the shape: an offset in px, in the object's own
   // frame (it moves and turns with the object); absent = 0, the pattern starts at the object's corner
-  hox: num(-1e5, 1e5),
-  hoy: num(-1e5, 1e5),
+  hox: num(-1e7, 1e7),
+  hoy: num(-1e7, 1e7),
   hlang: num(-360, 360),
   hlk: (v) => v === 'linear' || v === 'radial',
   hlpts: (v) => Array.isArray(v) && (v.length === 0 || (v.length === 4 && v.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 50))),
@@ -2204,6 +2204,14 @@ export function mathColor(o, fl = fillLayers(o)) {
 // Describes an object as SVG elements:
 //   { opacity, transform, els: [ {tag, a:{attributes}, geo:[geometry attributes], lines?} ] }
 // The browser turns this into DOM; the server, into text (export).
+// A hatching repeats every `hgap` both ways: its offset only matters modulo that, so it is kept within one period
+// (resizing multiplies the offset and keeping the pattern still on the page adds to it: without this it grew
+// without end, until the shape could not be resized any more). Tilings and textures keep theirs as it is.
+export function wrapOffset(o, v) {
+  if (!o.hatch || o.hatch === 'solid' || o.hatch === 'tile' || isTexture(o.hatch) || !Number.isFinite(v)) return v;
+  const g = o.hgap || 10;
+  return Math.round((((v % g) + g) % g) * 100) / 100;
+}
 // where a pattern starts: the object's corner, moved by the offset (hox, hoy)
 const patOrigin = (o, a) => (a === 'x' ? (o.x ?? Math.min(o.x1, o.x2)) + (o.hox || 0) : (o.y ?? Math.min(o.y1, o.y2)) + (o.hoy || 0));
 

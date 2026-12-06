@@ -4,7 +4,7 @@
 import { queueOverlay, select, selected, selectionChanged } from './selection.js';
 import { applyBg } from './theme.js';
 import { showInfo } from './shape-options.js';
-import { GEO, applyOp, bentByLens, bezBox, bezierNodes, boxCenter, imageOf, layerIndex, lensCarry, localBox, rectRadius, rotatePoint, spec } from '../shared.js';
+import { GEO, wrapOffset, applyOp, bentByLens, bezBox, bezierNodes, boxCenter, imageOf, layerIndex, lensCarry, localBox, rectRadius, rotatePoint, spec } from '../shared.js';
 import { parsePath } from '../pathsegs.js';
 import { ghDot } from './cloud.js';
 import { queueShapesPanel } from './shapes-panel.js';
@@ -560,7 +560,7 @@ function keepPatterns(ops) {
     if (!(n.w >= 0) || !(n.h >= 0)) return op;
     const q = rotatePoint({ x: o.x + (o.hox || 0), y: o.y + (o.hoy || 0) }, boxCenter(localBox(o)), o.rot || 0);
     const a = rotatePoint(q, boxCenter(localBox(n)), -(n.rot || 0));
-    const hox = r2(a.x - n.x), hoy = r2(a.y - n.y);
+    const hox = wrapOffset(n, r2(a.x - n.x)), hoy = wrapOffset(n, r2(a.y - n.y));
     if (Math.abs(hox - (o.hox || 0)) < 0.005 && Math.abs(hoy - (o.hoy || 0)) < 0.005) return op;
     return { ...op, p: { ...op.p, hox, hoy } };
   });
