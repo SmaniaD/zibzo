@@ -54,8 +54,11 @@ const NEAR = 48; // largest channel difference (0..255) that still counts as the
 const SCALE = 2; // pixels per drawing pixel
 const DPI = String(96 * SCALE); // the PDF/EPS page is in points: 1 drawing px = 0.75 pt
 const READER_TOLERANCE = Number(process.env.READER_TOLERANCE || 0.5); // percent of pixels, reader against poppler
-const FORMATS = ['svg', 'png', 'eps', 'pdf', 'pdflatex', 'epslatex', 'epspdf', 'tikz', 'psfrag'];
-const DOCS = ['pdf', 'pdflatex', 'epslatex', 'epspdf', 'tikz', 'psfrag']; // the PDF documents among them
+// VISUAL_QUICK=1: the quick pre-deploy check (branch pushes, about a minute): the app's own formats only (SVG, PNG, EPS,
+// PDF), no LaTeX documents, no other PDF readers, no print path. The full run (pull requests to main) does everything.
+const QUICK = !!process.env.VISUAL_QUICK;
+const FORMATS = QUICK ? ['svg', 'png', 'eps', 'pdf'] : ['svg', 'png', 'eps', 'pdf', 'pdflatex', 'epslatex', 'epspdf', 'tikz', 'psfrag'];
+const DOCS = QUICK ? [] : ['pdf', 'pdflatex', 'epslatex', 'epspdf', 'tikz', 'psfrag']; // the PDF documents among them
 const READERS = ['pdfjs', 'pdfium', 'mupdf', 'gs'];
 // the print path: the app's PDF turned into PostScript as print drivers do (poppler's pdftops, as CUPS does, and
 // Ghostscript's ps2write), which flattens its transparency (soft masks, opacity, image alpha); then drawn by gs
@@ -92,7 +95,7 @@ before(async () => {
   page = await (await browser.newContext({ viewport: { width: 800, height: 600 } })).newPage();
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
-  await page.goto(url + '?room=visual&mode=local');
+  await page.goto(url + '?room=visual&mode=local&lite'); // (lite: textures and lenses in the light pre-deploy detail)
   await page.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 20000 });
   scenes = await page.evaluate(`(${buildScenes})().then((s) => Object.keys(s).map((k) => [k, s[k]]))`);
   // real drawings made in the app (drawings/*.zibzo), opened as the app opens a file

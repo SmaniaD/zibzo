@@ -673,7 +673,7 @@ function objectNode(o, img) {
       const g = +e.a.width, fl = fillLayers(o);
       // (kind and color serve TikZ, which redraws the hatching line by line; a pattern bent by a lens goes as its shapes, like a tiling's)
       const pk = e.tree.flatMap((k) => treeNode(k, SVG_DEFAULT, treePaints(e.tree)));
-      paints[e.a.id] = { pat: { g, m: parseTransform(e.a.patternTransform), kids: pk, kind: e.bent ? 'tile' : fl.pat, ...(e.bent ? { bent: true } : {}), hw: o.hw, color: (fl.pat === 'tile' && motifColor(pk)) || parseColor(fl.pcol) || [0, 0, 0], ...(e.lum ? { lum: e.lum } : {}) } };
+      paints[e.a.id] = { pat: { g, m: parseTransform(e.a.patternTransform), kids: pk, kind: e.bent || e.tex ? 'tile' : fl.pat, ...(e.bent ? { bent: true } : {}), ...(e.tex ? { tex: true } : {}), hw: o.hw, color: (fl.pat === 'tile' && motifColor(pk)) || parseColor(fl.pcol) || [0, 0, 0], ...(e.lum ? { lum: e.lum } : {}) } };
       continue;
     }
     if (e.grad) {
@@ -1587,7 +1587,10 @@ function epsOf({ box, nodes: all, bg, doc }, title, fonts = {}) {
       // (translucent motif shapes mix with the shape's own background, when it has one, not with the paper)
       const g0 = ground;
       if (p.under && op >= 1) ground = p.under;
-      fill = `<< /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /PaintProc { pop\n${draw(p.kind === 'tile' ? veils(p.kids) : p.kids, op)}} >> [${mat(nearOrigin(p.m, p.g, n.segs))}] makepattern setpattern fill\n`;
+      // a texture is one tile as big as the shape (nothing repeats): drawn straight inside the shape, clipped to it
+      // (Ghostscript caches a pattern's cell as a picture, and fine dots and lines came out with white fringes)
+      if (p.tex) fill = `gsave clip [${mat(p.m)}] concat\n${draw(veils(p.kids), op)}grestore\n`;
+      else fill = `<< /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /PaintProc { pop\n${draw(p.kind === 'tile' ? veils(p.kids) : p.kids, op)}} >> [${mat(nearOrigin(p.m, p.g, n.segs))}] makepattern setpattern fill\n`;
       ground = g0;
     } else if (n.fill && n.fill.grad) {
       // gradient: clips to the shape and paints the shading (PostScript level 3)

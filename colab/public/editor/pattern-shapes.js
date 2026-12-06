@@ -4,7 +4,7 @@
 // loses the pattern) and, on top, its outline: delete or change any of them. The light and shade of the
 // pattern (hlum) stays as it was: each element takes its part of it as a gradient of its own.
 // Also the light and shade for Tiling to shapes (shadePiece).
-import { HATCHES, aabb, boxCenter, fillLayers, lensCarry, gParts, gPatch, gRots, hatchDot, hatchWidth, localBox, lumGeom, lumKind, rotatePoint } from '../shared.js';
+import { HATCHES, isTexture, aabb, boxCenter, fillLayers, lensCarry, gParts, gPatch, gRots, hatchDot, hatchWidth, localBox, lumGeom, lumKind, rotatePoint } from '../shared.js';
 import { S, uid } from './state.js';
 import { clone, exec } from './ops.js';
 import { select, selected } from './selection.js';
@@ -18,7 +18,7 @@ const PRIM_MAX = 60000; // pieces of pattern looked at, at most (a finer pattern
 const NODES_MAX = 1900; // nodes in one shape made (a drawing accepts up to 2000)
 const EXPLODE_MAX = 10000; // shapes made at once
 
-export const canExplodePattern = (o) => !!o && !!o.hatch && o.hatch !== 'solid' && o.hatch !== 'tile' && HATCHES.includes(o.hatch) && o.type !== 'tex' && (o.type === 'text' || canCombine(o));
+export const canExplodePattern = (o) => !!o && !!o.hatch && o.hatch !== 'solid' && o.hatch !== 'tile' && !isTexture(o.hatch) && HATCHES.includes(o.hatch) && o.type !== 'tex' && (o.type === 'text' || canCombine(o));
 
 // ---- light and shade (o.hlum): where a point of the drawing falls in it (t, 0..1) and the tint it gives
 // to a color there (as the pattern's mask does: white fading to nothing in the middle, then black)

@@ -3,7 +3,8 @@
 
 import { button, clamp, el, icon, setAttrs, store, ui } from '../ui.js';
 import { HATCH_BUTTONS, setPickObject } from './object-buttons.js';
-import { FONT_FAMILIES, WARPABLE, cleanKit, kitKey, aabb, dashArray, fillLayers, hatchTile, lineHeads, nibOf, textFont } from '../shared.js';
+import { FONT_FAMILIES, WARPABLE, cleanKit, kitKey, aabb, dashArray, fillLayers, hatchTile, isTexture, lineHeads, nibOf, textFont } from '../shared.js';
+import { texturePreview } from '../textures.js';
 import { nibSample } from './styles-panel.js';
 import { LINE_BUTTONS, colorName, nameOf, spacingText } from './info-panel.js';
 import { BLUE, G, S, actionButtons, buttons, panels, r2, toScreen, toWorld, uid } from './state.js';
@@ -73,7 +74,7 @@ function captureStyle(o) {
   if (fillable(o)) {
     // the fill in two layers (background and pattern), already in the new format
     const fl = fillLayers(o);
-    Object.assign(s, { fill: fl.base, grad: fl.grad || 'none', fill2: o.fill2 && o.fill2 !== 'none' ? o.fill2 : '#ffffff', gang: o.gang || 0, gpts: o.gpts || [], hatch: fl.pat || 'solid', hgap: o.hgap || 10, hw: o.hw || 0, hcol: fl.pat ? fl.pcol : '#1e1e1e' });
+    Object.assign(s, { fill: fl.base, grad: fl.grad || 'none', fill2: o.fill2 && o.fill2 !== 'none' ? o.fill2 : '#ffffff', gang: o.gang || 0, gpts: o.gpts || [], hatch: fl.pat || 'solid', hgap: o.hgap || 10, hw: o.hw || 0, hcol: fl.pat ? fl.pcol : '#1e1e1e', ...(o.hsd > 1 ? { hsd: o.hsd } : {}) });
     a.push('fill', 'fa', 'grad', 'hatch', 'pa');
     // tiling: the button carries the tiling itself (settings and motif), so it works in other drawings
     if (fl.pat) Object.assign(s, { hlum: o.hlum || 0, hlang: o.hlang || 0, hlk: o.hlk || 'linear', hlpts: o.hlpts || [], hox: o.hox || 0, hoy: o.hoy || 0, ...(o.pfix ? { pfix: true } : {}) }); // (pfix only when on: old buttons keep their key)
@@ -225,7 +226,10 @@ function stylePreview(parent, d, key) {
       t.querySelector('rect')?.setAttribute('rx', 0);
     } else if (on('hatch') && s.hatch !== 'solid' && s.hatch !== 'tile' && s.hcol !== 'none') {
       const id = `sty-${key}-p`;
-      buildTree(hatchTile(s.hatch, 6, s.hcol), el('pattern', { id, patternUnits: 'userSpaceOnUse', width: 6, height: 6 }, g));
+      if (isTexture(s.hatch)) {
+        const t = texturePreview(s.hatch, Math.max(box.width, box.height), s.hcol);
+        buildTree(t.tree, el('pattern', { id, patternUnits: 'userSpaceOnUse', width: t.side, height: t.side, patternTransform: `translate(${box.x + t.x} ${box.y + t.y})` }, g));
+      } else buildTree(hatchTile(s.hatch, 6, s.hcol), el('pattern', { id, patternUnits: 'userSpaceOnUse', width: 6, height: 6 }, g));
       el('rect', { ...box, fill: `url(#${id})`, 'fill-opacity': al('pa') }, art);
     }
     el('rect', { ...box, ...line, 'stroke-opacity': al('so') }, art);

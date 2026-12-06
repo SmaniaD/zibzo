@@ -19,6 +19,7 @@
 
 import { MAX_LENSES, bendPattern, flipGWarp, flipWarp, gwLens, gwWorld, makeGWarp, newLensKey, parseMatrix, gwMap, hasGWarp, hasWarp, isFlat, isGWarp, isWarp, warpBox, warpEls, warpGrid, warpMap } from './warp.js';
 import { parsePath, shapeSegs } from './pathsegs.js';
+import { TEXTURES, TONAL, isTexture, textureDetail, textureTree } from './textures.js';
 import { apply as wapply, cellMatrix, copies, domain, fixDef, inv, isGroupId, polyBox } from './wallpaper.js';
 
 export const MAX_OBJECTS = 20000;
@@ -198,7 +199,8 @@ export const DASHES = {
 export const HEADS = ['none', 'open', 'tri', 'dot', 'diamond', 'bar'];
 
 // ('tile': a tiling of the drawing itself, see `htl` and wallpaper.js)
-export const HATCHES = ['solid', 'diag1', 'diag2', 'horiz', 'vert', 'cross', 'grid', 'dots', 'checker', 'zig', 'tile'];
+export const HATCHES = ['solid', 'diag1', 'diag2', 'horiz', 'vert', 'cross', 'grid', 'dots', 'checker', 'zig', 'tile', ...TEXTURES];
+export { TEXTURES, isTexture };
 
 // Gradient fill: 'none' = solid color, 'linear' (in direction `gang`), 'radial' (from the center to the edge)
 export const GRADS = ['none', 'linear', 'radial'];
@@ -234,6 +236,9 @@ const COMMON = {
   // in color `hcol`. `hcol` = '' is the old format: the pattern uses the `fill` color and there is no background.
   hatch: (v) => HATCHES.includes(v),
   hgap: num(2, 2000),
+  // Texture pattern (hatch one of TEXTURES, see textures.js): `hsd` = its seed (another layout of the same texture;
+  // absent = 1)
+  hsd: (v) => Number.isInteger(v) && v >= 0 && v < 1e6,
   // Tiling pattern (hatch 'tile'): `htl` = the tiling's id (doc.t_<id>), `hts` = its size on this
   // object (1 = as drawn in the tiling's tab; absent = 1).
   htl: (v) => v === '' || isId(v),
@@ -2200,6 +2205,67 @@ function lumLayer(o, els, inner, white, side, col = null) {
   return rgb ? 'own' : true;
 }
 
+// ---- textures (textures.js): the shape's box, its outline (for the engraving) and the tone from the light and shade
+// (darkness 0..1: 0 at the light end, 1 at the dark end, scaled by hlum; 0.5 everywhere without it). Kept while
+// nothing that changes them changes (moving the shape doesn't: the texture is in the shape's own space).
+const texCache = new Map();
+function texOutline(o, b) {
+  let segs = null;
+  if (o.type === 'ellipse') {
+    const P = [], cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    for (let k = 0; k < 96; k++) P.push([cx + (b.w / 2) * Math.cos((k * Math.PI) / 48), cy + (b.h / 2) * Math.sin((k * Math.PI) / 48)]);
+    return [P];
+  }
+  if (o.type === 'bezier' && o.closed) segs = parsePath(bezierPath(bezierNodes(o), true, o.parts));
+  if (!segs) return null;
+  // flattened: each curve in 8 steps
+  const polys = [];
+  let cur = null, x = 0, y = 0;
+  for (const s of segs) {
+    if (s[0] === 'M') { cur = [[s[1], s[2]]]; polys.push(cur); x = s[1]; y = s[2]; }
+    else if (s[0] === 'L') { cur && cur.push([s[1], s[2]]); x = s[1]; y = s[2]; }
+    else if (s[0] === 'C') {
+      for (let k = 1; k <= 8; k++) {
+        const t = k / 8, u = 1 - t;
+        cur && cur.push([u * u * u * x + 3 * u * u * t * s[1] + 3 * u * t * t * s[3] + t * t * t * s[5], u * u * u * y + 3 * u * u * t * s[2] + 3 * u * t * t * s[4] + t * t * t * s[6]]);
+      }
+      x = s[5]; y = s[6];
+    }
+  }
+  return polys.filter((P) => P.length > 2);
+}
+function texTone(o) {
+  if (!(o.hlum > 0)) return null;
+  const kind = lumKind(o), gg = lumGeom(o), L = o.hlum;
+  if (kind === 'radial') {
+    const m = gg.m, det = m[0] * m[3] - m[1] * m[2] || 1;
+    return (x, y) => {
+      const dx = x - m[4], dy = y - m[5], u = (m[3] * dx - m[2] * dy) / det, v = (-m[1] * dx + m[0] * dy) / det;
+      return 0.5 + L * (Math.min(1, Math.hypot(u, v)) - 0.5);
+    };
+  }
+  const dx = gg.x2 - gg.x1, dy = gg.y2 - gg.y1, d2 = dx * dx + dy * dy || 1;
+  return (x, y) => 0.5 + L * (Math.max(0, Math.min(1, ((x - gg.x1) * dx + (y - gg.y1) * dy) / d2)) - 0.5);
+}
+export function textureOf(o, kind, color) {
+  const b = localBox(o), lm = o.type === 'line' ? lineMargin(o) : 0;
+  const box = lm ? { x: b.x - lm, y: b.y - lm, w: b.w + 2 * lm, h: b.h + 2 * lm } : b;
+  const tonal = TONAL.has(kind) && o.hlum > 0;
+  const shapeKey = kind === 'engrave' ? (o.type === 'bezier' ? JSON.stringify([o.pts, o.parts, o.closed]) : o.type) : '';
+  const key = JSON.stringify([kind, color, o.hgap || 10, o.hw || 0, o.hsd || 1, r2(box.w), r2(box.h), textureDetail(), shapeKey,
+    tonal ? [o.hlum, o.hlk, o.hlpts, o.hlang, r2(box.x), r2(box.y)] : 0, kind === 'engrave' ? [r2(box.x), r2(box.y)] : 0]);
+  let t = texCache.get(key);
+  if (!t) {
+    // made at the box's place, kept relative to its corner (so moving the shape reuses it)
+    const tone = tonal ? texTone(o) : null;
+    t = textureTree(kind, { box, g: o.hgap || 10, hw: o.hw || 0, color, seed: o.hsd || 1, tone, outline: kind === 'engrave' ? texOutline(o, b) : null });
+    t = { ...t, dx: t.x - box.x, dy: t.y - box.y };
+    if (texCache.size > 200) texCache.clear();
+    texCache.set(key, t);
+  }
+  return { ...t, x: box.x + t.dx, y: box.y + t.dy };
+}
+
 export function spec(o, img = null) {
   // a mask (shown with `mks`, or while it is edited): only its stroke
   if (o.mask) o = { ...o, fill: 'none', hatch: 'solid', hcol: '', grad: 'none', hlum: 0 };
@@ -2245,6 +2311,18 @@ export function spec(o, img = null) {
       if (fl.base !== 'none') under = paintA.fill;
       paintA.fill = `url(#h-${o.id})`;
       if (o.hlum > 0) lumMask = lumLayer(o, els, inner, tileWhite(tp), TILE_G);
+    } else if (fl.pat && isTexture(fl.pat)) {
+      // Texture: drawn once over the whole shape (one tile as big as the shape, see textures.js); anchored at its box
+      const tx = textureOf(o, fl.pat, fl.pcol), T = [1, 0, 0, 1, tx.x + (o.hox || 0), tx.y + (o.hoy || 0)];
+      els.push({
+        tag: 'pattern', defs: true, geo: [], tex: true,
+        a: { id: `h-${o.id}`, patternUnits: 'userSpaceOnUse', width: r2(tx.side), height: r2(tx.side), patternTransform: `matrix(${(inner ? matMul(inner, T) : T).map((v) => +v.toFixed(5)).join(' ')})` },
+        tree: tx.tree,
+      });
+      if (fl.base !== 'none') under = paintA.fill;
+      paintA.fill = `url(#h-${o.id})`;
+      // (the tonal textures take the light and shade as their tone: more or bigger pieces where darker)
+      if (o.hlum > 0 && !TONAL.has(fl.pat)) lumMask = lumLayer(o, els, inner, whiteTree(tx.tree), r2(tx.side));
     } else if (fl.pat && fl.pat !== 'tile') {
       // Pattern: a <pattern> of the object itself, anchored at its corner (moves and rotates along).
       const g = o.hgap || 10;

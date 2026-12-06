@@ -2,7 +2,7 @@
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { Panel, clamp, el, setAttrs, slider, store, ui } from '../ui.js';
-import { dashArray, fillLayers, hatchWidth, nibOf, nibOutline, ptsBox, smoothPath } from '../shared.js';
+import { dashArray, fillLayers, hatchWidth, isTexture, nibOf, nibOutline, ptsBox, smoothPath } from '../shared.js';
 import { G, S, panels, r2, tiling, uid } from './state.js';
 import { beginTx, exec, transient } from './ops.js';
 import { endStyleDrag, fillable, setStyle, setStyles, styleTargets } from './commands.js';
@@ -13,7 +13,7 @@ import { setCursor } from './cursor.js';
 import { syncColorPicker } from './color-picker.js';
 import { canExplode, explodeTiling, tileThumb, tilingRow } from './tiling.js';
 import { canExplodePattern, explodePattern } from './pattern-shapes.js';
-import { GRAD_BUTTONS, HATCH_BUTTONS, HGAP, gapFromT, gradRow, invertGrad, hatchFace, hatchRow, label, swFromTk, swatchRow, tFromGap, tFromSwk } from './object-buttons.js';
+import { GRAD_BUTTONS, HATCH_BUTTONS, HGAP, TEXTURE_BUTTONS, textureRow, gapFromT, gradRow, invertGrad, hatchFace, hatchRow, label, swFromTk, swatchRow, tFromGap, tFromSwk } from './object-buttons.js';
 import { LINE_BUTTONS, colorName, dashSum, dspaceAt, dspaceT, fmtX, hasDashes, nameOf, styleSection, textButton } from './info-panel.js';
 
 // ---- Pen section of the Styles panel: the tip, the nib angle, the smoothing and the shapes
@@ -190,6 +190,8 @@ function choiceButton(body, x, y, w, tip, face, open, cap) {
 }
 function patternGrid(pg, y) {
   y = hatchRow(pg, y, 8);
+  label(pg, 8, y + 12, 'Textures');
+  y = textureRow(pg, y + 19, 8);
   if (!tiling) { // (a motif can't hold a tiling)
     label(pg, 8, y + 12, 'Tilings (symmetry patterns)');
     y = tilingRow(pg, y + 19, 8, PW);
@@ -429,7 +431,7 @@ const styleSecs = {
     // Pattern on top of the fill: which pattern or tiling, its color, line thickness and opacity, then its own settings
     const pad = 8, inner = width - 2 * pad, st = S.style;
     if (!canFill()) return y;
-    const PAT_SHORT = { tile: 'Tiling', diag1: 'Hatch /', diag2: 'Hatch \\', horiz: 'Horizontal', vert: 'Vertical', cross: 'Cross', grid: 'Grid', checker: 'Checker', dots: 'Dots', zig: 'Zigzag' };
+    const PAT_SHORT = { stipple: 'Stippling', halftone: 'Halftone', sketch: 'Hand-drawn', engrave: 'Engraving', weave: 'Weave', voronoi: 'Voronoi', crackle: 'Craquelure', wood: 'Wood', marble: 'Marble', orange: 'Orange peel', leather: 'Leather', skin: 'Skin', bark: 'Bark', coral: 'Coral', lichen: 'Lichen', tile: 'Tiling', diag1: 'Hatch /', diag2: 'Hatch \\', horiz: 'Horizontal', vert: 'Vertical', cross: 'Cross', grid: 'Grid', checker: 'Checker', dots: 'Dots', zig: 'Zigzag' };
     const on = st.hatch !== 'solid';
     const sec = styleSection(body, y, width, 'pattern', 'Pattern', on ? { colors: st.hatch === 'tile' ? [] : [st.hcol], text: PAT_SHORT[st.hatch] || st.hatch } : { text: 'None' });
     if (!sec.open) return sec.y + 10;
@@ -438,7 +440,7 @@ const styleSecs = {
     if (on && st.hatch !== 'tile') x = colorButton(body, x, y, 'hcol'); // (a tiling keeps its motif's colors)
     if (on && patLines()) x = widthButton(body, x, y, 'Pattern', 'hw');
     if (on) x = opacityButton(body, x, y, 'Pattern', 'pa');
-    const patName = st.hatch === 'tile' ? 'Tiling' : nameOf(HATCH_BUTTONS, st.hatch);
+    const patName = st.hatch === 'tile' ? 'Tiling' : nameOf([...HATCH_BUTTONS, ...TEXTURE_BUTTONS], st.hatch);
     choiceButton(body, x, y, on ? pad + inner - x : 96, `Pattern: ${patName}. Tap to choose a pattern or a tiling`, (g) => {
       if (st.hatch === 'tile' && st.htl) tileThumb(el('g', { transform: 'translate(3 3)' }, g), st.htl, 30, 30);
       else hatchFace(g, st.hatch);
@@ -469,6 +471,12 @@ const styleSecs = {
         (dir, phase) => setStyle('hgap', stepValue(S.style.hgap || 10, dir, 1, HGAP[0], HGAP[1]), phase));
       sizeLock(body, x, y);
       y += 36 + 18;
+      if (isTexture(st.hatch)) {
+        // another layout of the same texture (its seed)
+        textButton(body, pad, y - 6, inner, '🎲 Shuffle the texture', () => setStyle('hsd', 1 + Math.floor(Math.random() * 99999)),
+          'Another random layout of the same texture (same grain and colors)');
+        y += 36;
+      }
       // the selected shapes' pattern becomes real shapes (one per line, dot or square, in a group with the shape)
       if ([...S.sel].some((id) => canExplodePattern(S.doc.objects[id]))) {
         textButton(body, pad, y - 6, inner, 'Pattern to shapes', explodePattern,

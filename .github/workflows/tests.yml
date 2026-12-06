@@ -1,4 +1,5 @@
-# Roda os testes do zibzo a cada push e em cada pull request que mexa em colab/.
+# Runs zibzo's tests on every push and pull request that touches colab/: a quick pre-deploy check on branch pushes
+# (job quick, about 3 minutes), the full suite on pull requests and on main (job test).
 #   npm test          testes sem navegador (shared.js, connect.js, fit.js, exportações)
 #   npm run test:smoke  o app de verdade num Chromium sem janela (desenhar, desfazer, exportar...)
 #   npm run test:visual every export of sample drawings rasterized (several PDF readers, also inside LaTeX) and compared with reference pictures
@@ -30,8 +31,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Quick pre-deploy check, for pushes to branches other than main (about 3 minutes): unit tests, smoke test, and the
+  # visual tests of the app's own formats only (SVG, PNG, EPS, PDF; no LaTeX, no other PDF readers). Textures and lenses
+  # run in their light detail. Pull requests to main (and main itself) run the full suite below before deploying.
+  quick:
+    if: ${{ github.event_name == 'push' && github.ref_name != 'main' && !contains(github.event.head_commit.message, '[update refs]') }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: colab
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: npm run test:smoke
+      - name: Install poppler and Ghostscript
+        run: sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends poppler-utils ghostscript
+      - run: npm run test:visual
+        if: ${{ !cancelled() }}
+        env:
+          VISUAL_QUICK: 1
+      - name: Upload the visual report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-report
+          path: colab/test/visual/out/
+
   test:
-    if: ${{ !inputs.update_references && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[update refs]')) }}
+    if: ${{ !inputs.update_references && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[update refs]')) && !(github.event_name == 'push' && github.ref_name != 'main') }}
     runs-on: ubuntu-latest
     defaults:
       run:

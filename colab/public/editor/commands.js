@@ -1,7 +1,7 @@
 // commands.js — style and commands: the style of new objects, delete, copy, group, flip, combine, order
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
-import { boxCenter, fillLayers, flipPatch, gDepth, gIn, gParts, gPatch, gRots, isMask, layerIndex, lineFrame, localBox, rotatePoint, shownBox, textPaint } from '../shared.js';
+import { boxCenter, fillLayers, isTexture, flipPatch, gDepth, gIn, gParts, gPatch, gRots, isMask, layerIndex, lineFrame, localBox, rotatePoint, shownBox, textPaint } from '../shared.js';
 import { baseDepth, baseGroup, copyPath, unitOf } from './groups.js';
 import { clamp, store } from '../ui.js';
 import { refreshStyles } from './styles-panel.js';
@@ -29,7 +29,7 @@ export function styleFor(type) {
     if (stroke === 'none' && fill === 'none' && !pat) stroke = '#1e1e1e';
     const out = { stroke, fill, sw, dash, op, ...dashGaps(st), ...opGaps(st, true) };
     if (fill !== 'none' && st.grad !== 'none') Object.assign(out, { grad: st.grad, fill2: st.fill2, gang: st.gang, ...(st.gpts?.length === 4 ? { gpts: st.gpts } : {}) });
-    if (pat) Object.assign(out, { hatch: st.hatch, hgap: st.hgap, hcol: st.hcol, ...(st.hw > 0 ? { hw: st.hw } : {}), ...(st.hatch === 'tile' ? { htl: st.htl || '', ...(st.hts > 0 && st.hts !== 1 ? { hts: st.hts } : {}) } : {}), ...(st.pfix ? { pfix: true } : {}), ...lumStyle(st) });
+    if (pat) Object.assign(out, { hatch: st.hatch, hgap: st.hgap, hcol: st.hcol, ...(st.hw > 0 ? { hw: st.hw } : {}), ...(st.hsd > 1 && isTexture(st.hatch) ? { hsd: st.hsd } : {}), ...(st.hatch === 'tile' ? { htl: st.htl || '', ...(st.hts > 0 && st.hts !== 1 ? { hts: st.hts } : {}) } : {}), ...(st.pfix ? { pfix: true } : {}), ...lumStyle(st) });
     return out;
   } else {
     if (stroke === 'none') stroke = '#1e1e1e';
@@ -76,7 +76,7 @@ function stylePatch(o, key, val) {
     // old format (hatching in the fill color, no background): converts to the two-layer one,
     // with the same design, before changing one of the colors or the type (a tiling's fill is
     // already its background, so it is never converted)
-    if (key !== 'hgap' && key !== 'gang' && key !== 'hw' && key !== 'pfix' && o.hatch && o.hatch !== 'solid' && o.hatch !== 'tile' && !o.hcol) { p.hcol = o.fill; p.fill = 'none'; }
+    if (key !== 'hgap' && key !== 'gang' && key !== 'hw' && key !== 'hsd' && key !== 'pfix' && o.hatch && o.hatch !== 'solid' && o.hatch !== 'tile' && !o.hcol) { p.hcol = o.fill; p.fill = 'none'; }
     p[key] = val;
     if (key === 'hatch' && val !== 'solid' && !(p.hcol || o.hcol)) p.hcol = S.style.hcol === 'none' ? '#1e1e1e' : S.style.hcol;
     if (key === 'grad' && val !== 'none' && !o.fill2) p.fill2 = S.style.fill2;
@@ -105,7 +105,7 @@ export function textOutline(o, px) {
   return p;
 }
 
-const FILL_KEYS = new Set(['fill', 'grad', 'fill2', 'gang', 'hatch', 'hcol', 'hgap', 'hw', 'htl', 'hts', 'pfix', 'hlum', 'hlang', 'hlk', 'hlpts', 'hox', 'hoy']);
+const FILL_KEYS = new Set(['fill', 'grad', 'fill2', 'gang', 'hatch', 'hcol', 'hgap', 'hw', 'hsd', 'htl', 'hts', 'pfix', 'hlum', 'hlang', 'hlk', 'hlpts', 'hox', 'hoy']);
 
 let styleTx = null;
 // what the style buttons change: the selection; with no selection, in a single-object tab, the
@@ -335,7 +335,7 @@ export async function combineSelection(kind) {
   const parts = r.parts.length > 1 ? r.parts : undefined;
   const o = {
     id: uid(), type: 'bezier', layer: top.layer, z: top.z, closed: true,
-    ...pick(back, ['stroke', 'fill', 'sw', 'dash', 'dl', 'dg', 'op', 'so', 'fa', 'pa', 'hatch', 'hgap', 'hcol', 'hw', 'htl', 'hts', 'pfix', 'hlum', 'hlang', 'hlk', 'hlpts', 'hox', 'hoy', 'grad', 'fill2', 'gang', 'gpts']),
+    ...pick(back, ['stroke', 'fill', 'sw', 'dash', 'dl', 'dg', 'op', 'so', 'fa', 'pa', 'hatch', 'hgap', 'hcol', 'hw', 'hsd', 'htl', 'hts', 'pfix', 'hlum', 'hlang', 'hlk', 'hlpts', 'hox', 'hoy', 'grad', 'fill2', 'gang', 'gpts']),
     ...nodesPatch(r.nodes, true, parts),
   };
   if (top.tl) o.tl = top.tl; // in a tiling's tab: the result stays in the motif
