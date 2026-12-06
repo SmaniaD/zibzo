@@ -12,7 +12,7 @@ import { nextZ } from './commands.js';
 import { toast } from './chips.js';
 import { applyBg } from './theme.js';
 import { softMaskImage } from '../export.js';
-import { fastDraw, withLite } from './fast-draw.js';
+import { fastDraw, screenTree, withLite } from './fast-draw.js';
 import { G, S, focus, pageUrl, panels, params, r2, room, tiling, uid } from './state.js';
 
 // --------------------------------------------------- objetos -> elementos
@@ -170,8 +170,10 @@ function drawObject0(o, g) {
     }
     syncAttrs(m, e.a);
     if (e.tree) {
-      // formula: the tree is only rebuilt when the formula's drawing changes
-      if (m._tree !== e.tree) { m.textContent = ''; buildTree(e.tree, m); m._tree = e.tree; }
+      // formula: the tree is only rebuilt when the formula's drawing changes (a big pattern tile: its picture, see
+      // screenTree in fast-draw.js)
+      const tree = screenTree(e, o);
+      if (m._tree !== tree) { m.textContent = ''; buildTree(tree, m); m._tree = tree; }
       if (!hit) return; // hatching tile: not touchable
       const b = localBox(o);
       setAttrs(hit, { x: b.x, y: b.y, width: b.w, height: b.h });

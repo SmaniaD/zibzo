@@ -8,11 +8,11 @@
 //   - Other changes that make the texture again (spacing, line width, shuffle, nodes): drawn with the light
 //     "pre-deploy" detail of the textures (far fewer pieces).
 //   - When the gesture ends and the pointer has been still for a moment, the object is drawn again in full.
-import { GEO, isTexture, lensOf, localBox, boxCenter, toSVG } from '../shared.js';
+import { GEO, isTexture, lensOf, localBox, boxCenter, tonePreview, toSVG, treeText } from '../shared.js';
 import { hasSurface } from '../surface.js';
 import { setTextureDetail, textureDetail } from '../textures.js';
 import { el, setAttrs } from '../ui.js';
-import { S } from './state.js';
+import { S, viewHooks } from './state.js';
 import { drawObject, nodes } from './render.js';
 
 const SETTLE = 400; // ms after the end of the gesture before the full drawing comes back
@@ -55,6 +55,7 @@ function settle() {
   settleTimer = 0;
   const ids = [...active.keys()];
   active.clear();
+  tonePreview.clear();
   for (const id of ids) {
     drop(id);
     const o = S.doc.objects[id], g = nodes.get(id);
@@ -156,6 +157,18 @@ function unfast(g) {
 }
 const hideKids = (g) => { for (const e of g.children) if (e !== g._mdefs && !e.classList.contains('fastsnap')) e.style.display = 'none'; };
 
+// only these keys changed since the gesture started
+const LUM_KEYS = ['hlum', 'hlpts', 'hlang', 'hlk'];
+function changedOnly(a, o, keys) {
+  if (!a) return false;
+  let any = false;
+  for (const k of new Set([...Object.keys(a), ...Object.keys(o)])) {
+    if (JSON.stringify(a[k]) === JSON.stringify(o[k])) continue;
+    if (keys.includes(k)) any = true;
+    else return false;
+  }
+  return any;
+}
 // only the lenses changed since the gesture started (and maybe the shape moved: then not)
 function lensOnly(a, o) {
   if (!a) return false;
@@ -241,6 +254,7 @@ function reshapes(a, o) {
 export function fastDraw(o, g) {
   if (!active.has(o.id) || g._id !== o.id) { if (g._fast) unfast(g); return false; }
   const start = active.get(o.id);
+  if (changedOnly(start, o, LUM_KEYS)) { tonePreview.add(o.id); return false; } // (see tonePreview in shared.js)
   if (lensOnly(start, o)) {
     // lens editing: the flat picture, bent (until it is ready, the drawing stays as it was)
     const f = flats.get(o.id);
@@ -269,6 +283,72 @@ export function fastDraw(o, g) {
   setAttrs(g, { transform: o.rot ? `rotate(${+o.rot.toFixed(2)} ${+c.x.toFixed(2)} ${+c.y.toFixed(2)})` : null });
   return true;
 }
+
+// ---- On the screen, a big pattern tile (a texture, a bent pattern, their light-and-shade masks: thousands of pieces)
+// is shown as a picture of itself, made once per zoom step: the browser paints a picture far faster than thousands
+// of paths, so moving the gradients, dragging and scrolling stay fluid. The exports keep the vector drawing.
+// The picture is sharp at the zoom it was made for (in steps of two); until it is ready the vector tile shows.
+const BIG_TREE = 40000, MAX_TILE_PX = 4096;
+const treeSizes = new WeakMap(), tilePics = new WeakMap();
+function treeSize(t) {
+  let n = treeSizes.get(t);
+  if (n === undefined) {
+    n = 0;
+    const walk = (l) => { for (const [, a, kids] of l) { n += a.d ? a.d.length : 20; if (Array.isArray(kids)) walk(kids); } };
+    walk(t);
+    treeSizes.set(t, n);
+  }
+  return n;
+}
+const zoomStep = () => Math.min(8, Math.max(0.25, 2 ** Math.ceil(Math.log2((S.view.k || 1) * (devicePixelRatio || 1)))));
+let tileUsers = new Map(); // object id -> zoom step its pictures were made for
+export function screenTree(e, o) {
+  if (e.tag !== 'pattern' || !e.tree || !(e.tex || e.bent || /^hm-/.test(e.a.id || ''))) return e.tree;
+  if (treeSize(e.tree) < BIG_TREE) return e.tree;
+  const W = +e.a.width, H = +e.a.height;
+  if (!(W > 0 && H > 0)) return e.tree;
+  const want = zoomStep(), b = Math.min(want, MAX_TILE_PX / Math.max(W, H));
+  if (b < want / 2) return e.tree; // (too big a picture for this zoom: the vector tile)
+  tileUsers.set(o.id, want);
+  if (!hooked) { hooked = true; viewHooks.push(onView); } // (not at load: the modules import each other)
+  let byStep = tilePics.get(e.tree);
+  if (!byStep) tilePics.set(e.tree, (byStep = new Map()));
+  const p = byStep.get(b);
+  if (p?.tree) return p.tree;
+  if (!p) {
+    byStep.set(b, { tree: null });
+    const PW = Math.max(1, Math.round(W * b)), PH = Math.max(1, Math.round(H * b));
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${PW}" height="${PH}">${e.tree.map(treeText).join('')}</svg>`;
+    const src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })), im = new Image();
+    im.onload = () => {
+      URL.revokeObjectURL(src);
+      const cv = document.createElement('canvas');
+      cv.width = PW; cv.height = PH;
+      cv.getContext('2d').drawImage(im, 0, 0, PW, PH);
+      // (a data: address: the pictures of a whole object, fast-draw's, are SVG images, which can't read blob: ones)
+      byStep.set(b, { tree: [['image', { href: cv.toDataURL('image/png'), x: 0, y: 0, width: W, height: H, preserveAspectRatio: 'none' }, []]] });
+      const cur = S.doc.objects[o.id], g = nodes.get(o.id);
+      if (cur && g) drawObject(cur, g);
+    };
+    im.onerror = () => URL.revokeObjectURL(src);
+    im.src = src;
+  }
+  return e.tree;
+}
+// a new zoom step: the objects shown as pictures are drawn again (sharper or lighter pictures), once the zoom rests
+let zoomTimer = 0, hooked = false;
+const onView = () => {
+  clearTimeout(zoomTimer);
+  zoomTimer = setTimeout(() => {
+    const step = zoomStep();
+    for (const [id, s] of tileUsers) {
+      if (s === step) continue;
+      const o = S.doc.objects[id], g = nodes.get(id);
+      if (!o || !g) { tileUsers.delete(id); continue; }
+      drawObject(o, g);
+    }
+  }, 250);
+};
 
 // runs f with the light texture detail
 export function withLite(f) {

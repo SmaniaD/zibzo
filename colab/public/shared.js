@@ -2244,6 +2244,10 @@ function lumLayer(o, els, inner, white, side, col = null) {
 // (darkness 0..1: 0 at the light end, 1 at the dark end, scaled by hlum; 0.5 everywhere without it). Kept while
 // nothing that changes them changes (moving the shape doesn't: the texture is in the shape's own space).
 const texCache = new Map();
+// the white copy of a texture (the light-and-shade mask), made once per texture: the same tree each time, so the
+// screen doesn't rebuild it while a gradient is dragged
+const texWhites = new WeakMap();
+const texWhite = (t) => { let w = texWhites.get(t); if (!w) texWhites.set(t, (w = whiteTree(t))); return w; };
 function texOutline(o, b) {
   let segs = null;
   if (o.type === 'ellipse') {
@@ -2282,7 +2286,15 @@ function texTone(o) {
   const dx = gg.x2 - gg.x1, dy = gg.y2 - gg.y1, d2 = dx * dx + dy * dy || 1;
   return (x, y) => 0.5 + L * (Math.max(0, Math.min(1, ((x - gg.x1) * dx + (y - gg.y1) * dy) / d2)) - 0.5);
 }
+// While the light and shade of a tonal texture is dragged (fast-draw.js), the texture is not made again on each step:
+// the last one stays, under the usual light-and-shade tint; it is made with the new tone once the gesture ends
+export const tonePreview = new Set();
+const lastTex = new Map(); // object id -> its last texture
 export function textureOf(o, kind, color) {
+  if (tonePreview.has(o.id) && TONAL.has(kind) && lastTex.get(o.id)?.kind === kind) {
+    const t = lastTex.get(o.id), b = localBox(o);
+    return { ...t, x: b.x - (o.hox || 0) + t.dx, y: b.y - (o.hoy || 0) + t.dy, preview: true };
+  }
   const b = localBox(o), lm = o.type === 'line' ? lineMargin(o) : 0;
   // the pattern's offset (hox, hoy: dragged, or kept on the page while the shape was drawn or resized) moves
   // the texture's start, never the area it covers: it is made over the box shifted back by the offset (spec
@@ -2304,6 +2316,7 @@ export function textureOf(o, kind, color) {
     if (texCache.size > 200) texCache.clear();
     texCache.set(key, t);
   }
+  if (o.id) { lastTex.set(o.id, { ...t, kind, dx: t.dx - lm, dy: t.dy - lm }); if (lastTex.size > 500) lastTex.clear(); }
   return { ...t, x: box.x + t.dx, y: box.y + t.dy };
 }
 
@@ -2363,7 +2376,7 @@ export function spec(o, img = null) {
       if (fl.base !== 'none') under = paintA.fill;
       paintA.fill = `url(#h-${o.id})`;
       // (the tonal textures take the light and shade as their tone: more or bigger pieces where darker)
-      if (o.hlum > 0 && !TONAL.has(fl.pat)) lumMask = lumLayer(o, els, inner, whiteTree(tx.tree), r2(tx.side));
+      if (o.hlum > 0 && (!TONAL.has(fl.pat) || tx.preview)) lumMask = lumLayer(o, els, inner, texWhite(tx.tree), r2(tx.side));
     } else if (fl.pat && fl.pat !== 'tile') {
       // Pattern: a <pattern> of the object itself, anchored at its corner (moves and rotates along).
       const g = o.hgap || 10;
@@ -2636,7 +2649,7 @@ const attrText = (a) => {
   for (const k in a) if (a[k] !== null && a[k] !== undefined) out += ` ${k}="${esc(a[k])}"`;
   return out;
 };
-const treeText = ([tag, a, kids]) =>
+export const treeText = ([tag, a, kids]) =>
   typeof kids === 'string' ? `<${tag}${attrText(a)}>${esc(kids)}</${tag}>`
     : kids.length ? `<${tag}${attrText(a)}>${kids.map(treeText).join('')}</${tag}>` : `<${tag}${attrText(a)}/>`;
 

@@ -360,7 +360,7 @@ function textureTree0(kind, { box, g: g0 = 10, hw = 0, color = '#000000', seed =
     }
     case 'marble': {
       // marble: veins that wander across the shape, thick and thin, with fine branches
-      const c = fit(0.4), wMax = hw > 0 ? hw : Math.max(1, c * 0.4), step = c / 2;
+      const c = fit(0.4), wMax = hw > 0 ? hw : Math.max(1, c * 0.4), step = c;
       const vein = (x, y, ang, len, wk, depth, rnd) => {
         const pts = [];
         for (let s = 0; s < len && pts.length < 400; s += step) {

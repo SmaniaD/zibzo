@@ -163,6 +163,7 @@ export const toWorld = (cx, cy) => ({ x: (cx - S.view.x) / S.view.k, y: (cy - S.
 export const toScreen = (p) => ({ x: p.x * S.view.k + S.view.x, y: p.y * S.view.k + S.view.y });
 
 let viewSave = 0;
+export const viewHooks = []; // called after each change of the view (fast-draw.js: sharper pictures at a new zoom)
 export function setView(v) {
   S.view = { x: v.x, y: v.y, k: clamp(v.k, 0.05, 40) };
   const t = `translate(${r2(S.view.x)} ${r2(S.view.y)}) scale(${S.view.k})`;
@@ -174,6 +175,7 @@ export function setView(v) {
   updateChips();
   clearTimeout(viewSave);
   viewSave = setTimeout(() => store.set(viewKey, S.view), 300);
+  for (const f of viewHooks) f();
 }
 
 export function zoomAt(cx, cy, factor) {
