@@ -35,8 +35,9 @@ test('the number of pieces stays bounded on a huge shape with a fine grain', () 
 });
 
 test('the tonal textures put more ink where the light and shade is darker', () => {
-  // (ink: the drawn length of each path, times its line width for lines)
-  const ink = (t) => t.tree.reduce((s, [, a]) => s + a.d.length * (a.stroke && a.stroke !== 'none' ? +a['stroke-width'] : 1), 0);
+  // (ink: for dots, the sum of their areas; for lines, the drawn length of each path times its line width)
+  const dots = (d) => [...d.matchAll(/a([\d.]+) /g)].reduce((s, m) => s + (+m[1]) ** 2 / 2, 0);
+  const ink = (t) => t.tree.reduce((s, [, a]) => s + (/a/.test(a.d) ? dots(a.d) : a.d.length * (a.stroke && a.stroke !== 'none' ? +a['stroke-width'] : 1)), 0);
   for (const k of TONAL) {
     const light = textureTree(k, { box, g: 6, seed: 2, tone: () => 0.1 });
     const dark = textureTree(k, { box, g: 6, seed: 2, tone: () => 0.9 });
@@ -82,5 +83,14 @@ test('a texture covers the whole shape whatever the pattern offset (no seam wher
     const t = textureOf(o, 'voronoi', '#000000');
     const X = t.x + hox, Y = t.y + hoy; // where spec puts the tile
     assert.ok(X <= 100 && Y <= 50 && X + t.side >= 500 && Y + t.side >= 350, `offset ${hox}, ${hoy}`);
+  }
+});
+
+test('a texture resized with its spacing keeps its look: the same pieces, scaled (no new layout)', () => {
+  // (weave: a thread is never closer than 2.5 px to the next, so a small weave has fewer threads in each square)
+  for (const kind of TEXTURES.filter((k) => k !== 'weave')) {
+    const a = textureTree(kind, { box: { x: 0, y: 0, w: 100, h: 70 }, g: 5, color: '#000000', seed: 4 });
+    const b = textureTree(kind, { box: { x: 0, y: 0, w: 200, h: 140 }, g: 10, color: '#000000', seed: 4 });
+    assert.equal(a.pieces, b.pieces, kind);
   }
 });

@@ -98,6 +98,9 @@ const lineP = (c, w) => ({ fill: 'none', stroke: c, 'stroke-width': f2(w), 'stro
 
 // ---- Voronoi cells of a jittered grid (cell size c over the region [0, W] × [0, H]): each cell's polygon, with the
 // neighbor across each edge (an edge is drawn once, from the cell with the lower number)
+// Cells are numbered by their place in the grid (not by their order), so a bigger or smaller region keeps the same
+// numbers for the same cells (the texture doesn't change when its shape is resized)
+const cellId = (i, j) => (j + 4096) * 65536 + (i + 4096);
 function voronoi(W, H, c, seed, jit = 0.8) {
   const nx = Math.ceil(W / c) + 2, ny = Math.ceil(H / c) + 2;
   const pt = (i, j) => [(i + 0.5 + jit * (hash2(i, j, seed) - 0.5)) * c, (j + 0.5 + jit * (hash2(i, j, seed + 7) - 0.5)) * c];
@@ -109,7 +112,7 @@ function voronoi(W, H, c, seed, jit = 0.8) {
       if (!di && !dj) continue;
       const q = pt(i + di, j + dj), mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, nxv = q[0] - p[0], nyv = q[1] - p[1];
       const side = (v) => (v[0] - mx) * nxv + (v[1] - my) * nyv; // > 0: q's side
-      const id = (j + dj + 1) * nx + (i + di + 1), out = [];
+      const id = cellId(i + di, j + dj), out = [];
       for (let k = 0; k < poly.length; k++) {
         const a = poly[k], b = poly[(k + 1) % poly.length], sa = side(a), sb = side(b);
         if (sa <= 0) out.push(a);
@@ -122,7 +125,7 @@ function voronoi(W, H, c, seed, jit = 0.8) {
       poly = out;
       if (poly.length < 3) break;
     }
-    if (poly.length >= 3) cells.push({ id: (j + 1) * nx + (i + 1), p, poly });
+    if (poly.length >= 3) cells.push({ id: cellId(i, j), i, j, p, poly });
   }
   return cells;
 }
@@ -223,31 +226,37 @@ export function textureTree(kind, opts) {
   return t;
 }
 function textureTree0(kind, { box, g: g0 = 10, hw = 0, color = '#000000', seed = 1, tone = null, outline = null }, grow) {
+  // Everything is laid out from the region's corner in units of the grain, and every random choice comes from the
+  // place (a hash of the cell), never from a running sequence: a shape resized with its pattern (spacing scaled
+  // along, see patScale) shows the same texture, stretched; a bigger region only adds pieces at its edges
   const g = g0 * grow;
-  const pad = Math.max(2, Math.min(g, 40));
+  const pad = Math.max(2, g);
   const W = Math.max(1, box.w) + 2 * pad, H = Math.max(1, box.h) + 2 * pad, side = Math.max(W, H);
   const x0 = box.x - pad, y0 = box.y - pad;
   const T = tone ? (x, y) => Math.max(0, Math.min(1, tone(x + x0, y + y0))) : () => 0.5;
-  const P = new Pieces(), rnd = rng(seed * 7919 + 17);
+  const P = new Pieces();
   // the grain grows when the shape needs more pieces than the budget allows
   const fit = (per) => Math.max(g0, Math.sqrt((W * H * per) / budget())) * grow;
   const lw0 = (gg) => (hw > 0 ? hw : Math.max(0.5, gg * 0.12));
   const S = seed * 1013;
+  // random numbers of one cell, segment or vein (i, j: its place)
+  const cellRng = (i, j, salt) => rng((hash2(i, j, S + salt) * 4294967296) >>> 0 || 1);
   switch (kind) {
     case 'stipple': {
       // stippling: a dot in each small cell, kept with a chance that grows with the darkness
       const c = fit(1) * 0.42, r = hw > 0 ? hw / 2 : Math.max(0.45, c * 0.24);
-      for (let y = 0; y < H; y += c) for (let x = 0; x < W; x += c) {
-        const px = x + c * rnd(), py = y + c * rnd();
-        if (rnd() < T(px, py) * 1.25) P.dot(fillP(color), px, py, r);
+      for (let j = 0; j * c < H; j++) for (let i = 0; i * c < W; i++) {
+        const px = (i + hash2(i, j, S + 1)) * c, py = (j + hash2(i, j, S + 2)) * c;
+        if (hash2(i, j, S + 3) < T(px, py) * 1.25) P.dot(fillP(color), px, py, r);
       }
       break;
     }
     case 'halftone': {
       // halftone: dots on a grid turned 45°, bigger where it is darker (area follows the tone)
-      const c = fit(1), cx = W / 2, cy = H / 2, R = Math.hypot(W, H) / 2 + c;
-      for (let v = -R; v <= R; v += c) for (let u = -R; u <= R; u += c) {
-        const x = cx + (u - v) * Math.SQRT1_2, y = cy + (u + v) * Math.SQRT1_2;
+      // (the grid's lines go through the corner: a = b = 0 there)
+      const c = fit(1), q = c * Math.SQRT1_2;
+      for (let a = -2; a <= (W + H) / (2 * q) + 2; a++) for (let b = Math.floor(-W / (2 * q)) - 2; b <= H / (2 * q) + 2; b++) {
+        const x = (a - b) * q, y = (a + b) * q;
         if (x < -c || y < -c || x > W + c || y > H + c) continue;
         P.dot(fillP(color), x, y, c * 0.62 * Math.sqrt(T(x, y)));
       }
@@ -258,10 +267,13 @@ function textureTree0(kind, { box, g: g0 = 10, hw = 0, color = '#000000', seed =
       const c = fit(2.2), lw = lw0(c) * 0.8, L = c * 5;
       const dirs = [[Math.SQRT1_2, -Math.SQRT1_2], [Math.SQRT1_2, Math.SQRT1_2], [1, 0.12]];
       dirs.forEach(([dx, dy], layer) => {
-        const nx = -dy, ny = dx, R = Math.hypot(W, H) / 2 + L, cx = W / 2, cy = H / 2;
-        for (let s = -R; s <= R; s += c) {
-          for (let t = -R - L * rnd(); t <= R; t += L * (0.8 + 0.4 * rnd())) {
-            const ax = cx + dx * t + nx * (s + (rnd() - 0.5) * c * 0.5), ay = cy + dy * t + ny * (s + (rnd() - 0.5) * c * 0.5);
+        const nx = -dy, ny = dx, corners = [[0, 0], [W, 0], [0, H], [W, H]];
+        const along = corners.map(([x, y]) => x * dx + y * dy), across = corners.map(([x, y]) => x * nx + y * ny);
+        for (let k = Math.floor(Math.min(...across) / c) - 1; k * c <= Math.max(...across) + c; k++) {
+          const s = k * c;
+          for (let m = Math.floor(Math.min(...along) / L) - 2; m * L <= Math.max(...along) + L; m++) {
+            const rnd = cellRng(k, m, 40 + layer), t = (m + 0.4 * (rnd() - 0.5)) * L;
+            const ax = dx * t + nx * (s + (rnd() - 0.5) * c * 0.5), ay = dy * t + ny * (s + (rnd() - 0.5) * c * 0.5);
             const len = L * (0.6 + 0.35 * rnd()), mx = ax + dx * len / 2, my = ay + dy * len / 2;
             if (mx < -L || my < -L || mx > W + L || my > H + L) continue;
             if (T(mx, my) * 3 < layer + 0.5 + (rnd() - 0.5) * 0.6) continue;
@@ -331,16 +343,17 @@ function textureTree0(kind, { box, g: g0 = 10, hw = 0, color = '#000000', seed =
       // wood: grain lines along x, wavy, pushed around a few knots (with their own rings)
       const c = fit(0.6), lw = lw0(c) * 0.7, step = c / 2;
       const knots = [];
-      for (let k = 0, n = Math.max(1, Math.round((W * H) / (c * c * 600))); k < n; k++) knots.push([rnd() * W, rnd() * H, c * (1.5 + 2 * rnd())]);
+      const K = c * Math.sqrt(600); // a knot in each square of side K, somewhere
+      for (let j = -1; j * K < H + K; j++) for (let i = -1; i * K < W + K; i++) knots.push([(i + hash2(i, j, S + 21)) * K, (j + hash2(i, j, S + 22)) * K, c * (1.5 + 2 * hash2(i, j, S + 23))]);
       const yOf = (x, y) => {
         let d = c * 1.6 * fbm(x / (c * 14), y / (c * 6), S);
         for (const [kx, ky, R] of knots) { const e = Math.exp(-((x - kx) ** 2 + (y - ky) ** 2) / (2 * R * R)); d += Math.sign(y - ky || 1) * R * 1.3 * e; }
         return y + d;
       };
-      for (let y = -c * 3; y < H + c * 3; y += c * (0.75 + 0.5 * hash2(Math.round(y), 1, S))) {
+      for (let n = 0, y = -c * 3; y < H + c * 3; y += c * (0.75 + 0.5 * hash2(n, 1, S)), n++) {
         const pts = [];
         for (let x = -step; x <= W + step; x += step) pts.push([x, yOf(x, y)]);
-        P.poly(lineP(color, lw * (0.5 + hash2(Math.round(y), 2, S))), pts, false);
+        P.poly(lineP(color, lw * (0.5 + hash2(n, 2, S))), pts, false);
       }
       for (const [kx, ky, R] of knots) for (let r = R * 0.25; r < R * 0.9; r += c * 0.5) P.add(lineP(color, lw * 0.8), `M${f2(kx - r * 0.6)} ${f2(ky)}a${f2(r * 0.6)} ${f2(r * 0.3)} 0 1 0 ${f2(r * 1.2)} 0a${f2(r * 0.6)} ${f2(r * 0.3)} 0 1 0 ${f2(-r * 1.2)} 0Z`);
       break;
@@ -348,25 +361,31 @@ function textureTree0(kind, { box, g: g0 = 10, hw = 0, color = '#000000', seed =
     case 'marble': {
       // marble: veins that wander across the shape, thick and thin, with fine branches
       const c = fit(0.4), wMax = hw > 0 ? hw : Math.max(1, c * 0.4), step = c / 2;
-      const n = Math.max(3, Math.round((W + H) / (c * 2.5)));
-      const vein = (x, y, ang, len, wk, depth) => {
+      const vein = (x, y, ang, len, wk, depth, rnd) => {
         const pts = [];
         for (let s = 0; s < len && pts.length < 400; s += step) {
           pts.push([x, y]);
           const a = ang + 1.2 * fbm(x / (c * 5), y / (c * 5), S + depth * 31);
           x += Math.cos(a) * step; y += Math.sin(a) * step;
-          if (depth < 1 && rnd() < 0.03) vein(x, y, a + (rnd() < 0.5 ? 0.7 : -0.7), len * 0.35, wk * 0.45, depth + 1);
+          if (depth < 1 && rnd() < 0.03) vein(x, y, a + (rnd() < 0.5 ? 0.7 : -0.7), len * 0.35, wk * 0.45, depth + 1, rnd);
         }
         widthRuns(P, pts, color, (p) => wk * (0.35 + 0.65 * Math.abs(fbm(p[0] / (c * 3), p[1] / (c * 3), S + 5))), 4, wMax);
       };
-      for (let k = 0; k < n; k++) vein(rnd() * W, rnd() * H, Math.PI / 4 + (rnd() - 0.5) * 0.8 + (rnd() < 0.5 ? Math.PI : 0), (W + H) * 0.8, 0.5 + 0.5 * rnd(), 0);
+      // a vein starts in each square of side K (also in a ring of squares around the region: they wander in), each
+      // 40 grains long
+      const K = c * 5, len = c * 40, m = 1;
+      for (let j = -m; j * K < H + m * K; j++) for (let i = -m; i * K < W + m * K; i++) {
+        const rnd = cellRng(i, j, 60);
+        vein((i + rnd()) * K, (j + rnd()) * K, Math.PI / 4 + (rnd() - 0.5) * 0.8 + (rnd() < 0.5 ? Math.PI : 0), len, 0.5 + 0.5 * rnd(), 0, rnd);
+      }
       break;
     }
     case 'orange': {
       // orange peel: little pits, each a dark hollow with the light on its lower right wall, over a mottled skin
       const c = fit(1.3);
-      for (let y = 0; y < H; y += c * 3) for (let x = 0; x < W; x += c * 3) if (fbm(x / (c * 6), y / (c * 6), S) > 0.15) P.dot(fillP(tint(color, -0.08)), x + c * 1.5, y + c * 1.5, c * 2.2);
-      for (let y = 0; y < H; y += c) for (let x = 0; x < W; x += c) {
+      for (let j = 0; j * c * 3 < H; j++) for (let i = 0; i * c * 3 < W; i++) { const x = i * c * 3, y = j * c * 3; if (fbm(x / (c * 6), y / (c * 6), S) > 0.15) P.dot(fillP(tint(color, -0.08)), x + c * 1.5, y + c * 1.5, c * 2.2); }
+      for (let j = 0; j * c < H; j++) for (let i = 0; i * c < W; i++) {
+        const x = i * c, y = j * c, rnd = cellRng(i, j, 70);
         const px = x + c * (0.2 + 0.6 * rnd()), py = y + c * (0.2 + 0.6 * rnd()), r = c * (0.16 + 0.1 * rnd());
         P.dot(fillP(tint(color, 0.45)), px + r * 0.3, py + r * 0.3, r);
         P.dot(fillP(tint(color, -0.4)), px - r * 0.12, py - r * 0.12, r * 0.92);
@@ -379,7 +398,7 @@ function textureTree0(kind, { box, g: g0 = 10, hw = 0, color = '#000000', seed =
       const lichen = kind === 'lichen', c = fit(lichen ? 2.5 : 3.5), gap = c * (lichen ? 0.1 : 0.08);
       for (const cell of voronoi(W, H, c, S, 0.9)) {
         if (lichen && fbm(cell.p[0] / (c * 6), cell.p[1] / (c * 6), S + 9) + 0.25 * (hash2(cell.id, 3, S) - 0.5) < 0.05) continue;
-        reliefCell(P, cell.poly, cell.p, gap, color, rnd, lichen ? 0.2 : 0.12);
+        reliefCell(P, cell.poly, cell.p, gap, color, cellRng(cell.i, cell.j, 80), lichen ? 0.2 : 0.12);
       }
       break;
     }
@@ -403,8 +422,9 @@ function textureTree0(kind, { box, g: g0 = 10, hw = 0, color = '#000000', seed =
     case 'bark': {
       // tree bark: long vertical fissures, wavy, dark, each with a lit ridge on its right
       const c = fit(1.2), step = c * 0.8;
-      for (let x = -c; x < W + c; x += c * (0.8 + 0.8 * hash2(Math.round(x * 10), 4, S))) {
-        let y = -c * 4 * hash2(Math.round(x * 10), 5, S);
+      for (let n = 0, x = -c; x < W + c; x += c * (0.8 + 0.8 * hash2(n, 4, S)), n++) {
+        const rnd = cellRng(n, 0, 90);
+        let y = -c * 4 * hash2(n, 5, S);
         while (y < H + c) {
           const len = c * (5 + 12 * rnd()), wd = c * (0.12 + 0.22 * rnd()), L = [], R = [], ridge = [];
           for (let t = 0; t <= len; t += step) {
