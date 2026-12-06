@@ -101,3 +101,15 @@ test('a hatching keeps its offset within one period (it used to grow on each res
   assert.ok(wrapOffset({ hatch: 'vert', hgap: 10 }, -3) === 7);
   assert.equal(wrapOffset({ hatch: 'voronoi', hgap: 10 }, 1234), 1234); // a texture doesn't repeat: kept
 });
+
+test('noise on the pattern only: bends the pattern, not the outline; at 0 the files are as without it', () => {
+  const base = { id: 'n1', type: 'rect', layer: 'base', x: 0, y: 0, w: 120, h: 90, stroke: '#000000', fill: '#ffffff', sw: 1, hatch: 'vert', hcol: '#1c3d7a', hgap: 10, z: 1 };
+  const plain = toSVG(docWith(base));
+  assert.equal(toSVG(docWith({ ...base, pnz: 0 })), plain);
+  const noisy = docWith({ ...base, pnz: 0.6 });
+  assert.equal(noisy.objects.n1.pnz, 0.6);
+  const s = spec(noisy.objects.n1), outline = s.els.find((e) => e.tag === 'rect' && !e.defs);
+  assert.deepEqual([outline.a.x, outline.a.y, outline.a.width, outline.a.height], [0, 0, 120, 90]);
+  assert.ok(s.els.some((e) => e.tag === 'pattern' && e.bent), 'the pattern is bent');
+  for (const f of [toPDF, toEPS, toTikZ]) assert.ok(f(noisy).length > 0);
+});

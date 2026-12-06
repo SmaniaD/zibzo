@@ -242,6 +242,10 @@ const COMMON = {
   // Texture pattern (hatch one of TEXTURES, see textures.js): `hsd` = its seed (another layout of the same texture;
   // absent = 1)
   hsd: (v) => Number.isInteger(v) && v >= 0 && v < 1e6,
+  // Noise on the pattern only (hatching, tiling or texture; the outline stays): `pnz` its strength 0..1 (absent or 0 =
+  // none: the pattern is the usual repeating one, files as before), `png` its grain in px (absent or 0 = twice the spacing)
+  pnz: num(0, 1),
+  png: num(0, 4000),
   // Tiling pattern (hatch 'tile'): `htl` = the tiling's id (doc.t_<id>), `hts` = its size on this
   // object (1 = as drawn in the tiling's tab; absent = 1).
   htl: (v) => v === '' || isId(v),
@@ -2240,6 +2244,25 @@ function lumLayer(o, els, inner, white, side, col = null) {
   return rgb ? 'own' : true;
 }
 
+// a pattern bent by the pattern noise of o (kept: the same tile, box and noise give the same result)
+const noisyCache = new Map();
+export const patNoiseGrain = (o) => o.png || 2 * (o.hgap || 10) * (o.hatch === 'tile' ? 4 * (o.hts || 1) : 1);
+function noisyPattern(e, o, pb) {
+  const g = patNoiseGrain(o), sf = [0, o.pnz, g, ((o.hsd || 1) * 31 + 7) % 1e6, 0, 0];
+  const key = JSON.stringify([e.a, sf, pb]) + '|' + (e.tree.length > 400 ? texKeyOf(e.tree) : JSON.stringify(e.tree));
+  let r = noisyCache.get(key);
+  if (r === undefined) {
+    r = bendPattern(e.a, e.tree, surfaceMap(sf, pb), warpBox(pb), 2, pb, surfaceFine(sf, pb)) || null;
+    if (noisyCache.size > 60) noisyCache.clear();
+    noisyCache.set(key, r);
+  }
+  if (r) { e.a = { ...r.a, id: e.a.id }; e.tree = r.tree; e.bent = true; }
+}
+// a big tree (a texture) is known by its identity: an id per tree
+const texKeys = new WeakMap();
+let texKeyN = 0;
+const texKeyOf = (t) => { let k = texKeys.get(t); if (!k) texKeys.set(t, (k = 'T' + ++texKeyN)); return k; };
+
 // ---- textures (textures.js): the shape's box, its outline (for the engraving) and the tone from the light and shade
 // (darkness 0..1: 0 at the light end, 1 at the dark end, scaled by hlum; 0.5 everywhere without it). Kept while
 // nothing that changes them changes (moving the shape doesn't: the texture is in the shape's own space).
@@ -2576,6 +2599,12 @@ export function spec(o, img = null) {
       const r = bendPattern(e.a, e.tree, lens.map, lens.b, lens.n, lm ? { x: lb.x - lm, y: lb.y - lm, w: lb.w + 2 * lm, h: lb.h + 2 * lm } : lb, lens.per);
       if (r) { e.a = r.a; e.tree = r.tree; e.bent = true; }
     }
+  }
+  // noise on the pattern only (pnz, png): its tiles laid out over the object and bent by a noise, like a lens does,
+  // but the outline stays as it is. Nothing at all without it (the usual repeating pattern)
+  if (o.pnz > 0) {
+    const lb = localBox(o), lm = o.type === 'line' ? lineMargin(o) : 0, pb = lm ? { x: lb.x - lm, y: lb.y - lm, w: lb.w + 2 * lm, h: lb.h + 2 * lm } : lb;
+    for (const e of els) if (e.defs && e.tag === 'pattern') noisyPattern(e, o, pb);
   }
   if (lumMask) {
     // light and shade over a tiling: the shape again, above the pattern, filled with the white-black

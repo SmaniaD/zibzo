@@ -2,7 +2,7 @@
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { Panel, clamp, el, setAttrs, slider, store, ui } from '../ui.js';
-import { dashArray, fillLayers, hatchWidth, isTexture, nibOf, nibOutline, ptsBox, smoothPath } from '../shared.js';
+import { dashArray, fillLayers, hatchWidth, isTexture, patNoiseGrain, nibOf, nibOutline, ptsBox, smoothPath } from '../shared.js';
 import { G, S, panels, r2, tiling, uid } from './state.js';
 import { beginTx, exec, transient } from './ops.js';
 import { endStyleDrag, fillable, setStyle, setStyles, styleTargets } from './commands.js';
@@ -485,6 +485,21 @@ const styleSecs = {
       }
     }
     if (st.hatch !== 'solid' && !(st.hatch === 'tile' && tiling)) {
+      // noise on the pattern only (Daniel, 2026-12-06): Noise (its strength) and Grain (its size), value buttons that
+      // open a slider; at 0 the pattern is the usual one (same files)
+      const nz = Math.round((st.pnz || 0) * 100), o1 = S.doc.objects[[...S.sel][0]];
+      const grain = () => Math.round(S.style.png || patNoiseGrain({ ...(o1 || {}), ...S.style }));
+      x = valueButton(body, pad, y, 'Noise', `${nz}%`, `Noise on the pattern: ${nz}%. Tap to change it (the shape's outline stays as it is)`,
+        (g) => openGridPop(g, 'Pattern noise', (pg, py) => popSlider(pg, py, () => `${Math.round((S.style.pnz || 0) * 100)}%`, S.style.pnz || 0,
+          (t, phase) => setStyle('pnz', Math.round(t * 100) / 100, phase))),
+        (dir, phase) => setStyle('pnz', stepValue(S.style.pnz || 0, dir, 0.01, 0, 1), phase));
+      if (st.pnz > 0) {
+        valueButton(body, x, y, 'Grain', `${grain()} px`, `Size of the pattern noise's waves: ${grain()} px. Tap to change it`,
+          (g) => openGridPop(g, 'Pattern noise: grain', (pg, py) => popSlider(pg, py, () => `${grain()} px`, Math.log(grain() / 2) / Math.log(500),
+            (t, phase) => setStyle('png', Math.round(2 * 500 ** t), phase))),
+          (dir, phase) => setStyle('png', stepValue(grain(), dir, 1, 2, 1000), phase));
+      }
+      y += 36 + 18;
       // light and shade over the pattern: off, linear or radial (always at full strength: how strong it
       // looks is set by the length of its segment on the drawing, the "pattern gradient" dots)
       label(body, pad, y, 'Light and shade');

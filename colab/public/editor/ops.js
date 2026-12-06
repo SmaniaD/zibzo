@@ -130,7 +130,7 @@ export function imgOps(objs) {
 }
 // current value of a property, with the optional ones' default (arrow in the old format: open head at the end)
 export const current = (o, k) => o[k] ?? (k === 'h2' && o.arrow ? 'open' : UNSET[k]);
-const UNSET = { wp: [], gw: [], htl: '', hts: 1, pfix: false, hlum: 0, hlang: 0, hlk: 'linear', hlpts: [], hox: 0, hoy: 0, tl: '', flip: false, fo: 1, so: 1, fa: 1, pa: 1, hw: 0, dl: 1, dg: 1, rot: 0, grot: 0, grots: [], slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', c1: '', c2: '', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, mask: '', mks: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false, al: 'l', tw: 0, tm: 0, nib: 'round', nang: 45 }; // value of an optional property the object doesn't have yet
+const UNSET = { wp: [], gw: [], htl: '', hts: 1, pnz: 0, png: 0, hsd: 1, pfix: false, hlum: 0, hlang: 0, hlk: 'linear', hlpts: [], hox: 0, hoy: 0, tl: '', flip: false, fo: 1, so: 1, fa: 1, pa: 1, hw: 0, dl: 1, dg: 1, rot: 0, grot: 0, grots: [], slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', c1: '', c2: '', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, mask: '', mks: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false, al: 'l', tw: 0, tm: 0, nib: 'round', nang: 45 }; // value of an optional property the object doesn't have yet
 
 // the op that undoes `op`, computed BEFORE applying it
 function inverse(op) {
