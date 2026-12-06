@@ -22,6 +22,13 @@ on:
 permissions:
   contents: read
 
+# A newer run for the same branch cancels the older one still running (e.g. a pull request run and the bot's
+# reference commit). Reference updates have their own group, so a test run can't cancel the job that makes the
+# pictures; the bot's push then cancels the test run of the [update refs] commit, which compared with the old pictures.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}-${{ (inputs.update_references || (github.event_name == 'push' && contains(github.event.head_commit.message, '[update refs]'))) && 'refs' || 'test' }}
+  cancel-in-progress: true
+
 jobs:
   test:
     if: ${{ !inputs.update_references && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[update refs]')) }}

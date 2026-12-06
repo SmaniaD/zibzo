@@ -365,10 +365,12 @@ function treeNode([tag, a, kids], inh, paints) {
   }
   if (tag === 'text') {
     if (typeof kids !== 'string' || !kids || !st.fill || st.fill.pat) return [];
-    return wrap([{ t: 'text', x: +a.x || 0, y: +a.y || 0, size: st.size || 16, str: kids, fill: st.fill, font: st.font || 'F1' }]);
+    return wrap(partAlpha({ t: 'text', x: +a.x || 0, y: +a.y || 0, size: st.size || 16, str: kids, fill: st.fill, font: st.font || 'F1' }, a));
   }
   const p = pathNode(tag, a, st);
-  return p ? wrap([p]) : [];
+  // (fill-opacity / stroke-opacity of a tiling's motif shape: without them a translucent shape on top of the
+  // motif came out opaque and hid the rest of the motif in PDF, EPS and TikZ)
+  return p ? wrap(partAlpha(p, a)) : [];
 }
 
 // ---------------------------------------------------------------- images
@@ -482,6 +484,158 @@ function partAlpha(n, a) {
   return [wrap({ ...n, stroke: null, ...half('fill') }, fo), wrap({ ...n, fill: null, ...half('stroke') }, so)];
 }
 
+// EPS has no transparency: a translucent shape mixes its color with the paper, so in a tiling's motif a translucent
+// shape on top (e.g. a tinted glass over the motif) hid the shapes under it. Such a shape (one solid fill) becomes a
+// 'veil' that keeps the shapes drawn before it, at the same level, to paint them again inside it, tinted with its
+// color: the same colors as the screen where opaque shapes meet it
+function veils(list) {
+  const out = [];
+  for (const n of list) {
+    const k = n.t === 'alpha' && n.kids.length === 1 ? n.kids[0] : null;
+    if (k && k.t === 'path' && Array.isArray(k.fill) && !k.stroke && out.length) out.push({ t: 'veil', op: n.op, shape: k, under: out.slice() });
+    else out.push(n.kids && (n.t === 'q' || n.t === 'clip') ? { ...n, kids: veils(n.kids) } : n);
+  }
+  return out;
+}
+
+// a path painted in one go: only a fill (a color, a gradient or a light-and-shade piece) or only a stroke (a fill
+// and a stroke overlap; a pattern draws many shapes)
+const plainPart = (n) => n.t === 'path' && (n.fill ? !n.stroke && !n.fill.pat : Array.isArray(n.stroke) || !!(n.stroke && n.stroke.lumc));
+
+// The box a drawing node covers, in the space of its list (m: that space's matrix to the root); null = nothing,
+// a box without limits when not known
+const ANY = [-Infinity, -Infinity, Infinity, Infinity];
+function nodeBox(n, m) {
+  const pts = (P) => {
+    let b = null;
+    for (const [x, y] of P) {
+      const X = m[0] * x + m[2] * y + m[4], Y = m[1] * x + m[3] * y + m[5];
+      b = b ? [Math.min(b[0], X), Math.min(b[1], Y), Math.max(b[2], X), Math.max(b[3], Y)] : [X, Y, X, Y];
+    }
+    return b;
+  };
+  const segPts = (segs, w = 0) => segs.flatMap((g) => { const o = []; for (let i = 1; i + 1 < g.length; i += 2) o.push([g[i] - w, g[i + 1] - w], [g[i] + w, g[i + 1] + w]); return o; });
+  const join = (bs) => bs.reduce((a, b) => (!b ? a : !a ? b : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]), null);
+  const cut = (a, b) => (a && b ? (Math.max(a[0], b[0]) < Math.min(a[2], b[2]) && Math.max(a[1], b[1]) < Math.min(a[3], b[3]) ? [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])] : null) : a);
+  if (n.t === 'path') return pts(segPts(n.segs, n.stroke ? (n.sw || 0) : 0));
+  if (n.t === 'alpha') return join(n.kids.map((k) => nodeBox(k, m)));
+  if (n.t === 'clip') return cut(join(n.kids.map((k) => nodeBox(k, m))), pts(segPts(n.segs)));
+  if (n.t === 'q') {
+    const mm = mul(m, n.m), inner = join(n.kids.map((k) => nodeBox(k, mm)));
+    const [x, y, w, h] = n.clip || [];
+    return n.clip ? cut(inner, pts([[x, y], [x + w, y], [x + w, y + h], [x, y + h]])) : inner;
+  }
+  return ANY;
+}
+
+// A pattern drawn over its shape's own opaque background (under): a translucent motif shape in one plain color that
+// covers nothing else of the motif shows only that background, so its color is mixed with it here and it is painted
+// opaque: the same colors, without transparency (PDF readers and print drivers are slow with thousands of
+// translucent pieces, EPS has none). Shapes over other motif shapes keep their opacity.
+function overUnder(list, under) {
+  // what is drawn so far, in order: { b: box, P: outline (closed polyline) or null = the whole box, w: half the
+  // stroke, n: the node, m: its matrix, clips: the clips around it ({ segs, eo, m } or { rect, m }) }
+  const seen = [];
+  const boxHit = (a, b) => Math.max(a[0], b[0]) < Math.min(a[2], b[2]) && Math.max(a[1], b[1]) < Math.min(a[3], b[3]);
+  const meet = (r, q) => boxHit(r.b, q.b) && (!r.P || !q.P || outlinesMeet(r.P, q.P, r.w + q.w + 0.01));
+  const half = (n, m) => (n.stroke ? (n.sw || 0) * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) / 2 : 0);
+  const entry = (n, m, clips) => { const b = nodeBox(n, m); return b && { b, P: n.t === 'path' ? outline(n.segs, m) : null, w: n.t === 'path' ? half(n, m) : 0, n, m, clips }; };
+  // a node seen through a glass of color g at opacity op (null: can't, e.g. a pattern or a text)
+  const tint = (n, g, op) => {
+    const c = (q) => q.map((v, i) => g[i] * op + v * (1 - op));
+    if (n.t === 'path') {
+      const f = !n.fill ? null : Array.isArray(n.fill) ? c(n.fill) : n.fill.grad ? { grad: { ...n.fill.grad, c1: c(n.fill.grad.c1), c2: c(n.fill.grad.c2) } } : undefined;
+      const st = !n.stroke ? null : Array.isArray(n.stroke) ? c(n.stroke) : undefined;
+      return f === undefined || st === undefined ? null : { ...n, fill: f, stroke: st };
+    }
+    if (n.t === 'q' || n.t === 'clip') { const kids = n.kids.map((k) => tint(k, g, op)); return kids.includes(null) ? null : { ...n, kids }; }
+    return null;
+  };
+  const inv = (M) => { const d = M[0] * M[3] - M[1] * M[2]; return [M[3] / d, -M[1] / d, -M[2] / d, M[0] / d, (M[2] * M[5] - M[3] * M[4]) / d, (M[1] * M[4] - M[0] * M[5]) / d]; };
+  // node r.n redrawn, from a list whose matrix is m, with its own clips around it
+  const again = (r, kid, m) => {
+    let at = r.m, node = kid;
+    for (let i = r.clips.length - 1; i >= 0; i--) {
+      const c = r.clips[i];
+      node = { t: 'q', m: mul(inv(c.m), at), kids: [node] };
+      node = c.rect ? { t: 'q', m: IDENT, clip: c.rect, kids: [node] } : { t: 'clip', segs: c.segs, eo: c.eo, kids: [node] };
+      at = c.m;
+    }
+    return { t: 'q', m: mul(inv(m), at), kids: [node] };
+  };
+  const walk = (nodes, m, clips) => nodes.map((n) => {
+    const k = n.t === 'alpha' && n.kids.length === 1 ? n.kids[0] : null;
+    if (k && k.t === 'path' && Math.abs(m[0] * m[3] - m[1] * m[2]) > 1e-12 && (Array.isArray(k.fill) ? !k.stroke : !k.fill && Array.isArray(k.stroke))) {
+      const q = entry(k, m, clips);
+      const under2 = q && seen.filter((r) => meet(r, q));
+      const c = (v) => v.map((x, i) => under[i] * (1 - n.op) + x * n.op);
+      let out = null;
+      if (q && !under2.length) out = k.fill ? { ...k, fill: c(k.fill) } : { ...k, stroke: c(k.stroke) };
+      else if (q && k.fill) {
+        // over other motif shapes: inside it, its color over the background, then those shapes again, seen through it
+        const redo = under2.map((r) => { const t = tint(r.n, k.fill, n.op); return t && again(r, t, m); });
+        if (!redo.includes(null)) out = { t: 'clip', segs: k.segs, kids: [{ ...k, fill: c(k.fill) }, ...redo] };
+      }
+      if (out) { seen.push({ ...q, n: out }); return out; }
+    }
+    if (n.t === 'q') return { ...n, kids: walk(n.kids, mul(m, n.m), n.clip ? [...clips, { rect: n.clip, m }] : clips) };
+    if (n.t === 'clip') return { ...n, kids: walk(n.kids, m, [...clips, { segs: n.segs, eo: n.eo, m }]) };
+    const e = entry(n, m, clips);
+    if (e) seen.push(e);
+    return n;
+  });
+  return walk(list, IDENT, []);
+}
+// a path's outline as one polyline through all its points (curves sampled), in the root space (null: too few points)
+function outline(segs, m) {
+  const P = [];
+  let x = 0, y = 0;
+  const at = (X, Y) => P.push([m[0] * X + m[2] * Y + m[4], m[1] * X + m[3] * Y + m[5]]);
+  for (const g of segs) {
+    if (g[0] === 'C') {
+      for (let i = 1; i <= 8; i++) {
+        const t = i / 8, u = 1 - t;
+        at(u * u * u * x + 3 * u * u * t * g[1] + 3 * u * t * t * g[3] + t * t * t * g[5], u * u * u * y + 3 * u * u * t * g[2] + 3 * u * t * t * g[4] + t * t * t * g[6]);
+      }
+      x = g[5]; y = g[6];
+    } else if (g[0] === 'M' || g[0] === 'L') { at(g[1], g[2]); x = g[1]; y = g[2]; }
+  }
+  return P.length > 2 ? P : null;
+}
+// whether two closed outlines come closer than d (they cross, one holds the other, or their edges are near)
+function outlinesMeet(A, B, d) {
+  const inside = ([x, y], P) => {
+    let c = false;
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < ((P[j][0] - P[i][0]) * (y - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0]) c = !c;
+    return c;
+  };
+  if (inside(A[0], B) || inside(B[0], A)) return true;
+  const segDist = (p, q, a, b) => {
+    const cr = (o, s, t) => (s[0] - o[0]) * (t[1] - o[1]) - (s[1] - o[1]) * (t[0] - o[0]);
+    if (cr(p, q, a) * cr(p, q, b) < 0 && cr(a, b, p) * cr(a, b, q) < 0) return 0;
+    const pd = (o, s, t) => {
+      const dx = t[0] - s[0], dy = t[1] - s[1], L = dx * dx + dy * dy, u = L ? Math.max(0, Math.min(1, ((o[0] - s[0]) * dx + (o[1] - s[1]) * dy) / L)) : 0;
+      return Math.hypot(o[0] - s[0] - u * dx, o[1] - s[1] - u * dy);
+    };
+    return Math.min(pd(p, a, b), pd(q, a, b), pd(a, p, q), pd(b, p, q));
+  };
+  for (let i = 0; i < A.length; i++) for (let j = 0; j < B.length; j++) if (segDist(A[i], A[(i + 1) % A.length], B[j], B[(j + 1) % B.length]) < d) return true;
+  return false;
+}
+
+// A pattern's matrix m (cells of side g) with its origin moved by whole cells next to the shape's first point (the
+// same tiling): PDFium placed the cells of a pattern with transparency inside half a cell off when the origin lay far
+// from the shape (a big pattern offset), in the PDF and in PDFs made from the EPS
+function nearOrigin(m, g, segs) {
+  const q0 = segs && segs[0], det = m[0] * m[3] - m[1] * m[2];
+  if (!q0 || q0.length < 3 || !det || !(g > 0)) return m;
+  const X = q0[1] - m[4], Y = q0[2] - m[5], u = (m[3] * X - m[2] * Y) / det, v = (-m[1] * X + m[0] * Y) / det;
+  return mul(m, [1, 0, 0, 1, Math.floor(u / g) * g, Math.floor(v / g) * g]);
+}
+
+// whether a drawing tree has a translucent part (an 'alpha' node)
+const hasAlpha = (list) => list.some((n) => n.t === 'alpha' || (n.kids && hasAlpha(n.kids)));
+
 // The paints a tiling's cell defines for its motif (each motif shape's gradient or pattern, in the
 // cell's <defs>), so that fill="url(#...)" inside the cell finds them; without them the shape went black
 function treePaints(tree, paints = {}) {
@@ -550,7 +704,15 @@ function objectNode(o, img) {
       const g = p.fill && p.fill.grad, solid = Array.isArray(p.fill) ? p.fill : g ? g.c1.map((v, k) => (v + g.c2[k]) / 2) : null;
       under = solid && !(e.a['fill-opacity'] != null && +e.a['fill-opacity'] < 1) ? solid : null;
     }
-    else if (under && p.fill && p.fill.pat) { for (const q of parts) if (q.t === 'alpha' && q.kids[0].fill) q.under = under; under = null; }
+    else if (under && p.fill && p.fill.pat) {
+      for (const q of parts) {
+        if (q.t === 'alpha' && q.kids[0].fill) q.under = under;
+        // (and translucent shapes inside the pattern's motif, for an opaque pattern too)
+        const k = q.t === 'alpha' ? q.kids[0] : q;
+        if (k.fill && k.fill.pat) k.fill = { ...k.fill, pat: { ...k.fill.pat, kids: overUnder(k.fill.pat.kids, under), under } };
+      }
+      under = null;
+    }
     kids.push(...(e.a.transform ? [{ t: 'q', m: parseTransform(e.a.transform), kids: parts }] : parts));
   }
   if (!kids.length) return null;
@@ -1095,7 +1257,10 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
     if (n.fill && n.fill.lumc) s += `/Pattern cs /P${lumPaint(n.fill)} scn\n`;
     else if (n.fill && n.fill.pat) {
       const p = n.fill.pat;
-      const id = add(xstream(`/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /Matrix [${mat(mul(base, mul(ctm, p.m)))}] /Resources @RES`, inCell(() => draw(p.kids, IDENT))));
+      // the pattern's origin moved by whole cells next to the shape (the same tiling): PDFium places the cells of a
+      // pattern with transparency inside half a cell off when the origin lies far from the shape (pattern offset)
+      const PM = mul(ctm, nearOrigin(p.m, p.g, n.segs));
+      const id = add(xstream(`/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /Matrix [${mat(mul(base, PM))}] /Resources @RES`, inCell(() => draw(p.kids, IDENT))));
       pats.push(id);
       s += `/Pattern cs /P${id} scn\n`;
     } else if (n.fill && n.fill.grad) {
@@ -1155,6 +1320,13 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
         if (n.clip) s += `${n.clip.map(f).join(' ')} re W n\n`;
         if (!isIdent(n.m)) s += `${mat(n.m)} cm\n`;
         s += draw(n.kids, mul(ctm, n.m)) + 'Q\n';
+      } else if (n.t === 'alpha' && n.kids.length === 1 && plainPart(n.kids[0])) {
+        // one fill or one stroke in a plain color: painted once, so the opacity in the graphics state is the same as a
+        // group, without a form (a tiling with translucent motif shapes made thousands of forms, which readers and
+        // print drivers were slow to flatten)
+        const key = f(n.op);
+        if (!gs.has(key)) gs.set(key, add(`<< /Type /ExtGState /ca ${key} /CA ${key} >>`));
+        s += `q /G${gs.get(key)} gs\n${draw(n.kids, ctm)}Q\n`;
       } else if (n.t === 'alpha') {
         // translucent part of an object (the stroke, the background or the pattern, each with its own
         // opacity): a transparency group like the outer ones. The form's matrix undoes the
@@ -1344,6 +1516,15 @@ function epsOf({ box, nodes: all, bg, doc }, title, fonts = {}) {
         s += draw(n.kids, op) + 'grestore\n';
       } else if (n.t === 'clip') {
         s += `gsave\n${path(n.segs)}${n.eo ? 'eoclip' : 'clip'} newpath\n${draw(n.kids, op)}grestore\n`;
+      } else if (n.t === 'veil') {
+        // a translucent shape of a tiling's motif over the motif drawn before it (see veils): inside the shape, its
+        // color mixed with the paper, then what is under it again, mixed with its color
+        const v = n.shape, g0 = ground;
+        s += `gsave\n${path(v.segs)}clip\n${path(v.segs)}${rgb(v.fill, op * n.op)} rg fill\n`;
+        ground = v.fill;
+        s += draw(n.under, op * (1 - n.op));
+        ground = g0;
+        s += 'grestore\n';
       } else if (n.t === 'path' && n.fill && n.fill.pat && n.fill.pat.lum) {
         // Pattern with light and shade, as in the PDF (lumPath): the cells drawn one by one, clipped to the shape, each
         // piece of the motif painted with its own gradient (its color toward white and black) placed by the shape's
@@ -1403,7 +1584,11 @@ function epsOf({ box, nodes: all, bg, doc }, title, fonts = {}) {
     else if (n.fill && n.fill.pat) {
       const p = n.fill.pat;
       // the pattern is tied to the object's space at the moment it is created (rotates along)
-      fill = `<< /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /PaintProc { pop\n${draw(p.kids, op)}} >> [${mat(p.m)}] makepattern setpattern fill\n`;
+      // (translucent motif shapes mix with the shape's own background, when it has one, not with the paper)
+      const g0 = ground;
+      if (p.under && op >= 1) ground = p.under;
+      fill = `<< /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /PaintProc { pop\n${draw(p.kind === 'tile' ? veils(p.kids) : p.kids, op)}} >> [${mat(nearOrigin(p.m, p.g, n.segs))}] makepattern setpattern fill\n`;
+      ground = g0;
     } else if (n.fill && n.fill.grad) {
       // gradient: clips to the shape and paints the shading (PostScript level 3)
       const g = n.fill.grad;
@@ -1702,7 +1887,14 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
               s += `${pad}% tiling too dense to draw cell by cell: left out\n`;
             } else {
               s += `${pad}\\begin{scope}\n${in2}\\clip ${d};\n`;
-              for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) s += draw(p.kids, mul(pm, [1, 0, 0, 1, i * p.g, j * p.g]), in2);
+              // a cell's drawing reaches into its neighbors (the copies the pattern's square cuts); opaque, drawing it
+              // twice shows nothing, but a translucent motif shape would be painted twice there: then each cell is
+              // clipped to its square, as the PDF and SVG patterns are
+              const cut = hasAlpha(p.kids);
+              for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+                const cm = mul(pm, [1, 0, 0, 1, i * p.g, j * p.g]);
+                s += cut ? `${in2}\\begin{scope}\\clip ${at(cm, 0, 0)} -- ${at(cm, p.g, 0)} -- ${at(cm, p.g, p.g)} -- ${at(cm, 0, p.g)} -- cycle;\n${draw(p.kids, cm, in2 + '  ')}${in2}\\end{scope}\n` : draw(p.kids, cm, in2);
+              }
               s += `${pad}\\end{scope}\n`;
             }
             if (n.stroke) s += `${pad}\\path[${strokeOpts(n, k).join(', ')}] ${d};\n`;
