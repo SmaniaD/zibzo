@@ -623,6 +623,16 @@ function outlinesMeet(A, B, d) {
   return false;
 }
 
+// A pattern's matrix m (cells of side g) with its origin moved by whole cells next to the shape's first point (the
+// same tiling): PDFium placed the cells of a pattern with transparency inside half a cell off when the origin lay far
+// from the shape (a big pattern offset), in the PDF and in PDFs made from the EPS
+function nearOrigin(m, g, segs) {
+  const q0 = segs && segs[0], det = m[0] * m[3] - m[1] * m[2];
+  if (!q0 || q0.length < 3 || !det || !(g > 0)) return m;
+  const X = q0[1] - m[4], Y = q0[2] - m[5], u = (m[3] * X - m[2] * Y) / det, v = (-m[1] * X + m[0] * Y) / det;
+  return mul(m, [1, 0, 0, 1, Math.floor(u / g) * g, Math.floor(v / g) * g]);
+}
+
 // whether a drawing tree has a translucent part (an 'alpha' node)
 const hasAlpha = (list) => list.some((n) => n.t === 'alpha' || (n.kids && hasAlpha(n.kids)));
 
@@ -1249,12 +1259,7 @@ function toPDF0(doc, { margin = 20, title = 'drawing', fonts = {}, compress = tr
       const p = n.fill.pat;
       // the pattern's origin moved by whole cells next to the shape (the same tiling): PDFium places the cells of a
       // pattern with transparency inside half a cell off when the origin lies far from the shape (pattern offset)
-      let PM = mul(ctm, p.m);
-      const q0 = n.segs && n.segs[0], det = PM[0] * PM[3] - PM[1] * PM[2];
-      if (q0 && det && p.g > 0) {
-        const X = q0[1] - PM[4], Y = q0[2] - PM[5], u = (PM[3] * X - PM[2] * Y) / det, v = (-PM[1] * X + PM[0] * Y) / det;
-        PM = mul(PM, [1, 0, 0, 1, Math.floor(u / p.g) * p.g, Math.floor(v / p.g) * p.g]);
-      }
+      const PM = mul(ctm, nearOrigin(p.m, p.g, n.segs));
       const id = add(xstream(`/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /Matrix [${mat(mul(base, PM))}] /Resources @RES`, inCell(() => draw(p.kids, IDENT))));
       pats.push(id);
       s += `/Pattern cs /P${id} scn\n`;
@@ -1582,7 +1587,7 @@ function epsOf({ box, nodes: all, bg, doc }, title, fonts = {}) {
       // (translucent motif shapes mix with the shape's own background, when it has one, not with the paper)
       const g0 = ground;
       if (p.under && op >= 1) ground = p.under;
-      fill = `<< /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /PaintProc { pop\n${draw(p.kind === 'tile' ? veils(p.kids) : p.kids, op)}} >> [${mat(p.m)}] makepattern setpattern fill\n`;
+      fill = `<< /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /PaintProc { pop\n${draw(p.kind === 'tile' ? veils(p.kids) : p.kids, op)}} >> [${mat(nearOrigin(p.m, p.g, n.segs))}] makepattern setpattern fill\n`;
       ground = g0;
     } else if (n.fill && n.fill.grad) {
       // gradient: clips to the shape and paints the shading (PostScript level 3)
