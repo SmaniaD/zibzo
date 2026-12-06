@@ -58,7 +58,8 @@ const READER_TOLERANCE = Number(process.env.READER_TOLERANCE || 0.5); // percent
 // PDF), no LaTeX documents, no other PDF readers, no print path. The full run (pull requests to main) does everything.
 const QUICK = !!process.env.VISUAL_QUICK;
 const FORMATS = QUICK ? ['svg', 'png', 'eps', 'pdf'] : ['svg', 'png', 'eps', 'pdf', 'pdflatex', 'epslatex', 'epspdf', 'tikz', 'psfrag'];
-const DOCS = QUICK ? [] : ['pdf', 'pdflatex', 'epslatex', 'epspdf', 'tikz', 'psfrag']; // the PDF documents among them
+const DOCS = ['pdf', 'pdflatex', 'epslatex', 'epspdf', 'tikz', 'psfrag']; // the PDF documents among the formats
+const READ_DOCS = QUICK ? [] : DOCS; // the ones also read by the other PDF readers (not in the quick check)
 const READERS = ['pdfjs', 'pdfium', 'mupdf', 'gs'];
 // the print path: the app's PDF turned into PostScript as print drivers do (poppler's pdftops, as CUPS does, and
 // Ghostscript's ps2write), which flattens its transparency (soft masks, opacity, image alpha); then drawn by gs
@@ -363,7 +364,7 @@ test('visual exports', async (t) => {
     }
     // the same PDF documents in the other readers, each against poppler's picture of it; the app's own PDF also
     // through the print path
-    for (const doc of DOCS) for (const reader of [...READERS, ...(doc === 'pdf' ? PRINTS : [])]) {
+    for (const doc of READ_DOCS) for (const reader of [...READERS, ...(doc === 'pdf' ? PRINTS : [])]) {
       await t.test(`${name} ${doc} in ${reader}`, async (tt) => {
         const need = [...missing[doc], ...missing[reader]];
         const base = path.join(dir, `${doc}.png`);
