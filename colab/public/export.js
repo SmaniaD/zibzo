@@ -1711,6 +1711,27 @@ function hatchShapes(kind, g, x0, y0, x1, y1) {
 // white or light, made the text disappear).
 // TikZ code size (characters) above which pdflatex may run out of memory (it stopped at 4.5 MB; 1.5 MB took
 // half its memory): the file then says to compile with lualatex
+// TeX reads a source line into a fixed buffer (buf_size, 200000 characters in TeX Live): a texture or a
+// bent pattern merged into one path can be longer. Break long lines at spaces (TeX reads a line end as
+// a space), only before a comment starts, so the picture is the same
+const TEX_LINE = 2000;
+export function wrapTexLine(line) {
+  if (line.length <= TEX_LINE) return line;
+  const pct = line.search(/(^|[^\\])%/);
+  const end = pct < 0 ? line.length : pct + 1;
+  const indent = line.match(/^ */)[0] + '  ';
+  const out = [];
+  let from = 0;
+  while (end - from > TEX_LINE) {
+    let cut = line.lastIndexOf(' ', from + TEX_LINE);
+    if (cut <= from) cut = line.indexOf(' ', from + TEX_LINE);
+    if (cut < 0 || cut >= end) break;
+    out.push(line.slice(from, cut));
+    from = cut + 1;
+  }
+  out.push(line.slice(from));
+  return out.map((l, i) => (i ? indent + l : l)).join('\n');
+}
 export const BIG_TIKZ = 1.8e6;
 function plainTextColor(n) {
   const fl = n.fill;
@@ -1957,7 +1978,7 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
     // the coordinates count from the page corner: a drawing far from the origin doesn't
     // exceeds TeX's size limit (~16000 pt); the radial shadings it needs declared first
     ((body) => [...shadeDecls, body].join('\n'))(draw(nodes, [1, 0, 0, 1, -box.x, -box.y], '  ')) + '\\end{tikzpicture}',
-  ].join('\n');
+  ].join('\n').split('\n').map(wrapTexLine).join('\n');
   // the images are files next to it (\includegraphics looks for them in the document's folder)
   // a big picture (a tiling drawn cell by cell, light and shade): pdflatex and xelatex keep the whole
   // picture in their fixed memory and stop at about 3 MB of TikZ ("TeX capacity exceeded");

@@ -71,6 +71,8 @@ const KNOWN = [
     why: 'MuPDF 1.27.0 (Ubuntu, on CI) paints the translucent fills (transparency groups with /ca) of the PDF placed by pdflatex at full strength, with seams at the tiling cells; poppler, pdf.js, PDFium and Ghostscript draw that file right, and MuPDF 1.23, 1.27.1 and 1.28 draw the same drawing right' },
   { scene: 'masks', docs: ['pdf'], readers: ['print-pdftops'], tolerance: 1.5,
     why: 'the dots inside the "MASK" text mask: Ghostscript draws pdftops\' PostScript clip of the letters a little off (the same Ghostscript glitch as in the EPS; ps2write and the PDF itself are right)' },
+  { scene: 'surfaces', docs: ['pdflatex'], readers: ['pdfium'], tolerance: 1.5,
+    why: 'the dew drops and pores are many small translucent pieces: in the PDF placed by pdflatex PDFium antialiases their edges a little differently from poppler (0.56% of the blocks on CI; the app\'s own PDF passes)' },
 ];
 const known = (scene, doc, reader) => KNOWN.find((k) => k.scene === scene && k.docs.includes(doc) && k.readers.includes(reader));
 
