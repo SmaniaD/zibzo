@@ -18,6 +18,7 @@ import { clamp } from '../ui.js';
 import { nodesPatch } from './bezier.js';
 import { compoundShape, loadPaper, membersOf } from '../boolean.js';
 import { S, focus, pageUrl, r2, room } from './state.js';
+import { gestureEnd, gestureStart } from './fast-draw.js';
 import { curLevel, drawObject, inFocus, layerOf, maskTouched, metrics, nodeFor, nodes, placeObject, setLevel, showHide, syncFocus, syncLayers } from './render.js';
 
 // ------------------------------------------------------------- operations
@@ -579,9 +580,11 @@ export function beginTx(ids, keysOf = (o) => GEO[o.type]) {
     const o = S.doc.objects[id];
     if (o) before.set(id, pick(o, hasPattern(o) ? [...new Set([...keysOf(o), 'hox', 'hoy'])] : keysOf(o)));
   }
+  gestureStart(ids); // heavy objects are drawn fast until it ends (fast-draw.js)
   return {
     before,
     commit() {
+      gestureEnd();
       const u = [], r = [];
       for (const [id, b] of before) {
         const o = S.doc.objects[id];
@@ -593,6 +596,7 @@ export function beginTx(ids, keysOf = (o) => GEO[o.type]) {
       net.flush();
     },
     revert() {
+      gestureEnd();
       transient([...before].map(([id, p]) => ({ k: 'set', id, p })));
       net.flush();
     },

@@ -21,6 +21,7 @@ import { inFocus, isTexty, layerOf, maskViewed, nodes, syncMaskViews, usable } f
 import { tileOverlay } from './tiling.js';
 import { lensHandles, lensable, setLens } from './lens.js';
 import { endMaskEdit, maskOfSel } from './mask.js';
+import { queueWarm } from './fast-draw.js';
 import { beginTx, exec, isPoly, transient } from './ops.js';
 
 // --------------------------------------------------------------- selection
@@ -74,6 +75,7 @@ export function selectAt(id) {
 
 // when the selection changes, the stroke panel shows its style
 export function selectionChanged(adopt = true) {
+  queueWarm(); // pictures of the selected heavy objects, for a fast gesture (fast-draw.js)
   queueButtonStates(); // the Modify buttons that need a selection
   if (focus?.shape) queueShapesPanel();
   if (adopt && S.sel.size) {

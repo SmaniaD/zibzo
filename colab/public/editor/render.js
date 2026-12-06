@@ -12,6 +12,7 @@ import { nextZ } from './commands.js';
 import { toast } from './chips.js';
 import { applyBg } from './theme.js';
 import { softMaskImage } from '../export.js';
+import { fastDraw, withLite } from './fast-draw.js';
 import { G, S, focus, pageUrl, panels, params, r2, room, tiling, uid } from './state.js';
 
 // --------------------------------------------------- objetos -> elementos
@@ -132,6 +133,13 @@ function syncAttrs(m, a) {
 
 // Syncs an object's <g> with its description (reuses the elements).
 export function drawObject(o, g) {
+  // a heavy object in a gesture: its picture, stretched, or the light detail (fast-draw.js)
+  const fast = fastDraw(o, g);
+  if (fast === true) { syncMaskClip(o, g); return; }
+  if (fast === 'lite') { withLite(() => drawObject0(o, g)); return; }
+  drawObject0(o, g);
+}
+function drawObject0(o, g) {
   // level outside the highlight: the same shapes, with the colors pulled toward gray
   if (g._id && dimmed(o.layer)) o = { ...o, stroke: grayer(o.stroke, hl.amount), fill: grayer(o.fill, hl.amount), fill2: grayer(o.fill2, hl.amount), hcol: o.hcol && grayer(o.hcol, hl.amount) };
   if (focus?.shape && o.cmp === curLevel()) o = memberLook(o, g);
