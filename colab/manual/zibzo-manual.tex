@@ -953,6 +953,27 @@ a rectangle with a pattern, and so on, and can still be edited. A gradient goes 
 spans the bent shape, so its ends sit where you see the shape (drag them as usual). An image bends too: it is cut into a fine mesh of small triangles, each one drawn as a straight piece of the image, so the pixels follow the lens in every export. \ui{Unite}, \ui{Subtract} and \ui{Intersect} use the bent outline of a shape with a lens (what you see), and \ui{Pattern to shapes}, \ui{Tiling to shapes} and \ui{Text to shapes} keep the lens: the new shapes share it with the original shape, as one lens you can still edit. \btn{Copy_style}{Copy style} also copies an object's own lens (section \ui{Lens} of the style button). A text or formula with a lens is drawn as outlines, so neither
 TikZ nor PSfrag sets it again in \LaTeX. A very fine pattern on a large object (more than about 20\,000 pieces) stays straight.
 
+\section{Surface lenses: noise, dew and pores}\label{sec:surface}\index{surface lens|textbf}\index{noise lens}\index{dew}\index{pores}
+The menu of \btn{Lens}{Lens} also has three \emph{surface} lenses (Figure~\ref{fig:surfaces}). Like the lens, they change
+how the object is drawn, not the object, and everything inside it goes through them (outline, fill, pattern, texture,
+letters):
+\begin{itemize}
+\item \ui{Noise (rough surface)}: every point wobbles a little at random, as on hand-made paper or a rough wall;
+\item \ui{Dew drops}: drops of water on the surface, each one a small magnifying lens, with its shadow and highlight;
+\item \ui{Pores}: small irregular hollows, dark, with their lit wall and a light lip.
+\end{itemize}
+Put one on a shape, on a group or on several objects (select everything for the whole drawing): every object gets the same
+field, so the bumps, drops and pores continue from one object to the next. Once on, the \ui{Info} panel shows its settings:
+\ui{Strength} (how much it moves, or how many drops and pores), \ui{Grain} (the size of the bumps, drops or pores),
+\ui{Shuffle} (another random layout) and \ui{Remove}. \ui{Remove the surface} in the lens menu takes it off too. Drops and
+pores go only on filled shapes (rectangles, ellipses, closed curves); noise and dew bend anything the lens bends. A surface
+lens adds to a grid lens and to the group lenses (it acts last). In EPS, which has no transparency, the drops' shadows and
+the pores come out as solid light and dark grays.
+
+\begin{figure}[ht]\centering\framed{width=0.85\linewidth}{surfaces}
+\caption{Surface lenses: noise over stripes, dew over a grid, pores over a checkerboard.}\label{fig:surfaces}
+\end{figure}
+
 \section{Mask: showing only part of a drawing}\label{sec:mask}\index{mask|textbf}\index{clipping mask|see{mask}}
 \btn{Mask}{Mask} shows only what falls inside a shape, like looking through a window; inverted, it hides what is inside
 the shape and shows the rest, like a hole. Nothing is cut: the objects stay whole underneath, so you can still move,
@@ -1187,6 +1208,32 @@ rectangle, unless the shape's edge cuts it), all in one group with the shape, wh
 outline. Tap the group, then double-tap an element to pick just it, and delete or change it. The light and shade
 stays: each element takes its part of it as its own gradient (to follow it, a line is cut where the light passes
 its middle and, with a radial one, into short pieces). \btn{Undo}{Undo} brings the pattern back.
+
+\section{Textures}\label{sec:textures}\index{texture|textbf}\index{pattern!texture|see{texture}}
+Below the patterns, \ui{Pattern on top} has fifteen \ui{Textures} (Figure~\ref{fig:textures}): \ui{Stippling}, \ui{Halftone},
+\ui{Hand-drawn} hatching, \ui{Engraving}, \ui{Weave}, \ui{Voronoi} cells, \ui{Craquelure}, \ui{Wood}, \ui{Marble}, and the
+organic ones, drawn with relief and light from the top left: \ui{Orange peel}, \ui{Leather}, \ui{Skin}, \ui{Bark},
+\ui{Coral} and \ui{Lichen}. A texture is not a tile that repeats: it is laid once over the whole shape, at random but always
+the same, so it shows no seams. It is drawn in shades of the pattern \ui{Color} (the shape's \ui{Fill} stays under it; a
+shape with no fill gets a suggested one when you pick a texture), and it uses the pattern's own settings: \ui{Spacing} is the
+size of the grain (the dots, cells, threads or pits), \ui{Width} the thickness of its lines, \ui{Opacity} as usual.
+\ui{Shuffle the texture} (under \ui{Spacing}) lays it out again at random, with the same grain and colors.
+
+\paragraph{Light and shade set the tone.}\index{texture!tone}\index{stippling}\index{halftone}\index{engraving} For
+\ui{Stippling}, \ui{Halftone}, \ui{Hand-drawn} and \ui{Engraving}, the \ui{Light and shade} of the \ui{Pattern} card does not
+tint the texture: it sets how much ink there is. Toward the dark end there are more dots (stippling), bigger dots
+(halftone), more layers of hatching (hand-drawn) or thicker lines (engraving), as an illustrator would shade a sphere. Drag
+its dots on the drawing as usual. The engraving's lines follow the outline of the shape (an ellipse gets rings, a curve
+lines parallel to its edge). The other textures take the usual light and shade over them.
+
+\paragraph{Size of the files.}\index{texture!file size} A texture is made of ordinary paths and dots, so it looks the same in
+every export (SVG, PDF, EPS, TikZ, PSfrag, PNG) and bends with a lens. To keep files and the screen light, a texture has
+at most a few thousand pieces: on a very big shape with a fine grain, the grain grows by itself. \ui{Pattern to shapes}
+does not take textures.
+
+\begin{figure}[ht]\centering\framed{width=\linewidth}{textures}
+\caption{The fifteen textures. The first four take their tone from the light and shade (here radial, light at the top left).}\label{fig:textures}
+\end{figure}
 
 \section{Tilings: patterns with symmetry}\label{sec:tilings}\index{tiling|textbf}\index{wallpaper group|see{tiling}}\index{symmetry|see{tiling}}
 A \term{tiling} is a pattern you draw yourself, repeated over the plane by one of the 17 \emph{wallpaper groups}:

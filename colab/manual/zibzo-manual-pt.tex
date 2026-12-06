@@ -959,6 +959,27 @@ um texto, um retângulo com padrão etc., e pode ser editado. O gradiente entra 
 entortada, então as pontas dele ficam onde você vê a forma (arraste-as como sempre). Uma imagem também entorta: ela é cortada numa malha fina de triângulos pequenos, cada um desenhado como um pedaço reto da imagem, então os pixels acompanham a lente em todas as exportações. \ui{Unite}, \ui{Subtract} e \ui{Intersect} usam o contorno entortado de uma forma com lente (o que você vê), e \ui{Pattern to shapes}, \ui{Tiling to shapes} e \ui{Text to shapes} mantêm a lente: as formas novas a dividem com a forma original, como uma lente só, que continua editável. \btn{Copy_style}{Copy style} também copia a lente própria do objeto (seção \ui{Lens} do botão de estilo). Um texto ou fórmula com lente é desenhado como contornos, então nem o TikZ
 nem o PSfrag o compõem de novo em \LaTeX. Um padrão muito fino num objeto grande (mais de umas 20\,000 peças) fica reto.
 
+\section{Lentes de superfície: ruído, orvalho e poros}\label{sec:surface}\index{lente de superfície|textbf}\index{ruído, lente de}\index{orvalho}\index{poros}
+O menu de \btn{Lens}{Lens} também tem três lentes de \emph{superfície} (Figura~\ref{fig:surfaces}). Como a lente, elas mudam
+o jeito de desenhar o objeto, não o objeto, e tudo o que está nele passa por elas (contorno, preenchimento, padrão, textura,
+letras):
+\begin{itemize}
+\item \ui{Noise (rough surface)} (ruído): cada ponto treme um pouco ao acaso, como papel feito à mão ou uma parede áspera;
+\item \ui{Dew drops} (orvalho): gotas d'água na superfície, cada uma uma pequena lupa, com sombra e brilho;
+\item \ui{Pores} (poros): buraquinhos irregulares, escuros, com a parede iluminada e uma borda clara.
+\end{itemize}
+Ponha numa forma, num grupo ou em vários objetos (selecione tudo para o desenho inteiro): todos recebem o mesmo campo, então
+as ondulações, gotas e poros continuam de um objeto para o outro. Depois de posta, o painel \ui{Info} mostra os ajustes:
+\ui{Strength} (força: quanto mexe, ou quantas gotas e poros), \ui{Grain} (grão: o tamanho das ondulações, gotas ou poros),
+\ui{Shuffle} (outro arranjo ao acaso) e \ui{Remove} (tirar). \ui{Remove the surface} no menu da lente também tira. Gotas e
+poros só vão em formas preenchidas (retângulos, elipses, curvas fechadas); ruído e orvalho entortam tudo o que a lente
+entorta. A lente de superfície se soma à lente de grade e às lentes de grupo (ela age por último). No EPS, que não tem
+transparência, as sombras das gotas e os poros saem em cinzas claros e escuros chapados.
+
+\begin{figure}[ht]\centering\framed{width=0.85\linewidth}{surfaces}
+\caption{Lentes de superfície: ruído sobre listras, orvalho sobre uma grade, poros sobre um xadrez.}\label{fig:surfaces}
+\end{figure}
+
 \section{Máscara: mostrar só parte de um desenho}\label{sec:mask}\index{máscara|textbf}\index{máscara de recorte|see{máscara}}
 \btn{Mask}{Mask} mostra só o que fica dentro de uma forma, como olhar por uma janela; invertida, esconde o que está
 dentro da forma e mostra o resto, como um furo. Nada é cortado: os objetos continuam inteiros por baixo, então você
@@ -1199,6 +1220,34 @@ um retângulo, a não ser que a borda da forma o corte), todas num grupo junto c
 contorno. Toque no grupo e depois dê um toque duplo num elemento para pegar só ele, e apague ou mude. A luz e sombra
 continua: cada elemento leva a sua parte dela como um degradê próprio (para acompanhá-la, uma linha é cortada onde
 a luz passa pelo meio e, com uma radial, em pedaços curtos). \btn{Undo}{Undo} traz o padrão de volta.
+
+\section{Texturas}\label{sec:textures}\index{textura|textbf}\index{padrão!textura|see{textura}}
+Abaixo dos padrões, \ui{Pattern on top} tem quinze \ui{Textures} (texturas, Figura~\ref{fig:textures}): \ui{Stippling}
+(pontilhado), \ui{Halftone} (retícula), \ui{Hand-drawn} (hachura à mão), \ui{Engraving} (gravura), \ui{Weave} (tecido),
+células de \ui{Voronoi}, \ui{Craquelure} (craquelê), \ui{Wood} (madeira), \ui{Marble} (mármore) e as orgânicas, desenhadas com
+relevo e luz vinda do alto à esquerda: \ui{Orange peel} (casca de laranja), \ui{Leather} (couro), \ui{Skin} (pele), \ui{Bark}
+(casca de árvore), \ui{Coral} e \ui{Lichen} (líquen). Uma textura não é um azulejo que se repete: ela é posta uma vez sobre a
+forma inteira, ao acaso mas sempre igual, por isso não mostra emendas. É desenhada em tons da \ui{Color} do padrão (o
+\ui{Fill} da forma fica por baixo; uma forma sem preenchimento ganha uma cor sugerida ao escolher a textura) e usa os ajustes
+do próprio padrão: \ui{Spacing} é o tamanho do grão (pontos, células, fios ou furinhos), \ui{Width} a espessura das linhas,
+\ui{Opacity} como sempre. \ui{Shuffle the texture} (embaralhar, abaixo de \ui{Spacing}) espalha de novo ao acaso, com o mesmo
+grão e as mesmas cores.
+
+\paragraph{Luz e sombra dão o tom.}\index{textura!tom}\index{pontilhado}\index{retícula}\index{gravura} No pontilhado, na
+retícula, na hachura à mão e na gravura, a \ui{Light and shade} do cartão \ui{Pattern} não tinge a textura: ela decide quanta
+tinta há. Para o lado escuro há mais pontos (pontilhado), pontos maiores (retícula), mais camadas de hachura (à mão) ou
+linhas mais grossas (gravura), como um ilustrador sombreia uma esfera. Arraste os pontos dela no desenho como sempre. As
+linhas da gravura seguem o contorno da forma (uma elipse ganha anéis, uma curva linhas paralelas à borda). As outras texturas
+recebem a luz e sombra comum por cima.
+
+\paragraph{Tamanho dos arquivos.}\index{textura!tamanho do arquivo} Uma textura é feita de caminhos e pontos comuns, então
+sai igual em todas as exportações (SVG, PDF, EPS, TikZ, PSfrag, PNG) e entorta com a lente. Para os arquivos e a tela ficarem
+leves, uma textura tem no máximo alguns milhares de peças: numa forma enorme com grão fino, o grão cresce sozinho.
+\ui{Pattern to shapes} não converte texturas.
+
+\begin{figure}[ht]\centering\framed{width=\linewidth}{textures}
+\caption{As quinze texturas. As quatro primeiras tiram o tom da luz e sombra (aqui radial, clara no alto à esquerda).}\label{fig:textures}
+\end{figure}
 
 \section{Azulejamentos: padrões com simetria}\label{sec:tilings}\index{azulejamento|textbf}\index{grupo de papel de parede|see{azulejamento}}\index{simetria|see{azulejamento}}
 Um \term{azulejamento} é um padrão que você mesmo desenha, repetido pelo plano por um dos 17 \emph{grupos de papel de parede}:

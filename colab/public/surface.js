@@ -103,7 +103,7 @@ export function surfaceDeco(sf, b, inside = null) {
       // a drop: its shadow cast down-right on the surface, a soft dark edge inside, the bright highlight up-left
       ds.shade.push(crescent(x, y, r, x + r * 0.18, y + r * 0.24, r));
       ds.rim.push(crescent(x - r * 0.12, y - r * 0.12, r * 0.95, x, y, r));
-      ds.hi.push(`M${f2(x - r * 0.62)} ${f2(y - r * 0.28)}a${f2(r * 0.22)} ${f2(r * 0.14)} -40 1 0 ${f2(r * 0.34)} ${f2(-r * 0.3)}a${f2(r * 0.22)} ${f2(r * 0.14)} -40 1 0 ${f2(-r * 0.34)} ${f2(r * 0.3)}Z`);
+      ds.hi.push(`M${f2(x - r * 0.66)} ${f2(y - r * 0.22)}a${f2(r * 0.28)} ${f2(r * 0.16)} -40 1 0 ${f2(r * 0.42)} ${f2(-r * 0.38)}a${f2(r * 0.28)} ${f2(r * 0.16)} -40 1 0 ${f2(-r * 0.42)} ${f2(r * 0.38)}Z`);
     } else {
       // a pore: an irregular hollow, dark; its far (lower right) wall lit, and a light lip on the near edge
       const n = 9, P = [];
@@ -119,8 +119,8 @@ export function surfaceDeco(sf, b, inside = null) {
   }
   const add = (list, a) => { for (let i = 0; i < list.length; i += 800) els.push({ tag: 'path', deco: true, a: { d: list.slice(i, i + 800).join(''), ...a }, geo: ['d'] }); };
   if (kind === 1) {
-    add(ds.shade.filter(Boolean), { fill: '#000000', 'fill-opacity': 0.2, stroke: 'none' });
-    add(ds.rim.filter(Boolean), { fill: '#000000', 'fill-opacity': 0.16, stroke: 'none' });
+    add(ds.shade.filter(Boolean), { fill: '#000000', 'fill-opacity': 0.13, stroke: 'none' });
+    add(ds.rim.filter(Boolean), { fill: '#000000', 'fill-opacity': 0.12, stroke: 'none' });
     add(ds.hi, { fill: '#ffffff', 'fill-opacity': 0.9, stroke: 'none' });
   } else {
     add(ds.pit, { fill: '#000000', 'fill-opacity': 0.55, stroke: 'none' });
