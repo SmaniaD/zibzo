@@ -74,3 +74,13 @@ test('textures export in every format (SVG, PDF, EPS, TikZ, PSfrag), with light 
   assert.ok(!/too dense/.test(tikz), 'TikZ draws every texture');
   assert.ok(psf);
 });
+
+test('a texture covers the whole shape whatever the pattern offset (no seam where the tile repeats)', async () => {
+  const { textureOf } = await import('../../public/shared.js');
+  for (const [hox, hoy] of [[0, 0], [140, 90], [-300, 40]]) {
+    const o = { id: 'a', type: 'rect', x: 100, y: 50, w: 400, h: 300, hatch: 'voronoi', hgap: 12, hox, hoy };
+    const t = textureOf(o, 'voronoi', '#000000');
+    const X = t.x + hox, Y = t.y + hoy; // where spec puts the tile
+    assert.ok(X <= 100 && Y <= 50 && X + t.side >= 500 && Y + t.side >= 350, `offset ${hox}, ${hoy}`);
+  }
+});

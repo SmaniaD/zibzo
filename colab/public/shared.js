@@ -2276,7 +2276,11 @@ function texTone(o) {
 }
 export function textureOf(o, kind, color) {
   const b = localBox(o), lm = o.type === 'line' ? lineMargin(o) : 0;
-  const box = lm ? { x: b.x - lm, y: b.y - lm, w: b.w + 2 * lm, h: b.h + 2 * lm } : b;
+  // the pattern's offset (hox, hoy: dragged, or kept on the page while the shape was drawn or resized) moves
+  // the texture's start, never the area it covers: it is made over the box shifted back by the offset (spec
+  // shifts it forward again), so it always fills the whole shape, with no seam where a tile would repeat
+  const ox = o.hox || 0, oy = o.hoy || 0;
+  const box = { x: b.x - lm - ox, y: b.y - lm - oy, w: b.w + 2 * lm, h: b.h + 2 * lm };
   const tonal = TONAL.has(kind) && o.hlum > 0;
   const shapeKey = kind === 'engrave' ? (o.type === 'bezier' ? JSON.stringify([o.pts, o.parts, o.closed]) : o.type) : '';
   const key = JSON.stringify([kind, color, o.hgap || 10, o.hw || 0, o.hsd || 1, r2(box.w), r2(box.h), textureDetail(), shapeKey,
@@ -2284,8 +2288,10 @@ export function textureOf(o, kind, color) {
   let t = texCache.get(key);
   if (!t) {
     // made at the box's place, kept relative to its corner (so moving the shape reuses it)
-    const tone = tonal ? texTone(o) : null;
-    t = textureTree(kind, { box, g: o.hgap || 10, hw: o.hw || 0, color, seed: o.hsd || 1, tone, outline: kind === 'engrave' ? texOutline(o, b) : null });
+    const tn = tonal ? texTone(o) : null, tone = tn && ((x, y) => tn(x + ox, y + oy));
+    const outline = kind === 'engrave' ? texOutline(o, b) : null;
+    t = textureTree(kind, { box, g: o.hgap || 10, hw: o.hw || 0, color, seed: o.hsd || 1, tone,
+      outline: outline && outline.map((P) => P.map(([x, y]) => [x - ox, y - oy])) });
     t = { ...t, dx: t.x - box.x, dy: t.y - box.y };
     if (texCache.size > 200) texCache.clear();
     texCache.set(key, t);
