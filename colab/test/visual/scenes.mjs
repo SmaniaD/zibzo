@@ -155,6 +155,17 @@ export async function buildScenes() {
       ['coral', '#e8907e', '#e07a6a', {}], ['lichen', '#8a8a8a', '#a9c25a', {}],
     ].map(([hatch, fill, hcol, extra], i) => ({ type: hatch === 'engrave' ? 'ellipse' : 'rect', x: 10 + (i % 5) * 88, y: 10 + Math.floor(i / 5) * 88, w: 80, h: 80, sw: 1.5, fill, hatch, hcol, hgap: 6, ...extra }))),
 
+    // surface lenses (surface.js): noise over stripes, dew over a grid, pores over a checkerboard ellipse, noise over a
+    // two-shape group (one field across both), dew over a texture
+    surfaces: doc({ bg: '#ffffff' }, [
+      { type: 'rect', x: 10, y: 10, w: 130, h: 130, sw: 2, fill: '#f8f1e5', hatch: 'vert', hcol: '#1c3d7a', hgap: 14, hw: 6, sf: [0, 0.35, 16, 7, 0, 0] },
+      { type: 'rect', x: 155, y: 10, w: 130, h: 130, sw: 2, fill: '#ffffff', hatch: 'grid', hcol: '#0b5d3b', hgap: 16, hw: 3, sf: [1, 0.8, 16, 7, 0, 0] },
+      { type: 'ellipse', x: 300, y: 10, w: 140, h: 130, sw: 2, fill: '#ffffff', hatch: 'checker', hcol: '#1e1e1e', hgap: 26, sf: [2, 0.7, 14, 7, 0, 0] },
+      { type: 'rect', x: 10, y: 160, w: 140, h: 90, sw: 2, fill: '#ffe066', hatch: 'diag1', hcol: '#e8590c', hgap: 12, group: 'g1', sf: [0, 0.4, 20, 3, 0, 0] },
+      { type: 'rect', x: 150, y: 160, w: 140, h: 90, sw: 2, fill: '#ffe066', hatch: 'diag1', hcol: '#e8590c', hgap: 12, group: 'g1', sf: [0, 0.4, 20, 3, 140, 0] },
+      { type: 'rect', x: 305, y: 160, w: 135, h: 90, sw: 1.5, fill: '#5c3317', hatch: 'leather', hcol: '#8b5a2b', hgap: 6, sf: [1, 0.7, 14, 2, 0, 0] },
+    ]),
+
     // pictures (PNG with alpha, JPG), frame, dash, rotation, flip, opacity
     images: doc({ bg: '#ffffff', images: { iP1: png, iJ1: jpg } }, [
       { type: 'image', img: 'iP1', x: 10, y: 10, w: 120, h: 90, stroke: 'none' },

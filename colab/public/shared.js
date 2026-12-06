@@ -20,6 +20,7 @@
 import { MAX_LENSES, bendPattern, flipGWarp, flipWarp, gwLens, gwWorld, makeGWarp, newLensKey, parseMatrix, gwMap, hasGWarp, hasWarp, isFlat, isGWarp, isWarp, warpBox, warpEls, warpGrid, warpMap } from './warp.js';
 import { parsePath, shapeSegs } from './pathsegs.js';
 import { TEXTURES, TONAL, isTexture, textureDetail, textureTree } from './textures.js';
+import { hasSurface, isSurface, surfaceDeco, surfaceFine, surfaceMap } from './surface.js';
 import { apply as wapply, cellMatrix, copies, domain, fixDef, inv, isGroupId, polyBox } from './wallpaper.js';
 
 export const MAX_OBJECTS = 20000;
@@ -236,6 +237,8 @@ const COMMON = {
   // in color `hcol`. `hcol` = '' is the old format: the pattern uses the `fill` color and there is no background.
   hatch: (v) => HATCHES.includes(v),
   hgap: num(2, 2000),
+  // Surface lens (Noise, Dew, Pores; see surface.js): [kind, strength, grain, seed, ox, oy]; [] = none
+  sf: isSurface,
   // Texture pattern (hatch one of TEXTURES, see textures.js): `hsd` = its seed (another layout of the same texture;
   // absent = 1)
   hsd: (v) => Number.isInteger(v) && v >= 0 && v < 1e6,
@@ -321,13 +324,34 @@ export const setTextOutliner = (fn, ready) => { textOutliner = fn; outlinerReady
 // resolves once every text of the drawing that needs its letters as outlines (bent by a lens, or a mask) can have
 // them: exports wait for it, so a drawing exported right after it opens isn't drawn with straight texts
 export const textOutlinesReady = (doc) => (outlinerReady ? outlinerReady(doc) : Promise.resolve());
-export const bentByLens = (o) => warped(o) || gwarped(o);
+export const bentByLens = (o) => warped(o) || gwarped(o) || surfaced(o);
+// a surface lens that moves points (noise, dew; pores only add their hollows on top: see surface.js)
+export const surfaced = (o) => hasSurface(o) && WARPABLE.has(o.type) && o.sf[0] !== 2;
 // (a mask is never bent by its group's lens: it cuts the bent drawing as drawn, see maskSegs)
 export const gwarped = (o) => hasGWarp(o) && WARPABLE.has(o.type) && o.gw.some((e) => !isFlat(gwLens(e.slice(1))));
+// where a surface lens's drops and pores may go: inside the shape's outline (a rectangle: its box); null = anywhere in the box
+const insideCache = new Map();
+function surfInside(o, lb) {
+  if (o.type === 'rect') return null;
+  const key = JSON.stringify([o.type, o.w, o.h, o.x, o.y, o.pts, o.parts, o.closed]);
+  if (insideCache.has(key)) return insideCache.get(key);
+  const polys = o.type === 'ellipse' || (o.type === 'bezier' && o.closed) ? texOutline(o, lb) : null;
+  const f = polys ? (x, y) => {
+    let inside = false;
+    for (const P of polys) for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+      const [xi, yi] = P[i], [xj, yj] = P[j];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  } : null;
+  if (insideCache.size > 200) insideCache.clear();
+  insideCache.set(key, f);
+  return f;
+}
 // the whole bending of an object (its own lens, then the group's), in its own space; null = none
 export function lensOf(o) {
-  const own = warped(o), grp = gwarped(o);
-  if (!own && !grp) return null;
+  const own = warped(o), grp = gwarped(o), surf = surfaced(o);
+  if (!own && !grp && !surf) return null;
   const lb = localBox(o), b = warpBox(lb);
   // the object's own lens, then the groups' lenses, inner to outer (each one bends what the one before made)
   const maps = [];
@@ -341,8 +365,11 @@ export function lensOf(o) {
       n = Math.max(n, piece[5], piece[6]);
     }
   }
+  // the surface lens last (noise, dew), over what the other lenses made; it needs the outlines cut much finer
+  let per = 0;
+  if (surf) { maps.push(surfaceMap(o.sf, lb, surfInside(o, lb))); per = surfaceFine(o.sf, b); }
   const map = maps.length === 1 ? maps[0] : (x, y) => { let p = [x, y]; for (const m of maps) p = m(p[0], p[1]); return p; };
-  return { map, b, n: Math.min(4, n) + maps.length - 1 }; // (more lenses: cut a little finer)
+  return { map, b, n: Math.min(4, n) + maps.length - 1, ...(per ? { per } : {}) }; // (more lenses: cut a little finer)
 }
 // ---- masks: a shape with `mask` set clips the other members of its group (see COMMON). The masks are found by
 // group path, through an index of the drawing's masks (rebuilt only when an op touches a mask, see applyOp).
@@ -2453,7 +2480,7 @@ export function spec(o, img = null) {
         if (o.stroke !== 'none' && o.sw > 0) {
           const fo = (o.fo ?? 1) * op, lens = lensOf(o);
           els.push({ tag: 'rect', a: { x, y, width: w, height: h, ...paintA, fill: 'none', 'stroke-opacity': fo < 1 ? +fo.toFixed(4) : null }, geo: ['x', 'y', 'width', 'height'] });
-          warpEls(els, lens.map, lens.b, lens.n);
+          warpEls(els, lens.map, lens.b, lens.n, lens.per);
         }
         return { opacity: undefined, transform: o.rot ? `rotate(${r2(o.rot)} ${r2(o.x + o.w / 2)} ${r2(o.y + o.h / 2)})` : undefined, els };
       }
@@ -2519,7 +2546,7 @@ export function spec(o, img = null) {
       if (!e.defs || e.tag !== 'pattern') continue;
       // (a thick line's body reaches lineMargin beyond the box of its middle line: the tiles must cover it too)
       const lb = localBox(o), lm = o.type === 'line' ? lineMargin(o) : 0;
-      const r = bendPattern(e.a, e.tree, lens.map, lens.b, lens.n, lm ? { x: lb.x - lm, y: lb.y - lm, w: lb.w + 2 * lm, h: lb.h + 2 * lm } : lb);
+      const r = bendPattern(e.a, e.tree, lens.map, lens.b, lens.n, lm ? { x: lb.x - lm, y: lb.y - lm, w: lb.w + 2 * lm, h: lb.h + 2 * lm } : lb, lens.per);
       if (r) { e.a = r.a; e.tree = r.tree; e.bent = true; }
     }
   }
@@ -2548,6 +2575,11 @@ export function spec(o, img = null) {
     const base = i < 0 ? [] : o.type === 'text' ? els.filter((e) => !e.defs && (e.lines || e.mathPath)) : [els[j]];
     if (i >= 0) els.splice(i, 0, ...base.map((e) => ({ tag: e.tag, a: { ...e.a, fill: under, stroke: 'none', 'stroke-width': null, 'stroke-dasharray': null }, geo: e.geo, ...(e.lines ? { lines: e.lines } : {}), ...(e.tree ? { tree: e.tree } : {}), ...(e.math ? { math: e.math } : {}), under: true })));
   }
+  // a surface lens's drops or pores, on top (only on shapes that have an inside: filled ones)
+  if (hasSurface(o) && o.sf[0] !== 0 && (o.type === 'rect' || o.type === 'ellipse' || (o.type === 'bezier' && o.closed))) {
+    const lb = localBox(o);
+    els.push(...surfaceDeco(o.sf, lb, surfInside(o, lb)));
+  }
   let transform;
   if (o.rot && o.type !== 'line') {
     const c = boxCenter(localBox(o));
@@ -2562,7 +2594,7 @@ export function spec(o, img = null) {
   const whole = !fl || (fl.base === 'none' && !fl.pat) || textLegacy;
   if (whole) gop *= SO;
   for (const e of els) {
-    if (e.defs) continue;
+    if (e.defs || e.deco) continue; // (a surface lens's drops and pores keep their own)
     // (always written, also null: the screen reuses the element)
     Object.assign(e.a, whole ? { 'stroke-opacity': null, 'fill-opacity': null } : { 'stroke-opacity': al(SO), 'fill-opacity': al(fl.pat && !e.under ? PA : FA) });
   }

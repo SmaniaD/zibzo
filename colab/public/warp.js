@@ -95,13 +95,14 @@ export function parseMatrix(str) {
 // Path segments (M, L, C, Z, in the object's space) through the lens. Each segment becomes a cubic,
 // is cut into pieces short next to the lens's grid cells, and each piece's four points are mapped
 // (accurate to a fraction of a pixel at normal sizes). Straight lines bend too.
-export function warpSegs(segs, map, b, nx, ny) {
+export function warpSegs(segs, map, b, nx, ny, per = 0) {
   const out = [];
-  const fine = 6 * Math.max(nx, ny); // pieces per box width
+  // pieces per box width (per: asked for by a surface lens, whose bumps are much smaller than the box)
+  const fine = Math.max(6 * Math.max(nx, ny), per), cap = per ? Math.min(256, Math.ceil(per * 1.2)) : 64;
   let x = 0, y = 0, sx = 0, sy = 0;
   const cubic = (x0, y0, x1, y1, x2, y2, x3, y3) => {
     const len = Math.hypot((x1 - x0) / b.w, (y1 - y0) / b.h) + Math.hypot((x2 - x1) / b.w, (y2 - y1) / b.h) + Math.hypot((x3 - x2) / b.w, (y3 - y2) / b.h);
-    const n = Math.max(1, Math.min(64, Math.ceil(len * fine)));
+    const n = Math.max(1, Math.min(cap, Math.ceil(len * fine)));
     for (let k = 0; k < n; k++) {
       // the piece between t0 and t1 (de Casteljau)
       const t0 = k / n, t1 = (k + 1) / n;
@@ -145,7 +146,7 @@ const SHAPES = new Set(['path', 'rect', 'ellipse', 'circle', 'line', 'polygon', 
 // are: they paint inside the bent outline.
 // map: the whole bending ((x, y) -> [x, y], see objectLens); b, n: the box and grid size that set how finely
 // the outlines are cut
-export function warpEls(els, map, b, n) {
+export function warpEls(els, map, b, n, per = 0) {
   for (const e of els) {
     if (e.defs || e.lines || e.tree || e.box || !SHAPES.has(e.tag)) continue;
     let segs = shapeSegs(e.tag, e.a);
@@ -155,7 +156,7 @@ export function warpEls(els, map, b, n) {
     }
     const a = { ...e.a };
     for (const k of PLACE) delete a[k];
-    a.d = segsPath(warpSegs(segs, map, b, n, n));
+    a.d = segsPath(warpSegs(segs, map, b, n, n, per));
     if (e.tag === 'line' || e.tag === 'polyline') a.fill = 'none';
     e.tag = 'path';
     e.a = a;
@@ -551,7 +552,7 @@ function clipToBox(segs, B) {
   return out;
 }
 
-export function bendPattern(a, tree, map, b, n, lb) {
+export function bendPattern(a, tree, map, b, n, lb, per = 0) {
   const TW = +a.width, TH = +a.height || TW, M = parseMatrix(a.patternTransform);
   if (!(TW > 0) || !(TH > 0)) return null;
   const mul = (p, q) => [p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1], p[0] * q[2] + p[2] * q[3], p[1] * q[2] + p[3] * q[3], p[0] * q[4] + p[2] * q[5] + p[4], p[1] * q[4] + p[3] * q[5] + p[5]];
@@ -644,7 +645,7 @@ export function bendPattern(a, tree, map, b, n, lb) {
     // of lines painted the same doesn't show)
     for (const ln of chainLines(pieces, i1, i2, j1, j2, cellMap, offIn, Math.max(lb.w, lb.h) / 8, lb, 2 * +(pieces[0].paint['stroke-width'] ?? 1), (x, y) => inRing(...map(x, y)))) {
       made++;
-      const ws = warpSegs(ln.segs, map, b, n, n);
+      const ws = warpSegs(ln.segs, map, b, n, n, per);
       // an end cut at the box's edge runs on straight, along the bent line, a line's width and a half (past the
       // outline, where it doesn't show; a square end alone would leave a corner short where the line meets it slanted)
       // The lines are drawn with butt ends: where a long line is cut into parts (see chainLines), a square end would
@@ -719,7 +720,7 @@ export function bendPattern(a, tree, map, b, n, lb) {
           segs = clipToBox(segs, lb);
           if (!segs.length) continue;
         }
-        const ws = warpSegs(segs, map, b, n, n);
+        const ws = warpSegs(segs, map, b, n, n, per);
         grow(ws);
         const d = segsPath(ws);
         if (pc.key && run && run.key === pc.key && run.into === into && run.d.length < MERGE_MAX) { run.d.push(d); continue; }
