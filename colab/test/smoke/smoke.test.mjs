@@ -2709,6 +2709,30 @@ test('Pattern to shapes keeps the pattern\'s noise (in the pieces\' outlines), t
   assert.deepEqual(r.all, { can: true, ok: true, n: true, refused: 0, curves: true, bent: true, turned: true, sf: true, gw: true, pnz: 0, keeps: 6 }, 'lens and surface noise carried');
 });
 
+// (bug of 2026-12-07: under a lens the formula's outline kept its width in the formula's inner space, 1000 per em:
+// a 1.2 px outline was drawn 20 px wide, on the screen and in every export)
+test('a formula under a lens: its outline keeps its width and dashes, and a plain formula bends too', async () => {
+  const r = await page.evaluate(async () => {
+    const z = window.zibzo, Sh = await import('./shared.js'), { renderTex } = await import('./tex.js'), L = z.S.doc.layers[0].id;
+    const { mj } = await renderTex('\\frac{a}{b}');
+    const o = { id: 'fow', type: 'tex', layer: L, x: 40, y: 80, size: 60, tex: '\\frac{a}{b}', mj, z: 4e6, stroke: '#1e1e1e', fill: '#ffd43b', ow: 0.02, dash: 'dash', op: 1, wp: [2, 2, 0, 0, 0.2, 0.1, 0, 0, 0.1, 0.2] };
+    const ok = z.exec([{ k: 'add', o }]);
+    const widths = (q) => Sh.spec(q).els.filter((e) => !e.defs && e.a['stroke-width'] > 0).map((e) => [e.a['stroke-width'], String(e.a['stroke-dasharray']).split(' ').map(Number)[0]]);
+    const bent = widths(z.S.doc.objects.fow), gw = widths({ ...z.S.doc.objects.fow, wp: [], gw: [[7, 0.5, 0.5, 1, 1, 0, 2, 2, 0, 0, 0.2, 0.1, 0, 0, 0.1, 0.2]] });
+    // (a plain formula was left straight: it stayed MathJax's drawing, which no lens bends)
+    const plain = { ...z.S.doc.objects.fow, fill: 'none', ow: 0 }, shape = (q) => Sh.spec(q).els.filter((e) => !e.defs).map((e) => (e.tree ? 'tree' : e.tag)).join();
+    const plains = [shape(plain), shape({ ...plain, wp: [], sf: [0, 0.4, 30, 7, 0, 0] }), shape({ ...plain, wp: [] })];
+    z.exec([{ k: 'del', id: 'fow' }]);
+    return { ok, bent, gw, plains };
+  });
+  assert.ok(r.ok);
+  assert.deepEqual(r.plains, ['path', 'path', 'tree'], 'a plain formula bends under a lens and under a surface noise');
+  for (const list of [r.bent, r.gw]) {
+    assert.ok(list.length > 0, 'the outline is drawn');
+    for (const [w, d] of list) { assert.ok(Math.abs(w - 1.2) < 0.01, `outline ${w} px, expected 1.2`); assert.ok(d > 0 && d < 12, `dash ${d} px`); }
+  }
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

@@ -2642,9 +2642,9 @@ export function spec(o, img = null) {
       // space (1000 per "em", from the corner), painted like a shape: that way the gradient and the
       // pattern run across the whole formula (inside the MathJax drawing each symbol has its own space)
       // (with a lens, the formula always becomes a path, so it can bend: in its single color if plain)
-      const tp = textPaint(o, fl), d = tp.legacy && !warped(o) && !gwarped(o) ? '' : formulaPath(o.mj);
+      const tp = textPaint(o, fl), d = tp.legacy && !bentByLens(o) ? '' : formulaPath(o.mj);
       const place = `translate(${r2(o.x)} ${r2(o.y)}) scale(${+(o.size / 1000).toFixed(6)})`;
-      if (tp.legacy || !d) {
+      if (!d) {
         const color = tp.legacy ? tp.color : o.stroke === 'none' ? '#1e1e1e' : o.stroke;
         els.push({ tag: 'g', a: { transform: `${place} translate(${-o.mj.vb[0]} ${-o.mj.vb[1]})`, fill: color, stroke: color, 'stroke-width': 0 }, geo: [], tree: o.mj.n });
         under = null;
@@ -2675,7 +2675,12 @@ export function spec(o, img = null) {
     if (inner) {
       const place = [o.size / 1000, 0, 0, o.size / 1000, o.x, o.y], mat = (m) => `matrix(${m.map((v) => +v.toFixed(6)).join(' ')})`;
       for (const e of els) {
-        if (!e.defs) continue;
+        if (!e.defs) {
+          // (the outline's width and dashes were in the inner space as well)
+          const k = o.size / 1000, sw = e.a && e.a['stroke-width'], da = e.a && e.a['stroke-dasharray'];
+          if (e.tag === 'path' && sw > 0) e.a = { ...e.a, 'stroke-width': +(sw * k).toFixed(3), ...(da && da !== 'none' ? { 'stroke-dasharray': String(da).split(/[\s,]+/).map((v) => +(v * k).toFixed(3)).join(' ') } : {}) };
+          continue;
+        }
         if (e.tag === 'pattern') e.a = { ...e.a, patternTransform: mat(matMul(place, parseMatrix(e.a.patternTransform))) };
         else if (/Gradient$/.test(e.tag)) e.a = { ...e.a, gradientTransform: mat(matMul(place, parseMatrix(e.a.gradientTransform))) };
       }
