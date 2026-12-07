@@ -2733,6 +2733,29 @@ test('a formula under a lens: its outline keeps its width and dashes, and a plai
   }
 });
 
+// (like a group's lens: the mask cuts after the surface, as drawn; a mask of a group inside the selection bends)
+test('a surface lens put on a masked group leaves that group\'s own mask alone; an inner group\'s mask gets it', async () => {
+  const r = await page.evaluate(async () => {
+    const z = window.zibzo, SU = await import('./editor/surface-ui.js'), L = z.S.doc.layers[0].id, wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    const st = { layer: L, stroke: '#1e1e1e', fill: '#ffd43b', sw: 2, dash: 'solid', op: 1 };
+    z.exec([
+      { k: 'add', o: { ...st, id: 'smr', type: 'rect', x: 100, y: 100, w: 300, h: 200, z: 5e6, group: 'smK' } },
+      { k: 'add', o: { ...st, id: 'smm', type: 'ellipse', x: 150, y: 120, w: 200, h: 160, z: 5e6 + 1, group: 'smK', mask: 'in' } },
+      { k: 'add', o: { ...st, id: 'smr2', type: 'rect', x: 500, y: 100, w: 300, h: 200, z: 5e6 + 2, group: 'smG/smH' } },
+      { k: 'add', o: { ...st, id: 'smm2', type: 'ellipse', x: 550, y: 120, w: 200, h: 160, z: 5e6 + 3, group: 'smG/smH', mask: 'in' } },
+      { k: 'add', o: { ...st, id: 'smq', type: 'rect', x: 820, y: 100, w: 60, h: 200, z: 5e6 + 4, group: 'smG' } },
+    ]);
+    const sf = (ids) => ids.map((k) => (z.S.doc.objects[k].sf || []).length);
+    z.select(['smr', 'smm']); await wait(100); SU.applySurface('noise');
+    const own = sf(['smr', 'smm']);
+    z.select(['smr2', 'smm2', 'smq']); await wait(100); SU.applySurface('dew');
+    const inner = sf(['smr2', 'smm2', 'smq']);
+    z.exec(['smr', 'smm', 'smr2', 'smm2', 'smq'].map((id) => ({ k: 'del', id })));
+    return { own, inner };
+  });
+  assert.deepEqual(r, { own: [6, 0], inner: [6, 6, 6] });
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

@@ -191,13 +191,16 @@
 \indexentry{Mask (botao)@\textsf  {Mask} (botão)|hyperpage}{29}
 \indexentry{Mask (botao)@\textsf  {Mask} (botão)|hyperpage}{29}
 \indexentry{Mask (botao)@\textsf  {Mask} (botão)|hyperpage}{29}
-\indexentry{Unite (botao)@\textsf  {Unite} (botão)|hyperpage}{29}
-\indexentry{Subtract (botao)@\textsf  {Subtract} (botão)|hyperpage}{29}
-\indexentry{Intersect (botao)@\textsf  {Intersect} (botão)|hyperpage}{29}
+\indexentry{ordem dos efeitos|hyperpage}{29}
+\indexentry{lente!ordem dos efeitos|hyperpage}{29}
+\indexentry{máscara!ordem dos efeitos|hyperpage}{29}
+\indexentry{Unite (botao)@\textsf  {Unite} (botão)|hyperpage}{30}
+\indexentry{Subtract (botao)@\textsf  {Subtract} (botão)|hyperpage}{30}
+\indexentry{Intersect (botao)@\textsf  {Intersect} (botão)|hyperpage}{30}
 \indexentry{Open alone (botao)@\textsf  {Open alone} (botão)|hyperpage}{30}
-\indexentry{Guides (botao)@\textsf  {Guides} (botão)|hyperpage}{30}
-\indexentry{Ungroup (botao)@\textsf  {Ungroup} (botão)|hyperpage}{30}
-\indexentry{Undo (botao)@\textsf  {Undo} (botão)|hyperpage}{30}
+\indexentry{Guides (botao)@\textsf  {Guides} (botão)|hyperpage}{31}
+\indexentry{Ungroup (botao)@\textsf  {Ungroup} (botão)|hyperpage}{31}
+\indexentry{Undo (botao)@\textsf  {Undo} (botão)|hyperpage}{31}
 \indexentry{máscara!atalho|hyperpage}{31}
 \indexentry{lente!atalho|hyperpage}{31}
 \indexentry{Lens (botao)@\textsf  {Lens} (botão)|hyperpage}{31}
@@ -207,7 +210,7 @@
 \indexentry{Lock (botao)@\textsf  {Lock} (botão)|hyperpage}{31}
 \indexentry{Lock (botao)@\textsf  {Lock} (botão)|hyperpage}{31}
 \indexentry{Lock (botao)@\textsf  {Lock} (botão)|hyperpage}{31}
-\indexentry{Lock (botao)@\textsf  {Lock} (botão)|hyperpage}{31}
+\indexentry{Lock (botao)@\textsf  {Lock} (botão)|hyperpage}{32}
 \indexentry{abrir sozinho|hyperpage}{32}
 \indexentry{Open alone (botao)@\textsf  {Open alone} (botão)|hyperpage}{32}
 \indexentry{Export (botao)@\textsf  {Export} (botão)|hyperpage}{32}
@@ -241,10 +244,12 @@
 \indexentry{padrão!escala com a forma|hyperpage}{37}
 \indexentry{azulejamento!escala com a forma|hyperpage}{37}
 \indexentry{Copy style (botao)@\textsf  {Copy style} (botão)|hyperpage}{37}
+\indexentry{padrão!ruído|hyperpage}{37}
+\indexentry{ruído!no padrão|hyperpage}{37}
 \indexentry{padrão!em formas|hyperpage}{37}
 \indexentry{Undo (botao)@\textsf  {Undo} (botão)|hyperpage}{37}
-\indexentry{textura|hyperindexformat{\textbf}}{37}
-\indexentry{padrão!textura|hyperindexformat{\see{textura}}}{37}
+\indexentry{textura|hyperindexformat{\textbf}}{38}
+\indexentry{padrão!textura|hyperindexformat{\see{textura}}}{38}
 \indexentry{textura!tom|hyperpage}{38}
 \indexentry{pontilhado|hyperpage}{38}
 \indexentry{retícula|hyperpage}{38}
@@ -258,13 +263,13 @@
 \indexentry{simetria|hyperindexformat{\see{azulejamento}}}{38}
 \indexentry{azulejamento|hyperpage}{38}
 \indexentry{domínio fundamental|hyperpage}{38}
-\indexentry{Tiling (botao)@\textsf  {Tiling} (botão)|hyperpage}{38}
+\indexentry{Tiling (botao)@\textsf  {Tiling} (botão)|hyperpage}{39}
 \indexentry{aba do azulejamento|hyperpage}{39}
 \indexentry{Unite (botao)@\textsf  {Unite} (botão)|hyperpage}{39}
 \indexentry{Subtract (botao)@\textsf  {Subtract} (botão)|hyperpage}{39}
 \indexentry{Intersect (botao)@\textsf  {Intersect} (botão)|hyperpage}{39}
 \indexentry{Open alone (botao)@\textsf  {Open alone} (botão)|hyperpage}{39}
-\indexentry{azulejamento!rede|hyperpage}{39}
+\indexentry{azulejamento!rede|hyperpage}{41}
 \indexentry{Fit (botao)@\textsf  {Fit} (botão)|hyperpage}{41}
 \indexentry{Tiling (botao)@\textsf  {Tiling} (botão)|hyperpage}{41}
 \indexentry{azulejamento!como padrão|hyperpage}{41}

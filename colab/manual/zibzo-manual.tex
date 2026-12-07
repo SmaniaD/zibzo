@@ -967,7 +967,7 @@ field, so the bumps, drops and pores continue from one object to the next. Once 
 \ui{Strength} (how much it moves, or how many drops and pores), \ui{Grain} (the size of the bumps, drops or pores),
 \ui{Shuffle} (another random layout) and \ui{Remove}. \ui{Remove the surface} in the lens menu takes it off too. Drops and
 pores go only on filled shapes (rectangles, ellipses, closed curves); noise and dew bend anything the lens bends. A surface
-lens adds to a grid lens and to the group lenses (it acts last). In EPS, which has no transparency, the drops' shadows and
+lens adds to a grid lens and to the group lenses (it acts last, and like a group's lens it leaves that group's own mask as drawn: Section~\ref{sec:order}). In EPS, which has no transparency, the drops' shadows and
 the pores come out as solid light and dark grays.
 
 \begin{figure}[ht]\centering\framed{width=0.85\linewidth}{surfaces}
@@ -989,6 +989,20 @@ The mask goes on \emph{after} the lenses (Section~\ref{sec:lens}): the objects a
 which stays as you drew it (a lens on the masked group does not bend its mask; a lens on the mask alone does, and so does a lens on a
 bigger group, or on a selection, that holds the masked one, which bends everything inside it). A
 positive mask also trims the exported page to what shows.
+
+\paragraph{The order of the effects.}\label{sec:order}\index{order of the effects}\index{lens!order of the effects}\index{mask!order of the effects}
+When one object has several of them, they always act in this order, whatever order you put them on in:
+\begin{enumerate}
+\item the \emph{pattern noise} (\ui{Noise} in the \ui{Pattern} card, Section~\ref{sec:patterns}): it only makes the pattern
+      irregular, inside the still straight shape;
+\item the object's \emph{own lens};
+\item the \emph{lenses of its groups}, from the innermost group to the outermost, each one bending what the one before made;
+\item its \emph{surface lens} (noise, dew or pores, Section~\ref{sec:surface}), over the drawing already bent;
+\item the \emph{masks} of its groups, which cut what all of this made; the gradient of the fill is laid over the bent shape.
+\end{enumerate}
+A mask is a shape too, so it can be bent: by a lens or surface of its own (select it alone with \ui{Edit mask}), and by
+those of a bigger group that holds its masked group. Then the masked pieces and their window bend together, as one piece.
+Only a lens or surface put on the masked group itself leaves the mask as you drew it.
 
 Select the masked group and the \ui{Info} panel has a \ui{Mask} section:
 \begin{description}
@@ -1201,13 +1215,19 @@ keeps the pattern as it is on the page, at the same size and in the same place. 
 width never changes when stretching. (Drawings made before this keep their look; the padlock only matters the next time a
 shape is stretched.)
 
+\paragraph{Pattern noise.}\index{pattern!noise}\index{noise!on a pattern} \ui{Noise} in the \ui{Pattern} card makes the
+pattern itself irregular: its lines, dots and motifs wobble at random, as if drawn by hand, while the outline of the shape
+stays as it is (to wobble the outline too, use the \ui{Noise} surface lens, Section~\ref{sec:surface}). \ui{Grain} sets
+the size of the wobbles. At 0 the pattern is the regular one. Where it stands among lenses and masks:
+Section~\ref{sec:order}.
+
 \paragraph{Pattern to shapes.}\index{pattern!to shapes} With a shape filled with a pattern selected, \ui{Pattern to shapes}
 (\ui{Styles} $\to$ \ui{Pattern}, under \ui{Spacing}) turns the pattern into ordinary shapes: each line, dot or square
 of the pattern becomes a shape of its own, in the pattern's color (a dot stays a circle, and a square or a line a
 rectangle, unless the shape's edge cuts it), all in one group with the shape, which keeps its background and its
 outline. Tap the group, then double-tap an element to pick just it, and delete or change it. The light and shade
 stays: each element takes its part of it as its own gradient (to follow it, a line is cut where the light passes
-its middle and, with a radial one, into short pieces). \btn{Undo}{Undo} brings the pattern back.
+its middle and, with a radial one, into short pieces). The pattern's noise stays in the outlines of the new shapes, and a lens or a \ui{Noise} surface on the shape goes on each of them (drops and pores stay on the shape only). \btn{Undo}{Undo} brings the pattern back.
 
 \section{Textures}\label{sec:textures}\index{texture|textbf}\index{pattern!texture|see{texture}}
 Below the patterns, \ui{Pattern on top} has fifteen \ui{Textures} (Figure~\ref{fig:textures}): \ui{Stippling}, \ui{Halftone},

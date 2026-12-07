@@ -30,7 +30,7 @@
     \subitem em formas\dotfill \hyperpage{42}
     \subitem escala com a forma\dotfill \hyperpage{37}
     \subitem luz e sombra\dotfill \hyperpage{41}
-    \subitem rede\dotfill \hyperpage{39}
+    \subitem rede\dotfill \hyperpage{41}
 
   \indexspace
 
@@ -184,7 +184,7 @@
   \item guias\dotfill \hyperindexformat{\see{guias inteligentes}}{9}
   \item guias inteligentes\dotfill \hyperpage{9}
   \item \textsf  {Guides} (botão)\dotfill \hyperpage{9}, 
-		\hyperpage{27}, \hyperpage{30}, \hyperpage{70}
+		\hyperpage{27}, \hyperpage{31}, \hyperpage{70}
 
   \indexspace
 
@@ -207,7 +207,7 @@
     \subitem no TikZ\dotfill \hyperpage{64}
     \subitem tamanho\dotfill \hyperpage{21}
   \item instalar\dotfill \hyperindexformat{\textbf}{6}
-  \item \textsf  {Intersect} (botão)\dotfill \hyperpage{29}, 
+  \item \textsf  {Intersect} (botão)\dotfill \hyperpage{30}, 
 		\hyperpage{39}, \hyperpage{51}, \hyperpage{69}
   \item intersectar\dotfill \hyperpage{51}
 
@@ -231,14 +231,15 @@
   \item lente\dotfill \hyperindexformat{\textbf}{27}
     \subitem atalho\dotfill \hyperpage{31}
     \subitem no painel Shapes\dotfill \hyperpage{52}
+    \subitem ordem dos efeitos\dotfill \hyperpage{29}
   \item lente de superfície\dotfill \hyperindexformat{\textbf}{28}
   \item \textsf  {Library} (botão)\dotfill \hyperpage{6}, 
 		\hyperpage{57}, \hyperpage{70}
   \item licença\dotfill \hyperpage{74}
   \item \textsf  {Line} (botão)\dotfill \hyperpage{16}, \hyperpage{68}
   \item linha\dotfill \hyperpage{16}
-  \item \textsf  {Lock} (botão)\dotfill \hyperpage{9}, \hyperpage{31}, 
-		\hyperpage{69}
+  \item \textsf  {Lock} (botão)\dotfill \hyperpage{9}, 
+		\hyperpage{31, 32}, \hyperpage{69}
   \item LuaLaTeX\dotfill \hyperpage{64}
   \item luz e sombra\dotfill \hyperpage{41}
   \item lápis\dotfill \hyperpage{14}
@@ -263,6 +264,7 @@
   \item máscara\dotfill \hyperindexformat{\textbf}{29}
     \subitem atalho\dotfill \hyperpage{31}
     \subitem no painel Shapes\dotfill \hyperpage{52}
+    \subitem ordem dos efeitos\dotfill \hyperpage{29}
   \item máscara de recorte\dotfill 
 		\hyperindexformat{\see{máscara}}{29}
 
@@ -289,6 +291,7 @@
 		\hyperpage{69}
   \item operações booleanas\dotfill \hyperindexformat{\textbf}{51}
   \item ordem de empilhamento\dotfill \hyperpage{27}
+  \item ordem dos efeitos\dotfill \hyperpage{29}
   \item orvalho\dotfill \hyperpage{28}
 
   \indexspace
@@ -301,7 +304,8 @@
     \subitem espessura das linhas\dotfill \hyperpage{37}
     \subitem luz e sombra\dotfill \hyperpage{41}
     \subitem mover dentro da forma\dotfill \hyperpage{41}
-    \subitem textura\dotfill \hyperindexformat{\see{textura}}{37}
+    \subitem ruído\dotfill \hyperpage{37}
+    \subitem textura\dotfill \hyperindexformat{\see{textura}}{38}
   \item painel\dotfill \hyperpage{11}
   \item painel Styles
     \subitem arrumar as seções\dotfill \hyperpage{35}
@@ -366,6 +370,8 @@
   \item \textsf  {Redo} (botão)\dotfill \hyperpage{26}, \hyperpage{69}
   \item retângulo\dotfill \hyperpage{17}
   \item retícula\dotfill \hyperpage{38}
+  \item ruído
+    \subitem no padrão\dotfill \hyperpage{37}
   \item ruído, lente de\dotfill \hyperpage{28}
 
   \indexspace
@@ -394,7 +400,7 @@
   \item \textsf  {Snap} (botão)\dotfill \hyperpage{9}, \hyperpage{70}
   \item \textsf  {Star} (botão)\dotfill \hyperpage{18}, \hyperpage{68}
   \item suavização\dotfill \hyperpage{15}
-  \item \textsf  {Subtract} (botão)\dotfill \hyperpage{29}, 
+  \item \textsf  {Subtract} (botão)\dotfill \hyperpage{30}, 
 		\hyperpage{39}, \hyperpage{51}, \hyperpage{69}
   \item subtrair\dotfill \hyperpage{51}
   \item SVG\dotfill \hyperpage{63}
@@ -419,7 +425,7 @@
     \subitem estilizado\dotfill \hyperpage{49}
     \subitem fórmulas dentro\dotfill \hyperpage{48}
     \subitem quebra de linha\dotfill \hyperpage{46}
-  \item textura\dotfill \hyperindexformat{\textbf}{37}
+  \item textura\dotfill \hyperindexformat{\textbf}{38}
     \subitem tamanho do arquivo\dotfill \hyperpage{38}
     \subitem tom\dotfill \hyperpage{38}
     \subitem velocidade\dotfill \hyperpage{38}
@@ -427,7 +433,7 @@
 		\hyperpage{10, 11}, \hyperpage{25}, \hyperpage{31}, 
 		\hyperpage{35}, \hyperpage{70}
   \item TikZ\dotfill \hyperindexformat{\textbf}{64}
-  \item \textsf  {Tiling} (botão)\dotfill \hyperpage{38}, 
+  \item \textsf  {Tiling} (botão)\dotfill \hyperpage{39}, 
 		\hyperpage{41}, \hyperpage{69}
   \item Times\dotfill \hyperpage{46}
   \item tipo de linha\dotfill \hyperpage{43}
@@ -451,12 +457,12 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large U}\par\nopagebreak
 
   \item \textsf  {Undo} (botão)\dotfill \hyperpage{26, 27}, 
-		\hyperpage{30}, \hyperpage{36, 37}, \hyperpage{41, 42}, 
+		\hyperpage{31}, \hyperpage{36, 37}, \hyperpage{41, 42}, 
 		\hyperpage{69}
   \item \textsf  {Ungroup} (botão)\dotfill \hyperpage{26}, 
-		\hyperpage{30}, \hyperpage{32}, \hyperpage{69}
+		\hyperpage{31, 32}, \hyperpage{69}
   \item unir\dotfill \hyperpage{51}
-  \item \textsf  {Unite} (botão)\dotfill \hyperpage{29}, 
+  \item \textsf  {Unite} (botão)\dotfill \hyperpage{30}, 
 		\hyperpage{39}, \hyperpage{51}, \hyperpage{69}
 
   \indexspace

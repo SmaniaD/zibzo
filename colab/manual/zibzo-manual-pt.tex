@@ -973,7 +973,7 @@ as ondulações, gotas e poros continuam de um objeto para o outro. Depois de po
 \ui{Strength} (força: quanto mexe, ou quantas gotas e poros), \ui{Grain} (grão: o tamanho das ondulações, gotas ou poros),
 \ui{Shuffle} (outro arranjo ao acaso) e \ui{Remove} (tirar). \ui{Remove the surface} no menu da lente também tira. Gotas e
 poros só vão em formas preenchidas (retângulos, elipses, curvas fechadas); ruído e orvalho entortam tudo o que a lente
-entorta. A lente de superfície se soma à lente de grade e às lentes de grupo (ela age por último). No EPS, que não tem
+entorta. A lente de superfície se soma à lente de grade e às lentes de grupo (ela age por último e, como a lente de um grupo, deixa a máscara desse grupo como foi desenhada: Seção~\ref{sec:order}). No EPS, que não tem
 transparência, as sombras das gotas e os poros saem em cinzas claros e escuros chapados.
 
 \begin{figure}[ht]\centering\framed{width=0.85\linewidth}{surfaces}
@@ -995,6 +995,20 @@ em volta e já a abre para edição.
 A máscara vem \emph{depois} das lentes (Seção~\ref{sec:lens}): os objetos são entortados primeiro e depois cortados
 pela máscara, que fica como você a desenhou (uma lente no grupo mascarado não entorta a máscara dele; uma lente só na máscara
 entorta, e também uma lente num grupo maior, ou numa seleção, que contém o grupo mascarado, que entorta tudo dentro dele). Uma máscara positiva também ajusta a página exportada ao que aparece.
+
+\paragraph{A ordem dos efeitos.}\label{sec:order}\index{ordem dos efeitos}\index{lente!ordem dos efeitos}\index{máscara!ordem dos efeitos}
+Quando um objeto tem vários deles, eles agem sempre nesta ordem, não importa a ordem em que você os colocou:
+\begin{enumerate}
+\item o \emph{ruído do padrão} (\ui{Noise} no cartão \ui{Pattern}, Seção~\ref{sec:patterns}): ele só deixa o padrão
+      irregular, dentro da forma ainda reta;
+\item a \emph{lente do próprio objeto};
+\item as \emph{lentes dos seus grupos}, do grupo mais interno ao mais externo, cada uma entortando o que a anterior fez;
+\item a sua \emph{lente de superfície} (ruído, orvalho ou poros, Seção~\ref{sec:surface}), sobre o desenho já entortado;
+\item as \emph{máscaras} dos seus grupos, que cortam o que tudo isso fez; o degradê do preenchimento é posto sobre a forma entortada.
+\end{enumerate}
+A máscara também é uma forma, então pode ser entortada: por uma lente ou superfície só dela (selecione-a sozinha com
+\ui{Edit mask}) e pelas de um grupo maior que contém o seu grupo mascarado. Aí as peças mascaradas e a sua janela entortam
+juntas, como uma peça só. Só a lente ou superfície posta no próprio grupo mascarado deixa a máscara como você a desenhou.
 
 Selecione o grupo mascarado e o painel \ui{Info} tem uma seção de máscara:
 \begin{description}
@@ -1213,13 +1227,19 @@ deixa o padrão como está na página, com o mesmo tamanho e no mesmo lugar. O c
 contorno nunca muda ao esticar. (Desenhos feitos antes disso continuam iguais; o cadeado só conta na próxima vez que a forma
 for esticada.)
 
+\paragraph{Ruído do padrão.}\index{padrão!ruído}\index{ruído!no padrão} \ui{Noise} no cartão \ui{Pattern} deixa o
+próprio padrão irregular: as suas linhas, pontos e motivos tremem ao acaso, como desenhados à mão, enquanto o contorno da
+forma fica como está (para tremer o contorno também, use a lente de superfície \ui{Noise}, Seção~\ref{sec:surface}).
+\ui{Grain} define o tamanho dos tremidos. Em 0 o padrão é o regular. Onde ele fica entre lentes e máscaras:
+Seção~\ref{sec:order}.
+
 \paragraph{Pattern to shapes.}\index{padrão!em formas} Com uma forma preenchida com padrão selecionada, \ui{Pattern to shapes}
 (\ui{Styles} $\to$ \ui{Pattern}, abaixo de \ui{Spacing}) transforma o padrão em formas comuns: cada linha, ponto ou
 quadrado do padrão vira uma forma própria, na cor do padrão (um ponto continua um círculo, e um quadrado ou uma linha,
 um retângulo, a não ser que a borda da forma o corte), todas num grupo junto com a forma, que mantém o fundo e o
 contorno. Toque no grupo e depois dê um toque duplo num elemento para pegar só ele, e apague ou mude. A luz e sombra
 continua: cada elemento leva a sua parte dela como um degradê próprio (para acompanhá-la, uma linha é cortada onde
-a luz passa pelo meio e, com uma radial, em pedaços curtos). \btn{Undo}{Undo} traz o padrão de volta.
+a luz passa pelo meio e, com uma radial, em pedaços curtos). O ruído do padrão fica nos contornos das formas novas, e a lente ou a superfície \ui{Noise} da forma vai para cada uma delas (gotas e poros ficam só na forma). \btn{Undo}{Undo} traz o padrão de volta.
 
 \section{Texturas}\label{sec:textures}\index{textura|textbf}\index{padrão!textura|see{textura}}
 Abaixo dos padrões, \ui{Pattern on top} tem quinze \ui{Textures} (texturas, Figura~\ref{fig:textures}): \ui{Stippling}

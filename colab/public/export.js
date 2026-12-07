@@ -735,7 +735,7 @@ function objectNode(o, img) {
     const k = o.size / 1000;
     // styled: with fill/outline (LaTeX doesn't reproduce it: PSfrag leaves it drawn in the EPS);
     // fill: the single color for LaTeX (TikZ), as with text
-    node.tex = { src: o.tex, x: o.x - o.mj.vb[0] * k, y: o.y - o.mj.vb[1] * k, size: o.size, fill: latexColor(o), styled: !textPaint(o).legacy || bentByLens(o) };
+    node.tex = { src: o.tex, x: o.x - o.mj.vb[0] * k, y: o.y - o.mj.vb[1] * k, size: o.size, fill: latexColor(o), styled: !textPaint(o).legacy || bentByLens(o), bent: bentByLens(o) };
   }
   return s.opacity !== undefined ? { t: 'alpha', op: s.opacity, kids: [node] } : node;
 }
@@ -1864,7 +1864,7 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
         if (inner) s += `${pad}\\begin{scope}[transparency group, opacity=${n2(n.op)}]\n${inner}${pad}\\end{scope}\n`;
       } else if (n.t === 'q') {
         const m = mul(ctm, n.m);
-        if (n.tex) { // the formula goes as LaTeX, not as an outline
+        if (n.tex && !n.tex.bent) { // the formula goes as LaTeX, not as an outline (under a lens: as the bent outline)
           s += textNode(m, n.tex.x, n.tex.y, n.tex.size, n.tex.fill, `$\\displaystyle ${n.tex.src.replace(/\s*\n\s*/g, ' ').trim()}$`, '', pad);
         } else if (n.tline) { // a text with formulas: each line as LaTeX text with $...$, one node per line
           const t = n.tline;

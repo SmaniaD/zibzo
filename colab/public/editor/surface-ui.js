@@ -2,11 +2,12 @@
 // over one object, a group or a whole selection (each member gets the same field, so the bumps, drops and pores
 // continue from one object to the next), and set in the Info panel: Strength, Grain, Shuffle, Remove.
 import { slider } from '../ui.js';
-import { WARPABLE, localBox, unionBox } from '../shared.js';
+import { WARPABLE, isMask, localBox, unionBox } from '../shared.js';
 import { SURFACES, hasSurface, newSurface } from '../surface.js';
 import { S } from './state.js';
 import { beginTx, exec, transient } from './ops.js';
 import { selected } from './selection.js';
+import { baseGroup, selUnit } from './groups.js';
 import { toast } from './chips.js';
 import { label } from './object-buttons.js';
 import { showInfo } from './shape-options.js';
@@ -17,7 +18,10 @@ const targets = () => selected().filter(can);
 
 // puts a surface lens on the selected objects (replacing the one they have)
 export function applySurface(kind) {
-  const T = targets();
+  // like a group's lens, a surface never reaches that group's own mask (the mask cuts after it, as drawn); masks
+  // of groups inside the selection get it with everything else, and so does a mask selected alone (Edit mask)
+  const all = selected(), level = all.length > 1 ? selUnit(all) || baseGroup() : null;
+  const T = targets().filter((o) => !(all.length > 1 && isMask(o) && o.group === level));
   if (!T.length) return toast('Surface: select a shape, line, curve, text or a group first');
   let u = null;
   for (const o of T) u = unionBox(u, localBox(o));
