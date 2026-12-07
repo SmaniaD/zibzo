@@ -10,6 +10,9 @@ name: Tests
 
 on:
   push:
+    # Branches only: a tag (a release) points at a commit that was already tested on its branch, and the
+    # reference pictures can't be committed to a tag.
+    branches: ['**']
     paths: ['colab/**', '.github/workflows/tests.yml']
   pull_request:
     paths: ['colab/**', '.github/workflows/tests.yml']
