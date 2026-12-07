@@ -4,8 +4,9 @@
 import { queueOverlay, select, selected, selectionChanged } from './selection.js';
 import { applyBg } from './theme.js';
 import { showInfo } from './shape-options.js';
-import { GEO, wrapOffset, applyOp, bentByLens, bezBox, bezierNodes, boxCenter, imageOf, layerIndex, lensCarry, localBox, rectRadius, rotatePoint, spec } from '../shared.js';
+import { GEO, wrapOffset, applyOp, bentByLens, gwarped, warped, bezBox, bezierNodes, boxCenter, imageOf, layerIndex, lensCarry, localBox, rectRadius, rotatePoint, spec } from '../shared.js';
 import { parsePath } from '../pathsegs.js';
+import { hasSurface } from '../surface.js';
 import { ghDot } from './cloud.js';
 import { queueShapesPanel } from './shapes-panel.js';
 import { dataURLBlob } from '../images.js';
@@ -339,10 +340,13 @@ export function sidesPatch(o, n, k = o.star || 0) {
 // (same id, same place in the stack, same stroke, fill, hatching, rotation and group), whose
 // points are edited: add, remove, move, corner ↔ smooth.
 // (an ordinary curve under a lens converts too: the lens goes into its points)
-export const convertible = (o) => !!o && (o.type === 'rect' || o.type === 'ellipse' || isPoly(o) || (o.type === 'bezier' && !isLive(o) && bentByLens(o)));
+export const convertible = (o) => !!o && (o.type === 'rect' || o.type === 'ellipse' || isPoly(o) || (o.type === 'bezier' && !isLive(o) && (warped(o) || gwarped(o))));
 export function curveOps(o) {
-  const baked = lensBaked(o); // a bent shape: the curve takes the bent outline and keeps no lens
-  if (o.type === 'bezier' && !isPoly(o)) return baked ? [{ k: 'set', id: o.id, p: baked }] : [];
+  // a bent shape: the curve takes the bent outline and keeps no lens. Not a rectangle, ellipse, polygon or star
+  // with a pattern: baked, its pattern would go straight again (the lens bends the pattern too), so it becomes a
+  // curve that keeps its lenses and looks the same (Convert to shape again, on that curve, bakes them)
+  const plain = o.type === 'bezier' && !isPoly(o), baked = plain || !o.hatch || o.hatch === 'solid' ? lensBaked(o) : null;
+  if (plain) return baked ? [{ k: 'set', id: o.id, p: baked }] : [];
   if (isPoly(o)) return [{ k: 'set', id: o.id, p: { sides: 0, ...(o.star ? { star: 0 } : {}), ...(baked || {}) } }];
   const n = { ...clone(o), type: 'bezier', closed: true, nodes: boxNodes(o).map(r2), ...(baked || {}) };
   delete n.rr;
@@ -354,9 +358,11 @@ export function curveOps(o) {
 // coordinates with the rotation applied. Returns the patch (nodes, parts, box, rot 0, wp and gw emptied),
 // or null when nothing bends it or the bent outline doesn't fit in one curve (then the lens stays).
 export function lensBaked(o) {
-  if (!o || !bentByLens(o)) return null;
+  // (only the lenses: a surface lens stays on the curve as it is, with its field kept in place below, so its noise,
+  // drops and pores still show on the outline and on the pattern; baked in and kept too, it bent the outline twice)
+  if (!o || !(warped(o) || gwarped(o))) return null;
   // the main outline (not the copies for background, pattern or light and shade), as boolean.js toItem takes it
-  const d = spec(o).els.filter((e) => e.tag === 'path' && !e.defs && !e.under && !e.lum).map((e) => e.a.d).join(' ');
+  const d = spec(hasSurface(o) ? { ...o, sf: [] } : o).els.filter((e) => e.tag === 'path' && !e.defs && !e.under && !e.lum).map((e) => e.a.d).join(' ');
   const rings = [];
   let ring = null;
   for (const s of parsePath(d)) {
@@ -380,7 +386,10 @@ export function lensBaked(o) {
     const c = boxCenter(localBox(o));
     for (let i = 0; i < W.length; i += 2) { const q = rotatePoint({ x: W[i], y: W[i + 1] }, c, o.rot); W[i] = q.x; W[i + 1] = q.y; }
   }
-  return { ...nodesPatch(W, closed, keep.map((r) => r.length)), wp: [], gw: [] };
+  const np = nodesPatch(W, closed, keep.map((r) => r.length));
+  // the surface's field stays where it was (exactly so for a shape that isn't turned: the field turns with the shape)
+  const lb = localBox(o), sf = hasSurface(o) ? { sf: [o.sf[0], o.sf[1], o.sf[2], o.sf[3], r2(o.sf[4] + np.x - lb.x), r2(o.sf[5] + np.y - lb.y)] } : {};
+  return { ...np, ...sf, wp: [], gw: [] };
 }
 
 // takes the stored shape m through transformation T (from drawing to drawing): returns the ops

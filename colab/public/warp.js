@@ -552,7 +552,7 @@ function clipToBox(segs, B) {
   return out;
 }
 
-export function bendPattern(a, tree, map, b, n, lb, per = 0) {
+export function bendPattern(a, tree, map, b, n, lb, per = 0, one = false) {
   const TW = +a.width, TH = +a.height || TW, M = parseMatrix(a.patternTransform);
   if (!(TW > 0) || !(TH > 0)) return null;
   const mul = (p, q) => [p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1], p[0] * q[2] + p[2] * q[3], p[1] * q[2] + p[3] * q[3], p[0] * q[4] + p[2] * q[5] + p[4], p[1] * q[4] + p[3] * q[5] + p[5]];
@@ -565,7 +565,9 @@ export function bendPattern(a, tree, map, b, n, lb, per = 0) {
     const u = inv[0] * x + inv[2] * y + inv[4], v = inv[1] * x + inv[3] * y + inv[5];
     u1 = Math.min(u1, u); u2 = Math.max(u2, u); v1 = Math.min(v1, v); v2 = Math.max(v2, v);
   }
-  const i1 = Math.floor(u1 / TW) - 1, i2 = Math.ceil(u2 / TW), j1 = Math.floor(v1 / TH) - 1, j2 = Math.ceil(v2 / TH);
+  // (one: a texture, a single tile made for the whole box, never repeated: its copies around the box would only be
+  // bent for nothing, and thrown far by the lens they made the bent tile huge, which the screen then draws blurred)
+  const i1 = one ? 0 : Math.floor(u1 / TW) - 1, i2 = one ? 1 : Math.ceil(u2 / TW), j1 = one ? 0 : Math.floor(v1 / TH) - 1, j2 = one ? 1 : Math.ceil(v2 / TH);
   const cells = (i2 - i1) * (j2 - j1);
   // the tile's pieces, flattened (with the paint they inherit, already in tile space, and the clip of a tiling's
   // copy, the fundamental domain); defs (gradients) stay as they are, the copies' clipPaths are made again bent

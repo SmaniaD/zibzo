@@ -661,7 +661,9 @@ drag. In the \ui{Info} panel (Figure~\ref{fig:star}), \ui{Sides} goes from 3 to 
 3 to 8; a star has \ui{Points} (presets 4, 5, 6, 8 and 12) and \ui{Inner radius}, from 10\% to 90\% of the
 outer radius: the lower, the sharper. The values apply to the selected polygon or star and to the next one you draw.
 \ui{Convert to shape} turns it into an ordinary curve whose points can be edited one by one; a bent shape keeps its
-bent look and no lens is left (all its lenses go into the points).
+bent look. Without a pattern, no lens is left (all its lenses go into the points). With a pattern, tiling or texture the curve keeps its
+lenses, because they bend the pattern too (\ui{Convert to shape} again, on that curve, puts them into the points, and the pattern goes straight). A surface lens
+(Section~\ref{sec:surface}) always stays on the curve, and so does the pattern's noise.
 
 \begin{figure}[!htbp]\centering
 \begin{subfigure}[b]{0.3\linewidth}\centering\framed{width=\linewidth}{info-rect}\caption{Rectangle.}\label{fig:rectpanel}\end{subfigure}\hfill
@@ -1346,7 +1348,7 @@ and all of them sit in one group with the shape, which keeps its background and 
 as the pattern showed them (at the motif's domain and at the shape's edge; a text's at its letters), and the light
 and shade stays continuous: each filled piece takes its part of the shape's gradient as a gradient of its own
 (exact when the light and shade is linear, very close when it is radial), and each line the tint of where it lies. Tap the group, then double-tap a copy to pick just it: delete the copies
-you don't want, or move or recolor one of them. The tiling itself stays in the drawing, and \btn{Undo}{Undo} brings
+you don't want, or move or recolor one of them. A lens on the shape goes on the copies, and so does its \ui{Noise} surface; without one, the tiling's own noise (\ui{Noise} in the \ui{Pattern} card) goes on them as a \ui{Noise} surface, so they wobble as the pattern did. The tiling itself stays in the drawing, and \btn{Undo}{Undo} brings
 the pattern back.
 
 \paragraph{In the files and the exports.} The tiling (its group, its lattice and its motif) lives in the drawing: it
@@ -1556,7 +1558,7 @@ large words at the bottom of Figure~\ref{fig:fonts} are a linear gradient with a
 \subsection{Converting text to shapes}\index{convert to shapes}
 \ui{Convert to shapes} in the \ui{Info} panel turns a text into curves, with the same fill, gradient, pattern and
 outline: \ui{One shape} gives a single shape, \ui{Each letter} one shape per letter, grouped. The result can be
-edited point by point, but no longer as text.
+edited point by point, but no longer as text. A lens, a surface lens and the pattern's noise go along to the new shapes.
 
 \section{\LaTeX\ formulas}\label{sec:formulas}\index{formula|textbf}\index{LaTeX@\LaTeX!formulas}\index{MathJax}
 \btn{Formula}{Formula} (\keys{M}): tap the canvas and type \LaTeX\ math, without dollar signs. The formula appears

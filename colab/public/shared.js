@@ -2248,9 +2248,9 @@ function lumLayer(o, els, inner, white, side, col = null) {
 // object is, so a moved object's bent pattern is the same one, only shifted (the caches below know it by a key
 // without the position: relKey)
 const shiftPT = (pt, dx, dy) => { const m = matMul([1, 0, 0, 1, dx, dy], parseMatrix(pt)); return `matrix(${m.map((v) => +v.toFixed(5)).join(' ')})`; };
-function bendRel(a, tree, map, b, n, lb, per, pb) {
+function bendRel(a, tree, map, b, n, lb, per, pb, one = false) {
   const dx = pb.x, dy = pb.y, sh = (q) => ({ ...q, x: q.x - dx, y: q.y - dy });
-  const r = bendPattern({ ...a, patternTransform: shiftPT(a.patternTransform, -dx, -dy) }, tree, (x, y) => { const q = map(x + dx, y + dy); return [q[0] - dx, q[1] - dy]; }, sh(b), n, sh(lb), per);
+  const r = bendPattern({ ...a, patternTransform: shiftPT(a.patternTransform, -dx, -dy) }, tree, (x, y) => { const q = map(x + dx, y + dy); return [q[0] - dx, q[1] - dy]; }, sh(b), n, sh(lb), per, one);
   return r || null;
 }
 // (a cached result r, made by bendRel, for the box at pb)
@@ -2271,7 +2271,7 @@ function noisyPattern(e, o, pb) {
   const key = JSON.stringify([relKey(e.a, pb), nz.sf, nz.per]) + '|' + (e.tree.length > 400 ? texKeyOf(e.tree) : JSON.stringify(e.tree));
   let r = noisyCache.get(key);
   if (r === undefined) {
-    r = bendRel(e.a, e.tree, nz.map, warpBox(pb), 2, nz.lb, nz.per, pb);
+    r = bendRel(e.a, e.tree, nz.map, warpBox(pb), 2, nz.lb, nz.per, pb, !!e.tex);
     if (noisyCache.size > 60) noisyCache.clear();
     noisyCache.set(key, r);
   }
@@ -2701,8 +2701,8 @@ export function spec(o, img = null) {
       let r = lensPatCache.get(key);
       if (r === undefined) {
         r = nz
-          ? bendRel(e.a, e.tree, (x, y) => lens.map(...nz.map(x, y)), lens.b, lens.n, nz.lb, Math.max(lens.per || 0, nz.per), pb)
-          : bendRel(e.a, e.tree, lens.map, lens.b, lens.n, pb, lens.per, pb);
+          ? bendRel(e.a, e.tree, (x, y) => lens.map(...nz.map(x, y)), lens.b, lens.n, nz.lb, Math.max(lens.per || 0, nz.per), pb, !!e.tex)
+          : bendRel(e.a, e.tree, lens.map, lens.b, lens.n, pb, lens.per, pb, !!e.tex);
         if (lensPatCache.size > 60) lensPatCache.clear();
         lensPatCache.set(key, r);
       }

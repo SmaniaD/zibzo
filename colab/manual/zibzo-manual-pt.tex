@@ -663,7 +663,9 @@ arrasta. No painel \ui{Info} (Figura~\ref{fig:star}), \ui{Sides} vai de 3 a 100 
 3 a 8; a estrela tem \ui{Points} (opções 4, 5, 6, 8 e 12) e \ui{Inner radius}, de 10\% a 90\% do
 raio externo: quanto menor, mais pontuda. Os valores valem para o polígono ou estrela selecionado e para o próximo que você desenhar.
 \ui{Convert to shape} transforma a figura numa curva comum, cujos pontos podem ser editados um a um; uma figura entortada
-continua com a mesma aparência e fica sem lente (todas as lentes vão para os pontos).
+continua com a mesma aparência. Sem padrão, ela fica sem lente (todas as lentes vão para os pontos). Com padrão, azulejamento ou textura, a curva mantém as
+lentes, porque elas entortam o padrão também (\ui{Convert to shape} de novo, nessa curva, leva as lentes para os pontos, e o padrão fica reto). A lente de superfície
+(Seção~\ref{sec:surface}) fica sempre na curva, e o ruído do padrão também.
 
 \begin{figure}[!htbp]\centering
 \begin{subfigure}[b]{0.3\linewidth}\centering\framed{width=\linewidth}{info-rect}\caption{Retângulo.}\label{fig:rectpanel}\end{subfigure}\hfill
@@ -1362,7 +1364,7 @@ do motivo vira um grupo, e todas ficam num grupo junto com a forma, que mantém 
 cortadas como o padrão as mostrava (no domínio do motivo e na borda da forma; num texto, nas letras), e a luz e sombra
 continua contínua: cada pedaço preenchido leva a sua parte do degradê da forma como um degradê próprio (exato
 quando a luz e sombra é linear, muito próximo quando é radial), e cada linha, a tonalidade do lugar onde está. Toque no grupo e depois dê um toque duplo numa cópia para pegar só ela: apague as cópias
-que não quer, ou mova ou mude a cor de uma delas. O azulejamento continua no desenho, e \btn{Undo}{Undo} traz o padrão
+que não quer, ou mova ou mude a cor de uma delas. A lente da forma vai para as cópias, e a superfície \ui{Noise} dela também; sem superfície, o ruído do próprio azulejamento (\ui{Noise} no cartão \ui{Pattern}) vai para elas como uma superfície \ui{Noise}, e elas tremem como o padrão tremia. O azulejamento continua no desenho, e \btn{Undo}{Undo} traz o padrão
 de volta.
 
 \paragraph{Nos arquivos e nas exportações.} O azulejamento (grupo, rede e motivo) fica no desenho: vai
@@ -1575,7 +1577,7 @@ palavras grandes embaixo na Figura~\ref{fig:fonts} são um degradê linear com c
 \subsection{Converter texto em formas}\index{converter em formas}
 \ui{Convert to shapes} no painel \ui{Info} transforma um texto em curvas, com o mesmo preenchimento, degradê, padrão e
 contorno: \ui{One shape} dá uma única forma, \ui{Each letter} uma forma por letra, agrupadas. O resultado pode ser
-editado ponto a ponto, mas não mais como texto.
+editado ponto a ponto, mas não mais como texto. A lente, a lente de superfície e o ruído do padrão vão junto para as formas novas.
 
 \section{Fórmulas em \LaTeX}\label{sec:formulas}\index{formula@fórmula|textbf}\index{LaTeX@\LaTeX!fórmulas}\index{MathJax}
 \btn{Formula}{Formula} (\keys{M}): toque na tela e digite matemática em \LaTeX, sem cifrões. A fórmula aparece

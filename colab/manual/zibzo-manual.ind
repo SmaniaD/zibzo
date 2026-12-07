@@ -27,7 +27,7 @@
   \item boolean operations\dotfill \hyperindexformat{\textbf}{51}
   \item brush\dotfill \hyperpage{14}
   \item button names\dotfill \hyperpage{6}
-  \item Bézier curve\dotfill \hyperpage{18}
+  \item Bézier curve\dotfill \hyperpage{19}
 
   \indexspace
 
@@ -54,8 +54,8 @@
   \item context menu\dotfill \hyperpage{25}
   \item convert to shapes\dotfill \hyperpage{49}
   \item copy and paste\dotfill \hyperpage{24}
-  \item copy object\dotfill \hyperindexformat{\textbf}{43}
-  \item \textsf  {Copy object} button\dotfill \hyperpage{43, 44}, 
+  \item copy object\dotfill \hyperindexformat{\textbf}{44}
+  \item \textsf  {Copy object} button\dotfill \hyperpage{44}, 
 		\hyperpage{70}
   \item copy style\dotfill \hyperindexformat{\textbf}{43}
   \item \textsf  {Copy style} button\dotfill \hyperpage{20}, 
@@ -63,8 +63,8 @@
 		\hyperpage{70}
   \item Courier\dotfill \hyperpage{46}
   \item cursor\dotfill \hyperindexformat{\see{mouse pointer}}{8}
-  \item curve\dotfill \hyperindexformat{\see{Bézier curve}}{18}
-  \item \textsf  {Curve} button\dotfill \hyperpage{18}, \hyperpage{68}
+  \item curve\dotfill \hyperindexformat{\see{Bézier curve}}{19}
+  \item \textsf  {Curve} button\dotfill \hyperpage{19}, \hyperpage{68}
   \item cut\dotfill \hyperpage{24}
 
   \indexspace
@@ -174,7 +174,7 @@
   \item image\dotfill \hyperindexformat{\textbf}{20}, \hyperpage{20}
     \subitem frame\dotfill \hyperpage{20}
     \subitem in TikZ\dotfill \hyperpage{64}
-    \subitem size\dotfill \hyperpage{20}
+    \subitem size\dotfill \hyperpage{21}
   \item \textsf  {Image} button\dotfill \hyperpage{20}, \hyperpage{69}
   \item install\dotfill \hyperindexformat{\textbf}{6}
   \item intersect\dotfill \hyperpage{51}
@@ -261,7 +261,7 @@
 
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large O}\par\nopagebreak
 
-  \item object buttons\dotfill \hyperpage{43}
+  \item object buttons\dotfill \hyperpage{44}
     \subitem saved with the drawing\dotfill \hyperpage{56}
   \item opacity\dotfill \hyperpage{42}
     \subitem stroke, fill, pattern\dotfill \hyperpage{43}

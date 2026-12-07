@@ -101,9 +101,9 @@
 \indexentry{polyline|hyperpage}{18}
 \indexentry{polygon!free|hyperpage}{18}
 \indexentry{Polyline button@\textsf  {Polyline} button|hyperpage}{18}
-\indexentry{Bézier curve|hyperpage}{18}
-\indexentry{curve|hyperindexformat{\see{Bézier curve}}}{18}
-\indexentry{Curve button@\textsf  {Curve} button|hyperpage}{18}
+\indexentry{Bézier curve|hyperpage}{19}
+\indexentry{curve|hyperindexformat{\see{Bézier curve}}}{19}
+\indexentry{Curve button@\textsf  {Curve} button|hyperpage}{19}
 \indexentry{edit points|hyperindexformat{\textbf}}{19}
 \indexentry{points!editing|hyperpage}{19}
 \indexentry{Select button@\textsf  {Select} button|hyperpage}{19}
@@ -122,7 +122,7 @@
 \indexentry{image!frame|hyperpage}{20}
 \indexentry{frame of an image|hyperpage}{20}
 \indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{20}
-\indexentry{image!size|hyperpage}{20}
+\indexentry{image!size|hyperpage}{21}
 \indexentry{selection|hyperindexformat{\textbf}}{22}
 \indexentry{Select button@\textsf  {Select} button|hyperpage}{22}
 \indexentry{resize|hyperpage}{22}
@@ -289,9 +289,9 @@
 \indexentry{copy style|hyperindexformat{\textbf}}{43}
 \indexentry{style buttons|hyperpage}{43}
 \indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{43}
-\indexentry{copy object|hyperindexformat{\textbf}}{43}
-\indexentry{object buttons|hyperpage}{43}
-\indexentry{Copy object button@\textsf  {Copy object} button|hyperpage}{43}
+\indexentry{copy object|hyperindexformat{\textbf}}{44}
+\indexentry{object buttons|hyperpage}{44}
+\indexentry{Copy object button@\textsf  {Copy object} button|hyperpage}{44}
 \indexentry{My Stuff palette|hyperindexformat{\textbf}}{44}
 \indexentry{tiling button|hyperpage}{44}
 \indexentry{tiling!button|hyperpage}{44}

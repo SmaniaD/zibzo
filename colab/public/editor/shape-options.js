@@ -5,6 +5,7 @@ import { store } from '../ui.js';
 import { LINE_HEIGHT, bentByLens, bezBox, boxCenter, fillLayers, gradBox, gradPts, isMask, lensCarry, localBox, rotatePoint, setTextOutliner, textFont, textLayout, textPaint } from '../shared.js';
 import { enterNodeEdit, hasPoints } from './bezier.js';
 import { formulaPieces, strGlyphs, textGlyphs } from '../export.js';
+import { hasSurface } from '../surface.js';
 import { selUnits } from './info-panel.js';
 import { keepAllAway, panelBack } from './keep-away.js';
 import { S, panels, r2, uid } from './state.js';
@@ -304,7 +305,7 @@ export async function textShapeOps(o, perLetter = false) {
     // the fill, so the opacity goes to the background, `fa`)
     ? { stroke: 'none', fill: tp.color, sw: DEFAULTS_SW, so: 1, fa: o.so ?? 1, pa: 1 }
     : {
-      fill: o.fill, ...pick(o, ['grad', 'fill2', 'gang', 'hatch', 'hgap', 'hcol', 'hw', 'htl', 'hts', 'pfix', 'hlum', 'hlang', 'hlk', 'hox', 'hoy']),
+      fill: o.fill, ...pick(o, ['grad', 'fill2', 'gang', 'hatch', 'hgap', 'hcol', 'hw', 'htl', 'hts', 'pfix', 'hlum', 'hlang', 'hlk', 'hox', 'hoy', 'hsd', 'pnz', 'png']),
       stroke: tp.outline ? o.stroke : 'none', sw: tp.outline ? Math.max(0.1, r2(tp.ow * o.size)) : DEFAULTS_SW,
     };
   // gradient: the ends, in px in the text's space (so they land in the same place in each chunk)
@@ -316,7 +317,7 @@ export async function textShapeOps(o, perLetter = false) {
   const R = (v) => rotatePoint(v, { x: 0, y: 0 }, rot);
   const group = pieces.length > 1 ? o.group || uid() : o.group;
   // a bent text: the shapes keep its bending (as one lens over all of them, see lensCarry)
-  const lens = lensCarry(o);
+  const lens = lensCarry(o), lb0 = localBox(o);
   const ops = [{ k: 'del', id: o.id }];
   pieces.forEach((pc, i) => {
     const T = pc.rings.flat();
@@ -347,6 +348,8 @@ export async function textShapeOps(o, perLetter = false) {
       if (n.gpts.some((v) => Math.abs(v) > 50)) delete n.gpts;
     }
     if (lens) n.gw = lens.put(n);
+    // a surface lens (noise, dew, pores): each shape takes the same field, at its place in it
+    if (hasSurface(o)) n.sf = [o.sf[0], o.sf[1], o.sf[2], o.sf[3], r2(o.sf[4] + b.x - d.x - lb0.x), r2(o.sf[5] + b.y - d.y - lb0.y)];
     ops.push({ k: 'add', o: n });
   });
   return ops;

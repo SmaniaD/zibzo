@@ -32,14 +32,14 @@
 \contentsline {section}{\numberline {4.4}Rectangles and ellipses}{17}{section.4.4}%
 \contentsline {section}{\numberline {4.5}Regular polygons and stars}{18}{section.4.5}%
 \contentsline {section}{\numberline {4.6}Polylines and polygons}{18}{section.4.6}%
-\contentsline {section}{\numberline {4.7}Bézier curves}{18}{section.4.7}%
+\contentsline {section}{\numberline {4.7}Bézier curves}{19}{section.4.7}%
 \contentsline {section}{\numberline {4.8}Editing points}{19}{section.4.8}%
 \contentsline {paragraph}{\nonumberline Simplify.}{19}{paragraph*.28}%
 \contentsline {section}{\numberline {4.9}Text and formulas}{19}{section.4.9}%
 \contentsline {section}{\numberline {4.10}Images}{20}{section.4.10}%
 \contentsline {paragraph}{\nonumberline Frame.}{20}{paragraph*.31}%
-\contentsline {paragraph}{\nonumberline Info panel.}{20}{paragraph*.33}%
-\contentsline {paragraph}{\nonumberline Size of the drawing file.}{20}{paragraph*.35}%
+\contentsline {paragraph}{\nonumberline Info panel.}{21}{paragraph*.33}%
+\contentsline {paragraph}{\nonumberline Size of the drawing file.}{21}{paragraph*.35}%
 \contentsline {chapter}{\numberline {5}Selecting and arranging}{22}{chapter.5}%
 \contentsline {section}{\numberline {5.1}Selecting}{22}{section.5.1}%
 \contentsline {section}{\numberline {5.2}Moving, resizing and rotating}{22}{section.5.2}%
@@ -80,7 +80,7 @@
 \contentsline {paragraph}{\nonumberline In the files and the exports.}{42}{paragraph*.89}%
 \contentsline {section}{\numberline {6.6}Line types and opacity}{42}{section.6.6}%
 \contentsline {section}{\numberline {6.7}Style buttons (copy style)}{43}{section.6.7}%
-\contentsline {section}{\numberline {6.8}Object buttons (copy object)}{43}{section.6.8}%
+\contentsline {section}{\numberline {6.8}Object buttons (copy object)}{44}{section.6.8}%
 \contentsline {section}{\numberline {6.9}My Stuff: your own buttons, and tiling buttons}{44}{section.6.9}%
 \contentsline {chapter}{\numberline {7}Text and formulas}{46}{chapter.7}%
 \contentsline {section}{\numberline {7.1}Text}{46}{section.7.1}%

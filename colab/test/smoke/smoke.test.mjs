@@ -2756,6 +2756,43 @@ test('a surface lens put on a masked group leaves that group\'s own mask alone; 
   assert.deepEqual(r, { own: [6, 0], inner: [6, 6, 6] });
 });
 
+// (Daniel, 2026-12-07: every way of turning something into shapes keeps its lens, pattern noise and surface)
+test('conversions to shapes keep the pattern noise, the surface and the lens', async () => {
+  const r = await page.evaluate(async () => {
+    const z = window.zibzo, SO = await import('./editor/shape-options.js'), O = await import('./editor/ops.js'), T = await import('./editor/tiling.js'), B = await import('./boolean.js'), Sh = await import('./shared.js'), L = z.S.doc.layers[0].id;
+    const wp = [2, 2, 0, 0, 0.2, 0.1, 0, 0, 0.1, 0.2], sf = [0, 0.4, 40, 7, 3, 4];
+    const st = { layer: L, stroke: '#1e1e1e', fill: '#ffd43b', sw: 2, dash: 'solid', op: 1, hcol: '#c92a2a' };
+    const fx = { hatch: 'weave', hgap: 10, hsd: 5, pnz: 0.5, png: 30, sf, wp };
+    z.exec([
+      { k: 'add', o: { ...st, ...fx, id: 'cvT', type: 'text', x: 40, y: 60, size: 80, text: 'Ab', z: 6e6 } },
+      { k: 'add', o: { ...st, ...fx, id: 'cvR', type: 'rect', x: 40, y: 200, w: 200, h: 120, z: 6e6 + 1 } },
+      { k: 'add', o: { ...st, id: 'cvP', type: 'rect', x: 300, y: 200, w: 200, h: 120, z: 6e6 + 2, sf, wp } },
+      { k: 'dset', p: { t_cvt: { g: 'p4m', a: 60 } } },
+      { k: 'add', o: { ...st, id: 'cvk', type: 'rect', tl: 'cvt', x: 4, y: 4, w: 22, h: 14, z: 1 } },
+      { k: 'add', o: { ...st, id: 'cvG', type: 'rect', x: 40, y: 360, w: 200, h: 120, z: 6e6 + 3, hatch: 'tile', htl: 'cvt', pnz: 0.5 } },
+      { k: 'add', o: { ...st, id: 'cvH', type: 'rect', x: 300, y: 360, w: 200, h: 120, z: 6e6 + 4, hatch: 'tile', htl: 'cvt', pnz: 0.5, sf } },
+    ]);
+    await Sh.textOutlinesReady(z.S.doc);
+    const out = {}, lb = Sh.localBox(z.S.doc.objects.cvT);
+    // text to shapes: pattern, its noise and seed, the lens (carried) and the surface, its field kept in place
+    const letters = (await SO.textShapeOps(z.S.doc.objects.cvT, true)).filter((op) => op.k === 'add').map((op) => op.o);
+    out.text = letters.length === 2 && letters.every((q) => q.pnz === 0.5 && q.png === 30 && q.hsd === 5 && q.gw?.length === 1 && q.sf?.length === 6 && Math.abs(q.sf[4] - (3 + q.x - lb.x)) < 0.02);
+    // Convert to shape: with a pattern the lens stays (baked, the pattern would go straight); without, it is baked,
+    // and the surface stays on the curve either way (once: it was baked in and kept too)
+    z.exec(O.curveOps(z.S.doc.objects.cvR)); z.exec(O.curveOps(z.S.doc.objects.cvP));
+    const R = z.S.doc.objects.cvR, P = z.S.doc.objects.cvP;
+    out.keeps = [R.type, R.wp.length, R.sf.length, R.pnz];
+    out.baked = [P.type, (P.wp || []).length, P.sf.length, P.nodes.length > 24];
+    // Tiling to shapes: the tiling's noise goes on the copies as a surface noise; a surface noise on the shape does
+    const paper = await B.loadPaper(), copies = (id) => T.explodeOps(z.S.doc.objects[id], paper).ops.filter((op) => op.k === 'add' && op.o.fill !== 'none').map((op) => op.o);
+    const g = copies('cvG'), h = copies('cvH');
+    out.tiling = [g.length > 3 && g.every((q) => q.sf?.[0] === 0 && q.sf[1] === 0.5), h.length > 3 && h.every((q) => q.sf?.[1] === 0.4 && q.sf[3] === 7)];
+    z.exec(Object.keys(z.S.doc.objects).filter((k) => /^cv/.test(k)).map((id) => ({ k: 'del', id })));
+    return out;
+  });
+  assert.deepEqual(r, { text: true, keeps: ['bezier', 10, 6, 0.5], baked: ['bezier', 0, 6, true], tiling: [true, true] });
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });
