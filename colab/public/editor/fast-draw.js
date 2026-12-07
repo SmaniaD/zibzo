@@ -63,8 +63,10 @@ function settle() {
   gestureOn = false;
   tonePreview.clear();
   for (const id of ids) {
-    drop(id);
-    const o = S.doc.objects[id], g = nodes.get(id);
+    const o = S.doc.objects[id], g = nodes.get(id), s = snaps.get(id);
+    // only moved or turned: its pictures stay for the next gesture (warm puts them at the new place)
+    if (s && !s.pending && o && g && s.zoom === S.view.k && typeof o.x === 'number' && s.rest === snapRest(o)) unfast(g);
+    else drop(id);
     if (o && g) drawObject(o, g);
   }
   // the selection's pictures again, for the next gesture
@@ -79,6 +81,14 @@ function warm(o) {
   const key = JSON.stringify(o) + '|' + S.view.k;
   const s = snaps.get(o.id);
   if (s && s.key === key) return;
+  // only moved since its picture was made: the same picture, at the new place
+  if (s && s.zoom === S.view.k && typeof o.x === 'number' && s.rest === snapRest(o)) {
+    s.R = { ...s.R, x: s.R.x + o.x - s.o.x, y: s.R.y + o.y - s.o.y };
+    s.o = { ...o };
+    s.key = key;
+    warmFlat(o);
+    return;
+  }
   drop(o.id);
   let bb;
   try { bb = g.getBBox(); } catch { return; }
@@ -92,10 +102,38 @@ function warm(o) {
   const kids = [...g.children], mi = g._mdefs ? kids.indexOf(g._mdefs) : -1;
   [...c.children].forEach((e, i) => { if (i === mi || e.classList.contains('hit') || e.classList.contains('thit') || e.classList.contains('fastsnap')) e.remove(); });
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${R.x} ${R.y} ${R.w} ${R.h}" width="${W}" height="${H}">${c.innerHTML}</svg>`;
-  const entry = { key, o: { ...o }, R, url: null, img: null, pending: true };
+  const entry = { key, o: { ...o }, R, url: null, img: null, pending: true, zoom: S.view.k, rest: snapRest(o) };
   snaps.set(o.id, entry);
   raster(svg, W, H, snaps, o.id, entry);
   warmFlat(o);
+}
+// A canvas packed into a PNG blob, in a Web Worker where the browser can (png-worker.js), so the page doesn't stall;
+// otherwise (or if the worker fails) with canvas.toBlob
+let pngWorker = null, pngOK = typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function' && typeof Worker !== 'undefined', pngN = 0;
+const pngJobs = new Map(); // job id -> { cv, cb }
+function toPNG(cv, cb) {
+  if (!pngOK) return cv.toBlob(cb);
+  try {
+    if (!pngWorker) {
+      pngWorker = new Worker(new URL('../png-worker.js', import.meta.url));
+      pngWorker.onmessage = ({ data }) => {
+        const j = pngJobs.get(data.id);
+        pngJobs.delete(data.id);
+        if (!j) return;
+        if (data.blob) j.cb(data.blob);
+        else { pngOK = false; j.cv.toBlob(j.cb); }
+      };
+      pngWorker.onerror = (e) => {
+        pngOK = false;
+        e.preventDefault?.();
+        for (const j of pngJobs.values()) j.cv.toBlob(j.cb);
+        pngJobs.clear();
+      };
+    }
+    const id = ++pngN;
+    pngJobs.set(id, { cv, cb });
+    createImageBitmap(cv).then((bm) => { if (pngJobs.has(id)) pngWorker.postMessage({ id, bm }, [bm]); }, () => { if (pngJobs.delete(id)) cv.toBlob(cb); });
+  } catch { pngOK = false; cv.toBlob(cb); }
 }
 // the SVG drawn into a PNG of W × H pixels: entry.url once done (then the object is drawn again if in a gesture)
 function raster(svg, W, H, map, id, entry) {
@@ -107,7 +145,7 @@ function raster(svg, W, H, map, id, entry) {
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     cv.getContext('2d').drawImage(im, 0, 0, W, H);
-    cv.toBlob((b) => {
+    toPNG(cv, (b) => {
       if (!b || map.get(id) !== entry) return;
       entry.url = URL.createObjectURL(b);
       entry.pending = false;
@@ -124,7 +162,14 @@ const LENS_KEYS = ['wp', 'gw', 'sf'];
 function warmFlat(o) {
   if (!LENS_KEYS.some((k) => k in o) && !o.hatch) return;
   const key = JSON.stringify(o) + '|' + S.view.k;
-  if (flats.get(o.id)?.key === key) return;
+  const f = flats.get(o.id);
+  if (f?.key === key) return;
+  if (f && f.zoom === S.view.k && typeof o.x === 'number' && f.rest === snapRest(o)) {
+    f.R = { ...f.R, x: f.R.x + o.x - f.o.x, y: f.R.y + o.y - f.o.y };
+    f.o = { ...o };
+    f.key = key;
+    return;
+  }
   dropFlat(o.id);
   const flat = { ...o, wp: [], gw: [], rot: 0 };
   delete flat.sf;
@@ -136,7 +181,7 @@ function warmFlat(o) {
   const k = Math.min((S.view.k || 1) * (devicePixelRatio || 1), MAX_SIDE / Math.max(R.w, R.h));
   const W = Math.max(1, Math.round(R.w * k)), H = Math.max(1, Math.round(R.h * k));
   svg = svg.replace(/ width="[\d.]+" height="[\d.]+"/, ` width="${W}" height="${H}"`);
-  const entry = { key, o: { ...o }, R, url: null, pending: true };
+  const entry = { key, o: { ...o }, R, url: null, pending: true, zoom: S.view.k, rest: snapRest(o) };
   flats.set(o.id, entry);
   raster(svg, W, H, flats, o.id, entry);
 }
@@ -146,6 +191,11 @@ function dropFlat(id) {
   flats.delete(id);
   if (f.url) URL.revokeObjectURL(f.url);
 }
+// what an object's pictures depend on: everything but its place and its turn (the pictures are in its own space,
+// before its rotation)
+const snapRest = (o) => JSON.stringify({ ...o, x: 0, y: 0, rot: 0 });
+// the pictures of an object are made again (its drawing changed by itself: a texture made in the background arrived)
+export const dropPictures = (id) => { if (!active.has(id)) drop(id); };
 function drop(id) {
   dropFlat(id);
   const s = snaps.get(id);
@@ -374,7 +424,7 @@ function rasterTile(e, o, byStep, b, W, H) {
       cv.getContext('2d').drawImage(im, 0, 0, PW, PH);
       // (a data: address: the pictures of a whole object, fast-draw's, are SVG images, which can't read blob: ones;
       // made from a blob, so the PNG is packed off the main thread and the page doesn't stall)
-      cv.toBlob((blob) => {
+      toPNG(cv, (blob) => {
         if (!blob) return;
         const fr = new FileReader();
         fr.onload = () => {

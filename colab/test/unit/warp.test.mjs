@@ -205,7 +205,8 @@ test('wide stripes under a strong lens are cut at the box (the folded space outs
   // the lines far outside the box went through the lens too, landing hundreds of px away or folded back over
   // the object (stray stripes and stubs); now the lines are cut at the box (plus what a line's width still reaches)
   const ds = (JSON.stringify(pat.tree).match(/"d":"[^"]*"/g) || []).join(' ');
-  const pts = ds.match(/-?\d+(\.\d+)?/g).map(Number);
+  // (the tile's paths are relative to the object's box corner: brought back to the page here)
+  const pts = ds.match(/-?\d+(\.\d+)?/g).map(Number).map((v, k) => v + (k % 2 ? o.y : o.x));
   const far = [];
   for (let k = 0; k + 1 < pts.length; k += 2) if (pts[k] < -500 || pts[k] > 1200 || pts[k + 1] < -600 || pts[k + 1] > 800) far.push([pts[k], pts[k + 1]]);
   assert.equal(far.length, 0, `bent far away: ${JSON.stringify(far.slice(0, 3))}`);
@@ -234,7 +235,7 @@ test('a wide zigzag under a strong lens has no loose bits along the outline', ()
   const o = cleanObject({ id: 'p', type: 'rect', layer: 'L', x: 344.6, y: -299.53, w: 375.14, h: 355.07, fill: '#ffffff', hatch: 'zig', hcol: '#1971c2', hgap: 108, hw: 72.5, wp });
   const pat = spec(o).els.find((e) => e.tag === 'pattern');
   assert.ok(pat.bent);
-  // (the tile's paths are in the object's own space: the tile's offset is undone by a group inside it)
+  // (the tile's paths are relative to the object's box corner: the tile's offset is undone by a group inside it)
   const L = lensOf(o), lb = localBox(o), ring = [];
   for (let k = 0; k < 40; k++) ring.push(L.map(lb.x + (lb.w * k) / 40, lb.y));
   for (let k = 0; k < 40; k++) ring.push(L.map(lb.x + lb.w, lb.y + (lb.h * k) / 40));
@@ -248,7 +249,7 @@ test('a wide zigzag under a strong lens has no loose bits along the outline', ()
       assert.equal(n[1]['stroke-linecap'], 'butt');
       for (const sub of n[1].d.split('M').slice(1)) {
         const v = sub.match(/-?[\d.]+/g).map(Number), pts = [];
-        for (let k = 0; k + 1 < v.length; k += 2) pts.push([v[k], v[k + 1]]);
+        for (let k = 0; k + 1 < v.length; k += 2) pts.push([v[k] + lb.x, v[k + 1] + lb.y]);
         subs.push(pts);
       }
     }

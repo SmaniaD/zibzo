@@ -2244,6 +2244,18 @@ function lumLayer(o, els, inner, white, side, col = null) {
   return rgb ? 'own' : true;
 }
 
+// bendPattern in the box's own space (its corner at 0, 0) and the result put back: the same numbers wherever the
+// object is, so a moved object's bent pattern is the same one, only shifted (the caches below know it by a key
+// without the position: relKey)
+const shiftPT = (pt, dx, dy) => { const m = matMul([1, 0, 0, 1, dx, dy], parseMatrix(pt)); return `matrix(${m.map((v) => +v.toFixed(5)).join(' ')})`; };
+function bendRel(a, tree, map, b, n, lb, per, pb) {
+  const dx = pb.x, dy = pb.y, sh = (q) => ({ ...q, x: q.x - dx, y: q.y - dy });
+  const r = bendPattern({ ...a, patternTransform: shiftPT(a.patternTransform, -dx, -dy) }, tree, (x, y) => { const q = map(x + dx, y + dy); return [q[0] - dx, q[1] - dy]; }, sh(b), n, sh(lb), per);
+  return r || null;
+}
+// (a cached result r, made by bendRel, for the box at pb)
+const bentAt = (r, pb) => { const m = parseMatrix(r.a.patternTransform); return { ...r.a, patternTransform: `translate(${+(m[4] + pb.x).toFixed(3)} ${+(m[5] + pb.y).toFixed(3)})` }; };
+const relKey = (a, pb) => [{ ...a, patternTransform: parseMatrix(shiftPT(a.patternTransform, -pb.x, -pb.y)).map((v) => +v.toFixed(3)) }, +pb.w.toFixed(3), +pb.h.toFixed(3)];
 const lensPatCache = new Map();
 // a pattern bent by the pattern noise of o (kept: the same tile, box and noise give the same result)
 const noisyCache = new Map();
@@ -2256,14 +2268,14 @@ function patNoise(o, pb) {
 }
 function noisyPattern(e, o, pb) {
   const nz = patNoise(o, pb);
-  const key = JSON.stringify([e.a, nz.sf, pb]) + '|' + (e.tree.length > 400 ? texKeyOf(e.tree) : JSON.stringify(e.tree));
+  const key = JSON.stringify([relKey(e.a, pb), nz.sf]) + '|' + (e.tree.length > 400 ? texKeyOf(e.tree) : JSON.stringify(e.tree));
   let r = noisyCache.get(key);
   if (r === undefined) {
-    r = bendPattern(e.a, e.tree, nz.map, warpBox(pb), 2, nz.lb, nz.per) || null;
+    r = bendRel(e.a, e.tree, nz.map, warpBox(pb), 2, nz.lb, nz.per, pb);
     if (noisyCache.size > 60) noisyCache.clear();
     noisyCache.set(key, r);
   }
-  if (r) { e.a = { ...r.a, id: e.a.id }; e.tree = r.tree; e.bent = true; }
+  if (r) { e.a = { ...bentAt(r, pb), id: e.a.id }; e.tree = r.tree; e.bent = true; }
 }
 // a big tree (a texture) is known by its identity: an id per tree
 const texKeys = new WeakMap();
@@ -2653,16 +2665,18 @@ export function spec(o, img = null) {
       // (with pattern noise too: one bending by both, the noise first, as part of the pattern; the noise after the
       // lens would work on the bent tile within the unbent box: white seams where the lens took the pattern past it)
       const nz = o.pnz > 0 ? patNoise(o, pb) : null;
-      const key = JSON.stringify([e.a, pb, o.wp, o.gw, o.sf, o.type === 'bezier' ? [o.pts, o.parts, o.closed] : o.type, lens.n, lens.per, nz && nz.sf]) + '|' + (e.tree.length > 400 ? texKeyOf(e.tree) : JSON.stringify(e.tree));
+      // (a curve's points are kept relative to its box too: the dew and pores look at its outline)
+      const shape = o.type === 'bezier' ? [o.pts.map((v, i) => +(v - (i % 2 ? pb.y : pb.x)).toFixed(3)), o.parts, o.closed] : o.type;
+      const key = JSON.stringify([relKey(e.a, pb), o.wp, o.gw, o.sf, shape, lens.n, lens.per, nz && nz.sf]) + '|' + (e.tree.length > 400 ? texKeyOf(e.tree) : JSON.stringify(e.tree));
       let r = lensPatCache.get(key);
       if (r === undefined) {
-        r = (nz
-          ? bendPattern(e.a, e.tree, (x, y) => lens.map(...nz.map(x, y)), lens.b, lens.n, nz.lb, Math.max(lens.per || 0, nz.per))
-          : bendPattern(e.a, e.tree, lens.map, lens.b, lens.n, pb, lens.per)) || null;
+        r = nz
+          ? bendRel(e.a, e.tree, (x, y) => lens.map(...nz.map(x, y)), lens.b, lens.n, nz.lb, Math.max(lens.per || 0, nz.per), pb)
+          : bendRel(e.a, e.tree, lens.map, lens.b, lens.n, pb, lens.per, pb);
         if (lensPatCache.size > 60) lensPatCache.clear();
         lensPatCache.set(key, r);
       }
-      if (r) { e.a = r.a; e.tree = r.tree; e.bent = true; if (nz) e.noised = true; }
+      if (r) { e.a = bentAt(r, pb); e.tree = r.tree; e.bent = true; if (nz) e.noised = true; }
     }
   }
   // noise on the pattern only (pnz, png): its tiles laid out over the object and bent by a noise, like a lens does,

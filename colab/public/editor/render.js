@@ -13,7 +13,7 @@ import { nextZ } from './commands.js';
 import { toast } from './chips.js';
 import { applyBg } from './theme.js';
 import { softMaskImage } from '../export.js';
-import { fastDraw, noteDrawn, screenTree, withLite } from './fast-draw.js';
+import { dropPictures, fastDraw, noteDrawn, queueWarm, screenTree, withLite } from './fast-draw.js';
 import { G, S, focus, pageUrl, panels, params, r2, room, tiling, uid } from './state.js';
 
 // --------------------------------------------------- objetos -> elementos
@@ -560,9 +560,10 @@ export function initRender() {
     let n = 0;
     for (const id of ids) {
       const o = S.doc.objects[id], g = nodes.get(id);
-      if (o && g) { drawObject(o, g); n++; }
+      if (o && g) { dropPictures(id); drawObject(o, g); n++; }
     }
     if (!n) for (const [id, g] of nodes) { const o = S.doc.objects[id]; if (o && isTexture(o.hatch)) drawObject(o, g); }
+    queueWarm();
     queueOverlay();
   });
   setTextMeasurer((o) => {

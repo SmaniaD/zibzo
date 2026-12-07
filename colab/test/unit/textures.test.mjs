@@ -57,6 +57,14 @@ test('a shape with a texture: one pattern tile over it, kept while it only moves
   assert.ok(p1.tex && +p1.a.width >= 200);
   assert.equal(p1.tree, p2.tree, 'moving reuses the same texture');
   assert.notEqual(pat({ ...d.objects.t1, hsd: 8 }).tree, p1.tree, 'another seed, another texture');
+  // bent by a lens, a surface and pattern noise: still the same tile after a move (made in the box's own space),
+  // only its place changes
+  const bent = { ...d.objects.t1, pnz: 0.3, sf: [0, 0.3, 40, 5, 0, 0], wp: [2, 2, 0, 0, 0.2, 0.1, 0, 0, 0.1, 0.2] };
+  const b1 = pat(bent), b2 = pat({ ...bent, x: 310.37, y: 51.2 });
+  assert.ok(b1.bent && b2.bent);
+  assert.equal(b1.tree, b2.tree, 'moving reuses the bent tile');
+  const at = (p) => p.a.patternTransform.match(/-?[\d.]+/g).map(Number);
+  assert.ok(Math.abs(at(b2)[0] - at(b1)[0] - 300.37) < 0.01 && Math.abs(at(b2)[1] - at(b1)[1] - 31.2) < 0.01, 'shifted with the shape');
 });
 
 test('textures export in every format (SVG, PDF, EPS, TikZ, PSfrag), with light and shade and under a lens', () => {
