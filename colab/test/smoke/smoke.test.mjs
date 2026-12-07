@@ -2593,7 +2593,7 @@ test('a curve whose last point is put on its first one closes (drawn that way, d
   assert.deepEqual(r.undo, [false, 4], 'one undo: the drag and the closing');
 });
 
-test('a textured shape is moved as a picture of itself, and drawn in full again once the gesture ends', async () => {
+test('a textured shape is moved without being drawn again (shifted as it was), and drawn in full once the gesture ends', async () => {
   await page.evaluate(() => {
     const z = window.zibzo, L = z.S.doc.layers[0].id;
     z.exec([{ k: 'add', o: { id: 'fastT', type: 'rect', layer: L, x: 0, y: 0, w: 300, h: 200, z: 3e6, stroke: '#1e1e1e', fill: '#ffffff', sw: 2, hatch: 'voronoi', hcol: '#5a3a1a', hgap: 8 } }]);
@@ -2601,11 +2601,11 @@ test('a textured shape is moved as a picture of itself, and drawn in full again 
   });
   await page.waitForTimeout(800); // (the picture is made while the page is idle)
   const r = await page.evaluate(() => { const b = document.querySelector('[data-id="fastT"]').getBoundingClientRect(); return [b.x + b.width * 0.4, b.y + b.height * 0.4]; });
-  const snaps = () => page.evaluate(() => document.querySelectorAll('[data-id="fastT"] image.fastsnap').length);
+  const snaps = () => page.evaluate(() => /translate\(/.test(document.querySelector('[data-id="fastT"]').getAttribute('transform') || '') ? 1 : 0);
   await page.mouse.move(r[0], r[1]);
   await page.mouse.down();
   await page.mouse.move(r[0] + 40, r[1] + 30, { steps: 6 });
-  assert.equal(await snaps(), 1, 'the picture during the move');
+  assert.equal(await snaps(), 1, 'shifted during the move');
   await page.mouse.up();
   await page.waitForTimeout(900);
   assert.equal(await snaps(), 0, 'the full drawing after it');

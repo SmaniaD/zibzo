@@ -33,9 +33,12 @@ const FAST_TYPES = new Set(['rect', 'ellipse', 'bezier', 'path']);
 
 export const inGesture = (id) => active.has(id);
 
+let gestureOn = false;
+const moved = new Set(); // heavy objects only moved during the gesture: shown shifted, drawn again at its end
 export function gestureStart(ids) {
   clearTimeout(settleTimer);
   settleTimer = 0;
+  gestureOn = true;
   for (const id of ids) {
     const o = S.doc.objects[id];
     if (!heavy(o)) continue;
@@ -44,7 +47,7 @@ export function gestureStart(ids) {
   }
 }
 export function gestureEnd() {
-  if (!active.size) return;
+  if (!active.size && !moved.size) { gestureOn = false; return; }
   clearTimeout(settleTimer);
   settleTimer = setTimeout(settle, SETTLE);
 }
@@ -53,8 +56,10 @@ addEventListener('pointerup', () => gestureEnd());
 addEventListener('pointercancel', () => gestureEnd());
 function settle() {
   settleTimer = 0;
-  const ids = [...active.keys()];
+  const ids = [...new Set([...active.keys(), ...moved])];
   active.clear();
+  moved.clear();
+  gestureOn = false;
   tonePreview.clear();
   for (const id of ids) {
     drop(id);
@@ -251,7 +256,21 @@ function reshapes(a, o) {
 
 // Called by drawObject first: true when the object was drawn here (as its picture). Otherwise, during a gesture,
 // it returns 'lite' (draw it with the light detail) or false (as usual).
+// what an object was drawn as (heavy ones), to know when a change is only a move
+const restKey = (o) => JSON.stringify({ ...o, x: 0, y: 0 });
+export function noteDrawn(o, g) {
+  if (g._id !== o.id || !heavy(o) || typeof o.x !== 'number') { g._dr = null; return; }
+  g._dr = { x: o.x, y: o.y, rest: restKey(o), tf: g.getAttribute('transform') || '' };
+}
 export function fastDraw(o, g) {
+  // during a gesture, a heavy object that was only moved (a selected one or a piece of a moved boolean shape): its
+  // drawing as it was, shifted (nothing is computed again until the gesture ends)
+  if (gestureOn && g._dr && g._id === o.id && !g._fast && typeof o.x === 'number' && !g.getAttribute('clip-path') && !g.getAttribute('mask') && restKey(o) === g._dr.rest) {
+    const dx = +(o.x - g._dr.x).toFixed(3), dy = +(o.y - g._dr.y).toFixed(3);
+    setAttrs(g, { transform: `translate(${dx} ${dy})${g._dr.tf ? ' ' + g._dr.tf : ''}` });
+    moved.add(o.id);
+    return true;
+  }
   if (!active.has(o.id) || g._id !== o.id) { if (g._fast) unfast(g); return false; }
   const start = active.get(o.id);
   if (changedOnly(start, o, LUM_KEYS)) { tonePreview.add(o.id); return false; } // (see tonePreview in shared.js)
@@ -288,7 +307,7 @@ export function fastDraw(o, g) {
 // is shown as a picture of itself, made once per zoom step: the browser paints a picture far faster than thousands
 // of paths, so moving the gradients, dragging and scrolling stay fluid. The exports keep the vector drawing.
 // The picture is sharp at the zoom it was made for (in steps of two); until it is ready the vector tile shows.
-const BIG_TREE = 40000, MAX_TILE_PX = 4096;
+const BIG_TREE = 40000, MAX_TILE_PX = 3072;
 const treeSizes = new WeakMap(), tilePics = new WeakMap();
 function treeSize(t) {
   let n = treeSizes.get(t);
@@ -315,7 +334,24 @@ export function screenTree(e, o) {
   if (!byStep) tilePics.set(e.tree, (byStep = new Map()));
   const p = byStep.get(b);
   if (p?.tree) return p.tree;
-  if (!p) {
+  // made only for a tile that stays a moment (not for each step of a drag, where every step makes a new tile) and that
+  // is seen (not for the hidden pieces of a boolean shape)
+  const slot = o.id + ' ' + e.a.id;
+  lastTiles.set(slot, e.tree);
+  if (!p && !waiting.has(e.tree)) {
+    waiting.add(e.tree);
+    setTimeout(() => {
+      waiting.delete(e.tree);
+      const g = nodes.get(o.id);
+      if (lastTiles.get(slot) !== e.tree || !g?.isConnected || (g.checkVisibility && !g.checkVisibility())) return;
+      if (!byStep.get(b)) rasterTile(e, o, byStep, b, W, H);
+    }, TILE_WAIT);
+  }
+  return e.tree;
+}
+const TILE_WAIT = 300, lastTiles = new Map(), waiting = new WeakSet();
+function rasterTile(e, o, byStep, b, W, H) {
+  {
     byStep.set(b, { tree: null });
     const PW = Math.max(1, Math.round(W * b)), PH = Math.max(1, Math.round(H * b));
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${PW}" height="${PH}">${e.tree.map(treeText).join('')}</svg>`;
@@ -325,15 +361,22 @@ export function screenTree(e, o) {
       const cv = document.createElement('canvas');
       cv.width = PW; cv.height = PH;
       cv.getContext('2d').drawImage(im, 0, 0, PW, PH);
-      // (a data: address: the pictures of a whole object, fast-draw's, are SVG images, which can't read blob: ones)
-      byStep.set(b, { tree: [['image', { href: cv.toDataURL('image/png'), x: 0, y: 0, width: W, height: H, preserveAspectRatio: 'none' }, []]] });
-      const cur = S.doc.objects[o.id], g = nodes.get(o.id);
-      if (cur && g) drawObject(cur, g);
+      // (a data: address: the pictures of a whole object, fast-draw's, are SVG images, which can't read blob: ones;
+      // made from a blob, so the PNG is packed off the main thread and the page doesn't stall)
+      cv.toBlob((blob) => {
+        if (!blob) return;
+        const fr = new FileReader();
+        fr.onload = () => {
+          byStep.set(b, { tree: [['image', { href: fr.result, x: 0, y: 0, width: W, height: H, preserveAspectRatio: 'none' }, []]] });
+          const cur = S.doc.objects[o.id], g = nodes.get(o.id);
+          if (cur && g && !gestureOn) drawObject(cur, g);
+        };
+        fr.readAsDataURL(blob);
+      });
     };
     im.onerror = () => URL.revokeObjectURL(src);
     im.src = src;
   }
-  return e.tree;
 }
 // a new zoom step: the objects shown as pictures are drawn again (sharper or lighter pictures), once the zoom rests
 let zoomTimer = 0, hooked = false;

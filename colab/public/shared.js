@@ -2327,15 +2327,15 @@ export function textureOf(o, kind, color) {
   const tonal = TONAL.has(kind) && o.hlum > 0;
   const shapeKey = kind === 'engrave' ? (o.type === 'bezier' ? JSON.stringify([o.pts, o.parts, o.closed]) : o.type) : '';
   const key = JSON.stringify([kind, color, o.hgap || 10, o.hw || 0, o.hsd || 1, r2(box.w), r2(box.h), textureDetail(), shapeKey,
-    tonal ? [o.hlum, o.hlk, o.hlpts, o.hlang, r2(box.x), r2(box.y)] : 0, kind === 'engrave' ? [r2(box.x), r2(box.y)] : 0]);
+    tonal ? [o.hlum, o.hlk, o.hlpts, o.hlang, r2(ox), r2(oy), o.type === 'bezier' ? 0 : r2(b.w) + 'x' + r2(b.h)] : 0, kind === 'engrave' ? [r2(ox), r2(oy)] : 0]);
   let t = texCache.get(key);
   if (!t) {
-    // made at the box's place, kept relative to its corner (so moving the shape reuses it)
-    const tn = tonal ? texTone(o) : null, tone = tn && ((x, y) => tn(x + ox, y + oy));
+    // made relative to the box's corner (the tone and the outline brought there too), so moving the shape reuses it
+    const tn = tonal ? texTone(o) : null, tone = tn && ((x, y) => tn(x + box.x + ox, y + box.y + oy));
     const outline = kind === 'engrave' ? texOutline(o, b) : null;
-    t = textureTree(kind, { box, g: o.hgap || 10, hw: o.hw || 0, color, seed: o.hsd || 1, tone,
-      outline: outline && outline.map((P) => P.map(([x, y]) => [x - ox, y - oy])) });
-    t = { ...t, dx: t.x - box.x, dy: t.y - box.y };
+    t = textureTree(kind, { box: { x: 0, y: 0, w: box.w, h: box.h }, g: o.hgap || 10, hw: o.hw || 0, color, seed: o.hsd || 1, tone,
+      outline: outline && outline.map((P) => P.map(([x, y]) => [x - ox - box.x, y - oy - box.y])) });
+    t = { ...t, dx: t.x, dy: t.y };
     if (texCache.size > 200) texCache.clear();
     texCache.set(key, t);
   }

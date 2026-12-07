@@ -12,7 +12,7 @@ import { nextZ } from './commands.js';
 import { toast } from './chips.js';
 import { applyBg } from './theme.js';
 import { softMaskImage } from '../export.js';
-import { fastDraw, screenTree, withLite } from './fast-draw.js';
+import { fastDraw, noteDrawn, screenTree, withLite } from './fast-draw.js';
 import { G, S, focus, pageUrl, panels, params, r2, room, tiling, uid } from './state.js';
 
 // --------------------------------------------------- objetos -> elementos
@@ -136,8 +136,9 @@ export function drawObject(o, g) {
   // a heavy object in a gesture: its picture, stretched, or the light detail (fast-draw.js)
   const fast = fastDraw(o, g);
   if (fast === true) { syncMaskClip(o, g); return; }
-  if (fast === 'lite') { withLite(() => drawObject0(o, g)); return; }
-  drawObject0(o, g);
+  if (fast === 'lite') withLite(() => drawObject0(o, g));
+  else drawObject0(o, g);
+  noteDrawn(o, g);
 }
 function drawObject0(o, g) {
   // level outside the highlight: the same shapes, with the colors pulled toward gray
