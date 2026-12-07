@@ -337,7 +337,7 @@ export const gwarped = (o) => hasGWarp(o) && WARPABLE.has(o.type) && o.gw.some((
 const insideCache = new Map();
 function surfInside(o, lb) {
   if (o.type === 'rect') return null;
-  const key = JSON.stringify([o.type, o.w, o.h, o.x, o.y, o.pts, o.parts, o.closed]);
+  const key = JSON.stringify([o.type, o.w, o.h, o.x, o.y, o.nodes, o.parts, o.closed]);
   if (insideCache.has(key)) return insideCache.get(key);
   const polys = o.type === 'ellipse' || (o.type === 'bezier' && o.closed) ? texOutline(o, lb) : null;
   const f = polys ? (x, y) => {
@@ -2399,7 +2399,7 @@ export function textureOf(o, kind, color) {
   const ox = o.hox || 0, oy = o.hoy || 0;
   const box = { x: b.x - lm - ox, y: b.y - lm - oy, w: b.w + 2 * lm, h: b.h + 2 * lm };
   const tonal = TONAL.has(kind) && o.hlum > 0;
-  const shapeKey = kind === 'engrave' ? (o.type === 'bezier' ? JSON.stringify([o.pts, o.parts, o.closed]) : o.type) : '';
+  const shapeKey = kind === 'engrave' ? (o.type === 'bezier' ? JSON.stringify([o.nodes, o.parts, o.closed]) : o.type) : '';
   const key = JSON.stringify([kind, color, o.hgap || 10, o.hw || 0, o.hsd || 1, r2(box.w), r2(box.h), textureDetail(), shapeKey,
     tonal ? [o.hlum, o.hlk, o.hlpts, o.hlang, r2(ox), r2(oy), o.type === 'bezier' ? 0 : r2(b.w) + 'x' + r2(b.h)] : 0, kind === 'engrave' ? [r2(ox), r2(oy)] : 0]);
   let t = texCache.get(key);
@@ -2691,7 +2691,7 @@ export function spec(o, img = null) {
       // lens would work on the bent tile within the unbent box: white seams where the lens took the pattern past it)
       const nz = o.pnz > 0 ? patNoise(o, pb) : null;
       // (a curve's points are kept relative to its box too: the dew and pores look at its outline)
-      const shape = o.type === 'bezier' ? [o.pts.map((v, i) => +(v - (i % 2 ? pb.y : pb.x)).toFixed(3)), o.parts, o.closed] : o.type;
+      const shape = o.type === 'bezier' ? [(o.nodes || []).map((v, i) => +(v - (i % 2 ? pb.y : pb.x)).toFixed(3)), o.parts, o.closed] : o.type;
       const key = JSON.stringify([relKey(e.a, pb), o.wp, o.gw, o.sf, shape, lens.n, lens.per, nz && [nz.sf, nz.per]]) + '|' + (e.tree.length > 400 ? texKeyOf(e.tree) : JSON.stringify(e.tree));
       let r = lensPatCache.get(key);
       if (r === undefined) {

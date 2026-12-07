@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TEXTURES, TONAL, setTextureDetail, textureDetail, textureTree } from '../../public/textures.js';
-import { cleanDoc, spec, toSVG } from '../../public/shared.js';
+import { cleanDoc, cleanObject, spec, toSVG } from '../../public/shared.js';
 import { toEPS, toPDF, toPSfrag, toTikZ } from '../../public/export.js';
 
 setTextureDetail('lite');
@@ -65,6 +65,18 @@ test('a shape with a texture: one pattern tile over it, kept while it only moves
   assert.equal(b1.tree, b2.tree, 'moving reuses the bent tile');
   const at = (p) => p.a.patternTransform.match(/-?[\d.]+/g).map(Number);
   assert.ok(Math.abs(at(b2)[0] - at(b1)[0] - 300.37) < 0.01 && Math.abs(at(b2)[1] - at(b1)[1] - 31.2) < 0.01, 'shifted with the shape');
+});
+
+test('a curve with a pattern under a lens, a surface and pattern noise is drawn (Convert to shape made one: an error), and its bent pattern is kept while it only moves', () => {
+  const nodes = [100, 0, 100, 0, 100, 55, 200, 100, 200, 45, 200, 155, 100, 200, 155, 200, 45, 200, 0, 100, 0, 155, 0, 45];
+  const c = cleanObject({ id: 'cv', type: 'bezier', layer: 'base', nodes, closed: true, x: 0, y: 0, w: 200, h: 200, z: 1, dash: 'solid', op: 1, stroke: '#000000', fill: '#ffffff', sw: 1, hatch: 'zig', hgap: 20, hcol: '#000000',
+    pnz: 0.3, sf: [0, 0.5, 17, 5, 0, 0], wp: [2, 2, 0, 0, 0.2, 0.1, 0, 0, 0.1, 0.2] });
+  assert.ok(c, 'a valid curve');
+  const pat = (q) => spec(q).els.find((e) => e.tag === 'pattern');
+  const p1 = pat(c), p2 = pat({ ...c, x: 120.25, y: 31.5, nodes: nodes.map((v, i) => v + (i % 2 ? 31.5 : 120.25)) });
+  assert.ok(p1.bent && p2.bent);
+  assert.equal(p1.tree, p2.tree, 'moving reuses the bent tile');
+  assert.notEqual(pat({ ...c, nodes: nodes.map((v, i) => (i === 0 ? v + 30 : v)) }).tree, p1.tree, 'another outline, bent again');
 });
 
 test('textures export in every format (SVG, PDF, EPS, TikZ, PSfrag), with light and shade and under a lens', () => {
