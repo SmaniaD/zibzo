@@ -5,7 +5,7 @@
 // `make` in colab/manual regenerates from this file (a unit test checks that they agree).
 // To publish a new version: change APP_VERSION / APP_STAGE here, then run `make` in colab/manual.
 
-export const APP_VERSION = '0.16';
+export const APP_VERSION = '0.17';
 export const APP_STAGE = 'beta'; // '' for a stable release
 export const APP_VERSION_LABEL = APP_STAGE ? `${APP_VERSION} ${APP_STAGE}` : APP_VERSION;
 
