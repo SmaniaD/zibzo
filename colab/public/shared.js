@@ -2253,7 +2253,9 @@ function noisyPattern(e, o, pb) {
   const key = JSON.stringify([e.a, sf, pb]) + '|' + (e.tree.length > 400 ? texKeyOf(e.tree) : JSON.stringify(e.tree));
   let r = noisyCache.get(key);
   if (r === undefined) {
-    r = bendPattern(e.a, e.tree, surfaceMap(sf, pb), warpBox(pb), 2, pb, surfaceFine(sf, pb)) || null;
+    // the cells laid over the box grown by the farthest move (A): pieces pulled in from outside fill the edges
+    const A = o.pnz * g * 0.9 + 1, lb = { x: pb.x - A, y: pb.y - A, w: pb.w + 2 * A, h: pb.h + 2 * A };
+    r = bendPattern(e.a, e.tree, surfaceMap(sf, pb), warpBox(pb), 2, lb, surfaceFine(sf, pb)) || null;
     if (noisyCache.size > 60) noisyCache.clear();
     noisyCache.set(key, r);
   }
@@ -2319,7 +2321,9 @@ export function textureOf(o, kind, color) {
     const t = lastTex.get(o.id), b = localBox(o);
     return { ...t, x: b.x - (o.hox || 0) + t.dx, y: b.y - (o.hoy || 0) + t.dy, preview: true };
   }
-  const b = localBox(o), lm = o.type === 'line' ? lineMargin(o) : 0;
+  // (with pattern noise the texture also covers a margin around the box: the noise pulls pieces in from there,
+  // never a gap at the edge; the margin follows the grain, not the strength, so the strength slider keeps the look)
+  const b = localBox(o), lm = (o.type === 'line' ? lineMargin(o) : 0) + (o.pnz > 0 ? patNoiseGrain(o) * 0.9 + 2 : 0);
   // the pattern's offset (hox, hoy: dragged, or kept on the page while the shape was drawn or resized) moves
   // the texture's start, never the area it covers: it is made over the box shifted back by the offset (spec
   // shifts it forward again), so it always fills the whole shape, with no seam where a tile would repeat
