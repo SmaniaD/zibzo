@@ -8,7 +8,7 @@
 //   - Other changes that make the texture again (spacing, line width, shuffle, nodes): drawn with the light
 //     "pre-deploy" detail of the textures (far fewer pieces).
 //   - When the gesture ends and the pointer has been still for a moment, the object is drawn again in full.
-import { GEO, isTexture, lensOf, localBox, boxCenter, tonePreview, toSVG, treeText } from '../shared.js';
+import { GEO, importCaches, isTexture, lensOf, localBox, boxCenter, tonePreview, toSVG, treeText } from '../shared.js';
 import { hasSurface } from '../surface.js';
 import { onScreen, setTextureDetail, textureDetail } from '../textures.js';
 import { el, setAttrs } from '../ui.js';
@@ -27,7 +27,7 @@ let settleTimer = 0;
 export function heavy(o) {
   if (!o || o.type === 'text' || o.type === 'tex' || o.type === 'image') return false;
   const pat = o.hatch && o.hatch !== 'solid';
-  return (pat && (isTexture(o.hatch) || o.hatch === 'tile')) || hasSurface(o) || (pat && (o.wp?.length > 0 || o.gw?.length > 0));
+  return (pat && (isTexture(o.hatch) || o.hatch === 'tile')) || hasSurface(o) || (pat && (o.wp?.length > 0 || o.gw?.length > 0 || o.pnz > 0));
 }
 const FAST_TYPES = new Set(['rect', 'ellipse', 'bezier', 'path']);
 
@@ -66,6 +66,8 @@ function settle() {
     const o = S.doc.objects[id], g = nodes.get(id), s = snaps.get(id);
     // only moved or turned: its pictures stay for the next gesture (warm puts them at the new place)
     if (s && !s.pending && o && g && s.zoom === S.view.k && typeof o.x === 'number' && s.rest === snapRest(o)) unfast(g);
+    // reshaped: its full drawing is made in the background; what shows now stays until then (see bgDraw)
+    else if (o && g && bgDraw(o, 'full')) continue;
     else drop(id);
     if (o && g) drawObject(o, g);
   }
@@ -107,12 +109,19 @@ function warm(o) {
   raster(svg, W, H, snaps, o.id, entry);
   warmFlat(o);
 }
-// A canvas packed into a PNG blob, in a Web Worker where the browser can (png-worker.js), so the page doesn't stall;
-// otherwise (or if the worker fails) with canvas.toBlob
+// A loaded image (an SVG) drawn at W × H and packed into a PNG blob. Where the browser can, the image becomes a
+// bitmap without a canvas and a Web Worker packs it (png-worker.js), so the page doesn't stall (canvas.toBlob packs
+// on the main thread's idle time); otherwise, or if that fails, a canvas and toBlob.
 let pngWorker = null, pngOK = typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function' && typeof Worker !== 'undefined', pngN = 0;
-const pngJobs = new Map(); // job id -> { cv, cb }
-function toPNG(cv, cb) {
-  if (!pngOK) return cv.toBlob(cb);
+const pngJobs = new Map(); // job id -> the fallback (canvas and toBlob) and cb
+function toPNG(im, W, H, cb) {
+  const plain = () => {
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    cv.getContext('2d').drawImage(im, 0, 0, W, H);
+    cv.toBlob(cb);
+  };
+  if (!pngOK) return plain();
   try {
     if (!pngWorker) {
       pngWorker = new Worker(new URL('../png-worker.js', import.meta.url));
@@ -121,19 +130,19 @@ function toPNG(cv, cb) {
         pngJobs.delete(data.id);
         if (!j) return;
         if (data.blob) j.cb(data.blob);
-        else { pngOK = false; j.cv.toBlob(j.cb); }
+        else { pngOK = false; j.plain(); }
       };
       pngWorker.onerror = (e) => {
         pngOK = false;
         e.preventDefault?.();
-        for (const j of pngJobs.values()) j.cv.toBlob(j.cb);
+        for (const j of pngJobs.values()) j.plain();
         pngJobs.clear();
       };
     }
     const id = ++pngN;
-    pngJobs.set(id, { cv, cb });
-    createImageBitmap(cv).then((bm) => { if (pngJobs.has(id)) pngWorker.postMessage({ id, bm }, [bm]); }, () => { if (pngJobs.delete(id)) cv.toBlob(cb); });
-  } catch { pngOK = false; cv.toBlob(cb); }
+    pngJobs.set(id, { plain, cb });
+    createImageBitmap(im, { resizeWidth: W, resizeHeight: H }).then((bm) => { if (pngJobs.has(id)) pngWorker.postMessage({ id, bm }, [bm]); }, () => { if (pngJobs.delete(id)) plain(); });
+  } catch { pngOK = false; plain(); }
 }
 // the SVG drawn into a PNG of W × H pixels: entry.url once done (then the object is drawn again if in a gesture)
 function raster(svg, W, H, map, id, entry) {
@@ -142,10 +151,7 @@ function raster(svg, W, H, map, id, entry) {
   im.onload = () => {
     URL.revokeObjectURL(src);
     if (map.get(id) !== entry) return;
-    const cv = document.createElement('canvas');
-    cv.width = W; cv.height = H;
-    cv.getContext('2d').drawImage(im, 0, 0, W, H);
-    toPNG(cv, (b) => {
+    toPNG(im, W, H, (b) => {
       if (!b || map.get(id) !== entry) return;
       entry.url = URL.createObjectURL(b);
       entry.pending = false;
@@ -159,6 +165,7 @@ function raster(svg, W, H, map, id, entry) {
 }
 // the picture of the object without its lenses (own, groups', surface) and its rotation, alone, in its own space
 const LENS_KEYS = ['wp', 'gw', 'sf'];
+let flatPrep = ''; // the flat picture whose parts the worker is making, or has just made
 function warmFlat(o) {
   if (!LENS_KEYS.some((k) => k in o) && !o.hatch) return;
   const key = JSON.stringify(o) + '|' + S.view.k;
@@ -173,6 +180,11 @@ function warmFlat(o) {
   dropFlat(o.id);
   const flat = { ...o, wp: [], gw: [], rot: 0 };
   delete flat.sf;
+  // (its bent parts, a pattern noise: made in the background first, then this runs again)
+  if (flatPrep !== key) {
+    const id = o.id;
+    if (bgPrep(flat, () => { const cur = S.doc.objects[id]; if (cur && JSON.stringify(cur) + '|' + S.view.k === key && !active.has(id)) { flatPrep = key; warmFlat(cur); } })) return;
+  }
   let svg;
   try { svg = onScreen(() => toSVG({ ...S.doc, objects: { [o.id]: flat } })); } catch { return; }
   const vb = /viewBox="([-\d.e]+) ([-\d.e]+) ([-\d.e]+) ([-\d.e]+)"/.exec(svg);
@@ -191,6 +203,85 @@ function dropFlat(id) {
   flats.delete(id);
   if (f.url) URL.revokeObjectURL(f.url);
 }
+// ---- drawing in the background (spec-worker.js). bgDraw(o, detail) asks the worker to draw the object as it is now
+// ('full': after a gesture; 'lite': a step of a reshaping gesture) and returns true: the object stays as shown, and
+// is drawn when the worker's parts arrive (if it is still the same object; one request at a time per object, the
+// latest one waits). False when it can't be done there (no worker, a tiling: its motif is in the drawing): the
+// caller draws it at once, as before.
+let bgWorker = null, bgOK = typeof Worker !== 'undefined', bgSeq = 0, litNow = null;
+const bg = new Map(); // id -> { key, detail, seq, next }
+const bgCan = (o) => heavy(o) && o.hatch !== 'tile';
+function bgSend(id, job) {
+  const seq = ++bgSeq;
+  bg.set(id, { ...job, seq, next: null });
+  bgWorker.postMessage({ id, seq, o: job.o, detail: job.detail === 'lite' ? 'lite' : onScreen(textureDetail) });
+}
+function bgDrawNow(id, p) {
+  const cur = S.doc.objects[id], g = nodes.get(id);
+  if (!cur || !g) return;
+  if (p.detail === 'full') {
+    // (changed since, or in a gesture again: asked again at its end)
+    if (JSON.stringify(cur) !== p.key || active.has(id)) return;
+    drop(id);
+    drawObject(cur, g);
+    queueWarm();
+  } else if (active.has(id)) {
+    // a step of the gesture, as it was when asked (the pointer may be a little ahead: the next one is on its way)
+    litNow = id;
+    try { if (g._fast) unfast(g); drawObject(p.o, g); } finally { litNow = null; }
+  }
+}
+const preps = new Map(); // request id -> what to do once the worker made an object's parts (bgPrep)
+function bgStart() {
+  if (bgWorker) return;
+  bgWorker = new Worker(new URL('../spec-worker.js', import.meta.url), { type: 'module' });
+  bgWorker.onmessage = ({ data }) => {
+    if (data.err) { bgOK = false; console.warn('spec worker:', data.err); } else importCaches(data.entries);
+    const cb = preps.get(data.id);
+    if (cb) { preps.delete(data.id); cb(); return; }
+    const p = bg.get(data.id);
+    if (!p || p.seq !== data.seq) return;
+    bg.delete(data.id);
+    const next = p.next;
+    if (next && bgOK) bgSend(data.id, next);
+    // (a later request waits: this one is drawn only if it is still what the object is)
+    bgDrawNow(data.id, p);
+    if (next && !bgOK) bgDrawNow(data.id, next);
+  };
+  bgWorker.onerror = (e) => {
+    bgOK = false;
+    e.preventDefault?.();
+    const all = [...bg], cbs = [...preps.values()];
+    bg.clear();
+    preps.clear();
+    for (const [id, p] of all) bgDrawNow(id, p.next || p);
+    for (const cb of cbs) cb();
+  };
+}
+function bgDraw(o, detail) {
+  if (!bgOK || !bgCan(o)) return false;
+  try {
+    bgStart();
+    const key = JSON.stringify(o), p = bg.get(o.id), job = { key, detail, o: { ...o } };
+    if (p && p.key === key && p.detail === detail) return true;
+    if (p) p.next = job;
+    else bgSend(o.id, job);
+    return true;
+  } catch { bgOK = false; return false; }
+}
+// the costly parts of an object that is not the one on the screen (its flat picture's), made in the background: cb
+// runs once they are in (or at once, false returned, when that can't be done)
+function bgPrep(o, cb) {
+  if (!bgOK || !bgCan(o)) return false;
+  try {
+    bgStart();
+    const id = 'prep ' + ++bgSeq;
+    preps.set(id, cb);
+    bgWorker.postMessage({ id, seq: 0, o, detail: onScreen(textureDetail) });
+    return true;
+  } catch { bgOK = false; return false; }
+}
+
 // what an object's pictures depend on: everything but its place and its turn (the pictures are in its own space,
 // before its rotation)
 const snapRest = (o) => JSON.stringify({ ...o, x: 0, y: 0, rot: 0 });
@@ -298,7 +389,7 @@ function affine(a, o) {
 // the light detail only for changes that make the texture again anyway (lens, surface, spacing, line width): the light
 // detail has a coarser grain, so the pieces move; for the others (light and shade, colors...) the texture is drawn as
 // it is (the same pieces, only their tone changes)
-const RESHAPE = new Set(['wp', 'gw', 'sf', 'hgap', 'hw', 'hsd', 'nodes', 'sides', 'star', 'rr', 'pts', 'parts']);
+const RESHAPE = new Set(['wp', 'gw', 'sf', 'pnz', 'png', 'hgap', 'hw', 'hsd', 'nodes', 'sides', 'star', 'rr', 'pts', 'parts']);
 function reshapes(a, o) {
   if (!a || affine(a, o)) return false; // (a move or resize: its picture comes soon)
   for (const k of new Set([...Object.keys(a), ...Object.keys(o)])) if (RESHAPE.has(k) && JSON.stringify(a[k]) !== JSON.stringify(o[k])) return true;
@@ -340,7 +431,14 @@ export function fastDraw(o, g) {
     return g._fast || 'lite';
   }
   const s = snaps.get(o.id);
-  if (!s || s.pending || !affine(s.o, o)) { if (g._fast) unfast(g); return reshapes(active.get(o.id), o) ? 'lite' : false; }
+  if (!s || s.pending || !affine(s.o, o)) {
+    const lite = reshapes(active.get(o.id), o);
+    // a reshaping step (a noise or surface slider, the spacing...): made in the background with the light detail,
+    // the drawing stays as it is until it arrives (the pointer never waits for it)
+    if (lite && litNow !== o.id && bgDraw(o, 'lite')) return true;
+    if (g._fast) unfast(g);
+    return lite ? 'lite' : false;
+  }
   const b0 = localBox(s.o), b1 = localBox(o);
   const fx = b0.w > 0.01 ? b1.w / b0.w : 1, fy = b0.h > 0.01 ? b1.h / b0.h : 1;
   const M = [fx, 0, 0, fy, b1.x - fx * b0.x, b1.y - fy * b0.y];
@@ -419,12 +517,9 @@ function rasterTile(e, o, byStep, b, W, H) {
     const src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })), im = new Image();
     im.onload = () => {
       URL.revokeObjectURL(src);
-      const cv = document.createElement('canvas');
-      cv.width = PW; cv.height = PH;
-      cv.getContext('2d').drawImage(im, 0, 0, PW, PH);
       // (a data: address: the pictures of a whole object, fast-draw's, are SVG images, which can't read blob: ones;
       // made from a blob, so the PNG is packed off the main thread and the page doesn't stall)
-      toPNG(cv, (blob) => {
+      toPNG(im, PW, PH, (blob) => {
         if (!blob) return;
         const fr = new FileReader();
         fr.onload = () => {

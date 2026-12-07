@@ -2268,19 +2268,43 @@ function patNoise(o, pb) {
 }
 function noisyPattern(e, o, pb) {
   const nz = patNoise(o, pb);
-  const key = JSON.stringify([relKey(e.a, pb), nz.sf]) + '|' + (e.tree.length > 400 ? texKeyOf(e.tree) : JSON.stringify(e.tree));
+  const key = JSON.stringify([relKey(e.a, pb), nz.sf, nz.per]) + '|' + (e.tree.length > 400 ? texKeyOf(e.tree) : JSON.stringify(e.tree));
   let r = noisyCache.get(key);
   if (r === undefined) {
     r = bendRel(e.a, e.tree, nz.map, warpBox(pb), 2, nz.lb, nz.per, pb);
     if (noisyCache.size > 60) noisyCache.clear();
     noisyCache.set(key, r);
   }
+  logCache('noisy', key, r);
   if (r) { e.a = { ...bentAt(r, pb), id: e.a.id }; e.tree = r.tree; e.bent = true; }
 }
 // a big tree (a texture) is known by its identity: an id per tree
 const texKeys = new WeakMap();
 let texKeyN = 0;
-const texKeyOf = (t) => { let k = texKeys.get(t); if (!k) texKeys.set(t, (k = 'T' + ++texKeyN)); return k; };
+let texKeyPre = 'T';
+const texKeyOf = (t) => { let k = texKeys.get(t); if (!k) texKeys.set(t, (k = texKeyPre + ++texKeyN)); return k; };
+// (a texture's tree is known by the texture's own cache key instead, the same in the page and in a Web Worker)
+const texNamed = (t, key) => { texKeys.set(t.tree, 'X' + key); return t; };
+
+// ---- the caches above and the textures' one, shared with a Web Worker (spec-worker.js): the worker draws an object
+// (spec) while cachesOf notes every cache entry that drawing used; the page takes them in (importCaches) and then
+// draws the object at once, everything costly already made. Each entry is sent once.
+let cacheLog = null;
+const sent = new Set();
+const logCache = (name, key, v) => { if (cacheLog && !sent.has(name + key)) { sent.add(name + key); cacheLog.push([name, key, v]); } };
+export function cachesOf(f) {
+  texKeyPre = 'W'; // (a tree known only by its identity: never the page's name for another tree)
+  cacheLog = [];
+  try { f(); return cacheLog; } finally { cacheLog = null; }
+}
+export function importCaches(entries) {
+  for (const [name, key, v] of entries) {
+    if (name === 'tex') { if (!texCache.has(key)) { if (texCache.size > 200) texCache.clear(); texCache.set(key, texNamed(v, key)); } } else {
+      const c = name === 'noisy' ? noisyCache : lensPatCache;
+      if (!c.has(key)) { if (c.size > 60) c.clear(); c.set(key, v); }
+    }
+  }
+}
 
 // ---- textures (textures.js): the shape's box, its outline (for the engraving) and the tone from the light and shade
 // (darkness 0..1: 0 at the light end, 1 at the dark end, scaled by hlum; 0.5 everywhere without it). Kept while
@@ -2289,7 +2313,7 @@ const texCache = new Map();
 // the white copy of a texture (the light-and-shade mask), made once per texture: the same tree each time, so the
 // screen doesn't rebuild it while a gradient is dragged
 const texWhites = new WeakMap();
-const texWhite = (t) => { let w = texWhites.get(t); if (!w) texWhites.set(t, (w = whiteTree(t))); return w; };
+const texWhite = (t) => { let w = texWhites.get(t); if (!w) { texWhites.set(t, (w = whiteTree(t))); const k = texKeys.get(t); if (k && k[0] === 'X') texKeys.set(w, k + '|white'); } return w; };
 function texOutline(o, b) {
   let segs = null;
   if (o.type === 'ellipse') {
@@ -2339,7 +2363,7 @@ function texWorker(job, key, id) {
         const ids = waiting.get(data.key) || new Set();
         waiting.delete(data.key);
         if (data.err) { workerOK = false; console.warn('texture worker:', data.err); }
-        else { if (texCache.size > 200) texCache.clear(); texCache.set(data.key, { ...data.t, dx: data.t.x, dy: data.t.y }); }
+        else { if (texCache.size > 200) texCache.clear(); texCache.set(data.key, texNamed({ ...data.t, dx: data.t.x, dy: data.t.y }, data.key)); }
         for (const f of readyHooks) f(ids);
       };
       worker.onerror = (e) => {
@@ -2394,15 +2418,16 @@ export function textureOf(o, kind, color) {
         const keep = textureDetail();
         setTextureDetail('lite');
         try { t = textureFromJob(job); } finally { setTextureDetail(keep); }
-        t = { ...t, dx: t.x, dy: t.y };
+        t = texNamed({ ...t, dx: t.x, dy: t.y }, lkey);
         texCache.set(lkey, t);
       }
     } else {
-      t = { ...t, dx: t.x, dy: t.y };
+      t = texNamed({ ...t, dx: t.x, dy: t.y }, key);
       if (texCache.size > 200) texCache.clear();
       texCache.set(key, t);
     }
   }
+  if (cacheLog) logCache('tex', key, t);
   if (o.id) { lastTex.set(o.id, { ...t, kind, dx: t.dx - lm, dy: t.dy - lm }); if (lastTex.size > 500) lastTex.clear(); }
   return { ...t, x: box.x + t.dx, y: box.y + t.dy };
 }
@@ -2667,7 +2692,7 @@ export function spec(o, img = null) {
       const nz = o.pnz > 0 ? patNoise(o, pb) : null;
       // (a curve's points are kept relative to its box too: the dew and pores look at its outline)
       const shape = o.type === 'bezier' ? [o.pts.map((v, i) => +(v - (i % 2 ? pb.y : pb.x)).toFixed(3)), o.parts, o.closed] : o.type;
-      const key = JSON.stringify([relKey(e.a, pb), o.wp, o.gw, o.sf, shape, lens.n, lens.per, nz && nz.sf]) + '|' + (e.tree.length > 400 ? texKeyOf(e.tree) : JSON.stringify(e.tree));
+      const key = JSON.stringify([relKey(e.a, pb), o.wp, o.gw, o.sf, shape, lens.n, lens.per, nz && [nz.sf, nz.per]]) + '|' + (e.tree.length > 400 ? texKeyOf(e.tree) : JSON.stringify(e.tree));
       let r = lensPatCache.get(key);
       if (r === undefined) {
         r = nz
@@ -2676,6 +2701,7 @@ export function spec(o, img = null) {
         if (lensPatCache.size > 60) lensPatCache.clear();
         lensPatCache.set(key, r);
       }
+      logCache('lens', key, r);
       if (r) { e.a = bentAt(r, pb); e.tree = r.tree; e.bent = true; if (nz) e.noised = true; }
     }
   }
