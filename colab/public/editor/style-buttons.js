@@ -3,7 +3,9 @@
 
 import { button, clamp, el, icon, setAttrs, store, ui } from '../ui.js';
 import { HATCH_BUTTONS, setPickObject } from './object-buttons.js';
-import { FONT_FAMILIES, WARPABLE, cleanKit, kitKey, aabb, dashArray, fillLayers, hatchTile, lineHeads, nibOf, textFont } from '../shared.js';
+import { FONT_FAMILIES, WARPABLE, cleanKit, kitKey, aabb, dashArray, fillLayers, hatchTile, isTexture, lineHeads, nibOf, textFont } from '../shared.js';
+import { texturePreview } from '../textures.js';
+import { hasSurface } from '../surface.js';
 import { nibSample } from './styles-panel.js';
 import { LINE_BUTTONS, colorName, nameOf, spacingText } from './info-panel.js';
 import { BLUE, G, S, actionButtons, buttons, panels, r2, toScreen, toWorld, uid } from './state.js';
@@ -38,7 +40,7 @@ const STYLE_SECTIONS = [
   ['image', 'Image', [['op', 'Image opacity']]],
   ['shape', 'Shape', [['heads', 'Arrowheads'], ['thick', 'Thick arrow body width'], ['rr', 'Rounded corners']]],
   ['text', 'Text', [['font', 'Font, bold and italic']]],
-  ['lens', 'Lens', [['wp', 'Deformation lens']]],
+  ['lens', 'Lens', [['wp', 'Deformation lens'], ['sf', 'Surface lens (noise, dew, pores)']]],
 ];
 const STYLE_ASPECTS = STYLE_SECTIONS.flatMap(([sec, title, items]) => items.map(([k, t]) => [k, `${title}: ${t}`]));
 const ASPECT_KEYS = STYLE_ASPECTS.map(([k]) => k);
@@ -51,7 +53,7 @@ function aspectsOf(d) {
 export const styleDefs = new Map(); // button name ('style:<id>') -> def
 const saveStyles = () => { store.set('styles', [...styleDefs.values()]); kitChanged(); };
 // the aspects a style can change (a stroke has no fill; only the arrow has heads)
-const styleHas = (s, k) => (k === 'fill' || k === 'grad' || k === 'hatch' || k === 'fa' || k === 'pa' ? 'fill' in s : k === 'op' ? 'fo' in s : k === 'heads' ? 'h1' in s : k === 'thick' ? 'thick' in s : k === 'rr' ? 'rr' in s : k === 'font' ? 'font' in s : k === 'nib' ? 'nib' in s : k === 'wp' ? 'wp' in s : k === 'sw' ? 'sw' in s || 'size' in s : true);
+const styleHas = (s, k) => (k === 'fill' || k === 'grad' || k === 'hatch' || k === 'fa' || k === 'pa' ? 'fill' in s : k === 'op' ? 'fo' in s : k === 'heads' ? 'h1' in s : k === 'thick' ? 'thick' in s : k === 'rr' ? 'rr' in s : k === 'font' ? 'font' in s : k === 'nib' ? 'nib' in s : k === 'wp' ? 'wp' in s : k === 'sf' ? 'sf' in s : k === 'sw' ? 'sw' in s || 'size' in s : true);
 
 // (S.ui.pickingStyle: see the state, up above)
 // (S.ui.styleMove: see the state, up above)
@@ -73,7 +75,7 @@ function captureStyle(o) {
   if (fillable(o)) {
     // the fill in two layers (background and pattern), already in the new format
     const fl = fillLayers(o);
-    Object.assign(s, { fill: fl.base, grad: fl.grad || 'none', fill2: o.fill2 && o.fill2 !== 'none' ? o.fill2 : '#ffffff', gang: o.gang || 0, gpts: o.gpts || [], hatch: fl.pat || 'solid', hgap: o.hgap || 10, hw: o.hw || 0, hcol: fl.pat ? fl.pcol : '#1e1e1e' });
+    Object.assign(s, { fill: fl.base, grad: fl.grad || 'none', fill2: o.fill2 && o.fill2 !== 'none' ? o.fill2 : '#ffffff', gang: o.gang || 0, gpts: o.gpts || [], hatch: fl.pat || 'solid', hgap: o.hgap || 10, hw: o.hw || 0, hcol: fl.pat ? fl.pcol : '#1e1e1e', ...(o.hsd > 1 ? { hsd: o.hsd } : {}), pnz: o.pnz || 0, png: o.png || 0 });
     a.push('fill', 'fa', 'grad', 'hatch', 'pa');
     // tiling: the button carries the tiling itself (settings and motif), so it works in other drawings
     if (fl.pat) Object.assign(s, { hlum: o.hlum || 0, hlang: o.hlang || 0, hlk: o.hlk || 'linear', hlpts: o.hlpts || [], hox: o.hox || 0, hoy: o.hoy || 0, ...(o.pfix ? { pfix: true } : {}) }); // (pfix only when on: old buttons keep their key)
@@ -92,6 +94,8 @@ function captureStyle(o) {
   if (o.type === 'image') { s.fo = o.fo ?? 1; a.push('op'); } // the image's opacity, and its frame's (Stroke opacity)
   // the object's own lens (a group's lens belongs to the group: it stays)
   if (WARPABLE.has(o.type) && hasWarp(o) && !isFlat(o.wp)) { s.wp = o.wp.slice(); a.push('wp'); }
+  // its surface lens (noise, dew, pores), with the field starting at the new object's own corner
+  if (WARPABLE.has(o.type) && hasSurface(o)) { s.sf = [...o.sf.slice(0, 4), 0, 0]; a.push('sf'); }
   if (o.type === 'text') {
     const f = textFont(o);
     Object.assign(s, { font: f.family, bold: f.bold, italic: f.italic, al: o.al || 'l' }); // (the alignment goes with the font)
@@ -160,6 +164,8 @@ function styleOnto(o, s, a) {
       p.hatch = s.hatch;
       if (s.hatch !== 'solid') Object.assign(p, { hgap: s.hgap, hcol: s.hcol, ...('hw' in s ? { hw: s.hw } : {}) });
       if (s.hatch === 'tile') Object.assign(p, { htl: s.htl, hts: s.hts || 1 });
+      if (isTexture(s.hatch) && (s.hsd || o.hsd)) p.hsd = s.hsd || 1; // (the texture's layout)
+      if (s.hatch !== 'solid' && (s.pnz > 0 || o.pnz > 0)) Object.assign(p, { pnz: s.pnz || 0, png: s.png || 0 }); // (the pattern's noise)
       if (s.hatch !== 'solid') {
         Object.assign(p, { hlum: s.hlum || 0, hlang: s.hlang || 0, hlk: s.hlk || 'linear', hox: s.hox || 0, hoy: s.hoy || 0, pfix: !!s.pfix });
         if (s.hlpts?.length === 4 || o.hlpts?.length) p.hlpts = s.hlpts?.length === 4 ? s.hlpts : [];
@@ -169,6 +175,7 @@ function styleOnto(o, s, a) {
   if (o.type === 'line' && on('heads')) Object.assign(p, { h1: s.h1, h2: s.h2, hs: s.hs });
   if (o.type === 'text' && on('font')) Object.assign(p, { font: s.font, bold: !!s.bold, italic: !!s.italic, ...(s.al ? { al: s.al } : {}) });
   if (on('wp') && WARPABLE.has(o.type) && JSON.stringify(o.wp || []) !== JSON.stringify(s.wp)) p.wp = s.wp.slice();
+  if (on('sf') && WARPABLE.has(o.type) && JSON.stringify(o.sf || []) !== JSON.stringify(s.sf)) p.sf = s.sf.slice();
   for (const k of Object.keys(p)) if (current(o, k) === p[k]) delete p[k];
   return Object.keys(p).length ? p : null;
 }
@@ -225,7 +232,10 @@ function stylePreview(parent, d, key) {
       t.querySelector('rect')?.setAttribute('rx', 0);
     } else if (on('hatch') && s.hatch !== 'solid' && s.hatch !== 'tile' && s.hcol !== 'none') {
       const id = `sty-${key}-p`;
-      buildTree(hatchTile(s.hatch, 6, s.hcol), el('pattern', { id, patternUnits: 'userSpaceOnUse', width: 6, height: 6 }, g));
+      if (isTexture(s.hatch)) {
+        const t = texturePreview(s.hatch, Math.max(box.width, box.height), s.hcol);
+        buildTree(t.tree, el('pattern', { id, patternUnits: 'userSpaceOnUse', width: t.side, height: t.side, patternTransform: `translate(${box.x + t.x} ${box.y + t.y})` }, g));
+      } else buildTree(hatchTile(s.hatch, 6, s.hcol), el('pattern', { id, patternUnits: 'userSpaceOnUse', width: 6, height: 6 }, g));
       el('rect', { ...box, fill: `url(#${id})`, 'fill-opacity': al('pa') }, art);
     }
     el('rect', { ...box, ...line, 'stroke-opacity': al('so') }, art);

@@ -673,7 +673,7 @@ function objectNode(o, img) {
       const g = +e.a.width, fl = fillLayers(o);
       // (kind and color serve TikZ, which redraws the hatching line by line; a pattern bent by a lens goes as its shapes, like a tiling's)
       const pk = e.tree.flatMap((k) => treeNode(k, SVG_DEFAULT, treePaints(e.tree)));
-      paints[e.a.id] = { pat: { g, m: parseTransform(e.a.patternTransform), kids: pk, kind: e.bent ? 'tile' : fl.pat, ...(e.bent ? { bent: true } : {}), hw: o.hw, color: (fl.pat === 'tile' && motifColor(pk)) || parseColor(fl.pcol) || [0, 0, 0], ...(e.lum ? { lum: e.lum } : {}) } };
+      paints[e.a.id] = { pat: { g, m: parseTransform(e.a.patternTransform), kids: pk, kind: e.bent || e.tex ? 'tile' : fl.pat, ...(e.bent ? { bent: true } : {}), ...(e.tex ? { tex: true } : {}), hw: o.hw, color: (fl.pat === 'tile' && motifColor(pk)) || parseColor(fl.pcol) || [0, 0, 0], ...(e.lum ? { lum: e.lum } : {}) } };
       continue;
     }
     if (e.grad) {
@@ -735,7 +735,7 @@ function objectNode(o, img) {
     const k = o.size / 1000;
     // styled: with fill/outline (LaTeX doesn't reproduce it: PSfrag leaves it drawn in the EPS);
     // fill: the single color for LaTeX (TikZ), as with text
-    node.tex = { src: o.tex, x: o.x - o.mj.vb[0] * k, y: o.y - o.mj.vb[1] * k, size: o.size, fill: latexColor(o), styled: !textPaint(o).legacy || bentByLens(o) };
+    node.tex = { src: o.tex, x: o.x - o.mj.vb[0] * k, y: o.y - o.mj.vb[1] * k, size: o.size, fill: latexColor(o), styled: !textPaint(o).legacy || bentByLens(o), bent: bentByLens(o) };
   }
   return s.opacity !== undefined ? { t: 'alpha', op: s.opacity, kids: [node] } : node;
 }
@@ -1587,7 +1587,10 @@ function epsOf({ box, nodes: all, bg, doc }, title, fonts = {}) {
       // (translucent motif shapes mix with the shape's own background, when it has one, not with the paper)
       const g0 = ground;
       if (p.under && op >= 1) ground = p.under;
-      fill = `<< /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /PaintProc { pop\n${draw(p.kind === 'tile' ? veils(p.kids) : p.kids, op)}} >> [${mat(nearOrigin(p.m, p.g, n.segs))}] makepattern setpattern fill\n`;
+      // a texture is one tile as big as the shape (nothing repeats): drawn straight inside the shape, clipped to it
+      // (Ghostscript caches a pattern's cell as a picture, and fine dots and lines came out with white fringes)
+      if (p.tex) fill = `gsave clip [${mat(p.m)}] concat\n${draw(veils(p.kids), op)}grestore\n`;
+      else fill = `<< /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${f(p.g)} ${f(p.g)}] /XStep ${f(p.g)} /YStep ${f(p.g)} /PaintProc { pop\n${draw(p.kind === 'tile' ? veils(p.kids) : p.kids, op)}} >> [${mat(nearOrigin(p.m, p.g, n.segs))}] makepattern setpattern fill\n`;
       ground = g0;
     } else if (n.fill && n.fill.grad) {
       // gradient: clips to the shape and paints the shading (PostScript level 3)
@@ -1708,6 +1711,27 @@ function hatchShapes(kind, g, x0, y0, x1, y1) {
 // white or light, made the text disappear).
 // TikZ code size (characters) above which pdflatex may run out of memory (it stopped at 4.5 MB; 1.5 MB took
 // half its memory): the file then says to compile with lualatex
+// TeX reads a source line into a fixed buffer (buf_size, 200000 characters in TeX Live): a texture or a
+// bent pattern merged into one path can be longer. Break long lines at spaces (TeX reads a line end as
+// a space), only before a comment starts, so the picture is the same
+const TEX_LINE = 2000;
+export function wrapTexLine(line) {
+  if (line.length <= TEX_LINE) return line;
+  const pct = line.search(/(^|[^\\])%/);
+  const end = pct < 0 ? line.length : pct + 1;
+  const indent = line.match(/^ */)[0] + '  ';
+  const out = [];
+  let from = 0;
+  while (end - from > TEX_LINE) {
+    let cut = line.lastIndexOf(' ', from + TEX_LINE);
+    if (cut <= from) cut = line.indexOf(' ', from + TEX_LINE);
+    if (cut < 0 || cut >= end) break;
+    out.push(line.slice(from, cut));
+    from = cut + 1;
+  }
+  out.push(line.slice(from));
+  return out.map((l, i) => (i ? indent + l : l)).join('\n');
+}
 export const BIG_TIKZ = 1.8e6;
 function plainTextColor(n) {
   const fl = n.fill;
@@ -1840,7 +1864,7 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
         if (inner) s += `${pad}\\begin{scope}[transparency group, opacity=${n2(n.op)}]\n${inner}${pad}\\end{scope}\n`;
       } else if (n.t === 'q') {
         const m = mul(ctm, n.m);
-        if (n.tex) { // the formula goes as LaTeX, not as an outline
+        if (n.tex && !n.tex.bent) { // the formula goes as LaTeX, not as an outline (under a lens: as the bent outline)
           s += textNode(m, n.tex.x, n.tex.y, n.tex.size, n.tex.fill, `$\\displaystyle ${n.tex.src.replace(/\s*\n\s*/g, ' ').trim()}$`, '', pad);
         } else if (n.tline) { // a text with formulas: each line as LaTeX text with $...$, one node per line
           const t = n.tline;
@@ -1954,7 +1978,7 @@ function toTikZ0(doc, { margin = 20, title = 'drawing', standalone = false, file
     // the coordinates count from the page corner: a drawing far from the origin doesn't
     // exceeds TeX's size limit (~16000 pt); the radial shadings it needs declared first
     ((body) => [...shadeDecls, body].join('\n'))(draw(nodes, [1, 0, 0, 1, -box.x, -box.y], '  ')) + '\\end{tikzpicture}',
-  ].join('\n');
+  ].join('\n').split('\n').map(wrapTexLine).join('\n');
   // the images are files next to it (\includegraphics looks for them in the document's folder)
   // a big picture (a tiling drawn cell by cell, light and shade): pdflatex and xelatex keep the whole
   // picture in their fixed memory and stop at about 3 MB of TikZ ("TeX capacity exceeded");

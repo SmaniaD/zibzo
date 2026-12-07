@@ -2,7 +2,7 @@
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
 import { Panel, clamp, el, setAttrs, slider, store, ui } from '../ui.js';
-import { dashArray, fillLayers, hatchWidth, nibOf, nibOutline, ptsBox, smoothPath } from '../shared.js';
+import { dashArray, fillLayers, hatchWidth, isTexture, patNoiseGrain, nibOf, nibOutline, ptsBox, smoothPath } from '../shared.js';
 import { G, S, panels, r2, tiling, uid } from './state.js';
 import { beginTx, exec, transient } from './ops.js';
 import { endStyleDrag, fillable, setStyle, setStyles, styleTargets } from './commands.js';
@@ -13,7 +13,7 @@ import { setCursor } from './cursor.js';
 import { syncColorPicker } from './color-picker.js';
 import { canExplode, explodeTiling, tileThumb, tilingRow } from './tiling.js';
 import { canExplodePattern, explodePattern } from './pattern-shapes.js';
-import { GRAD_BUTTONS, HATCH_BUTTONS, HGAP, gapFromT, gradRow, invertGrad, hatchFace, hatchRow, label, swFromTk, swatchRow, tFromGap, tFromSwk } from './object-buttons.js';
+import { GRAD_BUTTONS, HATCH_BUTTONS, HGAP, TEXTURE_BUTTONS, textureRow, gapFromT, gradRow, invertGrad, hatchFace, hatchRow, label, swFromTk, swatchRow, tFromGap, tFromSwk } from './object-buttons.js';
 import { LINE_BUTTONS, colorName, dashSum, dspaceAt, dspaceT, fmtX, hasDashes, nameOf, styleSection, textButton } from './info-panel.js';
 
 // ---- Pen section of the Styles panel: the tip, the nib angle, the smoothing and the shapes
@@ -190,6 +190,8 @@ function choiceButton(body, x, y, w, tip, face, open, cap) {
 }
 function patternGrid(pg, y) {
   y = hatchRow(pg, y, 8);
+  label(pg, 8, y + 12, 'Textures');
+  y = textureRow(pg, y + 19, 8);
   if (!tiling) { // (a motif can't hold a tiling)
     label(pg, 8, y + 12, 'Tilings (symmetry patterns)');
     y = tilingRow(pg, y + 19, 8, PW);
@@ -429,7 +431,7 @@ const styleSecs = {
     // Pattern on top of the fill: which pattern or tiling, its color, line thickness and opacity, then its own settings
     const pad = 8, inner = width - 2 * pad, st = S.style;
     if (!canFill()) return y;
-    const PAT_SHORT = { tile: 'Tiling', diag1: 'Hatch /', diag2: 'Hatch \\', horiz: 'Horizontal', vert: 'Vertical', cross: 'Cross', grid: 'Grid', checker: 'Checker', dots: 'Dots', zig: 'Zigzag' };
+    const PAT_SHORT = { stipple: 'Stippling', halftone: 'Halftone', sketch: 'Hand-drawn', engrave: 'Engraving', weave: 'Weave', voronoi: 'Voronoi', crackle: 'Craquelure', wood: 'Wood', marble: 'Marble', orange: 'Orange peel', leather: 'Leather', skin: 'Skin', bark: 'Bark', coral: 'Coral', lichen: 'Lichen', tile: 'Tiling', diag1: 'Hatch /', diag2: 'Hatch \\', horiz: 'Horizontal', vert: 'Vertical', cross: 'Cross', grid: 'Grid', checker: 'Checker', dots: 'Dots', zig: 'Zigzag' };
     const on = st.hatch !== 'solid';
     const sec = styleSection(body, y, width, 'pattern', 'Pattern', on ? { colors: st.hatch === 'tile' ? [] : [st.hcol], text: PAT_SHORT[st.hatch] || st.hatch } : { text: 'None' });
     if (!sec.open) return sec.y + 10;
@@ -438,7 +440,7 @@ const styleSecs = {
     if (on && st.hatch !== 'tile') x = colorButton(body, x, y, 'hcol'); // (a tiling keeps its motif's colors)
     if (on && patLines()) x = widthButton(body, x, y, 'Pattern', 'hw');
     if (on) x = opacityButton(body, x, y, 'Pattern', 'pa');
-    const patName = st.hatch === 'tile' ? 'Tiling' : nameOf(HATCH_BUTTONS, st.hatch);
+    const patName = st.hatch === 'tile' ? 'Tiling' : nameOf([...HATCH_BUTTONS, ...TEXTURE_BUTTONS], st.hatch);
     choiceButton(body, x, y, on ? pad + inner - x : 96, `Pattern: ${patName}. Tap to choose a pattern or a tiling`, (g) => {
       if (st.hatch === 'tile' && st.htl) tileThumb(el('g', { transform: 'translate(3 3)' }, g), st.htl, 30, 30);
       else hatchFace(g, st.hatch);
@@ -469,6 +471,12 @@ const styleSecs = {
         (dir, phase) => setStyle('hgap', stepValue(S.style.hgap || 10, dir, 1, HGAP[0], HGAP[1]), phase));
       sizeLock(body, x, y);
       y += 36 + 18;
+      if (isTexture(st.hatch)) {
+        // another layout of the same texture (its seed)
+        textButton(body, pad, y - 6, inner, '🎲 Shuffle the texture', () => setStyle('hsd', 1 + Math.floor(Math.random() * 99999)),
+          'Another random layout of the same texture (same grain and colors)');
+        y += 36;
+      }
       // the selected shapes' pattern becomes real shapes (one per line, dot or square, in a group with the shape)
       if ([...S.sel].some((id) => canExplodePattern(S.doc.objects[id]))) {
         textButton(body, pad, y - 6, inner, 'Pattern to shapes', explodePattern,
@@ -477,6 +485,21 @@ const styleSecs = {
       }
     }
     if (st.hatch !== 'solid' && !(st.hatch === 'tile' && tiling)) {
+      // noise on the pattern only (Daniel, 2026-12-06): Noise (its strength) and Grain (its size), value buttons that
+      // open a slider; at 0 the pattern is the usual one (same files)
+      const nz = Math.round((st.pnz || 0) * 100), o1 = S.doc.objects[[...S.sel][0]];
+      const grain = () => Math.round(S.style.png || patNoiseGrain({ ...(o1 || {}), ...S.style }));
+      x = valueButton(body, pad, y, 'Noise', `${nz}%`, `Noise on the pattern: ${nz}%. Tap to change it (the shape's outline stays as it is)`,
+        (g) => openGridPop(g, 'Pattern noise', (pg, py) => popSlider(pg, py, () => `${Math.round((S.style.pnz || 0) * 100)}%`, S.style.pnz || 0,
+          (t, phase) => setStyle('pnz', Math.round(t * 100) / 100, phase))),
+        (dir, phase) => setStyle('pnz', stepValue(S.style.pnz || 0, dir, 0.01, 0, 1), phase));
+      if (st.pnz > 0) {
+        valueButton(body, x, y, 'Grain', `${grain()} px`, `Size of the pattern noise's waves: ${grain()} px. Tap to change it`,
+          (g) => openGridPop(g, 'Pattern noise: grain', (pg, py) => popSlider(pg, py, () => `${grain()} px`, Math.log(grain() / 2) / Math.log(500),
+            (t, phase) => setStyle('png', Math.round(2 * 500 ** t), phase))),
+          (dir, phase) => setStyle('png', stepValue(grain(), dir, 1, 2, 1000), phase));
+      }
+      y += 36 + 18;
       // light and shade over the pattern: off, linear or radial (always at full strength: how strong it
       // looks is set by the length of its segment on the drawing, the "pattern gradient" dots)
       label(body, pad, y, 'Light and shade');

@@ -41,7 +41,7 @@ export function saveLayout() {
 // (myStuffStrip), made below Modify when the first one appears.
 const DEFAULT_OBJECTS = ['select', 'pan', 'eraser', 'pen', 'ellipse', 'line', 'arrow', 'rect', 'polygon', 'star', 'polyline', 'bezier', 'text', 'tex', 'image', 'tiling'];
 const DEFAULT_TOP = ['undo', 'redo', 'trash', 'duplicate', 'group', 'ungroup', 'flipH', 'flipV', 'unite', 'subtract', 'intersect', 'front', 'back', 'isolate', 'lockobj', 'copystyle', 'copyobject'];
-const DEFAULT_BOTTOM = ['fit', 'grid', 'snap', 'align', 'background', 'finger', 'library', 'github', 'import', 'export', 'help', 'theme'];
+const DEFAULT_BOTTOM = ['fit', 'grid', 'snap', 'align', 'draft', 'background', 'finger', 'library', 'github', 'import', 'export', 'help', 'theme'];
 
 // size of a palette with n buttons, as Strip.layout computes: [length, width]
 function stripSize(n, horizontal, cols = 1) {

@@ -14,7 +14,7 @@ import { exportMenu, openMenu } from './files.js';
 import { cloudCfg, ghDot, ghMenu, ghReady } from './cloud.js';
 import { imagepick } from './clipboard.js';
 import { DROPPABLE, G, LOCAL, S, TOOLS, actionButtons, buttons, fitView, svg, toolButtons } from './state.js';
-import { pickable } from './render.js';
+import { pickable, renderAll } from './render.js';
 import { redo, undo } from './ops.js';
 import { select } from './selection.js';
 import { activeLayerOK, combineSelection, deleteSelection, duplicate, flipSelection, groupSelection, reorder, ungroupSelection } from './commands.js';
@@ -23,6 +23,7 @@ import { cancelAction } from './pointers.js';
 import { openIsolated, toast } from './chips.js';
 import { showInfo } from './shape-options.js';
 import { setAlign } from './snap.js';
+import { isDraft, setDraft } from '../textures.js';
 import { setEraseHover } from './pen.js';
 import { dropAction } from './connectors-ui.js';
 import { finishBezier } from './bezier.js';
@@ -135,6 +136,15 @@ export function handOff(e, make) {
   if (S.ui.action) { S.ui.actionPointer = e.pointerId; S.ui.actionType = e.pointerType; }
 }
 
+// Draft on or off (kept on this device): the screen is drawn again with the light or the full textures
+function setDraftMode(on, say) {
+  setDraft(on);
+  try { localStorage.setItem('zibzo.draft', on ? '1' : '0'); } catch { /* no storage */ }
+  actionButtons.draft.setActive(on);
+  renderAll();
+  if (say) toast(on ? 'Draft: light textures on the screen (exports stay full)' : 'Draft: off, full textures');
+}
+
 export function makeButtons() {
   const add = (name, opts) => {
     const b = button({ icon: name, ...opts, hold: (e) => handOff(e, () => liftAction(b, e)) });
@@ -181,6 +191,7 @@ export function makeButtons() {
   act('background', 'Background color of the drawing (or transparent)', bgMenu);
   act('snap', 'Snap to grid: off, small squares, large squares', () => setSnap(S.snap === 'off' ? 'minor' : S.snap === 'minor' ? 'major' : 'off', true));
   act('align', 'Align: snap to the edges and centers of other objects, with guides showing the distances', () => setAlign(!S.align, true));
+  act('draft', 'Draft: every texture shows in its light version (much faster) while you put the drawing together; exports always come out with the full textures', () => setDraftMode(!isDraft(), true));
   act('finger', 'Finger draws (on) or only pans the canvas (off)', () => {
     S.fingerDraws = !S.fingerDraws;
     actionButtons.finger.setActive(S.fingerDraws);
@@ -209,6 +220,7 @@ export function makeButtons() {
   actionButtons.finger.setActive(S.fingerDraws);
   setSnap(S.snap);
   setAlign(S.align);
+  actionButtons.draft.setActive(isDraft());
   setTheme(S.theme);
   actionButtons.github.setActive(ghReady() && cloudCfg().auto);
   ghDot();

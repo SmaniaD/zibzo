@@ -1,7 +1,8 @@
 // render.js — drawing on screen: objects become SVG elements, level highlight, isolation tab
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
-import { aabb, fontFaceCSS, FONTS, fontsUsed, gDepth, gIn, gParts, gPatch, gRots, isMask, isSoftMask, layerIndex, maskFade, localBox, maskClips, maskSegs, masksOf, nibOf, setTextMeasurer, sortedObjects, spec, textFont, textOutlinesReady, undoRotate } from '../shared.js';
+import { aabb, fontFaceCSS, FONTS, fontsUsed, gDepth, gIn, gParts, gPatch, gRots, isMask, isSoftMask, layerIndex, maskFade, localBox, maskClips, maskSegs, masksOf, nibOf, setTextMeasurer, sortedObjects, spec, textFont, textOutlinesReady, textureReady, undoRotate } from '../shared.js';
+import { isTexture, onScreen } from '../textures.js';
 import { clamp, el, setAttrs, store } from '../ui.js';
 import { queueOverlay, select } from './selection.js';
 import { memberLook, queueShapesPanel } from './shapes-panel.js';
@@ -12,6 +13,7 @@ import { nextZ } from './commands.js';
 import { toast } from './chips.js';
 import { applyBg } from './theme.js';
 import { softMaskImage } from '../export.js';
+import { dropPictures, fastDraw, noteDrawn, queueWarm, screenTree, withLite } from './fast-draw.js';
 import { G, S, focus, pageUrl, panels, params, r2, room, tiling, uid } from './state.js';
 
 // --------------------------------------------------- objetos -> elementos
@@ -132,6 +134,16 @@ function syncAttrs(m, a) {
 
 // Syncs an object's <g> with its description (reuses the elements).
 export function drawObject(o, g) {
+  // a heavy object in a gesture: its picture, stretched, or the light detail (fast-draw.js)
+  const fast = fastDraw(o, g);
+  if (fast === true) { syncMaskClip(o, g); return; }
+  // (drawn for the screen: Draft's light textures, big textures made in the background; see textures.js)
+  if (fast === 'bare') onScreen(() => drawObject0({ ...o, hatch: 'solid', hlum: 0, pnz: 0 }, g)); // (its pattern comes soon)
+  else if (fast === 'lite') onScreen(() => withLite(() => drawObject0(o, g)));
+  else onScreen(() => drawObject0(o, g));
+  noteDrawn(o, g, fast === false);
+}
+function drawObject0(o, g) {
   // level outside the highlight: the same shapes, with the colors pulled toward gray
   if (g._id && dimmed(o.layer)) o = { ...o, stroke: grayer(o.stroke, hl.amount), fill: grayer(o.fill, hl.amount), fill2: grayer(o.fill2, hl.amount), hcol: o.hcol && grayer(o.hcol, hl.amount) };
   if (focus?.shape && o.cmp === curLevel()) o = memberLook(o, g);
@@ -162,8 +174,10 @@ export function drawObject(o, g) {
     }
     syncAttrs(m, e.a);
     if (e.tree) {
-      // formula: the tree is only rebuilt when the formula's drawing changes
-      if (m._tree !== e.tree) { m.textContent = ''; buildTree(e.tree, m); m._tree = e.tree; }
+      // formula: the tree is only rebuilt when the formula's drawing changes (a big pattern tile: its picture, see
+      // screenTree in fast-draw.js)
+      const tree = screenTree(e, o);
+      if (m._tree !== tree) { m.textContent = ''; buildTree(tree, m); m._tree = tree; }
       if (!hit) return; // hatching tile: not touchable
       const b = localBox(o);
       setAttrs(hit, { x: b.x, y: b.y, width: b.w, height: b.h });
@@ -541,6 +555,18 @@ export function initRender() {
   document.head.appendChild(document.createElement('style')).textContent = fontFaceCSS((id) => `fonts/${id}.otf`);
   document.fonts?.addEventListener('loadingdone', remeasureTexts);
 
+  // a texture made in the background arrived: the objects that showed its light version are drawn again (if none is
+  // known, every textured one)
+  textureReady((ids) => {
+    let n = 0;
+    for (const id of ids) {
+      const o = S.doc.objects[id], g = nodes.get(id);
+      if (o && g) { dropPictures(id); drawObject(o, g); n++; }
+    }
+    if (!n) for (const [id, g] of nodes) { const o = S.doc.objects[id]; if (o && isTexture(o.hatch)) drawObject(o, g); }
+    queueWarm();
+    queueOverlay();
+  });
   setTextMeasurer((o) => {
     const m = metrics.get(o.id);
     if (!m || m.text !== o.text || m.font !== fontSig(o)) return null;

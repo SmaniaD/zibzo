@@ -144,6 +144,28 @@ export async function buildScenes() {
       { id: 'c9', type: 'ellipse', x: 340, y: 225, w: 100, h: 80, fill: '#5f3dc4', fa: 0.5, hatch: 'tile', htl: 't3', hts: 0.3, pa: 0.8, stroke: '#000000', so: 0.7 },
     ]),
 
+    // texture patterns (textures.js, light pre-deploy detail: the page is opened with ?lite): all 15, some with light
+    // and shade (the tonal ones take it as their tone), one rotated, one under a lens, one translucent
+    textures: doc({ bg: '#ffffff' }, [
+      ['stipple', '#ffffff', '#1e1e1e', { hlum: 1, hlk: 'radial', hlpts: [0.3, 0.3, 1, 1] }], ['halftone', '#ffffff', '#1864ab', { hlum: 1 }],
+      ['sketch', '#fff9db', '#343a40', { hlum: 1, hlang: 45 }], ['engrave', '#ffffff', '#1e1e1e', { hlum: 0.8, hlk: 'radial', hlpts: [0.35, 0.3, 1, 1] }],
+      ['weave', '#ffffff', '#4263eb', {}], ['voronoi', '#f8f9fa', '#495057', { rot: 20 }], ['crackle', '#fff3bf', '#5c3d0a', {}],
+      ['wood', '#e9c48f', '#8b5a2b', { wp: presetWarp('bulge', 3, 3, 0.6) }], ['marble', '#f1f3f5', '#495057', {}], ['orange', '#f59f00', '#f08c00', {}],
+      ['leather', '#5c3317', '#8b5a2b', { hlum: 0.6 }], ['skin', '#f4c2a1', '#e8a989', {}], ['bark', '#6b5a45', '#7a6a55', { pa: 0.7 }],
+      ['coral', '#e8907e', '#e07a6a', {}], ['lichen', '#8a8a8a', '#a9c25a', {}],
+    ].map(([hatch, fill, hcol, extra], i) => ({ type: hatch === 'engrave' ? 'ellipse' : 'rect', x: 10 + (i % 5) * 88, y: 10 + Math.floor(i / 5) * 88, w: 80, h: 80, sw: 1.5, fill, hatch, hcol, hgap: 6, ...extra }))),
+
+    // surface lenses (surface.js): noise over stripes, dew over a grid, pores over a checkerboard ellipse, noise over a
+    // two-shape group (one field across both), dew over a texture
+    surfaces: doc({ bg: '#ffffff' }, [
+      { type: 'rect', x: 10, y: 10, w: 130, h: 130, sw: 2, fill: '#f8f1e5', hatch: 'vert', hcol: '#1c3d7a', hgap: 14, hw: 6, sf: [0, 0.35, 16, 7, 0, 0] },
+      { type: 'rect', x: 155, y: 10, w: 130, h: 130, sw: 2, fill: '#ffffff', hatch: 'grid', hcol: '#0b5d3b', hgap: 16, hw: 3, sf: [1, 0.8, 16, 7, 0, 0] },
+      { type: 'ellipse', x: 300, y: 10, w: 140, h: 130, sw: 2, fill: '#ffffff', hatch: 'checker', hcol: '#1e1e1e', hgap: 26, sf: [2, 0.7, 14, 7, 0, 0] },
+      { type: 'rect', x: 10, y: 160, w: 140, h: 90, sw: 2, fill: '#ffe066', hatch: 'diag1', hcol: '#e8590c', hgap: 12, group: 'g1', sf: [0, 0.4, 20, 3, 0, 0] },
+      { type: 'rect', x: 150, y: 160, w: 140, h: 90, sw: 2, fill: '#ffe066', hatch: 'diag1', hcol: '#e8590c', hgap: 12, group: 'g1', sf: [0, 0.4, 20, 3, 140, 0] },
+      { type: 'rect', x: 305, y: 160, w: 135, h: 90, sw: 1.5, fill: '#5c3317', hatch: 'leather', hcol: '#8b5a2b', hgap: 6, sf: [1, 0.7, 14, 2, 0, 0] },
+    ]),
+
     // pictures (PNG with alpha, JPG), frame, dash, rotation, flip, opacity
     images: doc({ bg: '#ffffff', images: { iP1: png, iJ1: jpg } }, [
       { type: 'image', img: 'iP1', x: 10, y: 10, w: 120, h: 90, stroke: 'none' },
