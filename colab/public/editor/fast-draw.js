@@ -43,7 +43,8 @@ export function gestureStart(ids) {
     const o = S.doc.objects[id];
     if (!heavy(o)) continue;
     if (!active.has(id)) active.set(id, { ...o });
-    warm(o);
+    // (its pictures are made beforehand, when it is selected: making them now would slow the gesture's first steps)
+    if (!snaps.has(id)) queueWarm();
   }
 }
 export function gestureEnd() {
@@ -263,6 +264,8 @@ export function noteDrawn(o, g) {
   g._dr = { x: o.x, y: o.y, rest: restKey(o), tf: g.getAttribute('transform') || '' };
 }
 export function fastDraw(o, g) {
+  // during a gesture, a heavy object that isn't seen (a hidden piece of a boolean shape): drawn at the gesture's end
+  if (gestureOn && g._id === o.id && heavy(o) && unseen(g)) { moved.add(o.id); return true; }
   // during a gesture, a heavy object that was only moved (a selected one or a piece of a moved boolean shape): its
   // drawing as it was, shifted (nothing is computed again until the gesture ends)
   if (gestureOn && g._dr && g._id === o.id && !g._fast && typeof o.x === 'number' && !g.getAttribute('clip-path') && !g.getAttribute('mask') && restKey(o) === g._dr.rest) {
@@ -307,7 +310,7 @@ export function fastDraw(o, g) {
 // is shown as a picture of itself, made once per zoom step: the browser paints a picture far faster than thousands
 // of paths, so moving the gradients, dragging and scrolling stay fluid. The exports keep the vector drawing.
 // The picture is sharp at the zoom it was made for (in steps of two); until it is ready the vector tile shows.
-const BIG_TREE = 40000, MAX_TILE_PX = 3072;
+const BIG_TREE = 40000, MAX_TILE_PX = 4096;
 const treeSizes = new WeakMap(), tilePics = new WeakMap();
 function treeSize(t) {
   let n = treeSizes.get(t);
@@ -327,9 +330,10 @@ export function screenTree(e, o) {
   const W = +e.a.width, H = +e.a.height;
   if (!(W > 0 && H > 0)) return e.tree;
   const want = zoomStep(), b = Math.min(want, MAX_TILE_PX / Math.max(W, H));
-  if (b < want / 2) return e.tree; // (too big a picture for this zoom: the vector tile)
+  // (followed at each zoom step, also while the vector tile shows: zoomed out, it may become a picture)
   tileUsers.set(o.id, want);
   if (!hooked) { hooked = true; viewHooks.push(onView); } // (not at load: the modules import each other)
+  if (b < want / 2) return e.tree; // (too big a picture for this zoom: the vector tile)
   let byStep = tilePics.get(e.tree);
   if (!byStep) tilePics.set(e.tree, (byStep = new Map()));
   const p = byStep.get(b);
@@ -343,11 +347,18 @@ export function screenTree(e, o) {
     setTimeout(() => {
       waiting.delete(e.tree);
       const g = nodes.get(o.id);
-      if (lastTiles.get(slot) !== e.tree || !g?.isConnected || (g.checkVisibility && !g.checkVisibility())) return;
+      if (lastTiles.get(slot) !== e.tree || !g || unseen(g)) return;
+      if (gestureOn) { lastTiles.delete(slot); return; } // (none during a gesture: made when drawn again at its end)
       if (!byStep.get(b)) rasterTile(e, o, byStep, b, W, H);
     }, TILE_WAIT);
   }
   return e.tree;
+}
+// hidden (display none on it or above it: checkVisibility doesn't see that inside an SVG) or out of the page
+function unseen(g) {
+  if (!g.isConnected) return true;
+  for (let e = g; e && e.tagName !== 'svg'; e = e.parentNode) if (e.style?.display === 'none' || e.getAttribute?.('display') === 'none') return true;
+  return false;
 }
 const TILE_WAIT = 300, lastTiles = new Map(), waiting = new WeakSet();
 function rasterTile(e, o, byStep, b, W, H) {

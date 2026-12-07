@@ -2244,6 +2244,7 @@ function lumLayer(o, els, inner, white, side, col = null) {
   return rgb ? 'own' : true;
 }
 
+const lensPatCache = new Map();
 // a pattern bent by the pattern noise of o (kept: the same tile, box and noise give the same result)
 const noisyCache = new Map();
 export const patNoiseGrain = (o) => o.png || 2 * (o.hgap || 10) * (o.hatch === 'tile' ? 4 * (o.hts || 1) : 1);
@@ -2596,7 +2597,15 @@ export function spec(o, img = null) {
       if (!e.defs || e.tag !== 'pattern') continue;
       // (a thick line's body reaches lineMargin beyond the box of its middle line: the tiles must cover it too)
       const lb = localBox(o), lm = o.type === 'line' ? lineMargin(o) : 0;
-      const r = bendPattern(e.a, e.tree, lens.map, lens.b, lens.n, lm ? { x: lb.x - lm, y: lb.y - lm, w: lb.w + 2 * lm, h: lb.h + 2 * lm } : lb, lens.per);
+      const pb = lm ? { x: lb.x - lm, y: lb.y - lm, w: lb.w + 2 * lm, h: lb.h + 2 * lm } : lb;
+      // (kept: the same tile, box and lenses give the same bent pattern, e.g. while a gradient is dragged)
+      const key = JSON.stringify([e.a, pb, o.wp, o.gw, o.sf, o.type === 'bezier' ? [o.pts, o.parts, o.closed] : o.type, lens.n, lens.per]) + '|' + (e.tree.length > 400 ? texKeyOf(e.tree) : JSON.stringify(e.tree));
+      let r = lensPatCache.get(key);
+      if (r === undefined) {
+        r = bendPattern(e.a, e.tree, lens.map, lens.b, lens.n, pb, lens.per) || null;
+        if (lensPatCache.size > 60) lensPatCache.clear();
+        lensPatCache.set(key, r);
+      }
       if (r) { e.a = r.a; e.tree = r.tree; e.bent = true; }
     }
   }
