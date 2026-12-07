@@ -1,7 +1,8 @@
 // render.js — drawing on screen: objects become SVG elements, level highlight, isolation tab
 // (moved out of app.js; the parts connect through import/export, see app.js)
 
-import { aabb, fontFaceCSS, FONTS, fontsUsed, gDepth, gIn, gParts, gPatch, gRots, isMask, isSoftMask, layerIndex, maskFade, localBox, maskClips, maskSegs, masksOf, nibOf, setTextMeasurer, sortedObjects, spec, textFont, textOutlinesReady, undoRotate } from '../shared.js';
+import { aabb, fontFaceCSS, FONTS, fontsUsed, gDepth, gIn, gParts, gPatch, gRots, isMask, isSoftMask, layerIndex, maskFade, localBox, maskClips, maskSegs, masksOf, nibOf, setTextMeasurer, sortedObjects, spec, textFont, textOutlinesReady, textureReady, undoRotate } from '../shared.js';
+import { isTexture, onScreen } from '../textures.js';
 import { clamp, el, setAttrs, store } from '../ui.js';
 import { queueOverlay, select } from './selection.js';
 import { memberLook, queueShapesPanel } from './shapes-panel.js';
@@ -136,8 +137,9 @@ export function drawObject(o, g) {
   // a heavy object in a gesture: its picture, stretched, or the light detail (fast-draw.js)
   const fast = fastDraw(o, g);
   if (fast === true) { syncMaskClip(o, g); return; }
-  if (fast === 'lite') withLite(() => drawObject0(o, g));
-  else drawObject0(o, g);
+  // (drawn for the screen: Draft's light textures, big textures made in the background; see textures.js)
+  if (fast === 'lite') onScreen(() => withLite(() => drawObject0(o, g)));
+  else onScreen(() => drawObject0(o, g));
   noteDrawn(o, g);
 }
 function drawObject0(o, g) {
@@ -552,6 +554,17 @@ export function initRender() {
   document.head.appendChild(document.createElement('style')).textContent = fontFaceCSS((id) => `fonts/${id}.otf`);
   document.fonts?.addEventListener('loadingdone', remeasureTexts);
 
+  // a texture made in the background arrived: the objects that showed its light version are drawn again (if none is
+  // known, every textured one)
+  textureReady((ids) => {
+    let n = 0;
+    for (const id of ids) {
+      const o = S.doc.objects[id], g = nodes.get(id);
+      if (o && g) { drawObject(o, g); n++; }
+    }
+    if (!n) for (const [id, g] of nodes) { const o = S.doc.objects[id]; if (o && isTexture(o.hatch)) drawObject(o, g); }
+    queueOverlay();
+  });
   setTextMeasurer((o) => {
     const m = metrics.get(o.id);
     if (!m || m.text !== o.text || m.font !== fontSig(o)) return null;

@@ -24,13 +24,44 @@ export const TONAL = new Set(['stipple', 'halftone', 'sketch', 'engrave']);
 // level of detail: 'full' (the app) or 'lite' (tests, pre-deploy checks: about a tenth of the pieces)
 let detail = 'full';
 export const setTextureDetail = (d) => { detail = d === 'lite' ? 'lite' : 'full'; };
-export const textureDetail = () => detail;
-const budget = () => (detail === 'lite' ? 700 : 7000);
-// in the browser, ?lite in the address (or localStorage zibzo.lite = 1) turns the light detail on
+// Draft (the Draft button): the screen shows every texture in the light detail while the drawing is put together;
+// the exports (and anything not drawn on the screen) still get the full one. The screen marks what it draws with
+// onScreen(f) (render.js, fast-draw.js).
+let draft = false, screen = 0, forced = null;
+export const setDraft = (on) => { draft = !!on; };
+export const isDraft = () => draft;
+export const drawingScreen = () => screen > 0;
+export function onScreen(f) { screen++; try { return f(); } finally { screen--; } }
+export const textureDetail = () => forced || (detail === 'lite' || (draft && screen > 0) ? 'lite' : 'full');
+const lite = () => textureDetail() === 'lite';
+const budget = () => (lite() ? 700 : 7000);
+// in the browser, ?lite in the address (or localStorage zibzo.lite = 1) turns the light detail on everywhere
+// (exports too); zibzo.draft = 1 keeps the Draft button on
 try {
   if (typeof location !== 'undefined' && /[?&]lite\b/.test(location.search)) detail = 'lite';
   else if (typeof localStorage !== 'undefined' && localStorage.getItem('zibzo.lite') === '1') detail = 'lite';
+  if (typeof localStorage !== 'undefined' && localStorage.getItem('zibzo.draft') === '1') draft = true;
 } catch { /* no storage */ }
+
+// The tone of a tonal texture (darkness 0..1 at a point) from the light and shade, as plain data (so a Web Worker
+// can make the texture too): { r: 1, m, L } radial (m: the gradient's matrix) or { x1, y1, dx, dy, L } linear;
+// shift [sx, sy] is added to the point first
+export function toneFn(t, shift = [0, 0]) {
+  if (!t) return null;
+  const [sx, sy] = shift, L = t.L;
+  if (t.r) {
+    const m = t.m, det = m[0] * m[3] - m[1] * m[2] || 1;
+    return (x, y) => {
+      const dx = x + sx - m[4], dy = y + sy - m[5], u = (m[3] * dx - m[2] * dy) / det, v = (-m[1] * dx + m[0] * dy) / det;
+      return 0.5 + L * (Math.min(1, Math.hypot(u, v)) - 0.5);
+    };
+  }
+  const d2 = t.dx * t.dx + t.dy * t.dy || 1;
+  return (x, y) => 0.5 + L * (Math.max(0, Math.min(1, ((x + sx - t.x1) * t.dx + (y + sy - t.y1) * t.dy) / d2)) - 0.5);
+}
+// a texture from plain data (the same in the page and in the Web Worker, texture-worker.js):
+// { kind, opts (textureTree's, without tone), tone (see toneFn), shift }
+export const textureFromJob = (j) => textureTree(j.kind, { ...j.opts, tone: toneFn(j.tone, j.shift) });
 
 // ---- random numbers and noise, all from the seed (the same seed always gives the same texture)
 export function rng(seed) {
@@ -289,7 +320,7 @@ function textureTree0(kind, { box, g: g0 = 10, hw = 0, color = '#000000', seed =
       const polys = (outline && outline.length ? outline : [[[box.x, box.y], [box.x + box.w, box.y], [box.x + box.w, box.y + box.h], [box.x, box.y + box.h]]])
         .map((Q) => Q.map(([x, y]) => [x - x0, y - y0]));
       const dist = polyDist(polys), gg = Math.max(g, Math.sqrt((W * H) / 40) / 25, fit(0.15)), wMax = hw > 0 ? hw : Math.max(0.8, gg * 0.55);
-      const res = Math.max(gg / 3, Math.sqrt((W * H) / (detail === 'lite' ? 2500 : 30000)));
+      const res = Math.max(gg / 3, Math.sqrt((W * H) / (lite() ? 2500 : 30000)));
       const nx = Math.ceil(W / res) + 1, ny = Math.ceil(H / res) + 1, D = new Float64Array(nx * ny);
       let dMax = 0;
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const d = dist(i * res, j * res); D[j * nx + i] = d; dMax = Math.max(dMax, d); }
@@ -440,7 +471,7 @@ function textureTree0(kind, { box, g: g0 = 10, hw = 0, color = '#000000', seed =
     }
     case 'coral': {
       // brain coral: meandering ridges (level lines of a noise), each with a light edge and a dark furrow
-      const c = fit(0.25), lw = lw0(c) * 0.9, res = Math.max(c / 4, Math.sqrt((W * H) / (detail === 'lite' ? 2500 : 40000)));
+      const c = fit(0.25), lw = lw0(c) * 0.9, res = Math.max(c / 4, Math.sqrt((W * H) / (lite() ? 2500 : 40000)));
       const f = (x, y) => Math.sin(fbm(x / (c * 4), y / (c * 4), S, 3) * Math.PI * 10);
       for (const line of isolines(f, W, H, res, 0)) {
         if (line.length < 3) continue;
@@ -462,10 +493,10 @@ export function texturePreview(kind, size = 26, color = null) {
   if (!previews.has(key)) {
     const c = color || (TEXTURE_PREVIEW_COLORS[kind] || [])[1] || '#1b1b1b';
     const g = { stipple: 2.2, halftone: 3.2, sketch: 2.2, engrave: 2.2, weave: 4, voronoi: 3, crackle: 3, wood: 3, marble: 4, orange: 2.4, leather: 2.4, skin: 2.4, bark: 2.5, coral: 2.5, lichen: 2.2 }[kind] || 3;
-    const keep = detail;
-    detail = 'full';
+    const keep = forced;
+    forced = 'full';
     const t = textureTree(kind, { box: { x: 0, y: 0, w: size, h: size }, g, hw: kind === 'engrave' ? 0.7 : 0, color: c, seed: 3, tone: TONAL.has(kind) ? (x, y) => 0.15 + (0.8 * (x + y)) / (2 * size) : null });
-    detail = keep;
+    forced = keep;
     previews.set(key, t);
   }
   return previews.get(key);

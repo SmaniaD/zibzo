@@ -19,7 +19,7 @@
 
 import { MAX_LENSES, bendPattern, flipGWarp, flipWarp, gwLens, gwWorld, makeGWarp, newLensKey, parseMatrix, gwMap, hasGWarp, hasWarp, isFlat, isGWarp, isWarp, warpBox, warpEls, warpGrid, warpMap } from './warp.js';
 import { parsePath, shapeSegs } from './pathsegs.js';
-import { TEXTURES, TONAL, isTexture, textureDetail, textureTree } from './textures.js';
+import { TEXTURES, TONAL, drawingScreen, isTexture, setTextureDetail, textureDetail, textureFromJob } from './textures.js';
 import { hasSurface, isSurface, surfaceDeco, surfaceFine, surfaceMap } from './surface.js';
 import { apply as wapply, cellMatrix, copies, domain, fixDef, inv, isGroupId, polyBox } from './wallpaper.js';
 
@@ -2302,16 +2302,45 @@ function texOutline(o, b) {
 function texTone(o) {
   if (!(o.hlum > 0)) return null;
   const kind = lumKind(o), gg = lumGeom(o), L = o.hlum;
-  if (kind === 'radial') {
-    const m = gg.m, det = m[0] * m[3] - m[1] * m[2] || 1;
-    return (x, y) => {
-      const dx = x - m[4], dy = y - m[5], u = (m[3] * dx - m[2] * dy) / det, v = (-m[1] * dx + m[0] * dy) / det;
-      return 0.5 + L * (Math.min(1, Math.hypot(u, v)) - 0.5);
-    };
-  }
-  const dx = gg.x2 - gg.x1, dy = gg.y2 - gg.y1, d2 = dx * dx + dy * dy || 1;
-  return (x, y) => 0.5 + L * (Math.max(0, Math.min(1, ((x - gg.x1) * dx + (y - gg.y1) * dy) / d2)) - 0.5);
+  if (kind === 'radial') return { r: 1, m: gg.m, L };
+  return { x1: gg.x1, y1: gg.y1, dx: gg.x2 - gg.x1, dy: gg.y2 - gg.y1, L };
 }
+// ---- the Web Worker that makes the big textures for the screen (texture-worker.js): the page never waits for one.
+// texWorker(job, key, id): true when the texture is (or is now being) made there; once it arrives it goes into the
+// cache and textureReady's listener draws the objects that wait for it again. A texture estimated small, or no
+// Worker (tests, an old browser), or the worker failing: made right away, as before.
+let worker, workerOK = true;
+const waiting = new Map(); // cache key -> ids of the objects waiting for it
+const readyHooks = [];
+export const textureReady = (f) => readyHooks.push(f);
+function texWorker(job, key, id) {
+  const { w, h } = job.opts.box, g = job.opts.g;
+  if (!workerOK || (w * h) / (g * g) < 300) return false;
+  if (!worker) {
+    try {
+      worker = new Worker(new URL('./texture-worker.js', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }) => {
+        const ids = waiting.get(data.key) || new Set();
+        waiting.delete(data.key);
+        if (data.err) { workerOK = false; console.warn('texture worker:', data.err); }
+        else { if (texCache.size > 200) texCache.clear(); texCache.set(data.key, { ...data.t, dx: data.t.x, dy: data.t.y }); }
+        for (const f of readyHooks) f(ids);
+      };
+      worker.onerror = (e) => {
+        workerOK = false;
+        const ids = new Set([...waiting.values()].flatMap((v) => [...v]));
+        waiting.clear();
+        e.preventDefault?.();
+        for (const f of readyHooks) f(ids);
+      };
+    } catch { workerOK = false; return false; }
+  }
+  let ids = waiting.get(key);
+  if (!ids) { waiting.set(key, (ids = new Set())); worker.postMessage({ key, job }); }
+  if (id) ids.add(id);
+  return true;
+}
+
 // While the light and shade of a tonal texture is dragged (fast-draw.js), the texture is not made again on each step:
 // the last one stays, under the usual light-and-shade tint; it is made with the new tone once the gesture ends
 export const tonePreview = new Set();
@@ -2336,13 +2365,27 @@ export function textureOf(o, kind, color) {
   let t = texCache.get(key);
   if (!t) {
     // made relative to the box's corner (the tone and the outline brought there too), so moving the shape reuses it
-    const tn = tonal ? texTone(o) : null, tone = tn && ((x, y) => tn(x + box.x + ox, y + box.y + oy));
     const outline = kind === 'engrave' ? texOutline(o, b) : null;
-    t = textureTree(kind, { box: { x: 0, y: 0, w: box.w, h: box.h }, g: o.hgap || 10, hw: o.hw || 0, color, seed: o.hsd || 1, tone,
-      outline: outline && outline.map((P) => P.map(([x, y]) => [x - ox - box.x, y - oy - box.y])) });
-    t = { ...t, dx: t.x, dy: t.y };
-    if (texCache.size > 200) texCache.clear();
-    texCache.set(key, t);
+    const job = { kind, opts: { box: { x: 0, y: 0, w: box.w, h: box.h }, g: o.hgap || 10, hw: o.hw || 0, color, seed: o.hsd || 1,
+      outline: outline && outline.map((P) => P.map(([x, y]) => [x - ox - box.x, y - oy - box.y])) },
+    tone: tonal ? texTone(o) : null, shift: [box.x + ox, box.y + oy] };
+    // on the screen, a big texture is made in the background (texture-worker.js): the light one shows meanwhile
+    t = textureDetail() === 'full' && drawingScreen() && texWorker(job, key, o.id) ? null : textureFromJob(job);
+    if (!t) {
+      const lkey = key.replace('"full"', '"lite"');
+      t = texCache.get(lkey);
+      if (!t) {
+        const keep = textureDetail();
+        setTextureDetail('lite');
+        try { t = textureFromJob(job); } finally { setTextureDetail(keep); }
+        t = { ...t, dx: t.x, dy: t.y };
+        texCache.set(lkey, t);
+      }
+    } else {
+      t = { ...t, dx: t.x, dy: t.y };
+      if (texCache.size > 200) texCache.clear();
+      texCache.set(key, t);
+    }
   }
   if (o.id) { lastTex.set(o.id, { ...t, kind, dx: t.dx - lm, dy: t.dy - lm }); if (lastTex.size > 500) lastTex.clear(); }
   return { ...t, x: box.x + t.dx, y: box.y + t.dy };

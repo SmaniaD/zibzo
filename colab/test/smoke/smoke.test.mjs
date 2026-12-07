@@ -2614,6 +2614,29 @@ test('a textured shape is moved without being drawn again (shifted as it was), a
   await page.evaluate(() => window.zibzo.exec([{ k: 'del', id: 'fastT' }]));
 });
 
+test('a big texture is made in the background (the light one shows meanwhile), and Draft keeps the light ones on the screen while exports stay full', async () => {
+  const add = () => page.evaluate(() => {
+    const z = window.zibzo, L = z.S.doc.layers[0].id, t0 = performance.now();
+    z.exec([{ k: 'add', o: { id: 'bgT', type: 'rect', layer: L, x: 0, y: 0, w: 900, h: 600, z: 3e6, stroke: '#1e1e1e', fill: '#ffffff', sw: 2, hatch: 'marble', hcol: '#495057', hgap: 5 } }]);
+    return performance.now() - t0;
+  });
+  const shown = () => page.evaluate(() => { const p = document.getElementById('h-bgT'); return p ? p.querySelectorAll('path, image').length : -1; });
+  const ms = await add();
+  assert.ok(ms < 400, `added without waiting for the texture: ${ms} ms`);
+  const lite = await shown();
+  await page.waitForFunction(() => { const p = document.getElementById('h-bgT'); return p && (p.querySelector('image') || p.querySelectorAll('path').length > 20); }, null, { timeout: 15000 });
+  assert.ok(lite >= 0);
+  const full = await page.evaluate(() => window.zibzo.toSVG());
+  await tap('Draft', { lowest: true });
+  assert.equal(await page.evaluate(() => localStorage.getItem('zibzo.draft')), '1');
+  const draftShown = await page.evaluate(() => document.getElementById('h-bgT').querySelectorAll('path').length);
+  assert.ok(draftShown <= 20, `Draft shows the light texture: ${draftShown} paths`);
+  assert.equal(await page.evaluate(() => window.zibzo.toSVG()), full, 'exports are the same in Draft');
+  await tap('Draft', { lowest: true });
+  assert.equal(await page.evaluate(() => localStorage.getItem('zibzo.draft')), '0');
+  await page.evaluate(() => window.zibzo.exec([{ k: 'del', id: 'bgT' }]));
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

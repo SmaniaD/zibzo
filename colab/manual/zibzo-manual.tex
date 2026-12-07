@@ -1231,6 +1231,13 @@ every export (SVG, PDF, EPS, TikZ, PSfrag, PNG) and bends with a lens. To keep f
 at most a few thousand pieces: on a very big shape with a fine grain, the grain grows by itself. \ui{Pattern to shapes}
 does not take textures.
 
+\paragraph{Speed and Draft.}\index{texture!speed}\index{Draft} A big texture with a fine grain takes a moment to make. On
+the screen the editor never waits for it: the light version of the texture shows at once, and the full one replaces it
+when it is ready (it is made in the background). While you move, resize or bend a textured shape, its picture is
+stretched along, and it is drawn again in full when you let go. \btn{Draft}{Draft}, in the Config palette, keeps every
+texture (and every surface lens) in its light version on the screen while you put the drawing together; tap it again
+for the full look. The exports always come out with the full textures, with Draft on or off.
+
 \begin{figure}[ht]\centering\framed{width=\linewidth}{textures}
 \caption{The fifteen textures. The first four take their tone from the light and shade (here radial, light at the top left).}\label{fig:textures}
 \end{figure}

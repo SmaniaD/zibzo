@@ -250,20 +250,23 @@
 \indexentry{retícula|hyperpage}{38}
 \indexentry{gravura|hyperpage}{38}
 \indexentry{textura!tamanho do arquivo|hyperpage}{38}
-\indexentry{azulejamento|hyperindexformat{\textbf}}{39}
-\indexentry{grupo de papel de parede|hyperindexformat{\see{azulejamento}}}{39}
-\indexentry{simetria|hyperindexformat{\see{azulejamento}}}{39}
-\indexentry{azulejamento|hyperpage}{39}
-\indexentry{domínio fundamental|hyperpage}{39}
-\indexentry{Tiling (botao)@\textsf  {Tiling} (botão)|hyperpage}{39}
+\indexentry{textura!velocidade|hyperpage}{38}
+\indexentry{Draft|hyperpage}{38}
+\indexentry{Draft (botao)@\textsf  {Draft} (botão)|hyperpage}{38}
+\indexentry{azulejamento|hyperindexformat{\textbf}}{38}
+\indexentry{grupo de papel de parede|hyperindexformat{\see{azulejamento}}}{38}
+\indexentry{simetria|hyperindexformat{\see{azulejamento}}}{38}
+\indexentry{azulejamento|hyperpage}{38}
+\indexentry{domínio fundamental|hyperpage}{38}
+\indexentry{Tiling (botao)@\textsf  {Tiling} (botão)|hyperpage}{38}
 \indexentry{aba do azulejamento|hyperpage}{39}
 \indexentry{Unite (botao)@\textsf  {Unite} (botão)|hyperpage}{39}
 \indexentry{Subtract (botao)@\textsf  {Subtract} (botão)|hyperpage}{39}
 \indexentry{Intersect (botao)@\textsf  {Intersect} (botão)|hyperpage}{39}
 \indexentry{Open alone (botao)@\textsf  {Open alone} (botão)|hyperpage}{39}
 \indexentry{azulejamento!rede|hyperpage}{39}
-\indexentry{Fit (botao)@\textsf  {Fit} (botão)|hyperpage}{39}
-\indexentry{Tiling (botao)@\textsf  {Tiling} (botão)|hyperpage}{39}
+\indexentry{Fit (botao)@\textsf  {Fit} (botão)|hyperpage}{41}
+\indexentry{Tiling (botao)@\textsf  {Tiling} (botão)|hyperpage}{41}
 \indexentry{azulejamento!como padrão|hyperpage}{41}
 \indexentry{Undo (botao)@\textsf  {Undo} (botão)|hyperpage}{41}
 \indexentry{padrão!mover dentro da forma|hyperpage}{41}
@@ -271,21 +274,21 @@
 \indexentry{azulejamento!luz e sombra|hyperpage}{41}
 \indexentry{luz e sombra|hyperpage}{41}
 \indexentry{padrão!luz e sombra|hyperpage}{41}
-\indexentry{azulejamento!em formas|hyperpage}{41}
+\indexentry{azulejamento!em formas|hyperpage}{42}
 \indexentry{Undo (botao)@\textsf  {Undo} (botão)|hyperpage}{42}
 \indexentry{Copy style (botao)@\textsf  {Copy style} (botão)|hyperpage}{42}
-\indexentry{tipo de linha|hyperpage}{42}
-\indexentry{tracejado|hyperpage}{42}
-\indexentry{opacidade|hyperpage}{42}
-\indexentry{tracejado!espaçamento|hyperpage}{42}
+\indexentry{tipo de linha|hyperpage}{43}
+\indexentry{tracejado|hyperpage}{43}
+\indexentry{opacidade|hyperpage}{43}
+\indexentry{tracejado!espaçamento|hyperpage}{43}
 \indexentry{opacidade!traço, preenchimento, padrão|hyperpage}{43}
 \indexentry{Copy style (botao)@\textsf  {Copy style} (botão)|hyperpage}{43}
 \indexentry{copiar estilo|hyperindexformat{\textbf}}{43}
 \indexentry{botões de estilo|hyperpage}{43}
 \indexentry{Copy style (botao)@\textsf  {Copy style} (botão)|hyperpage}{43}
-\indexentry{copiar objeto|hyperindexformat{\textbf}}{43}
-\indexentry{botões de objeto|hyperpage}{43}
-\indexentry{Copy object (botao)@\textsf  {Copy object} (botão)|hyperpage}{43}
+\indexentry{copiar objeto|hyperindexformat{\textbf}}{44}
+\indexentry{botões de objeto|hyperpage}{44}
+\indexentry{Copy object (botao)@\textsf  {Copy object} (botão)|hyperpage}{44}
 \indexentry{paleta My Stuff|hyperindexformat{\textbf}}{44}
 \indexentry{botão de azulejamento|hyperpage}{44}
 \indexentry{azulejamento!botão|hyperpage}{44}
@@ -428,6 +431,7 @@
 \indexentry{Grid (botao)@\textsf  {Grid} (botão)|hyperpage}{70}
 \indexentry{Snap (botao)@\textsf  {Snap} (botão)|hyperpage}{70}
 \indexentry{Guides (botao)@\textsf  {Guides} (botão)|hyperpage}{70}
+\indexentry{Draft (botao)@\textsf  {Draft} (botão)|hyperpage}{70}
 \indexentry{Background (botao)@\textsf  {Background} (botão)|hyperpage}{70}
 \indexentry{Finger (botao)@\textsf  {Finger} (botão)|hyperpage}{70}
 \indexentry{Library (botao)@\textsf  {Library} (botão)|hyperpage}{70}

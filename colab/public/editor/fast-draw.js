@@ -10,7 +10,7 @@
 //   - When the gesture ends and the pointer has been still for a moment, the object is drawn again in full.
 import { GEO, isTexture, lensOf, localBox, boxCenter, tonePreview, toSVG, treeText } from '../shared.js';
 import { hasSurface } from '../surface.js';
-import { setTextureDetail, textureDetail } from '../textures.js';
+import { onScreen, setTextureDetail, textureDetail } from '../textures.js';
 import { el, setAttrs } from '../ui.js';
 import { S, viewHooks } from './state.js';
 import { drawObject, nodes } from './render.js';
@@ -129,7 +129,7 @@ function warmFlat(o) {
   const flat = { ...o, wp: [], gw: [], rot: 0 };
   delete flat.sf;
   let svg;
-  try { svg = toSVG({ ...S.doc, objects: { [o.id]: flat } }); } catch { return; }
+  try { svg = onScreen(() => toSVG({ ...S.doc, objects: { [o.id]: flat } })); } catch { return; }
   const vb = /viewBox="([-\d.e]+) ([-\d.e]+) ([-\d.e]+) ([-\d.e]+)"/.exec(svg);
   if (!vb) return;
   const R = { x: +vb[1], y: +vb[2], w: +vb[3], h: +vb[4] };

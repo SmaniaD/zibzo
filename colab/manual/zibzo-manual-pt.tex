@@ -1245,6 +1245,13 @@ sai igual em todas as exportações (SVG, PDF, EPS, TikZ, PSfrag, PNG) e entorta
 leves, uma textura tem no máximo alguns milhares de peças: numa forma enorme com grão fino, o grão cresce sozinho.
 \ui{Pattern to shapes} não converte texturas.
 
+\paragraph{Velocidade e rascunho.}\index{textura!velocidade}\index{Draft} Uma textura grande de grão fino leva um tempo para
+ser feita. Na tela o editor nunca espera por ela: a versão leve da textura aparece na hora, e a completa entra no lugar
+quando fica pronta (ela é feita em segundo plano). Enquanto você move, redimensiona ou entorta uma forma com textura, a
+imagem dela é esticada junto, e ela é desenhada de novo por completo quando você solta. \btn{Draft}{Draft}, na paleta
+Config, deixa todas as texturas (e as lentes de superfície) na versão leve na tela enquanto você monta o desenho; toque de
+novo para ver tudo completo. As exportações sempre saem com as texturas completas, com Draft ligado ou não.
+
 \begin{figure}[ht]\centering\framed{width=\linewidth}{textures}
 \caption{As quinze texturas. As quatro primeiras tiram o tom da luz e sombra (aqui radial, clara no alto à esquerda).}\label{fig:textures}
 \end{figure}

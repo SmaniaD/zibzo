@@ -248,39 +248,42 @@
 \indexentry{halftone|hyperpage}{37}
 \indexentry{engraving|hyperpage}{37}
 \indexentry{texture!file size|hyperpage}{37}
-\indexentry{tiling|hyperindexformat{\textbf}}{37}
-\indexentry{wallpaper group|hyperindexformat{\see{tiling}}}{37}
-\indexentry{symmetry|hyperindexformat{\see{tiling}}}{37}
-\indexentry{tiling|hyperpage}{37}
-\indexentry{fundamental domain|hyperpage}{37}
-\indexentry{Tiling button@\textsf  {Tiling} button|hyperpage}{37}
+\indexentry{texture!speed|hyperpage}{37}
+\indexentry{Draft|hyperpage}{37}
+\indexentry{Draft button@\textsf  {Draft} button|hyperpage}{37}
+\indexentry{tiling|hyperindexformat{\textbf}}{38}
+\indexentry{wallpaper group|hyperindexformat{\see{tiling}}}{38}
+\indexentry{symmetry|hyperindexformat{\see{tiling}}}{38}
+\indexentry{tiling|hyperpage}{38}
+\indexentry{fundamental domain|hyperpage}{38}
+\indexentry{Tiling button@\textsf  {Tiling} button|hyperpage}{38}
 \indexentry{tiling's tab|hyperpage}{38}
 \indexentry{Unite button@\textsf  {Unite} button|hyperpage}{38}
 \indexentry{Subtract button@\textsf  {Subtract} button|hyperpage}{38}
 \indexentry{Intersect button@\textsf  {Intersect} button|hyperpage}{38}
 \indexentry{Open alone button@\textsf  {Open alone} button|hyperpage}{38}
 \indexentry{tiling!lattice|hyperpage}{38}
-\indexentry{Fit button@\textsf  {Fit} button|hyperpage}{39}
-\indexentry{Tiling button@\textsf  {Tiling} button|hyperpage}{39}
-\indexentry{tiling!as a pattern|hyperpage}{39}
-\indexentry{Undo button@\textsf  {Undo} button|hyperpage}{39}
+\indexentry{Fit button@\textsf  {Fit} button|hyperpage}{38}
+\indexentry{Tiling button@\textsf  {Tiling} button|hyperpage}{38}
+\indexentry{tiling!as a pattern|hyperpage}{40}
+\indexentry{Undo button@\textsf  {Undo} button|hyperpage}{40}
 \indexentry{pattern!moving inside the shape|hyperpage}{40}
 \indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{40}
 \indexentry{tiling!light and shade|hyperpage}{40}
 \indexentry{light and shade|hyperpage}{40}
 \indexentry{pattern!light and shade|hyperpage}{40}
 \indexentry{tiling!to shapes|hyperpage}{40}
-\indexentry{Undo button@\textsf  {Undo} button|hyperpage}{41}
+\indexentry{Undo button@\textsf  {Undo} button|hyperpage}{40}
 \indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{41}
 \indexentry{line type|hyperpage}{41}
 \indexentry{dashes|hyperpage}{41}
 \indexentry{opacity|hyperpage}{41}
 \indexentry{dashes!spacing|hyperpage}{41}
 \indexentry{opacity!stroke, fill, pattern|hyperpage}{41}
-\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{41}
-\indexentry{copy style|hyperindexformat{\textbf}}{41}
-\indexentry{style buttons|hyperpage}{41}
-\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{41}
+\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{42}
+\indexentry{copy style|hyperindexformat{\textbf}}{42}
+\indexentry{style buttons|hyperpage}{42}
+\indexentry{Copy style button@\textsf  {Copy style} button|hyperpage}{42}
 \indexentry{copy object|hyperindexformat{\textbf}}{42}
 \indexentry{object buttons|hyperpage}{42}
 \indexentry{Copy object button@\textsf  {Copy object} button|hyperpage}{42}
@@ -426,6 +429,7 @@
 \indexentry{Grid button@\textsf  {Grid} button|hyperpage}{69}
 \indexentry{Snap button@\textsf  {Snap} button|hyperpage}{69}
 \indexentry{Guides button@\textsf  {Guides} button|hyperpage}{69}
+\indexentry{Draft button@\textsf  {Draft} button|hyperpage}{69}
 \indexentry{Background button@\textsf  {Background} button|hyperpage}{69}
 \indexentry{Finger button@\textsf  {Finger} button|hyperpage}{69}
 \indexentry{Library button@\textsf  {Library} button|hyperpage}{69}
