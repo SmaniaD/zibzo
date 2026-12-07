@@ -9,6 +9,7 @@ import { beginTx, exec, transient } from './ops.js';
 import { selected } from './selection.js';
 import { toast } from './chips.js';
 import { label } from './object-buttons.js';
+import { showInfo } from './shape-options.js';
 
 const NAMES = { noise: 'Noise', dew: 'Dew', pores: 'Pores' };
 const can = (o) => !!o && WARPABLE.has(o.type) && o.type !== 'image' && !o.lock;
@@ -22,10 +23,11 @@ export function applySurface(kind) {
   for (const o of T) u = unionBox(u, localBox(o));
   const seed = 1 + Math.floor(Math.random() * 99999), base = newSurface(kind, u, u.x, u.y, seed);
   exec(T.map((o) => { const b = localBox(o); return { k: 'set', id: o.id, p: { sf: [base[0], base[1], base[2], seed, Math.round(b.x - u.x), Math.round(b.y - u.y)] } }; }));
+  showInfo(); // its settings show in Info right away
 }
 export const removeSurface = () => {
   const T = targets().filter(hasSurface);
-  if (T.length) exec(T.map((o) => ({ k: 'set', id: o.id, p: { sf: [] } })));
+  if (T.length) { exec(T.map((o) => ({ k: 'set', id: o.id, p: { sf: [] } }))); showInfo(); }
 };
 export const hasSurfaceSel = () => targets().some(hasSurface);
 

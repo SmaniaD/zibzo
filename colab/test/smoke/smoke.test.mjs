@@ -2637,6 +2637,26 @@ test('a big texture is made in the background (the light one shows meanwhile), a
   await page.evaluate(() => window.zibzo.exec([{ k: 'del', id: 'bgT' }]));
 });
 
+test('a surface lens put on from the Lens menu shows its settings in Info at once; pattern noise under a lens leaves no seam', async () => {
+  const r = await page.evaluate(async () => {
+    const z = window.zibzo, L = z.S.doc.layers[0].id;
+    z.exec([{ k: 'add', o: { id: 'sfI', type: 'rect', layer: L, x: 0, y: 0, w: 300, h: 200, z: 3e6, stroke: '#1e1e1e', fill: '#ffffff', sw: 2, hatch: 'horiz', hgap: 7, hcol: '#4263eb', pnz: 0.05,
+      wp: [2, 2, 0, 0, 0.5, 0.2, 0, 0, 0.3, 0.1] } }]);
+    z.select(['sfI']);
+    const info = () => [...document.querySelectorAll('#everything text')].some((t) => /^Noise: strength/.test(t.textContent));
+    const before = info();
+    (await import('./editor/surface-ui.js')).applySurface('noise');
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    const Sh = await import('./shared.js');
+    // the bent, noisy tile covers the bent shape: nothing of the tile's next copy inside it
+    const s = Sh.spec({ ...z.S.doc.objects.sfI, sf: [] }), pat = s.els.find((e) => e.tag === 'pattern');
+    return { before, after: info(), bent: !!pat.bent, side: +pat.a.width };
+  });
+  assert.deepEqual([r.before, r.after, r.bent], [false, true, true]);
+  assert.ok(r.side >= 300 * 1.2, `the tile spans the bent shape: ${r.side}`);
+  await page.evaluate(() => window.zibzo.exec([{ k: 'del', id: 'sfI' }]));
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

@@ -2248,14 +2248,18 @@ const lensPatCache = new Map();
 // a pattern bent by the pattern noise of o (kept: the same tile, box and noise give the same result)
 const noisyCache = new Map();
 export const patNoiseGrain = (o) => o.png || 2 * (o.hgap || 10) * (o.hatch === 'tile' ? 4 * (o.hts || 1) : 1);
+// the noise of o's pattern over the box pb: its settings (as a surface noise), its map, the fineness of the bending
+// and the box the cells are laid over (grown by the farthest move: pieces pulled in from outside fill the edges)
+function patNoise(o, pb) {
+  const g = patNoiseGrain(o), sf = [0, o.pnz, g, ((o.hsd || 1) * 31 + 7) % 1e6, 0, 0], A = o.pnz * g * 0.9 + 1;
+  return { sf, map: surfaceMap(sf, pb), per: surfaceFine(sf, pb), lb: { x: pb.x - A, y: pb.y - A, w: pb.w + 2 * A, h: pb.h + 2 * A } };
+}
 function noisyPattern(e, o, pb) {
-  const g = patNoiseGrain(o), sf = [0, o.pnz, g, ((o.hsd || 1) * 31 + 7) % 1e6, 0, 0];
-  const key = JSON.stringify([e.a, sf, pb]) + '|' + (e.tree.length > 400 ? texKeyOf(e.tree) : JSON.stringify(e.tree));
+  const nz = patNoise(o, pb);
+  const key = JSON.stringify([e.a, nz.sf, pb]) + '|' + (e.tree.length > 400 ? texKeyOf(e.tree) : JSON.stringify(e.tree));
   let r = noisyCache.get(key);
   if (r === undefined) {
-    // the cells laid over the box grown by the farthest move (A): pieces pulled in from outside fill the edges
-    const A = o.pnz * g * 0.9 + 1, lb = { x: pb.x - A, y: pb.y - A, w: pb.w + 2 * A, h: pb.h + 2 * A };
-    r = bendPattern(e.a, e.tree, surfaceMap(sf, pb), warpBox(pb), 2, lb, surfaceFine(sf, pb)) || null;
+    r = bendPattern(e.a, e.tree, nz.map, warpBox(pb), 2, nz.lb, nz.per) || null;
     if (noisyCache.size > 60) noisyCache.clear();
     noisyCache.set(key, r);
   }
@@ -2646,21 +2650,26 @@ export function spec(o, img = null) {
       const lb = localBox(o), lm = o.type === 'line' ? lineMargin(o) : 0;
       const pb = lm ? { x: lb.x - lm, y: lb.y - lm, w: lb.w + 2 * lm, h: lb.h + 2 * lm } : lb;
       // (kept: the same tile, box and lenses give the same bent pattern, e.g. while a gradient is dragged)
-      const key = JSON.stringify([e.a, pb, o.wp, o.gw, o.sf, o.type === 'bezier' ? [o.pts, o.parts, o.closed] : o.type, lens.n, lens.per]) + '|' + (e.tree.length > 400 ? texKeyOf(e.tree) : JSON.stringify(e.tree));
+      // (with pattern noise too: one bending by both, the noise first, as part of the pattern; the noise after the
+      // lens would work on the bent tile within the unbent box: white seams where the lens took the pattern past it)
+      const nz = o.pnz > 0 ? patNoise(o, pb) : null;
+      const key = JSON.stringify([e.a, pb, o.wp, o.gw, o.sf, o.type === 'bezier' ? [o.pts, o.parts, o.closed] : o.type, lens.n, lens.per, nz && nz.sf]) + '|' + (e.tree.length > 400 ? texKeyOf(e.tree) : JSON.stringify(e.tree));
       let r = lensPatCache.get(key);
       if (r === undefined) {
-        r = bendPattern(e.a, e.tree, lens.map, lens.b, lens.n, pb, lens.per) || null;
+        r = (nz
+          ? bendPattern(e.a, e.tree, (x, y) => lens.map(...nz.map(x, y)), lens.b, lens.n, nz.lb, Math.max(lens.per || 0, nz.per))
+          : bendPattern(e.a, e.tree, lens.map, lens.b, lens.n, pb, lens.per)) || null;
         if (lensPatCache.size > 60) lensPatCache.clear();
         lensPatCache.set(key, r);
       }
-      if (r) { e.a = r.a; e.tree = r.tree; e.bent = true; }
+      if (r) { e.a = r.a; e.tree = r.tree; e.bent = true; if (nz) e.noised = true; }
     }
   }
   // noise on the pattern only (pnz, png): its tiles laid out over the object and bent by a noise, like a lens does,
   // but the outline stays as it is. Nothing at all without it (the usual repeating pattern)
   if (o.pnz > 0) {
     const lb = localBox(o), lm = o.type === 'line' ? lineMargin(o) : 0, pb = lm ? { x: lb.x - lm, y: lb.y - lm, w: lb.w + 2 * lm, h: lb.h + 2 * lm } : lb;
-    for (const e of els) if (e.defs && e.tag === 'pattern') noisyPattern(e, o, pb);
+    for (const e of els) if (e.defs && e.tag === 'pattern' && !e.noised) noisyPattern(e, o, pb);
   }
   if (lumMask) {
     // light and shade over a tiling: the shape again, above the pattern, filled with the white-black
