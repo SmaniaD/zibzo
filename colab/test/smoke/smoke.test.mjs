@@ -2687,6 +2687,28 @@ test('reshaping a heavy shape never waits for its drawing: the noise slider\'s s
   await page.evaluate(() => window.zibzo.exec([{ k: 'del', id: 'bgD' }]));
 });
 
+test('Pattern to shapes keeps the pattern\'s noise (in the pieces\' outlines), the lens and a surface noise (on each piece, the same field)', async () => {
+  const r = await page.evaluate(async () => {
+    const z = window.zibzo, PS = await import('./editor/pattern-shapes.js'), Sh = await import('./shared.js'), B = await import('./boolean.js'), L = z.S.doc.layers[0].id;
+    const base = { type: 'rect', layer: L, x: 0, y: 0, w: 300, h: 200, rot: 20, z: 3e6, stroke: '#1e1e1e', fill: '#ffd43b', sw: 2, dash: 'solid', op: 1, hcol: '#c92a2a', hgap: 30, hw: 6 };
+    const P = await B.loadPaper(), out = {};
+    for (const [name, extra] of [['plain', { hatch: 'horiz' }], ['noisy', { hatch: 'horiz', pnz: 0.4 }], ['all', { hatch: 'dots', pnz: 0.4, sf: [0, 0.5, 30, 9, 4, 6], wp: [2, 2, 0, 0, 0.2, 0.1, 0, 0, 0.1, 0.2] }]]) {
+      const o = { ...base, ...extra, id: 'pn' + name };
+      z.exec([{ k: 'add', o }]);
+      const can = PS.canExplodePattern(z.S.doc.objects[o.id]), res = PS.patternOps(z.S.doc.objects[o.id], P);
+      const adds = res.ops.filter((op) => op.k === 'add').map((op) => op.o).filter((q) => q.stroke === 'none');
+      const ok = z.exec(res.ops), now = z.S.doc.objects[o.id];
+      out[name] = { can, ok, n: adds.length > 3, refused: adds.filter((q) => !Sh.cleanObject(q)).length, curves: adds.every((q) => q.type === 'bezier'), bent: adds.some((q) => q.nodes?.length > 6 * 8),
+        turned: adds.every((q) => (q.rot || 0) === 20), sf: adds.every((q) => q.sf?.length === 6), gw: adds.every((q) => q.gw?.length > 0), pnz: now.pnz || 0, keeps: (now.sf || []).length };
+      z.exec(Object.keys(z.S.doc.objects).filter((k) => /^pn/.test(k) || adds.some((q) => q.id === k) || res.ids.includes(k)).map((k) => ({ k: 'del', id: k })));
+    }
+    return out;
+  });
+  assert.deepEqual(r.plain, { can: true, ok: true, n: true, refused: 0, curves: true, bent: false, turned: false, sf: false, gw: false, pnz: 0, keeps: 0 }, 'without noise: the lines cut at the edge, straight, as before');
+  assert.deepEqual(r.noisy, { can: true, ok: true, n: true, refused: 0, curves: true, bent: true, turned: false, sf: false, gw: false, pnz: 0, keeps: 0 }, 'pattern noise: in the outlines');
+  assert.deepEqual(r.all, { can: true, ok: true, n: true, refused: 0, curves: true, bent: true, turned: true, sf: true, gw: true, pnz: 0, keeps: 6 }, 'lens and surface noise carried');
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

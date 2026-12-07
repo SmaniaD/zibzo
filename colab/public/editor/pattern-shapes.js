@@ -4,7 +4,8 @@
 // loses the pattern) and, on top, its outline: delete or change any of them. The light and shade of the
 // pattern (hlum) stays as it was: each element takes its part of it as a gradient of its own.
 // Also the light and shade for Tiling to shapes (shadePiece).
-import { HATCHES, isTexture, aabb, boxCenter, fillLayers, lensCarry, gParts, gPatch, gRots, hatchDot, hatchWidth, localBox, lumGeom, lumKind, rotatePoint } from '../shared.js';
+import { HATCHES, isTexture, aabb, boxCenter, fillLayers, lensCarry, gParts, gPatch, gRots, hatchDot, hatchWidth, localBox, lumGeom, lumKind, patNoiseGrain, rotatePoint } from '../shared.js';
+import { surfaceMap } from '../surface.js';
 import { S, uid } from './state.js';
 import { clone, exec } from './ops.js';
 import { select, selected } from './selection.js';
@@ -18,7 +19,7 @@ const PRIM_MAX = 60000; // pieces of pattern looked at, at most (a finer pattern
 const NODES_MAX = 1900; // nodes in one shape made (a drawing accepts up to 2000)
 const EXPLODE_MAX = 10000; // shapes made at once
 
-export const canExplodePattern = (o) => !!o && !!o.hatch && o.hatch !== 'solid' && o.hatch !== 'tile' && !isTexture(o.hatch) && !(o.pnz > 0) && HATCHES.includes(o.hatch) && o.type !== 'tex' && (o.type === 'text' || canCombine(o));
+export const canExplodePattern = (o) => !!o && !!o.hatch && o.hatch !== 'solid' && o.hatch !== 'tile' && !isTexture(o.hatch) && HATCHES.includes(o.hatch) && o.type !== 'tex' && (o.type === 'text' || canCombine(o));
 
 // ---- light and shade (o.hlum): where a point of the drawing falls in it (t, 0..1) and the tint it gives
 // to a color there (as the pattern's mask does: white fading to nothing in the middle, then black)
@@ -97,7 +98,7 @@ function primitives(o, box, cut) {
     for (const [s, e] of cut(ax, ay, bx, by, len)) {
       const s1 = s - (s > 0 ? 0.15 : 0), e1 = e + (e < len ? 0.15 : 0);
       const sx = ax + ux * s1, sy = ay + uy * s1, ex = ax + ux * e1, ey = ay + uy * e1;
-      out.push({ poly: [[sx + nx, sy + ny], [ex + nx, ey + ny], [ex - nx, ey - ny], [sx - nx, sy - ny]], mx: (sx + ex) / 2, my: (sy + ey) / 2,
+      out.push({ poly: [[sx + nx, sy + ny], [ex + nx, ey + ny], [ex - nx, ey - ny], [sx - nx, sy - ny]], mx: (sx + ex) / 2, my: (sy + ey) / 2, line: [[sx, sy], [ex, ey]], lw: w,
         rect: { cx: (sx + ex) / 2, cy: (sy + ey) / 2, w: e1 - s1, h: w, ang: (Math.atan2(uy, ux) * 180) / Math.PI } });
     }
     count();
@@ -132,7 +133,7 @@ function primitives(o, box, cut) {
         const mid = [[sa, yAt(sa)]];
         for (let k = Math.ceil((sa - ox) / (g / 2)); ox + k * (g / 2) < sb; k++) if (ox + k * (g / 2) > sa) mid.push([ox + k * (g / 2), y + (k % 2 === 0 ? 3 * q : q)]);
         mid.push([sb, yAt(sb)]);
-        out.push({ poly: [...mid.map(([x, yy]) => [x, yy - d]), ...mid.reverse().map(([x, yy]) => [x, yy + d])], mx: (sa + sb) / 2, my: y + g / 2 });
+        out.push({ poly: [...mid.map(([x, yy]) => [x, yy - d]), ...[...mid].reverse().map(([x, yy]) => [x, yy + d])], mx: (sa + sb) / 2, my: y + g / 2, line: mid, lw: w });
         count();
       }
     }
@@ -189,12 +190,55 @@ export function patternOps(o, P, letters = null) {
     if (!lum.radial) return out;
     return out.flatMap(([s, e]) => { const k = Math.max(1, Math.ceil((e - s) / seg)); return Array.from({ length: k }, (_, i) => [s + ((e - s) * i) / k, s + ((e - s) * (i + 1)) / k]); });
   };
+  // The pattern's noise (pnz) goes into the pieces' outlines: each one cut fine and moved by the same noise as on the
+  // screen (in the shape's own space, before its outline cuts it and before the lenses). The noise of a surface lens
+  // goes on each piece as its own surface lens, the same field continued from piece to piece; for that (and for the
+  // pattern's noise) every piece is a curve in the shape's own frame, turned with it. Dew and pores stay on the
+  // shape alone (their drops would be laid again on each piece).
+  const grain = patNoiseGrain(o), reach = o.pnz > 0 ? o.pnz * grain * 0.9 + 1 : 0;
+  const nmap = o.pnz > 0 ? surfaceMap([0, o.pnz, grain, ((o.hsd || 1) * 31 + 7) % 1e6, 0, 0], lb) : null;
+  const sfn = Array.isArray(o.sf) && o.sf.length && o.sf[0] === 0 ? o.sf : null;
+  const curves = !!(nmap || sfn);
+  const noisy = (poly) => {
+    let per = 0;
+    poly.forEach(([x, y], i) => { const [x2, y2] = poly[(i + 1) % poly.length]; per += Math.hypot(x2 - x, y2 - y); });
+    const step = Math.max(grain / 4, per / 500, 0.5), out = [];
+    poly.forEach(([x, y], i) => {
+      const [x2, y2] = poly[(i + 1) % poly.length], k = Math.max(1, Math.ceil(Math.hypot(x2 - x, y2 - y) / step));
+      for (let q = 0; q < k; q++) out.push(nmap(x + ((x2 - x) * q) / k, y + ((y2 - y) * q) / k));
+    });
+    return out;
+  };
+  // a line of the pattern (a hatching's, a zigzag's): its middle line cut fine and moved by the noise, then its width
+  // put back around it (as on the screen: the line bends, its width stays)
+  const noisyLine = (line, w) => {
+    let len = 0;
+    for (let i = 0; i + 1 < line.length; i++) len += Math.hypot(line[i + 1][0] - line[i][0], line[i + 1][1] - line[i][1]);
+    const step = Math.max(grain / 4, len / 250, 0.5), mid = [];
+    for (let i = 0; i + 1 < line.length; i++) {
+      const [x, y] = line[i], [x2, y2] = line[i + 1], k = Math.max(1, Math.ceil(Math.hypot(x2 - x, y2 - y) / step));
+      for (let q = 0; q < k; q++) mid.push(nmap(x + ((x2 - x) * q) / k, y + ((y2 - y) * q) / k));
+    }
+    mid.push(nmap(...line[line.length - 1]));
+    const nrm = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [-dy / l, dx / l]; };
+    const up = [], down = [];
+    mid.forEach((pt, i) => {
+      const n1 = nrm(mid[Math.max(0, i - 1)], mid[Math.max(1, i)]), n2 = nrm(mid[Math.min(i, mid.length - 2)], mid[Math.min(i + 1, mid.length - 1)]);
+      let mx = n1[0] + n2[0], my = n1[1] + n2[1];
+      const l = Math.hypot(mx, my) || 1;
+      mx /= l; my /= l;
+      const r = w / 2 / Math.max(0.35, mx * n1[0] + my * n1[1]); // (a corner: mitred, within reason)
+      up.push([pt[0] + mx * r, pt[1] + my * r]);
+      down.push([pt[0] - mx * r, pt[1] - my * r]);
+    });
+    return [...up, ...down.reverse()];
+  };
   let prims;
-  try { prims = primitives(o, lb, cut); } catch { return 'This pattern is too fine to convert: make the spacing larger first (Spacing, in Styles > Pattern)'; }
+  try { prims = primitives(o, reach ? { x: lb.x - reach, y: lb.y - reach, w: lb.w + 2 * reach, h: lb.h + 2 * reach } : lb, cut); } catch { return 'This pattern is too fine to convert: make the spacing larger first (Spacing, in Styles > Pattern)'; }
   const gid = uid(), base = gParts(o.group), baseRots = gRots(o), gp = gPatch([...base, gid], [...baseRots, rot]);
   const old = fl.base === 'none' && !o.hcol; // old format: the pattern was in the fill color, no background
   const lens = lensCarry(o);
-  const ops = [{ k: 'set', id: o.id, p: { hatch: 'solid', hlum: 0, ...(old ? { fill: 'none' } : {}), ...gp, ...(lens ? lens.self : {}) } }];
+  const ops = [{ k: 'set', id: o.id, p: { hatch: 'solid', hlum: 0, ...(o.pnz > 0 ? { pnz: 0 } : {}), ...(old ? { fill: 'none' } : {}), ...gp, ...(lens ? lens.self : {}) } }];
   const ids = [o.id];
   const pa = o.pa ?? 1;
   const paint = { stroke: 'none', sw: 1, fill: fl.pcol, dash: 'solid', op: o.op ?? 1, hatch: 'solid', ...(pa < 1 ? { fa: pa } : {}) };
@@ -204,17 +248,32 @@ export function patternOps(o, P, letters = null) {
     Object.assign(nw, { id: uid(), layer: o.layer, ...paint, ...gp });
     if (lum) shadePiece(nw, lum);
     if (lens) nw.gw = lens.put(nw); // bent like the pattern was
+    if (nw.sfAt) { nw.sf = [0, sfn[1], sfn[2], sfn[3], r2(sfn[4] + nw.sfAt.x - lb.x), r2(sfn[5] + nw.sfAt.y - lb.y)]; delete nw.sfAt; }
     ops.push({ k: 'add', o: nw });
     ids.push(nw.id);
     n++;
   };
+  // a curve made in the page (nodes: x, y pairs) as one in the shape's own frame, turned with the shape: its nodes
+  // turned back around the shape's center, then moved to where its own center lands, with the shape's angle
+  const framed = (np) => {
+    if (!rot) return { ...np, sfAt: { x: np.x, y: np.y } };
+    const back = np.nodes.map((v, i, a) => (i % 2 ? rotatePoint({ x: a[i - 1], y: v }, c, -rot).y : rotatePoint({ x: v, y: a[i + 1] }, c, -rot).x));
+    const q = nodesPatch(back, true, np.parts), b = localBox({ type: 'bezier', closed: true, ...q }), cp = boxCenter(b), to = rotatePoint(cp, c, rot);
+    const dx = to.x - cp.x, dy = to.y - cp.y;
+    return { ...nodesPatch(back.map((v, i) => v + (i % 2 ? dy : dx)), true, np.parts), rot, sfAt: { x: b.x, y: b.y } };
+  };
   for (const p of prims) {
-    const item = p.circle ? new P.Path.Circle({ center: new P.Point(p.circle.cx, p.circle.cy), radius: p.circle.r, insert: false }) : new P.Path({ segments: p.poly.map(([x, y]) => new P.Point(x, y)), closed: true, insert: false });
-    if (rot) item.rotate(rot, new P.Point(c.x, c.y));
-    if (!item.bounds.intersects(edge.bounds)) continue;
-    const crosses = item.getIntersections(edge).length > 0;
-    if (!crosses) {
-      if (!edge.contains(item.firstSegment.point)) continue; // all outside
+    const pts = nmap && p.line ? noisyLine(p.line, p.lw) : nmap ? noisy(p.circle ? Array.from({ length: 16 }, (_, k) => [p.circle.cx + p.circle.r * Math.cos((k * Math.PI) / 8), p.circle.cy + p.circle.r * Math.sin((k * Math.PI) / 8)]) : p.poly) : p.poly;
+    const item = p.circle && !nmap ? new P.Path.Circle({ center: new P.Point(p.circle.cx, p.circle.cy), radius: p.circle.r, insert: false }) : new P.Path({ segments: pts.map(([x, y]) => new P.Point(x, y)), closed: true, insert: false });
+    if (nmap && p.circle) item.smooth({ type: 'continuous' });
+    let whole = item;
+    // (a line's outline folds over itself inside its corners: made one plain outline, or the folds would be holes)
+    if (nmap && p.line) { item.fillRule = 'nonzero'; try { whole = item.unite(undefined, { insert: false }); } catch { whole = item; } }
+    if (rot) whole.rotate(rot, new P.Point(c.x, c.y));
+    if (!whole.bounds.intersects(edge.bounds)) continue;
+    const crosses = whole.getIntersections(edge).length > 0;
+    if (!crosses && !curves) {
+      if (!edge.contains(whole.firstSegment.point)) continue; // all outside
       // all inside: it stays a plain dot (ellipse) or box (rectangle) when it is one
       if (p.circle) {
         const q = turn(p.circle.cx, p.circle.cy), r = p.circle.r;
@@ -227,9 +286,13 @@ export function patternOps(o, P, letters = null) {
         continue;
       }
     }
-    const rs = crosses ? rings(P, item.intersect(edge, { insert: false })) : rings(P, item);
+    if (!crosses && !edge.contains(whole.firstSegment.point)) continue; // all outside
+    const rs = crosses ? rings(P, whole.intersect(edge, { insert: false })) : rings(P, whole);
     if (!rs.length || rs.some((r) => r.length / 6 > NODES_MAX)) continue;
-    add({ type: 'bezier', closed: true, ...nodesPatch(rs.flat(), true, rs.length > 1 ? rs.map((r) => r.length / 6) : undefined) });
+    const np = nodesPatch(rs.flat(), true, rs.length > 1 ? rs.map((r) => r.length / 6) : undefined);
+    const piece = { type: 'bezier', closed: true, ...(sfn ? framed(np) : np) };
+    if (!sfn) delete piece.sfAt;
+    add(piece);
   }
   if (!n) return 'Nothing of the pattern is inside this shape';
   if (n > EXPLODE_MAX) return `Too many shapes: the pattern would make ${n} (at most ${EXPLODE_MAX}). Make the spacing larger first (Spacing, in Styles > Pattern)`;
