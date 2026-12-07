@@ -2614,7 +2614,7 @@ test('a textured shape is moved without being drawn again (shifted as it was), a
   await page.evaluate(() => window.zibzo.exec([{ k: 'del', id: 'fastT' }]));
 });
 
-test('a big texture is made in the background (the light one shows meanwhile), and Draft keeps the light ones on the screen while exports stay full', async () => {
+test('a big texture is made in the background (the shape shows without it meanwhile), and Draft keeps the light ones on the screen while exports stay full', async () => {
   const add = () => page.evaluate(() => {
     const z = window.zibzo, L = z.S.doc.layers[0].id, t0 = performance.now();
     z.exec([{ k: 'add', o: { id: 'bgT', type: 'rect', layer: L, x: 0, y: 0, w: 900, h: 600, z: 3e6, stroke: '#1e1e1e', fill: '#ffffff', sw: 2, hatch: 'marble', hcol: '#495057', hgap: 5 } }]);
@@ -2625,7 +2625,7 @@ test('a big texture is made in the background (the light one shows meanwhile), a
   assert.ok(ms < 400, `added without waiting for the texture: ${ms} ms`);
   const lite = await shown();
   await page.waitForFunction(() => { const p = document.getElementById('h-bgT'); return p && (p.querySelector('image') || p.querySelectorAll('path').length > 20); }, null, { timeout: 15000 });
-  assert.ok(lite >= 0);
+  assert.equal(lite, -1, 'no pattern yet right after it is made');
   const full = await page.evaluate(() => window.zibzo.toSVG());
   await tap('Draft', { lowest: true });
   assert.equal(await page.evaluate(() => localStorage.getItem('zibzo.draft')), '1');
@@ -2662,6 +2662,8 @@ test('reshaping a heavy shape never waits for its drawing: the noise slider\'s s
     const z = window.zibzo, ops = await import('./editor/ops.js'), L = z.S.doc.layers[0].id;
     z.exec([{ k: 'add', o: { id: 'bgD', type: 'ellipse', layer: L, x: 0, y: 0, w: 420, h: 300, z: 3e6, stroke: '#1e1e1e', fill: '#ffffff', sw: 2, hatch: 'skin', hgap: 5, hcol: '#1c3d7a', pnz: 0.3,
       wp: [2, 2, 0, 0, 0.2, 0.1, 0, 0, 0.1, 0.2] } }]);
+    // (made in the background: first without its pattern, never waiting for it)
+    const first = !document.getElementById('h-bgD');
     z.select(['bgD']);
     await new Promise((ok) => setTimeout(ok, 1500));
     const g = document.querySelector('[data-id="bgD"]'), html = () => document.getElementById('h-bgD')?.innerHTML.length || 0;
@@ -2678,10 +2680,10 @@ test('reshaping a heavy shape never waits for its drawing: the noise slider\'s s
     const h1 = html();
     const size = await steps(null, (i) => ({ w: 420 + 20 * i }));
     await new Promise((ok) => setTimeout(ok, 2500));
-    return { noise, size, redrawn: [h0 > 0, h1 > 0 && h1 !== h0, html() !== h1], fast: !!g.querySelector('.fastsnap'), pnz: z.S.doc.objects.bgD.pnz, w: z.S.doc.objects.bgD.w };
+    return { first, noise, size, redrawn: [h0 > 0, h1 > 0 && h1 !== h0, html() !== h1], fast: !!g.querySelector('.fastsnap'), pnz: z.S.doc.objects.bgD.pnz, w: z.S.doc.objects.bgD.w };
   });
   assert.ok(r.noise < 150 && r.size < 150, `steps don't wait: ${r.noise} ms, ${r.size} ms`);
-  assert.deepEqual([r.redrawn, r.fast, r.pnz, r.w], [[true, true, true], false, 0.55, 520], 'the full drawing arrived after each gesture');
+  assert.deepEqual([r.first, r.redrawn, r.fast, r.pnz, r.w], [true, [true, true, true], false, 0.55, 520], 'the pattern arrived after it was made, and the full drawing after each gesture');
   await page.evaluate(() => window.zibzo.exec([{ k: 'del', id: 'bgD' }]));
 });
 

@@ -138,9 +138,10 @@ export function drawObject(o, g) {
   const fast = fastDraw(o, g);
   if (fast === true) { syncMaskClip(o, g); return; }
   // (drawn for the screen: Draft's light textures, big textures made in the background; see textures.js)
-  if (fast === 'lite') onScreen(() => withLite(() => drawObject0(o, g)));
+  if (fast === 'bare') onScreen(() => drawObject0({ ...o, hatch: 'solid', hlum: 0, pnz: 0 }, g)); // (its pattern comes soon)
+  else if (fast === 'lite') onScreen(() => withLite(() => drawObject0(o, g)));
   else onScreen(() => drawObject0(o, g));
-  noteDrawn(o, g);
+  noteDrawn(o, g, fast === false);
 }
 function drawObject0(o, g) {
   // level outside the highlight: the same shapes, with the colors pulled toward gray

@@ -79,7 +79,7 @@ function settle() {
 function warm(o) {
   if (!FAST_TYPES.has(o.type)) return;
   const g = nodes.get(o.id);
-  if (!g || g._fast) return;
+  if (!g || g._fast || g._bare) return;
   const key = JSON.stringify(o) + '|' + S.view.k;
   const s = snaps.get(o.id);
   if (s && s.key === key) return;
@@ -221,7 +221,11 @@ function bgDrawNow(id, p) {
   if (!cur || !g) return;
   if (p.detail === 'full') {
     // (changed since, or in a gesture again: asked again at its end)
-    if (JSON.stringify(cur) !== p.key || active.has(id)) return;
+    if (active.has(id)) return;
+    if (JSON.stringify(cur) !== p.key) { if (g._bare) bgDraw(cur, 'full'); return; } // (still without its pattern: asked again)
+    done.add(doneKey(cur));
+    if (done.size > 2000) done.clear();
+    g._bare = false;
     drop(id);
     drawObject(cur, g);
     queueWarm();
@@ -231,6 +235,8 @@ function bgDrawNow(id, p) {
     try { if (g._fast) unfast(g); drawObject(p.o, g); } finally { litNow = null; }
   }
 }
+// the objects whose costly parts are known to be made (by what they are, wherever they are): drawn at once
+const done = new Set(), doneKey = (o) => snapRest(o) + '|' + onScreen(textureDetail);
 const preps = new Map(); // request id -> what to do once the worker made an object's parts (bgPrep)
 function bgStart() {
   if (bgWorker) return;
@@ -400,7 +406,8 @@ function reshapes(a, o) {
 // it returns 'lite' (draw it with the light detail) or false (as usual).
 // what an object was drawn as (heavy ones), to know when a change is only a move
 const restKey = (o) => JSON.stringify({ ...o, x: 0, y: 0 });
-export function noteDrawn(o, g) {
+export function noteDrawn(o, g, full = false) {
+  if (full && g._id === o.id && bgOK && bgCan(o)) done.add(doneKey(o)); // (drawn in full: its parts are made)
   if (g._id !== o.id || !heavy(o) || typeof o.x !== 'number') { g._dr = null; return; }
   g._dr = { x: o.x, y: o.y, rest: restKey(o), tf: g.getAttribute('transform') || '' };
 }
@@ -415,7 +422,14 @@ export function fastDraw(o, g) {
     moved.add(o.id);
     return true;
   }
-  if (!active.has(o.id) || g._id !== o.id) { if (g._fast) unfast(g); return false; }
+  if (!active.has(o.id) || g._id !== o.id) {
+    if (g._fast) unfast(g);
+    // drawn for the first time (made, pasted, a drawing opened): its costly parts are made in the background, and
+    // until they arrive it shows without its pattern (its outline, fill and lenses as they are)
+    if (g._id === o.id && (!g._sig || g._bare) && bgCan(o) && !done.has(doneKey(o)) && bgDraw(o, 'full')) { g._bare = true; return 'bare'; }
+    g._bare = false;
+    return false;
+  }
   const start = active.get(o.id);
   if (changedOnly(start, o, LUM_KEYS)) { tonePreview.add(o.id); return false; } // (see tonePreview in shared.js)
   if (lensOnly(start, o)) {
@@ -428,7 +442,9 @@ export function fastDraw(o, g) {
       const c = boxCenter(localBox(o));
       setAttrs(g, { transform: o.rot ? `rotate(${+o.rot.toFixed(2)} ${+c.x.toFixed(2)} ${+c.y.toFixed(2)})` : null });
     }
-    return g._fast || 'lite';
+    if (g._fast) return true;
+    // (the flat picture isn't ready yet: the light drawing, made in the background)
+    return litNow !== o.id && bgDraw(o, 'lite') ? true : 'lite';
   }
   const s = snaps.get(o.id);
   if (!s || s.pending || !affine(s.o, o)) {
