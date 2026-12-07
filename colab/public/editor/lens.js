@@ -12,6 +12,7 @@ import { S, actionButtons, focus, r2, toScreen, toWorld } from './state.js';
 import { beginTx, exec, transient } from './ops.js';
 import { ov, queueOverlay, select, selected } from './selection.js';
 import { toast } from './chips.js';
+import { applySurface, hasSurfaceSel, removeSurface } from './surface-ui.js';
 
 const LENS = '#7048e8'; // the lens grid's color (apart from the frame's blue and the gradients' orange)
 const NAMES = { arc: 'Arc', bulge: 'Bulge', squeeze: 'Squeeze', wave: 'Wave', perspective: 'Perspective', shear: 'Shear' };
@@ -65,6 +66,11 @@ function lensMenu(openPopup, r) {
   const items = WARP_PRESETS.map((k) => [`◇  ${NAMES[k]}`, () => apply((wp) => presetWarp(k, wp[0], wp[1]))]);
   for (const g of [2, 3, 4]) items.push([`${g === n && g === m ? '●' : '○'}  Grid ${g} × ${g}${g === 2 ? ' (straight edges)' : ''}`, () => apply((wp) => resizeWarp(wp, g))]);
   items.push(['↺  Flatten (keep the grid)', () => apply((wp) => restWarp(wp[0], wp[1]))]);
+  // surface lenses (surface.js): set in the Info panel once on
+  items.push(['≈  Noise (rough surface)', () => { applySurface('noise'); setLens(false); }]);
+  items.push(['💧  Dew drops', () => { applySurface('dew'); setLens(false); }]);
+  items.push(['◌  Pores', () => { applySurface('pores'); setLens(false); }]);
+  if (hasSurfaceSel()) items.push(['✕  Remove the surface (noise, dew, pores)', () => { removeSurface(); setLens(false); }]);
   items.push(['✕  Remove the lens', () => { const L2 = current(); if (L2) exec(L2.remove()); setLens(false); }]);
   items.push(['✓  Done', () => setLens(false)]);
   const W = 270, H = items.length * 44 + 12, VW = window.innerWidth - 6, VH = window.innerHeight - 6;

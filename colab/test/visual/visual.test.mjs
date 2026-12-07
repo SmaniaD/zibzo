@@ -54,8 +54,12 @@ const NEAR = 48; // largest channel difference (0..255) that still counts as the
 const SCALE = 2; // pixels per drawing pixel
 const DPI = String(96 * SCALE); // the PDF/EPS page is in points: 1 drawing px = 0.75 pt
 const READER_TOLERANCE = Number(process.env.READER_TOLERANCE || 0.5); // percent of pixels, reader against poppler
-const FORMATS = ['svg', 'png', 'eps', 'pdf', 'pdflatex', 'epslatex', 'epspdf', 'tikz', 'psfrag'];
-const DOCS = ['pdf', 'pdflatex', 'epslatex', 'epspdf', 'tikz', 'psfrag']; // the PDF documents among them
+// VISUAL_QUICK=1: the quick pre-deploy check (branch pushes, about a minute): the app's own formats only (SVG, PNG, EPS,
+// PDF), no LaTeX documents, no other PDF readers, no print path. The full run (pull requests to main) does everything.
+const QUICK = !!process.env.VISUAL_QUICK;
+const FORMATS = QUICK ? ['svg', 'png', 'eps', 'pdf'] : ['svg', 'png', 'eps', 'pdf', 'pdflatex', 'epslatex', 'epspdf', 'tikz', 'psfrag'];
+const DOCS = ['pdf', 'pdflatex', 'epslatex', 'epspdf', 'tikz', 'psfrag']; // the PDF documents among the formats
+const READ_DOCS = QUICK ? [] : DOCS; // the ones also read by the other PDF readers (not in the quick check)
 const READERS = ['pdfjs', 'pdfium', 'mupdf', 'gs'];
 // the print path: the app's PDF turned into PostScript as print drivers do (poppler's pdftops, as CUPS does, and
 // Ghostscript's ps2write), which flattens its transparency (soft masks, opacity, image alpha); then drawn by gs
@@ -68,6 +72,8 @@ const KNOWN = [
     why: 'MuPDF 1.27.0 (Ubuntu, on CI) paints the translucent fills (transparency groups with /ca) of the PDF placed by pdflatex at full strength, with seams at the tiling cells; poppler, pdf.js, PDFium and Ghostscript draw that file right, and MuPDF 1.23, 1.27.1 and 1.28 draw the same drawing right' },
   { scene: 'masks', docs: ['pdf'], readers: ['print-pdftops'], tolerance: 1.5,
     why: 'the dots inside the "MASK" text mask: Ghostscript draws pdftops\' PostScript clip of the letters a little off (the same Ghostscript glitch as in the EPS; ps2write and the PDF itself are right)' },
+  { scene: 'surfaces', docs: ['pdflatex'], readers: ['pdfium'], tolerance: 1.5,
+    why: 'the dew drops and pores are many small translucent pieces: in the PDF placed by pdflatex PDFium antialiases their edges a little differently from poppler (0.56% of the blocks on CI; the app\'s own PDF passes)' },
 ];
 const known = (scene, doc, reader) => KNOWN.find((k) => k.scene === scene && k.docs.includes(doc) && k.readers.includes(reader));
 
@@ -92,7 +98,7 @@ before(async () => {
   page = await (await browser.newContext({ viewport: { width: 800, height: 600 } })).newPage();
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
-  await page.goto(url + '?room=visual&mode=local');
+  await page.goto(url + '?room=visual&mode=local&lite'); // (lite: textures and lenses in the light pre-deploy detail)
   await page.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 20000 });
   scenes = await page.evaluate(`(${buildScenes})().then((s) => Object.keys(s).map((k) => [k, s[k]]))`);
   // real drawings made in the app (drawings/*.zibzo), opened as the app opens a file
@@ -358,7 +364,7 @@ test('visual exports', async (t) => {
     }
     // the same PDF documents in the other readers, each against poppler's picture of it; the app's own PDF also
     // through the print path
-    for (const doc of DOCS) for (const reader of [...READERS, ...(doc === 'pdf' ? PRINTS : [])]) {
+    for (const doc of READ_DOCS) for (const reader of [...READERS, ...(doc === 'pdf' ? PRINTS : [])]) {
       await t.test(`${name} ${doc} in ${reader}`, async (tt) => {
         const need = [...missing[doc], ...missing[reader]];
         const base = path.join(dir, `${doc}.png`);

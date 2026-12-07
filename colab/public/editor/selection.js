@@ -21,6 +21,7 @@ import { inFocus, isTexty, layerOf, maskViewed, nodes, syncMaskViews, usable } f
 import { tileOverlay } from './tiling.js';
 import { lensHandles, lensable, setLens } from './lens.js';
 import { endMaskEdit, maskOfSel } from './mask.js';
+import { queueWarm } from './fast-draw.js';
 import { beginTx, exec, isPoly, transient } from './ops.js';
 
 // --------------------------------------------------------------- selection
@@ -74,6 +75,7 @@ export function selectAt(id) {
 
 // when the selection changes, the stroke panel shows its style
 export function selectionChanged(adopt = true) {
+  queueWarm(); // pictures of the selected heavy objects, for a fast gesture (fast-draw.js)
   queueButtonStates(); // the Modify buttons that need a selection
   if (focus?.shape) queueShapesPanel();
   if (adopt && S.sel.size) {
@@ -88,7 +90,7 @@ export function selectionChanged(adopt = true) {
       else Object.assign(S.style, { op: 1, ...opacities(o) });
       if (fillable(o)) {
         const fl = fillLayers(o), lost = o.hatch === 'tile' && !fl.pat; // (a tiling that is gone shows as no pattern)
-        Object.assign(S.style, { fill: fl.base, grad: o.grad || 'none', gang: o.gang || 0, gpts: o.gpts || [], hatch: lost ? 'solid' : o.hatch || 'solid', hgap: o.hgap || 10, hw: o.hw || 0, htl: lost ? '' : o.htl || '', hts: o.hts || 1, pfix: !!o.pfix, hlum: o.hlum || 0, hlang: o.hlang || 0, hlk: o.hlk || 'linear', hlpts: o.hlpts || [], hox: o.hox || 0, hoy: o.hoy || 0 });
+        Object.assign(S.style, { fill: fl.base, grad: o.grad || 'none', gang: o.gang || 0, gpts: o.gpts || [], hatch: lost ? 'solid' : o.hatch || 'solid', hgap: o.hgap || 10, hw: o.hw || 0, hsd: o.hsd || 1, pnz: o.pnz || 0, png: o.png || 0, htl: lost ? '' : o.htl || '', hts: o.hts || 1, pfix: !!o.pfix, hlum: o.hlum || 0, hlang: o.hlang || 0, hlk: o.hlk || 'linear', hlpts: o.hlpts || [], hox: o.hox || 0, hoy: o.hoy || 0 });
         if (o.fill2) S.style.fill2 = o.fill2;
         if (fl.pat) S.style.hcol = fl.pcol;
       }

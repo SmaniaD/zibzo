@@ -8,7 +8,7 @@ def esc(s):
     return s.replace('(?)', '(\\keys{?})')
 groups = [('Objects palette', ['Select', 'Pan', 'Eraser', 'Pen', 'Ellipse', 'Line', 'Arrow', 'Rectangle', 'Polygon', 'Star', 'Polyline', 'Curve', 'Text', 'Formula', 'Image', 'Tiling']),
           ('Modify palette', ['Undo', 'Redo', 'Delete', 'Duplicate', 'Group', 'Ungroup', 'Flip H', 'Flip V', 'Unite', 'Subtract', 'Intersect', 'To front', 'To back', 'Open alone', 'Lens', 'Lock', 'Copy style', 'Copy object']),
-          ('Config palette', ['Fit', 'Grid', 'Snap', 'Guides', 'Background', 'Finger', 'Library', 'Cloud', 'Open', 'Export', 'Help', 'Theme'])]
+          ('Config palette', ['Fit', 'Grid', 'Snap', 'Guides', 'Draft', 'Background', 'Finger', 'Library', 'Cloud', 'Open', 'Export', 'Help', 'Theme'])]
 by = {x['name']: x for x in a}
 out = []
 for g, names in groups:

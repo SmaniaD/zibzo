@@ -7,7 +7,8 @@
 // domain, and all around the copies the group makes show live (<use> of the layers, so they follow
 // every stroke). Any shape uses it as the pattern on top of its fill: hatch 'tile', htl = <id>.
 
-import { TILE_G, aabb, bezierNodes, boxCenter, flipPatch, gParts, gPatch, gRots, isTileKey, lensCarry, localBox, pathPoints, ptsBox, rotatePoint, setTileDoc, tileDefs, tileMotif, tilePattern, unionBox } from '../shared.js';
+import { TILE_G, aabb, bezierNodes, boxCenter, flipPatch, gParts, gPatch, gRots, isTileKey, lensCarry, localBox, patNoiseGrain, pathPoints, ptsBox, rotatePoint, setTileDoc, tileDefs, tileMotif, tilePattern, unionBox } from '../shared.js';
+import { hasSurface } from '../surface.js';
 import { GROUP, GROUPS, FREE, apply as at, basis, copies, domain, elements, fixDef, mul as wmul, polyBox } from '../wallpaper.js';
 import { clamp, el, setAttrs, slider, store, ui } from '../ui.js';
 import { G, S, fitView, pageUrl, panels, r2, room, tiling, toScreen, toWorld, uid } from './state.js';
@@ -910,6 +911,9 @@ export function explodeOps(o, P, letters = null) {
   const lum = lumOf(o);
   const gid = uid(), base = gParts(o.group), baseRots = gRots(o);
   const lens = lensCarry(o); // (a bent shape: the copies bend as the pattern did)
+  // a surface noise on the shape goes on each piece too; without one, the tiling's own noise (Styles > Pattern >
+  // Noise) does, as a surface noise with the same field (the pieces wobble as the pattern did)
+  const field = hasSurface(o) && o.sf[0] === 0 ? o.sf : o.pnz > 0 ? [0, o.pnz, patNoiseGrain(o), ((o.hsd || 1) * 31 + 7) % 1e6, 0, 0] : null;
   const ops = [{ k: 'set', id: o.id, p: { hatch: 'solid', htl: '', hlum: 0, ...gPatch([...base, gid], [...baseRots, o.rot || 0]), ...(lens ? lens.self : {}) } }];
   const ids = [o.id];
   const sorted = motif.slice().sort((p, q) => p.z - q.z);
@@ -927,6 +931,12 @@ export function explodeOps(o, P, letters = null) {
         Object.assign(nw, gPatch([...base, gid, cid, ...own], [...baseRots, o.rot || 0, th, ...rots.map((r) => r + th)]));
         if (lum) shadePiece(nw, lum);
         if (lens) nw.gw = lens.put(nw);
+        if (field && !hasSurface(nw)) {
+          // the same field as on the shape, set so that it matches at the middle of the piece (all over it when
+          // the piece isn't turned: the field turns with each piece)
+          const qb = localBox(nw), qc = boxCenter(qb), p = rotatePoint(qc, c, -(o.rot || 0));
+          nw.sf = [0, field[1], field[2], field[3], Math.round((field[4] + p.x - lb.x - qc.x + qb.x) * 100) / 100, Math.round((field[5] + p.y - lb.y - qc.y + qb.y) * 100) / 100];
+        }
         ops.push({ k: 'add', o: nw });
         ids.push(nw.id);
         any = true;

@@ -175,7 +175,7 @@ const SHORT = {
   undo: 'Undo', redo: 'Redo', duplicate: 'Duplicate', copystyle: 'Copy style', copyobject: 'Copy object', group: 'Group', ungroup: 'Ungroup',
   flipH: 'Flip H', flipV: 'Flip V', unite: 'Unite', intersect: 'Intersect', subtract: 'Subtract', trash: 'Delete',
   front: 'To front', back: 'To back', lockobj: 'Lock', isolate: 'Open alone', lens: 'Lens', mask: 'Mask', tiling: 'Tiling', fit: 'Fit', grid: 'Grid', background: 'Background',
-  snap: 'Snap', align: 'Guides', finger: 'Finger', theme: 'Theme', library: 'Library', import: 'Open', github: 'Cloud',
+  snap: 'Snap', align: 'Guides', draft: 'Draft', finger: 'Finger', theme: 'Theme', library: 'Library', import: 'Open', github: 'Cloud',
   export: 'Export', help: 'Help',
 };
 

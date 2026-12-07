@@ -4,8 +4,9 @@
 import { queueOverlay, select, selected, selectionChanged } from './selection.js';
 import { applyBg } from './theme.js';
 import { showInfo } from './shape-options.js';
-import { GEO, applyOp, bentByLens, bezBox, bezierNodes, boxCenter, imageOf, layerIndex, lensCarry, localBox, rectRadius, rotatePoint, spec } from '../shared.js';
+import { GEO, wrapOffset, applyOp, bentByLens, gwarped, warped, bezBox, bezierNodes, boxCenter, imageOf, layerIndex, lensCarry, localBox, rectRadius, rotatePoint, spec } from '../shared.js';
 import { parsePath } from '../pathsegs.js';
+import { hasSurface } from '../surface.js';
 import { ghDot } from './cloud.js';
 import { queueShapesPanel } from './shapes-panel.js';
 import { dataURLBlob } from '../images.js';
@@ -18,6 +19,7 @@ import { clamp } from '../ui.js';
 import { nodesPatch } from './bezier.js';
 import { compoundShape, loadPaper, membersOf } from '../boolean.js';
 import { S, focus, pageUrl, r2, room } from './state.js';
+import { gestureEnd, gestureStart } from './fast-draw.js';
 import { curLevel, drawObject, inFocus, layerOf, maskTouched, metrics, nodeFor, nodes, placeObject, setLevel, showHide, syncFocus, syncLayers } from './render.js';
 
 // ------------------------------------------------------------- operations
@@ -129,7 +131,7 @@ export function imgOps(objs) {
 }
 // current value of a property, with the optional ones' default (arrow in the old format: open head at the end)
 export const current = (o, k) => o[k] ?? (k === 'h2' && o.arrow ? 'open' : UNSET[k]);
-const UNSET = { wp: [], gw: [], htl: '', hts: 1, pfix: false, hlum: 0, hlang: 0, hlk: 'linear', hlpts: [], hox: 0, hoy: 0, tl: '', flip: false, fo: 1, so: 1, fa: 1, pa: 1, hw: 0, dl: 1, dg: 1, rot: 0, grot: 0, grots: [], slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', c1: '', c2: '', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, mask: '', mks: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false, al: 'l', tw: 0, tm: 0, nib: 'round', nang: 45 }; // value of an optional property the object doesn't have yet
+const UNSET = { wp: [], gw: [], htl: '', hts: 1, pnz: 0, png: 0, hsd: 1, pfix: false, hlum: 0, hlang: 0, hlk: 'linear', hlpts: [], hox: 0, hoy: 0, tl: '', flip: false, fo: 1, so: 1, fa: 1, pa: 1, hw: 0, dl: 1, dg: 1, rot: 0, grot: 0, grots: [], slock: false, lock: false, arrow: false, group: '', hatch: 'solid', hgap: 10, hcol: '', grad: 'none', fill2: '#ffffff', gang: 0, gpts: [], h1: 'none', h2: 'none', c1: '', c2: '', bend: 0, thick: 0, hs: 1, rr: 0, cmp: '', bop: 'unite', boff: false, live: false, mask: '', mks: false, sides: 0, star: 0, font: 'sans', bold: false, italic: false, al: 'l', tw: 0, tm: 0, nib: 'round', nang: 45 }; // value of an optional property the object doesn't have yet
 
 // the op that undoes `op`, computed BEFORE applying it
 function inverse(op) {
@@ -338,10 +340,13 @@ export function sidesPatch(o, n, k = o.star || 0) {
 // (same id, same place in the stack, same stroke, fill, hatching, rotation and group), whose
 // points are edited: add, remove, move, corner ↔ smooth.
 // (an ordinary curve under a lens converts too: the lens goes into its points)
-export const convertible = (o) => !!o && (o.type === 'rect' || o.type === 'ellipse' || isPoly(o) || (o.type === 'bezier' && !isLive(o) && bentByLens(o)));
+export const convertible = (o) => !!o && (o.type === 'rect' || o.type === 'ellipse' || isPoly(o) || (o.type === 'bezier' && !isLive(o) && (warped(o) || gwarped(o))));
 export function curveOps(o) {
-  const baked = lensBaked(o); // a bent shape: the curve takes the bent outline and keeps no lens
-  if (o.type === 'bezier' && !isPoly(o)) return baked ? [{ k: 'set', id: o.id, p: baked }] : [];
+  // a bent shape: the curve takes the bent outline and keeps no lens. Not a rectangle, ellipse, polygon or star
+  // with a pattern: baked, its pattern would go straight again (the lens bends the pattern too), so it becomes a
+  // curve that keeps its lenses and looks the same (Convert to shape again, on that curve, bakes them)
+  const plain = o.type === 'bezier' && !isPoly(o), baked = plain || !o.hatch || o.hatch === 'solid' ? lensBaked(o) : null;
+  if (plain) return baked ? [{ k: 'set', id: o.id, p: baked }] : [];
   if (isPoly(o)) return [{ k: 'set', id: o.id, p: { sides: 0, ...(o.star ? { star: 0 } : {}), ...(baked || {}) } }];
   const n = { ...clone(o), type: 'bezier', closed: true, nodes: boxNodes(o).map(r2), ...(baked || {}) };
   delete n.rr;
@@ -353,9 +358,11 @@ export function curveOps(o) {
 // coordinates with the rotation applied. Returns the patch (nodes, parts, box, rot 0, wp and gw emptied),
 // or null when nothing bends it or the bent outline doesn't fit in one curve (then the lens stays).
 export function lensBaked(o) {
-  if (!o || !bentByLens(o)) return null;
+  // (only the lenses: a surface lens stays on the curve as it is, with its field kept in place below, so its noise,
+  // drops and pores still show on the outline and on the pattern; baked in and kept too, it bent the outline twice)
+  if (!o || !(warped(o) || gwarped(o))) return null;
   // the main outline (not the copies for background, pattern or light and shade), as boolean.js toItem takes it
-  const d = spec(o).els.filter((e) => e.tag === 'path' && !e.defs && !e.under && !e.lum).map((e) => e.a.d).join(' ');
+  const d = spec(hasSurface(o) ? { ...o, sf: [] } : o).els.filter((e) => e.tag === 'path' && !e.defs && !e.under && !e.lum).map((e) => e.a.d).join(' ');
   const rings = [];
   let ring = null;
   for (const s of parsePath(d)) {
@@ -379,7 +386,10 @@ export function lensBaked(o) {
     const c = boxCenter(localBox(o));
     for (let i = 0; i < W.length; i += 2) { const q = rotatePoint({ x: W[i], y: W[i + 1] }, c, o.rot); W[i] = q.x; W[i + 1] = q.y; }
   }
-  return { ...nodesPatch(W, closed, keep.map((r) => r.length)), wp: [], gw: [] };
+  const np = nodesPatch(W, closed, keep.map((r) => r.length));
+  // the surface's field stays where it was (exactly so for a shape that isn't turned: the field turns with the shape)
+  const lb = localBox(o), sf = hasSurface(o) ? { sf: [o.sf[0], o.sf[1], o.sf[2], o.sf[3], r2(o.sf[4] + np.x - lb.x), r2(o.sf[5] + np.y - lb.y)] } : {};
+  return { ...np, ...sf, wp: [], gw: [] };
 }
 
 // takes the stored shape m through transformation T (from drawing to drawing): returns the ops
@@ -559,7 +569,7 @@ function keepPatterns(ops) {
     if (!(n.w >= 0) || !(n.h >= 0)) return op;
     const q = rotatePoint({ x: o.x + (o.hox || 0), y: o.y + (o.hoy || 0) }, boxCenter(localBox(o)), o.rot || 0);
     const a = rotatePoint(q, boxCenter(localBox(n)), -(n.rot || 0));
-    const hox = r2(a.x - n.x), hoy = r2(a.y - n.y);
+    const hox = wrapOffset(n, r2(a.x - n.x)), hoy = wrapOffset(n, r2(a.y - n.y));
     if (Math.abs(hox - (o.hox || 0)) < 0.005 && Math.abs(hoy - (o.hoy || 0)) < 0.005) return op;
     return { ...op, p: { ...op.p, hox, hoy } };
   });
@@ -579,9 +589,11 @@ export function beginTx(ids, keysOf = (o) => GEO[o.type]) {
     const o = S.doc.objects[id];
     if (o) before.set(id, pick(o, hasPattern(o) ? [...new Set([...keysOf(o), 'hox', 'hoy'])] : keysOf(o)));
   }
+  gestureStart(ids); // heavy objects are drawn fast until it ends (fast-draw.js)
   return {
     before,
     commit() {
+      gestureEnd();
       const u = [], r = [];
       for (const [id, b] of before) {
         const o = S.doc.objects[id];
@@ -593,6 +605,7 @@ export function beginTx(ids, keysOf = (o) => GEO[o.type]) {
       net.flush();
     },
     revert() {
+      gestureEnd();
       transient([...before].map(([id, p]) => ({ k: 'set', id, p })));
       net.flush();
     },

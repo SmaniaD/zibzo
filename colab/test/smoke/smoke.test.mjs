@@ -2593,6 +2593,206 @@ test('a curve whose last point is put on its first one closes (drawn that way, d
   assert.deepEqual(r.undo, [false, 4], 'one undo: the drag and the closing');
 });
 
+test('a textured shape is moved without being drawn again (shifted as it was), and drawn in full once the gesture ends', async () => {
+  await page.evaluate(() => {
+    const z = window.zibzo, L = z.S.doc.layers[0].id;
+    z.exec([{ k: 'add', o: { id: 'fastT', type: 'rect', layer: L, x: 0, y: 0, w: 300, h: 200, z: 3e6, stroke: '#1e1e1e', fill: '#ffffff', sw: 2, hatch: 'voronoi', hcol: '#5a3a1a', hgap: 8 } }]);
+    z.select(['fastT']);
+  });
+  await page.waitForTimeout(800); // (the picture is made while the page is idle)
+  const r = await page.evaluate(() => { const b = document.querySelector('[data-id="fastT"]').getBoundingClientRect(); return [b.x + b.width * 0.4, b.y + b.height * 0.4]; });
+  const snaps = () => page.evaluate(() => /translate\(/.test(document.querySelector('[data-id="fastT"]').getAttribute('transform') || '') ? 1 : 0);
+  await page.mouse.move(r[0], r[1]);
+  await page.mouse.down();
+  await page.mouse.move(r[0] + 40, r[1] + 30, { steps: 6 });
+  assert.equal(await snaps(), 1, 'shifted during the move');
+  await page.mouse.up();
+  await page.waitForTimeout(900);
+  assert.equal(await snaps(), 0, 'the full drawing after it');
+  const o = await page.evaluate(() => window.zibzo.S.doc.objects.fastT);
+  assert.ok(o.x > 20 && o.y > 15, `moved: ${o.x}, ${o.y}`);
+  await page.evaluate(() => window.zibzo.exec([{ k: 'del', id: 'fastT' }]));
+});
+
+test('a big texture is made in the background (the shape shows without it meanwhile), and Draft keeps the light ones on the screen while exports stay full', async () => {
+  const add = () => page.evaluate(() => {
+    const z = window.zibzo, L = z.S.doc.layers[0].id, t0 = performance.now();
+    z.exec([{ k: 'add', o: { id: 'bgT', type: 'rect', layer: L, x: 0, y: 0, w: 900, h: 600, z: 3e6, stroke: '#1e1e1e', fill: '#ffffff', sw: 2, hatch: 'marble', hcol: '#495057', hgap: 5 } }]);
+    return performance.now() - t0;
+  });
+  const shown = () => page.evaluate(() => { const p = document.getElementById('h-bgT'); return p ? p.querySelectorAll('path, image').length : -1; });
+  const ms = await add();
+  assert.ok(ms < 400, `added without waiting for the texture: ${ms} ms`);
+  const lite = await shown();
+  await page.waitForFunction(() => { const p = document.getElementById('h-bgT'); return p && (p.querySelector('image') || p.querySelectorAll('path').length > 20); }, null, { timeout: 15000 });
+  assert.equal(lite, -1, 'no pattern yet right after it is made');
+  const full = await page.evaluate(() => window.zibzo.toSVG());
+  await tap('Draft', { lowest: true });
+  assert.equal(await page.evaluate(() => localStorage.getItem('zibzo.draft')), '1');
+  const draftShown = await page.evaluate(() => document.getElementById('h-bgT').querySelectorAll('path').length);
+  assert.ok(draftShown <= 20, `Draft shows the light texture: ${draftShown} paths`);
+  assert.equal(await page.evaluate(() => window.zibzo.toSVG()), full, 'exports are the same in Draft');
+  await tap('Draft', { lowest: true });
+  assert.equal(await page.evaluate(() => localStorage.getItem('zibzo.draft')), '0');
+  await page.evaluate(() => window.zibzo.exec([{ k: 'del', id: 'bgT' }]));
+});
+
+test('a surface lens put on from the Lens menu shows its settings in Info at once; pattern noise under a lens leaves no seam', async () => {
+  const r = await page.evaluate(async () => {
+    const z = window.zibzo, L = z.S.doc.layers[0].id;
+    z.exec([{ k: 'add', o: { id: 'sfI', type: 'rect', layer: L, x: 0, y: 0, w: 300, h: 200, z: 3e6, stroke: '#1e1e1e', fill: '#ffffff', sw: 2, hatch: 'horiz', hgap: 7, hcol: '#4263eb', pnz: 0.05,
+      wp: [2, 2, 0, 0, 0.5, 0.2, 0, 0, 0.3, 0.1] } }]);
+    z.select(['sfI']);
+    const info = () => [...document.querySelectorAll('#everything text')].some((t) => /^Noise: strength/.test(t.textContent));
+    const before = info();
+    (await import('./editor/surface-ui.js')).applySurface('noise');
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    const Sh = await import('./shared.js');
+    // the bent, noisy tile covers the bent shape: nothing of the tile's next copy inside it
+    const s = Sh.spec({ ...z.S.doc.objects.sfI, sf: [] }), pat = s.els.find((e) => e.tag === 'pattern');
+    return { before, after: info(), bent: !!pat.bent, side: +pat.a.width };
+  });
+  assert.deepEqual([r.before, r.after, r.bent], [false, true, true]);
+  assert.ok(r.side >= 300 * 1.2, `the tile spans the bent shape: ${r.side}`);
+  await page.evaluate(() => window.zibzo.exec([{ k: 'del', id: 'sfI' }]));
+});
+
+test('reshaping a heavy shape never waits for its drawing: the noise slider\'s steps and the full drawing after a resize are made in the background', async () => {
+  const r = await page.evaluate(async () => {
+    const z = window.zibzo, ops = await import('./editor/ops.js'), L = z.S.doc.layers[0].id;
+    z.exec([{ k: 'add', o: { id: 'bgD', type: 'ellipse', layer: L, x: 0, y: 0, w: 420, h: 300, z: 3e6, stroke: '#1e1e1e', fill: '#ffffff', sw: 2, hatch: 'skin', hgap: 5, hcol: '#1c3d7a', pnz: 0.3,
+      wp: [2, 2, 0, 0, 0.2, 0.1, 0, 0, 0.1, 0.2] } }]);
+    // (made in the background: first without its pattern, never waiting for it)
+    const first = !document.getElementById('h-bgD');
+    z.select(['bgD']);
+    await new Promise((ok) => setTimeout(ok, 1500));
+    const g = document.querySelector('[data-id="bgD"]'), html = () => document.getElementById('h-bgD')?.innerHTML.length || 0;
+    const steps = async (keys, patch) => {
+      const tx = ops.beginTx(['bgD'], keys ? () => keys : undefined);
+      let worst = 0;
+      for (let i = 1; i <= 5; i++) { const t = performance.now(); ops.transient([{ k: 'set', id: 'bgD', p: patch(i) }]); worst = Math.max(worst, performance.now() - t); await new Promise((ok) => requestAnimationFrame(ok)); }
+      tx.commit();
+      return worst;
+    };
+    const h0 = html();
+    const noise = await steps(['pnz'], (i) => ({ pnz: 0.3 + 0.05 * i }));
+    await new Promise((ok) => setTimeout(ok, 2500));
+    const h1 = html();
+    const size = await steps(null, (i) => ({ w: 420 + 20 * i }));
+    await new Promise((ok) => setTimeout(ok, 2500));
+    return { first, noise, size, redrawn: [h0 > 0, h1 > 0 && h1 !== h0, html() !== h1], fast: !!g.querySelector('.fastsnap'), pnz: z.S.doc.objects.bgD.pnz, w: z.S.doc.objects.bgD.w };
+  });
+  assert.ok(r.noise < 150 && r.size < 150, `steps don't wait: ${r.noise} ms, ${r.size} ms`);
+  assert.deepEqual([r.first, r.redrawn, r.fast, r.pnz, r.w], [true, [true, true, true], false, 0.55, 520], 'the pattern arrived after it was made, and the full drawing after each gesture');
+  await page.evaluate(() => window.zibzo.exec([{ k: 'del', id: 'bgD' }]));
+});
+
+test('Pattern to shapes keeps the pattern\'s noise (in the pieces\' outlines), the lens and a surface noise (on each piece, the same field)', async () => {
+  const r = await page.evaluate(async () => {
+    const z = window.zibzo, PS = await import('./editor/pattern-shapes.js'), Sh = await import('./shared.js'), B = await import('./boolean.js'), L = z.S.doc.layers[0].id;
+    const base = { type: 'rect', layer: L, x: 0, y: 0, w: 300, h: 200, rot: 20, z: 3e6, stroke: '#1e1e1e', fill: '#ffd43b', sw: 2, dash: 'solid', op: 1, hcol: '#c92a2a', hgap: 30, hw: 6 };
+    const P = await B.loadPaper(), out = {};
+    for (const [name, extra] of [['plain', { hatch: 'horiz' }], ['noisy', { hatch: 'horiz', pnz: 0.4 }], ['all', { hatch: 'dots', pnz: 0.4, sf: [0, 0.5, 30, 9, 4, 6], wp: [2, 2, 0, 0, 0.2, 0.1, 0, 0, 0.1, 0.2] }]]) {
+      const o = { ...base, ...extra, id: 'pn' + name };
+      z.exec([{ k: 'add', o }]);
+      const can = PS.canExplodePattern(z.S.doc.objects[o.id]), res = PS.patternOps(z.S.doc.objects[o.id], P);
+      const adds = res.ops.filter((op) => op.k === 'add').map((op) => op.o).filter((q) => q.stroke === 'none');
+      const ok = z.exec(res.ops), now = z.S.doc.objects[o.id];
+      out[name] = { can, ok, n: adds.length > 3, refused: adds.filter((q) => !Sh.cleanObject(q)).length, curves: adds.every((q) => q.type === 'bezier'), bent: adds.some((q) => q.nodes?.length > 6 * 8),
+        turned: adds.every((q) => (q.rot || 0) === 20), sf: adds.every((q) => q.sf?.length === 6), gw: adds.every((q) => q.gw?.length > 0), pnz: now.pnz || 0, keeps: (now.sf || []).length };
+      z.exec(Object.keys(z.S.doc.objects).filter((k) => /^pn/.test(k) || adds.some((q) => q.id === k) || res.ids.includes(k)).map((k) => ({ k: 'del', id: k })));
+    }
+    return out;
+  });
+  assert.deepEqual(r.plain, { can: true, ok: true, n: true, refused: 0, curves: true, bent: false, turned: false, sf: false, gw: false, pnz: 0, keeps: 0 }, 'without noise: the lines cut at the edge, straight, as before');
+  assert.deepEqual(r.noisy, { can: true, ok: true, n: true, refused: 0, curves: true, bent: true, turned: false, sf: false, gw: false, pnz: 0, keeps: 0 }, 'pattern noise: in the outlines');
+  assert.deepEqual(r.all, { can: true, ok: true, n: true, refused: 0, curves: true, bent: true, turned: true, sf: true, gw: true, pnz: 0, keeps: 6 }, 'lens and surface noise carried');
+});
+
+// (bug of 2026-12-07: under a lens the formula's outline kept its width in the formula's inner space, 1000 per em:
+// a 1.2 px outline was drawn 20 px wide, on the screen and in every export)
+test('a formula under a lens: its outline keeps its width and dashes, and a plain formula bends too', async () => {
+  const r = await page.evaluate(async () => {
+    const z = window.zibzo, Sh = await import('./shared.js'), { renderTex } = await import('./tex.js'), L = z.S.doc.layers[0].id;
+    const { mj } = await renderTex('\\frac{a}{b}');
+    const o = { id: 'fow', type: 'tex', layer: L, x: 40, y: 80, size: 60, tex: '\\frac{a}{b}', mj, z: 4e6, stroke: '#1e1e1e', fill: '#ffd43b', ow: 0.02, dash: 'dash', op: 1, wp: [2, 2, 0, 0, 0.2, 0.1, 0, 0, 0.1, 0.2] };
+    const ok = z.exec([{ k: 'add', o }]);
+    const widths = (q) => Sh.spec(q).els.filter((e) => !e.defs && e.a['stroke-width'] > 0).map((e) => [e.a['stroke-width'], String(e.a['stroke-dasharray']).split(' ').map(Number)[0]]);
+    const bent = widths(z.S.doc.objects.fow), gw = widths({ ...z.S.doc.objects.fow, wp: [], gw: [[7, 0.5, 0.5, 1, 1, 0, 2, 2, 0, 0, 0.2, 0.1, 0, 0, 0.1, 0.2]] });
+    // (a plain formula was left straight: it stayed MathJax's drawing, which no lens bends)
+    const plain = { ...z.S.doc.objects.fow, fill: 'none', ow: 0 }, shape = (q) => Sh.spec(q).els.filter((e) => !e.defs).map((e) => (e.tree ? 'tree' : e.tag)).join();
+    const plains = [shape(plain), shape({ ...plain, wp: [], sf: [0, 0.4, 30, 7, 0, 0] }), shape({ ...plain, wp: [] })];
+    z.exec([{ k: 'del', id: 'fow' }]);
+    return { ok, bent, gw, plains };
+  });
+  assert.ok(r.ok);
+  assert.deepEqual(r.plains, ['path', 'path', 'tree'], 'a plain formula bends under a lens and under a surface noise');
+  for (const list of [r.bent, r.gw]) {
+    assert.ok(list.length > 0, 'the outline is drawn');
+    for (const [w, d] of list) { assert.ok(Math.abs(w - 1.2) < 0.01, `outline ${w} px, expected 1.2`); assert.ok(d > 0 && d < 12, `dash ${d} px`); }
+  }
+});
+
+// (like a group's lens: the mask cuts after the surface, as drawn; a mask of a group inside the selection bends)
+test('a surface lens put on a masked group leaves that group\'s own mask alone; an inner group\'s mask gets it', async () => {
+  const r = await page.evaluate(async () => {
+    const z = window.zibzo, SU = await import('./editor/surface-ui.js'), L = z.S.doc.layers[0].id, wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    const st = { layer: L, stroke: '#1e1e1e', fill: '#ffd43b', sw: 2, dash: 'solid', op: 1 };
+    z.exec([
+      { k: 'add', o: { ...st, id: 'smr', type: 'rect', x: 100, y: 100, w: 300, h: 200, z: 5e6, group: 'smK' } },
+      { k: 'add', o: { ...st, id: 'smm', type: 'ellipse', x: 150, y: 120, w: 200, h: 160, z: 5e6 + 1, group: 'smK', mask: 'in' } },
+      { k: 'add', o: { ...st, id: 'smr2', type: 'rect', x: 500, y: 100, w: 300, h: 200, z: 5e6 + 2, group: 'smG/smH' } },
+      { k: 'add', o: { ...st, id: 'smm2', type: 'ellipse', x: 550, y: 120, w: 200, h: 160, z: 5e6 + 3, group: 'smG/smH', mask: 'in' } },
+      { k: 'add', o: { ...st, id: 'smq', type: 'rect', x: 820, y: 100, w: 60, h: 200, z: 5e6 + 4, group: 'smG' } },
+    ]);
+    const sf = (ids) => ids.map((k) => (z.S.doc.objects[k].sf || []).length);
+    z.select(['smr', 'smm']); await wait(100); SU.applySurface('noise');
+    const own = sf(['smr', 'smm']);
+    z.select(['smr2', 'smm2', 'smq']); await wait(100); SU.applySurface('dew');
+    const inner = sf(['smr2', 'smm2', 'smq']);
+    z.exec(['smr', 'smm', 'smr2', 'smm2', 'smq'].map((id) => ({ k: 'del', id })));
+    return { own, inner };
+  });
+  assert.deepEqual(r, { own: [6, 0], inner: [6, 6, 6] });
+});
+
+// (Daniel, 2026-12-07: every way of turning something into shapes keeps its lens, pattern noise and surface)
+test('conversions to shapes keep the pattern noise, the surface and the lens', async () => {
+  const r = await page.evaluate(async () => {
+    const z = window.zibzo, SO = await import('./editor/shape-options.js'), O = await import('./editor/ops.js'), T = await import('./editor/tiling.js'), B = await import('./boolean.js'), Sh = await import('./shared.js'), L = z.S.doc.layers[0].id;
+    const wp = [2, 2, 0, 0, 0.2, 0.1, 0, 0, 0.1, 0.2], sf = [0, 0.4, 40, 7, 3, 4];
+    const st = { layer: L, stroke: '#1e1e1e', fill: '#ffd43b', sw: 2, dash: 'solid', op: 1, hcol: '#c92a2a' };
+    const fx = { hatch: 'weave', hgap: 10, hsd: 5, pnz: 0.5, png: 30, sf, wp };
+    z.exec([
+      { k: 'add', o: { ...st, ...fx, id: 'cvT', type: 'text', x: 40, y: 60, size: 80, text: 'Ab', z: 6e6 } },
+      { k: 'add', o: { ...st, ...fx, id: 'cvR', type: 'rect', x: 40, y: 200, w: 200, h: 120, z: 6e6 + 1 } },
+      { k: 'add', o: { ...st, id: 'cvP', type: 'rect', x: 300, y: 200, w: 200, h: 120, z: 6e6 + 2, sf, wp } },
+      { k: 'dset', p: { t_cvt: { g: 'p4m', a: 60 } } },
+      { k: 'add', o: { ...st, id: 'cvk', type: 'rect', tl: 'cvt', x: 4, y: 4, w: 22, h: 14, z: 1 } },
+      { k: 'add', o: { ...st, id: 'cvG', type: 'rect', x: 40, y: 360, w: 200, h: 120, z: 6e6 + 3, hatch: 'tile', htl: 'cvt', pnz: 0.5 } },
+      { k: 'add', o: { ...st, id: 'cvH', type: 'rect', x: 300, y: 360, w: 200, h: 120, z: 6e6 + 4, hatch: 'tile', htl: 'cvt', pnz: 0.5, sf } },
+    ]);
+    await Sh.textOutlinesReady(z.S.doc);
+    const out = {}, lb = Sh.localBox(z.S.doc.objects.cvT);
+    // text to shapes: pattern, its noise and seed, the lens (carried) and the surface, its field kept in place
+    const letters = (await SO.textShapeOps(z.S.doc.objects.cvT, true)).filter((op) => op.k === 'add').map((op) => op.o);
+    out.text = letters.length === 2 && letters.every((q) => q.pnz === 0.5 && q.png === 30 && q.hsd === 5 && q.gw?.length === 1 && q.sf?.length === 6 && Math.abs(q.sf[4] - (3 + q.x - lb.x)) < 0.02);
+    // Convert to shape: with a pattern the lens stays (baked, the pattern would go straight); without, it is baked,
+    // and the surface stays on the curve either way (once: it was baked in and kept too)
+    z.exec(O.curveOps(z.S.doc.objects.cvR)); z.exec(O.curveOps(z.S.doc.objects.cvP));
+    const R = z.S.doc.objects.cvR, P = z.S.doc.objects.cvP;
+    out.keeps = [R.type, R.wp.length, R.sf.length, R.pnz];
+    out.baked = [P.type, (P.wp || []).length, P.sf.length, P.nodes.length > 24];
+    // Tiling to shapes: the tiling's noise goes on the copies as a surface noise; a surface noise on the shape does
+    const paper = await B.loadPaper(), copies = (id) => T.explodeOps(z.S.doc.objects[id], paper).ops.filter((op) => op.k === 'add' && op.o.fill !== 'none').map((op) => op.o);
+    const g = copies('cvG'), h = copies('cvH');
+    out.tiling = [g.length > 3 && g.every((q) => q.sf?.[0] === 0 && q.sf[1] === 0.5), h.length > 3 && h.every((q) => q.sf?.[1] === 0.4 && q.sf[3] === 7)];
+    z.exec(Object.keys(z.S.doc.objects).filter((k) => /^cv/.test(k)).map((id) => ({ k: 'del', id })));
+    return out;
+  });
+  assert.deepEqual(r, { text: true, keeps: ['bezier', 10, 6, 0.5], baked: ['bezier', 0, 6, true], tiling: [true, true] });
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

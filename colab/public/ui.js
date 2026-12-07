@@ -130,6 +130,8 @@ const ICONS = {
   snapMajor: ['M25 9 V41 M9 25 H41', { tag: 'circle', cx: 25, cy: 25, r: 6, fill: true }],
   // align: two blocks with their tops on the same dashed guide
   align: [{ d: 'M7 14 H43', 'stroke-width': 2, 'stroke-dasharray': '3 3' }, { tag: 'rect', x: 11, y: 14, width: 11, height: 16, fill: true }, { tag: 'rect', x: 28, y: 14, width: 11, height: 24 }],
+  // draft: a sheet sketched with a few sparse strokes (the light textures)
+  draft: [{ tag: 'rect', x: 11, y: 11, width: 28, height: 28, rx: 2, 'stroke-dasharray': '4 3' }, 'M15 35 L35 15 M15 25 L25 15 M25 35 L35 25'],
   export: ['M25 10 V30', 'M17 23 L25 31 L33 23', 'M12 35 V40 H38 V35'],
   // library: four stored drawings, one of them open
   library: [{ tag: 'rect', x: 10, y: 11, width: 13, height: 12, rx: 2, fill: true }, { tag: 'rect', x: 27, y: 11, width: 13, height: 12, rx: 2 }, { tag: 'rect', x: 10, y: 28, width: 13, height: 12, rx: 2 }, { tag: 'rect', x: 27, y: 28, width: 13, height: 12, rx: 2 }],

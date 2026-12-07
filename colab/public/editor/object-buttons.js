@@ -3,7 +3,8 @@
 
 import { membersOf } from '../boolean.js';
 import { pasteZibzo, selectionDoc, selectionObjects } from './clipboard.js';
-import { cleanKit, drawingBox, fillLayers, hatchTile, imageOf, kitKey, toSVG } from '../shared.js';
+import { cleanKit, drawingBox, fillLayers, hatchTile, imageOf, isTexture, kitKey, toSVG } from '../shared.js';
+import { TEXTURES, TEXTURE_PREVIEW_COLORS, texturePreview } from '../textures.js';
 import { button, clamp, el, icon, store, STORE_PREFIX, ui } from '../ui.js';
 import { refreshStyles } from './styles-panel.js';
 import { $, BLUE, COLORS, G, S, actionButtons, buttons, panels, r2, toWorld, uid } from './state.js';
@@ -458,6 +459,37 @@ export function swatchRow(body, y, key, pad, noNone = false) {
   });
   return y + 2 * (SZ + GAP);
 }
+// the textures (textures.js): drawn once over the whole shape, in shades of the pattern color
+export const TEXTURE_BUTTONS = [
+  ['stipple', 'Stippling (more dots where the light and shade is darker)'], ['halftone', 'Halftone (bigger dots where darker)'],
+  ['sketch', 'Hand-drawn hatching (more layers where darker)'], ['engrave', 'Engraving (lines that follow the shape, thicker where darker)'],
+  ['weave', 'Weave (fabric)'], ['voronoi', 'Voronoi cells (stone, foam, dry mud)'], ['crackle', 'Craquelure (cracked paint)'], ['wood', 'Wood grain'],
+  ['marble', 'Marble veins'], ['orange', 'Orange peel'], ['leather', 'Leather'], ['skin', 'Skin'], ['bark', 'Tree bark'], ['coral', 'Brain coral'], ['lichen', 'Lichen on stone'],
+];
+export function textureRow(body, y, pad) {
+  const SZ = 36, GAP = 4;
+  TEXTURE_BUTTONS.forEach(([kind, title], i) => {
+    const g = el('g', { transform: `translate(${pad + (i % 5) * (SZ + GAP)} ${y + Math.floor(i / 5) * (SZ + GAP)})` }, body);
+    const on = kind === S.style.hatch;
+    el('title', null, g).textContent = title;
+    el('rect', { width: SZ, height: SZ, rx: 7, fill: 'var(--tile)', stroke: on ? 'var(--pick)' : 'var(--tile-edge)', 'stroke-width': on ? 4 : 1 }, g);
+    hatchFace(g, kind, SZ);
+    ui(g, { tap: () => setTexture(kind) });
+  });
+  return y + Math.ceil(TEXTURE_BUTTONS.length / 5) * (SZ + GAP);
+}
+// a texture: its suggested colors when the pattern had none yet (or was the plain default), and a grain that suits it
+function setTexture(kind) {
+  const pairs = [], st = S.style, sug = TEXTURE_PREVIEW_COLORS[kind];
+  if (!isTexture(st.hatch)) {
+    // (the shape's own background is kept; only an empty one gets the texture's suggested color)
+    if (sug && st.fill === 'none') pairs.push(['fill', sug[0]]);
+    if (sug && st.hatch === 'solid') pairs.push(['hcol', sug[1]]);
+    else if (st.hcol === 'none') pairs.push(['hcol', st.stroke === 'none' ? '#1e1e1e' : st.stroke]);
+  }
+  if (st.hatch === 'solid') fillTarget = 'hcol';
+  setStyles([...pairs, ['hatch', kind]]); // one undo step
+}
 
 
 export const HATCH_BUTTONS = [
@@ -576,7 +608,13 @@ export function colorTargets(body, y, pad, inner, withFill) {
 // the drawing inside a pattern button (also used by the Fill section's "current pattern" button)
 export function hatchFace(g, kind, SZ = 36) {
   if (kind === 'solid') el('path', { d: `M8 ${SZ - 8} L${SZ - 8} 8`, stroke: '#e03131', 'stroke-width': 3, 'stroke-linecap': 'round' }, g); // no pattern
-  else {
+  else if (isTexture(kind)) {
+    // a texture: drawn once over the button's square (in its own colors)
+    const id = 'ui-h-' + kind, t = texturePreview(kind, SZ - 10);
+    buildTree(t.tree, el('pattern', { id, patternUnits: 'userSpaceOnUse', width: t.side, height: t.side, patternTransform: `translate(${5 + t.x} ${5 + t.y})` }, g));
+    el('rect', { x: 5, y: 5, width: SZ - 10, height: SZ - 10, rx: 3, fill: (TEXTURE_PREVIEW_COLORS[kind] || ['#ffffff'])[0], stroke: 'none' }, g);
+    el('rect', { x: 5, y: 5, width: SZ - 10, height: SZ - 10, rx: 3, fill: `url(#${id})`, stroke: '#1b1b1b', 'stroke-width': 1 }, g);
+  } else {
     const id = 'ui-h-' + kind;
     buildTree(hatchTile(kind, 8, '#1b1b1b'), el('pattern', { id, patternUnits: 'userSpaceOnUse', width: 8, height: 8 }, g));
     el('rect', { x: 5, y: 5, width: SZ - 10, height: SZ - 10, rx: 3, fill: `url(#${id})`, stroke: '#1b1b1b', 'stroke-width': 1 }, g);

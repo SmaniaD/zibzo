@@ -19,6 +19,8 @@
 
 import { MAX_LENSES, bendPattern, flipGWarp, flipWarp, gwLens, gwWorld, makeGWarp, newLensKey, parseMatrix, gwMap, hasGWarp, hasWarp, isFlat, isGWarp, isWarp, warpBox, warpEls, warpGrid, warpMap } from './warp.js';
 import { parsePath, shapeSegs } from './pathsegs.js';
+import { TEXTURES, TONAL, drawingScreen, isTexture, setTextureDetail, textureDetail, textureFromJob } from './textures.js';
+import { hasSurface, isSurface, surfaceDeco, surfaceFine, surfaceMap } from './surface.js';
 import { apply as wapply, cellMatrix, copies, domain, fixDef, inv, isGroupId, polyBox } from './wallpaper.js';
 
 export const MAX_OBJECTS = 20000;
@@ -198,7 +200,8 @@ export const DASHES = {
 export const HEADS = ['none', 'open', 'tri', 'dot', 'diamond', 'bar'];
 
 // ('tile': a tiling of the drawing itself, see `htl` and wallpaper.js)
-export const HATCHES = ['solid', 'diag1', 'diag2', 'horiz', 'vert', 'cross', 'grid', 'dots', 'checker', 'zig', 'tile'];
+export const HATCHES = ['solid', 'diag1', 'diag2', 'horiz', 'vert', 'cross', 'grid', 'dots', 'checker', 'zig', 'tile', ...TEXTURES];
+export { TEXTURES, isTexture };
 
 // Gradient fill: 'none' = solid color, 'linear' (in direction `gang`), 'radial' (from the center to the edge)
 export const GRADS = ['none', 'linear', 'radial'];
@@ -234,6 +237,15 @@ const COMMON = {
   // in color `hcol`. `hcol` = '' is the old format: the pattern uses the `fill` color and there is no background.
   hatch: (v) => HATCHES.includes(v),
   hgap: num(2, 2000),
+  // Surface lens (Noise, Dew, Pores; see surface.js): [kind, strength, grain, seed, ox, oy]; [] = none
+  sf: isSurface,
+  // Texture pattern (hatch one of TEXTURES, see textures.js): `hsd` = its seed (another layout of the same texture;
+  // absent = 1)
+  hsd: (v) => Number.isInteger(v) && v >= 0 && v < 1e6,
+  // Noise on the pattern only (hatching, tiling or texture; the outline stays): `pnz` its strength 0..1 (absent or 0 =
+  // none: the pattern is the usual repeating one, files as before), `png` its grain in px (absent or 0 = twice the spacing)
+  pnz: num(0, 1),
+  png: num(0, 4000),
   // Tiling pattern (hatch 'tile'): `htl` = the tiling's id (doc.t_<id>), `hts` = its size on this
   // object (1 = as drawn in the tiling's tab; absent = 1).
   htl: (v) => v === '' || isId(v),
@@ -255,8 +267,8 @@ const COMMON = {
   hlum: num(0, 1),
   // where the pattern (hatching or tiling) starts, moved inside the shape: an offset in px, in the object's own
   // frame (it moves and turns with the object); absent = 0, the pattern starts at the object's corner
-  hox: num(-1e5, 1e5),
-  hoy: num(-1e5, 1e5),
+  hox: num(-1e7, 1e7),
+  hoy: num(-1e7, 1e7),
   hlang: num(-360, 360),
   hlk: (v) => v === 'linear' || v === 'radial',
   hlpts: (v) => Array.isArray(v) && (v.length === 0 || (v.length === 4 && v.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 50))),
@@ -316,13 +328,34 @@ export const setTextOutliner = (fn, ready) => { textOutliner = fn; outlinerReady
 // resolves once every text of the drawing that needs its letters as outlines (bent by a lens, or a mask) can have
 // them: exports wait for it, so a drawing exported right after it opens isn't drawn with straight texts
 export const textOutlinesReady = (doc) => (outlinerReady ? outlinerReady(doc) : Promise.resolve());
-export const bentByLens = (o) => warped(o) || gwarped(o);
+export const bentByLens = (o) => warped(o) || gwarped(o) || surfaced(o);
+// a surface lens that moves points (noise, dew; pores only add their hollows on top: see surface.js)
+export const surfaced = (o) => hasSurface(o) && WARPABLE.has(o.type) && o.sf[0] !== 2;
 // (a mask is never bent by its group's lens: it cuts the bent drawing as drawn, see maskSegs)
 export const gwarped = (o) => hasGWarp(o) && WARPABLE.has(o.type) && o.gw.some((e) => !isFlat(gwLens(e.slice(1))));
+// where a surface lens's drops and pores may go: inside the shape's outline (a rectangle: its box); null = anywhere in the box
+const insideCache = new Map();
+function surfInside(o, lb) {
+  if (o.type === 'rect') return null;
+  const key = JSON.stringify([o.type, o.w, o.h, o.x, o.y, o.nodes, o.parts, o.closed]);
+  if (insideCache.has(key)) return insideCache.get(key);
+  const polys = o.type === 'ellipse' || (o.type === 'bezier' && o.closed) ? texOutline(o, lb) : null;
+  const f = polys ? (x, y) => {
+    let inside = false;
+    for (const P of polys) for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+      const [xi, yi] = P[i], [xj, yj] = P[j];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  } : null;
+  if (insideCache.size > 200) insideCache.clear();
+  insideCache.set(key, f);
+  return f;
+}
 // the whole bending of an object (its own lens, then the group's), in its own space; null = none
 export function lensOf(o) {
-  const own = warped(o), grp = gwarped(o);
-  if (!own && !grp) return null;
+  const own = warped(o), grp = gwarped(o), surf = surfaced(o);
+  if (!own && !grp && !surf) return null;
   const lb = localBox(o), b = warpBox(lb);
   // the object's own lens, then the groups' lenses, inner to outer (each one bends what the one before made)
   const maps = [];
@@ -336,8 +369,11 @@ export function lensOf(o) {
       n = Math.max(n, piece[5], piece[6]);
     }
   }
+  // the surface lens last (noise, dew), over what the other lenses made; it needs the outlines cut much finer
+  let per = 0;
+  if (surf) { maps.push(surfaceMap(o.sf, lb, surfInside(o, lb))); per = surfaceFine(o.sf, b); }
   const map = maps.length === 1 ? maps[0] : (x, y) => { let p = [x, y]; for (const m of maps) p = m(p[0], p[1]); return p; };
-  return { map, b, n: Math.min(4, n) + maps.length - 1 }; // (more lenses: cut a little finer)
+  return { map, b, n: Math.min(4, n) + maps.length - 1, ...(per ? { per } : {}) }; // (more lenses: cut a little finer)
 }
 // ---- masks: a shape with `mask` set clips the other members of its group (see COMMON). The masks are found by
 // group path, through an index of the drawing's masks (rebuilt only when an op touches a mask, see applyOp).
@@ -2172,6 +2208,14 @@ export function mathColor(o, fl = fillLayers(o)) {
 // Describes an object as SVG elements:
 //   { opacity, transform, els: [ {tag, a:{attributes}, geo:[geometry attributes], lines?} ] }
 // The browser turns this into DOM; the server, into text (export).
+// A hatching repeats every `hgap` both ways: its offset only matters modulo that, so it is kept within one period
+// (resizing multiplies the offset and keeping the pattern still on the page adds to it: without this it grew
+// without end, until the shape could not be resized any more). Tilings and textures keep theirs as it is.
+export function wrapOffset(o, v) {
+  if (!o.hatch || o.hatch === 'solid' || o.hatch === 'tile' || isTexture(o.hatch) || !Number.isFinite(v)) return v;
+  const g = o.hgap || 10;
+  return Math.round((((v % g) + g) % g) * 100) / 100;
+}
 // where a pattern starts: the object's corner, moved by the offset (hox, hoy)
 const patOrigin = (o, a) => (a === 'x' ? (o.x ?? Math.min(o.x1, o.x2)) + (o.hox || 0) : (o.y ?? Math.min(o.y1, o.y2)) + (o.hoy || 0));
 
@@ -2198,6 +2242,194 @@ function lumLayer(o, els, inner, white, side, col = null) {
     ? { tag: 'radialGradient', defs: true, geo: [], a: { id: `hl-${o.id}`, gradientUnits: 'userSpaceOnUse', cx: 0, cy: 0, r: 1, gradientTransform: `matrix(${g2.m.map((v) => +v.toFixed(4)).join(' ')})` }, tree: stops }
     : { tag: 'linearGradient', defs: true, geo: [], a: { id: `hl-${o.id}`, gradientUnits: 'userSpaceOnUse', x1: r2(g2.x1), y1: r2(g2.y1), x2: r2(g2.x2), y2: r2(g2.y2) }, tree: stops });
   return rgb ? 'own' : true;
+}
+
+// bendPattern in the box's own space (its corner at 0, 0) and the result put back: the same numbers wherever the
+// object is, so a moved object's bent pattern is the same one, only shifted (the caches below know it by a key
+// without the position: relKey)
+const shiftPT = (pt, dx, dy) => { const m = matMul([1, 0, 0, 1, dx, dy], parseMatrix(pt)); return `matrix(${m.map((v) => +v.toFixed(5)).join(' ')})`; };
+function bendRel(a, tree, map, b, n, lb, per, pb, one = false) {
+  const dx = pb.x, dy = pb.y, sh = (q) => ({ ...q, x: q.x - dx, y: q.y - dy });
+  const r = bendPattern({ ...a, patternTransform: shiftPT(a.patternTransform, -dx, -dy) }, tree, (x, y) => { const q = map(x + dx, y + dy); return [q[0] - dx, q[1] - dy]; }, sh(b), n, sh(lb), per, one);
+  return r || null;
+}
+// (a cached result r, made by bendRel, for the box at pb)
+const bentAt = (r, pb) => { const m = parseMatrix(r.a.patternTransform); return { ...r.a, patternTransform: `translate(${+(m[4] + pb.x).toFixed(3)} ${+(m[5] + pb.y).toFixed(3)})` }; };
+const relKey = (a, pb) => [{ ...a, patternTransform: parseMatrix(shiftPT(a.patternTransform, -pb.x, -pb.y)).map((v) => +v.toFixed(3)) }, +pb.w.toFixed(3), +pb.h.toFixed(3)];
+const lensPatCache = new Map();
+// a pattern bent by the pattern noise of o (kept: the same tile, box and noise give the same result)
+const noisyCache = new Map();
+export const patNoiseGrain = (o) => o.png || 2 * (o.hgap || 10) * (o.hatch === 'tile' ? 4 * (o.hts || 1) : 1);
+// the noise of o's pattern over the box pb: its settings (as a surface noise), its map, the fineness of the bending
+// and the box the cells are laid over (grown by the farthest move: pieces pulled in from outside fill the edges)
+function patNoise(o, pb) {
+  const g = patNoiseGrain(o), sf = [0, o.pnz, g, ((o.hsd || 1) * 31 + 7) % 1e6, 0, 0], A = o.pnz * g * 0.9 + 1;
+  return { sf, map: surfaceMap(sf, pb), per: surfaceFine(sf, pb), lb: { x: pb.x - A, y: pb.y - A, w: pb.w + 2 * A, h: pb.h + 2 * A } };
+}
+function noisyPattern(e, o, pb) {
+  const nz = patNoise(o, pb);
+  const key = JSON.stringify([relKey(e.a, pb), nz.sf, nz.per]) + '|' + (e.tree.length > 400 ? texKeyOf(e.tree) : JSON.stringify(e.tree));
+  let r = noisyCache.get(key);
+  if (r === undefined) {
+    r = bendRel(e.a, e.tree, nz.map, warpBox(pb), 2, nz.lb, nz.per, pb, !!e.tex);
+    if (noisyCache.size > 60) noisyCache.clear();
+    noisyCache.set(key, r);
+  }
+  logCache('noisy', key, r);
+  if (r) { e.a = { ...bentAt(r, pb), id: e.a.id }; e.tree = r.tree; e.bent = true; }
+}
+// a big tree (a texture) is known by its identity: an id per tree
+const texKeys = new WeakMap();
+let texKeyN = 0;
+let texKeyPre = 'T';
+const texKeyOf = (t) => { let k = texKeys.get(t); if (!k) texKeys.set(t, (k = texKeyPre + ++texKeyN)); return k; };
+// (a texture's tree is known by the texture's own cache key instead, the same in the page and in a Web Worker)
+const texNamed = (t, key) => { texKeys.set(t.tree, 'X' + key); return t; };
+
+// ---- the caches above and the textures' one, shared with a Web Worker (spec-worker.js): the worker draws an object
+// (spec) while cachesOf notes every cache entry that drawing used; the page takes them in (importCaches) and then
+// draws the object at once, everything costly already made. Each entry is sent once.
+let cacheLog = null;
+const sent = new Set();
+const logCache = (name, key, v) => { if (cacheLog && !sent.has(name + key)) { sent.add(name + key); cacheLog.push([name, key, v]); } };
+export function cachesOf(f) {
+  texKeyPre = 'W'; // (a tree known only by its identity: never the page's name for another tree)
+  cacheLog = [];
+  try { f(); return cacheLog; } finally { cacheLog = null; }
+}
+export function importCaches(entries) {
+  for (const [name, key, v] of entries) {
+    if (name === 'tex') { if (!texCache.has(key)) { if (texCache.size > 200) texCache.clear(); texCache.set(key, texNamed(v, key)); } } else {
+      const c = name === 'noisy' ? noisyCache : lensPatCache;
+      if (!c.has(key)) { if (c.size > 60) c.clear(); c.set(key, v); }
+    }
+  }
+}
+
+// ---- textures (textures.js): the shape's box, its outline (for the engraving) and the tone from the light and shade
+// (darkness 0..1: 0 at the light end, 1 at the dark end, scaled by hlum; 0.5 everywhere without it). Kept while
+// nothing that changes them changes (moving the shape doesn't: the texture is in the shape's own space).
+const texCache = new Map();
+// the white copy of a texture (the light-and-shade mask), made once per texture: the same tree each time, so the
+// screen doesn't rebuild it while a gradient is dragged
+const texWhites = new WeakMap();
+const texWhite = (t) => { let w = texWhites.get(t); if (!w) { texWhites.set(t, (w = whiteTree(t))); const k = texKeys.get(t); if (k && k[0] === 'X') texKeys.set(w, k + '|white'); } return w; };
+function texOutline(o, b) {
+  let segs = null;
+  if (o.type === 'ellipse') {
+    const P = [], cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    for (let k = 0; k < 96; k++) P.push([cx + (b.w / 2) * Math.cos((k * Math.PI) / 48), cy + (b.h / 2) * Math.sin((k * Math.PI) / 48)]);
+    return [P];
+  }
+  if (o.type === 'bezier' && o.closed) segs = parsePath(bezierPath(bezierNodes(o), true, o.parts));
+  if (!segs) return null;
+  // flattened: each curve in 8 steps
+  const polys = [];
+  let cur = null, x = 0, y = 0;
+  for (const s of segs) {
+    if (s[0] === 'M') { cur = [[s[1], s[2]]]; polys.push(cur); x = s[1]; y = s[2]; }
+    else if (s[0] === 'L') { cur && cur.push([s[1], s[2]]); x = s[1]; y = s[2]; }
+    else if (s[0] === 'C') {
+      for (let k = 1; k <= 8; k++) {
+        const t = k / 8, u = 1 - t;
+        cur && cur.push([u * u * u * x + 3 * u * u * t * s[1] + 3 * u * t * t * s[3] + t * t * t * s[5], u * u * u * y + 3 * u * u * t * s[2] + 3 * u * t * t * s[4] + t * t * t * s[6]]);
+      }
+      x = s[5]; y = s[6];
+    }
+  }
+  return polys.filter((P) => P.length > 2);
+}
+function texTone(o) {
+  if (!(o.hlum > 0)) return null;
+  const kind = lumKind(o), gg = lumGeom(o), L = o.hlum;
+  if (kind === 'radial') return { r: 1, m: gg.m, L };
+  return { x1: gg.x1, y1: gg.y1, dx: gg.x2 - gg.x1, dy: gg.y2 - gg.y1, L };
+}
+// ---- the Web Worker that makes the big textures for the screen (texture-worker.js): the page never waits for one.
+// texWorker(job, key, id): true when the texture is (or is now being) made there; once it arrives it goes into the
+// cache and textureReady's listener draws the objects that wait for it again. A texture estimated small, or no
+// Worker (tests, an old browser), or the worker failing: made right away, as before.
+let worker, workerOK = true;
+const waiting = new Map(); // cache key -> ids of the objects waiting for it
+const readyHooks = [];
+export const textureReady = (f) => readyHooks.push(f);
+function texWorker(job, key, id) {
+  const { w, h } = job.opts.box, g = job.opts.g;
+  if (!workerOK || (w * h) / (g * g) < 300) return false;
+  if (!worker) {
+    try {
+      worker = new Worker(new URL('./texture-worker.js', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }) => {
+        const ids = waiting.get(data.key) || new Set();
+        waiting.delete(data.key);
+        if (data.err) { workerOK = false; console.warn('texture worker:', data.err); }
+        else { if (texCache.size > 200) texCache.clear(); texCache.set(data.key, texNamed({ ...data.t, dx: data.t.x, dy: data.t.y }, data.key)); }
+        for (const f of readyHooks) f(ids);
+      };
+      worker.onerror = (e) => {
+        workerOK = false;
+        const ids = new Set([...waiting.values()].flatMap((v) => [...v]));
+        waiting.clear();
+        e.preventDefault?.();
+        for (const f of readyHooks) f(ids);
+      };
+    } catch { workerOK = false; return false; }
+  }
+  let ids = waiting.get(key);
+  if (!ids) { waiting.set(key, (ids = new Set())); worker.postMessage({ key, job }); }
+  if (id) ids.add(id);
+  return true;
+}
+
+// While the light and shade of a tonal texture is dragged (fast-draw.js), the texture is not made again on each step:
+// the last one stays, under the usual light-and-shade tint; it is made with the new tone once the gesture ends
+export const tonePreview = new Set();
+const lastTex = new Map(); // object id -> its last texture
+export function textureOf(o, kind, color) {
+  if (tonePreview.has(o.id) && TONAL.has(kind) && lastTex.get(o.id)?.kind === kind) {
+    const t = lastTex.get(o.id), b = localBox(o);
+    return { ...t, x: b.x - (o.hox || 0) + t.dx, y: b.y - (o.hoy || 0) + t.dy, preview: true };
+  }
+  // (with pattern noise the texture also covers a margin around the box: the noise pulls pieces in from there,
+  // never a gap at the edge; the margin follows the grain, not the strength, so the strength slider keeps the look)
+  const b = localBox(o), lm = (o.type === 'line' ? lineMargin(o) : 0) + (o.pnz > 0 ? patNoiseGrain(o) * 0.9 + 2 : 0);
+  // the pattern's offset (hox, hoy: dragged, or kept on the page while the shape was drawn or resized) moves
+  // the texture's start, never the area it covers: it is made over the box shifted back by the offset (spec
+  // shifts it forward again), so it always fills the whole shape, with no seam where a tile would repeat
+  const ox = o.hox || 0, oy = o.hoy || 0;
+  const box = { x: b.x - lm - ox, y: b.y - lm - oy, w: b.w + 2 * lm, h: b.h + 2 * lm };
+  const tonal = TONAL.has(kind) && o.hlum > 0;
+  const shapeKey = kind === 'engrave' ? (o.type === 'bezier' ? JSON.stringify([o.nodes, o.parts, o.closed]) : o.type) : '';
+  const key = JSON.stringify([kind, color, o.hgap || 10, o.hw || 0, o.hsd || 1, r2(box.w), r2(box.h), textureDetail(), shapeKey,
+    tonal ? [o.hlum, o.hlk, o.hlpts, o.hlang, r2(ox), r2(oy), o.type === 'bezier' ? 0 : r2(b.w) + 'x' + r2(b.h)] : 0, kind === 'engrave' ? [r2(ox), r2(oy)] : 0]);
+  let t = texCache.get(key);
+  if (!t) {
+    // made relative to the box's corner (the tone and the outline brought there too), so moving the shape reuses it
+    const outline = kind === 'engrave' ? texOutline(o, b) : null;
+    const job = { kind, opts: { box: { x: 0, y: 0, w: box.w, h: box.h }, g: o.hgap || 10, hw: o.hw || 0, color, seed: o.hsd || 1,
+      outline: outline && outline.map((P) => P.map(([x, y]) => [x - ox - box.x, y - oy - box.y])) },
+    tone: tonal ? texTone(o) : null, shift: [box.x + ox, box.y + oy] };
+    // on the screen, a big texture is made in the background (texture-worker.js): the light one shows meanwhile
+    t = textureDetail() === 'full' && drawingScreen() && texWorker(job, key, o.id) ? null : textureFromJob(job);
+    if (!t) {
+      const lkey = key.replace('"full"', '"lite"');
+      t = texCache.get(lkey);
+      if (!t) {
+        const keep = textureDetail();
+        setTextureDetail('lite');
+        try { t = textureFromJob(job); } finally { setTextureDetail(keep); }
+        t = texNamed({ ...t, dx: t.x, dy: t.y }, lkey);
+        texCache.set(lkey, t);
+      }
+    } else {
+      t = texNamed({ ...t, dx: t.x, dy: t.y }, key);
+      if (texCache.size > 200) texCache.clear();
+      texCache.set(key, t);
+    }
+  }
+  if (cacheLog) logCache('tex', key, t);
+  if (o.id) { lastTex.set(o.id, { ...t, kind, dx: t.dx - lm, dy: t.dy - lm }); if (lastTex.size > 500) lastTex.clear(); }
+  return { ...t, x: box.x + t.dx, y: box.y + t.dy };
 }
 
 export function spec(o, img = null) {
@@ -2245,6 +2477,18 @@ export function spec(o, img = null) {
       if (fl.base !== 'none') under = paintA.fill;
       paintA.fill = `url(#h-${o.id})`;
       if (o.hlum > 0) lumMask = lumLayer(o, els, inner, tileWhite(tp), TILE_G);
+    } else if (fl.pat && isTexture(fl.pat)) {
+      // Texture: drawn once over the whole shape (one tile as big as the shape, see textures.js); anchored at its box
+      const tx = textureOf(o, fl.pat, fl.pcol), T = [1, 0, 0, 1, tx.x + (o.hox || 0), tx.y + (o.hoy || 0)];
+      els.push({
+        tag: 'pattern', defs: true, geo: [], tex: true,
+        a: { id: `h-${o.id}`, patternUnits: 'userSpaceOnUse', width: r2(tx.side), height: r2(tx.side), patternTransform: `matrix(${(inner ? matMul(inner, T) : T).map((v) => +v.toFixed(5)).join(' ')})` },
+        tree: tx.tree,
+      });
+      if (fl.base !== 'none') under = paintA.fill;
+      paintA.fill = `url(#h-${o.id})`;
+      // (the tonal textures take the light and shade as their tone: more or bigger pieces where darker)
+      if (o.hlum > 0 && (!TONAL.has(fl.pat) || tx.preview)) lumMask = lumLayer(o, els, inner, texWhite(tx.tree), r2(tx.side));
     } else if (fl.pat && fl.pat !== 'tile') {
       // Pattern: a <pattern> of the object itself, anchored at its corner (moves and rotates along).
       const g = o.hgap || 10;
@@ -2375,7 +2619,7 @@ export function spec(o, img = null) {
         if (o.stroke !== 'none' && o.sw > 0) {
           const fo = (o.fo ?? 1) * op, lens = lensOf(o);
           els.push({ tag: 'rect', a: { x, y, width: w, height: h, ...paintA, fill: 'none', 'stroke-opacity': fo < 1 ? +fo.toFixed(4) : null }, geo: ['x', 'y', 'width', 'height'] });
-          warpEls(els, lens.map, lens.b, lens.n);
+          warpEls(els, lens.map, lens.b, lens.n, lens.per);
         }
         return { opacity: undefined, transform: o.rot ? `rotate(${r2(o.rot)} ${r2(o.x + o.w / 2)} ${r2(o.y + o.h / 2)})` : undefined, els };
       }
@@ -2398,9 +2642,9 @@ export function spec(o, img = null) {
       // space (1000 per "em", from the corner), painted like a shape: that way the gradient and the
       // pattern run across the whole formula (inside the MathJax drawing each symbol has its own space)
       // (with a lens, the formula always becomes a path, so it can bend: in its single color if plain)
-      const tp = textPaint(o, fl), d = tp.legacy && !warped(o) && !gwarped(o) ? '' : formulaPath(o.mj);
+      const tp = textPaint(o, fl), d = tp.legacy && !bentByLens(o) ? '' : formulaPath(o.mj);
       const place = `translate(${r2(o.x)} ${r2(o.y)}) scale(${+(o.size / 1000).toFixed(6)})`;
-      if (tp.legacy || !d) {
+      if (!d) {
         const color = tp.legacy ? tp.color : o.stroke === 'none' ? '#1e1e1e' : o.stroke;
         els.push({ tag: 'g', a: { transform: `${place} translate(${-o.mj.vb[0]} ${-o.mj.vb[1]})`, fill: color, stroke: color, 'stroke-width': 0 }, geo: [], tree: o.mj.n });
         under = null;
@@ -2431,7 +2675,12 @@ export function spec(o, img = null) {
     if (inner) {
       const place = [o.size / 1000, 0, 0, o.size / 1000, o.x, o.y], mat = (m) => `matrix(${m.map((v) => +v.toFixed(6)).join(' ')})`;
       for (const e of els) {
-        if (!e.defs) continue;
+        if (!e.defs) {
+          // (the outline's width and dashes were in the inner space as well)
+          const k = o.size / 1000, sw = e.a && e.a['stroke-width'], da = e.a && e.a['stroke-dasharray'];
+          if (e.tag === 'path' && sw > 0) e.a = { ...e.a, 'stroke-width': +(sw * k).toFixed(3), ...(da && da !== 'none' ? { 'stroke-dasharray': String(da).split(/[\s,]+/).map((v) => +(v * k).toFixed(3)).join(' ') } : {}) };
+          continue;
+        }
         if (e.tag === 'pattern') e.a = { ...e.a, patternTransform: mat(matMul(place, parseMatrix(e.a.patternTransform))) };
         else if (/Gradient$/.test(e.tag)) e.a = { ...e.a, gradientTransform: mat(matMul(place, parseMatrix(e.a.gradientTransform))) };
       }
@@ -2441,9 +2690,31 @@ export function spec(o, img = null) {
       if (!e.defs || e.tag !== 'pattern') continue;
       // (a thick line's body reaches lineMargin beyond the box of its middle line: the tiles must cover it too)
       const lb = localBox(o), lm = o.type === 'line' ? lineMargin(o) : 0;
-      const r = bendPattern(e.a, e.tree, lens.map, lens.b, lens.n, lm ? { x: lb.x - lm, y: lb.y - lm, w: lb.w + 2 * lm, h: lb.h + 2 * lm } : lb);
-      if (r) { e.a = r.a; e.tree = r.tree; e.bent = true; }
+      const pb = lm ? { x: lb.x - lm, y: lb.y - lm, w: lb.w + 2 * lm, h: lb.h + 2 * lm } : lb;
+      // (kept: the same tile, box and lenses give the same bent pattern, e.g. while a gradient is dragged)
+      // (with pattern noise too: one bending by both, the noise first, as part of the pattern; the noise after the
+      // lens would work on the bent tile within the unbent box: white seams where the lens took the pattern past it)
+      const nz = o.pnz > 0 ? patNoise(o, pb) : null;
+      // (a curve's points are kept relative to its box too: the dew and pores look at its outline)
+      const shape = o.type === 'bezier' ? [(o.nodes || []).map((v, i) => +(v - (i % 2 ? pb.y : pb.x)).toFixed(3)), o.parts, o.closed] : o.type;
+      const key = JSON.stringify([relKey(e.a, pb), o.wp, o.gw, o.sf, shape, lens.n, lens.per, nz && [nz.sf, nz.per]]) + '|' + (e.tree.length > 400 ? texKeyOf(e.tree) : JSON.stringify(e.tree));
+      let r = lensPatCache.get(key);
+      if (r === undefined) {
+        r = nz
+          ? bendRel(e.a, e.tree, (x, y) => lens.map(...nz.map(x, y)), lens.b, lens.n, nz.lb, Math.max(lens.per || 0, nz.per), pb, !!e.tex)
+          : bendRel(e.a, e.tree, lens.map, lens.b, lens.n, pb, lens.per, pb, !!e.tex);
+        if (lensPatCache.size > 60) lensPatCache.clear();
+        lensPatCache.set(key, r);
+      }
+      logCache('lens', key, r);
+      if (r) { e.a = bentAt(r, pb); e.tree = r.tree; e.bent = true; if (nz) e.noised = true; }
     }
+  }
+  // noise on the pattern only (pnz, png): its tiles laid out over the object and bent by a noise, like a lens does,
+  // but the outline stays as it is. Nothing at all without it (the usual repeating pattern)
+  if (o.pnz > 0) {
+    const lb = localBox(o), lm = o.type === 'line' ? lineMargin(o) : 0, pb = lm ? { x: lb.x - lm, y: lb.y - lm, w: lb.w + 2 * lm, h: lb.h + 2 * lm } : lb;
+    for (const e of els) if (e.defs && e.tag === 'pattern' && !e.noised) noisyPattern(e, o, pb);
   }
   if (lumMask) {
     // light and shade over a tiling: the shape again, above the pattern, filled with the white-black
@@ -2470,6 +2741,11 @@ export function spec(o, img = null) {
     const base = i < 0 ? [] : o.type === 'text' ? els.filter((e) => !e.defs && (e.lines || e.mathPath)) : [els[j]];
     if (i >= 0) els.splice(i, 0, ...base.map((e) => ({ tag: e.tag, a: { ...e.a, fill: under, stroke: 'none', 'stroke-width': null, 'stroke-dasharray': null }, geo: e.geo, ...(e.lines ? { lines: e.lines } : {}), ...(e.tree ? { tree: e.tree } : {}), ...(e.math ? { math: e.math } : {}), under: true })));
   }
+  // a surface lens's drops or pores, on top (only on shapes that have an inside: filled ones)
+  if (hasSurface(o) && o.sf[0] !== 0 && (o.type === 'rect' || o.type === 'ellipse' || (o.type === 'bezier' && o.closed))) {
+    const lb = localBox(o);
+    els.push(...surfaceDeco(o.sf, lb, surfInside(o, lb)));
+  }
   let transform;
   if (o.rot && o.type !== 'line') {
     const c = boxCenter(localBox(o));
@@ -2484,7 +2760,7 @@ export function spec(o, img = null) {
   const whole = !fl || (fl.base === 'none' && !fl.pat) || textLegacy;
   if (whole) gop *= SO;
   for (const e of els) {
-    if (e.defs) continue;
+    if (e.defs || e.deco) continue; // (a surface lens's drops and pores keep their own)
     // (always written, also null: the screen reuses the element)
     Object.assign(e.a, whole ? { 'stroke-opacity': null, 'fill-opacity': null } : { 'stroke-opacity': al(SO), 'fill-opacity': al(fl.pat && !e.under ? PA : FA) });
   }
@@ -2512,7 +2788,7 @@ const attrText = (a) => {
   for (const k in a) if (a[k] !== null && a[k] !== undefined) out += ` ${k}="${esc(a[k])}"`;
   return out;
 };
-const treeText = ([tag, a, kids]) =>
+export const treeText = ([tag, a, kids]) =>
   typeof kids === 'string' ? `<${tag}${attrText(a)}>${esc(kids)}</${tag}>`
     : kids.length ? `<${tag}${attrText(a)}>${kids.map(treeText).join('')}</${tag}>` : `<${tag}${attrText(a)}/>`;
 

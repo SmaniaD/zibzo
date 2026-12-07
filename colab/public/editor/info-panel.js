@@ -21,6 +21,7 @@ import { SIDES_MAX, convertSelection, endSidesDrag, infoKind, setArrow, setCorne
 import { addNode, canSimplify, cancelBezier, enterNodeEdit, finishBezier, leaveNodeEdit, popBezier, removeNode, simplifyCurve, smoothNode, toggleClosed } from './bezier.js';
 import { openEditor } from './textbox.js';
 import { gapFromT, label, tFromGap } from './object-buttons.js';
+import { surfaceSection } from './surface-ui.js';
 import { cycleMaskFade, deleteMask, doneMask, editMask, invertMask, maskOfSel, maskOutline, setMaskSoft, stepMaskSoft } from './mask.js';
 
 // ---- painel Info (setas)
@@ -315,6 +316,9 @@ export function buildInfoPanel(body, width) {
     el('line', { x1: 8, x2: width - 8, y1: top + 2, y2: top + 2, stroke: 'var(--tile-edge)', 'stroke-width': 1 }, body);
     h = top + buildInfoKind(el('g', { transform: `translate(0 ${top})` }, body), width);
   }
+  // a surface lens (Noise, Dew, Pores): its settings
+  const sh = objs.length ? surfaceSection(el('g', { transform: `translate(0 ${h})` }, body), width, objs, textButton) : 0;
+  if (sh) { if (h) el('line', { x1: 8, x2: width - 8, y1: h + 2, y2: h + 2, stroke: 'var(--tile-edge)', 'stroke-width': 1 }, body); h += sh; }
   // a masked group (or its mask, being edited): the mask's own section, last
   const mk = objs.length ? maskOfSel(objs) : null;
   if (!mk) return h;
