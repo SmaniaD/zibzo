@@ -340,6 +340,9 @@ Firefox (computador) & Não instala apps; o zibzo funciona numa aba comum, tamb�
 
 Quando sai uma versão nova do zibzo, a próxima visita com internet a pega sozinha.
 
+Instalado pelo Chrome ou pelo Edge, o zibzo também abre arquivos \file{.zibzo} com um clique duplo
+(Seção~\ref{sec:zibzofile}).
+
 \section{Sua primeira figura em cinco minutos}\label{sec:tour}
 \begin{enumerate}[leftmargin=*,label=\textbf{\arabic*.}]
   \item \textbf{Desenhe um círculo.} Toque em \btn{Ellipse}{Ellipse} (ou aperte \keys{O}) e arraste na tela.
@@ -1739,6 +1742,14 @@ Acrescentar põe o desenho do arquivo por cima do atual, então num desenho vazi
 arquivo. Tudo recebe identificadores novos (acrescentar duas vezes dá duas cópias), grupos continuam grupos, e o nível $N$
 do arquivo vai para o nível $N$ aqui. Arquivos \file{.mexendo} antigos abrem do mesmo jeito.
 
+\paragraph{Clique duplo num arquivo.}\index{clique duplo num arquivo .zibzo}\index{abrir um desenho!do computador} Com o zibzo
+instalado como app no Chrome ou no Edge (Seção~\ref{sec:install}), um clique duplo num arquivo \file{.zibzo} no Finder,
+no Explorer ou no gerenciador de arquivos do Linux abre uma janela do zibzo com esse arquivo como desenho próprio, como em
+\ui{Open a file}. Na primeira vez, o navegador pergunta se o zibzo pode abrir esses arquivos. Se o arquivo abrir em outro
+programa, use \ui{Abrir com} $\to$ \ui{zibzo} uma vez (no Mac, \ui{Obter Informações} $\to$ \ui{Abrir com} $\to$
+\ui{Alterar Tudo} vira a regra). O Safari (\ui{Adicionar ao Dock}) e o Firefox não fazem isso: neles, abra o arquivo
+por \btn{Open}{Open}.
+
 \paragraph{Versão do arquivo.}\index{versão do zibzo} Todo arquivo \file{.zibzo} (também os de \ui{Download},
 \ui{Back up all}, GitHub e Dropbox) registra a versão do zibzo que o salvou, por exemplo \verb|"app":"0.1"|.
 Arquivos salvos antes de existirem versões não têm esse campo e contam como versão 0.1. Um arquivo de uma versão
@@ -1753,10 +1764,16 @@ No aplicativo, \btn{Library}{Library} abre os desenhos guardados neste dispositi
   \item \ui{Open files as new drawings} importa arquivos \file{.zibzo}, cada um como um desenho próprio;
   \item \ui{Back up all} baixa um \file{.zip} com todos os desenhos como arquivos \file{.zibzo}.
 \end{itemize}
+\paragraph{Exemplos.}\index{exemplos} Em \ui{Examples}, no fim da biblioteca, ficam desenhos feitos com o zibzo
+(vasos com azulejamentos, pontos curvados por uma lente e outros). \ui{Add and open} copia um deles para os seus
+desenhos e o abre; \ui{Add} só copia. A cópia é sua para mudar, desmontar ou reaproveitar os azulejamentos e os botões
+de estilo e de objeto: o exemplo nunca muda, e adicioná-lo de novo cria outra cópia (\file{vases}, \file{vases-2},
+\dots). Os exemplos vêm com o aplicativo, então funcionam também sem internet. Na tela inicial, \ui{An example} abre a
+biblioteca já neles.
 Cada desenho tem um endereço, \verb|?room=<nome>|, que pode ser salvo nos favoritos. O endereço sem \verb|?room=| mostra a
 tela inicial, \ui{What are we drawing today?}: crie um desenho (sem nome digitado ele se chama \file{draw} e seis
 dígitos aleatórios, como \file{draw483920}; o mesmo vale para \ui{New drawing} na biblioteca), continue um recente ou
-abra um deste aparelho, do GitHub ou Dropbox, ou de um arquivo. \ui{Close this drawing}, no menu \ui{Open}, volta a
+abra um deste aparelho, do GitHub ou Dropbox, ou de um arquivo, ou comece por um exemplo. \ui{Close this drawing}, no menu \ui{Open}, volta a
 ela; o desenho continua salvo.
 
 \shot[0.8\linewidth]{library-crop}{A biblioteca: os desenhos neste dispositivo.}{fig:library}

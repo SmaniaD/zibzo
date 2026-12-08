@@ -203,6 +203,28 @@ test('Library: a biblioteca de desenhos abre', async () => {
   assert.equal(await dialogOpen(), 0);
 });
 
+test('start screen "An example": the library shows the examples, "Add and open" copies one in and opens it', async () => {
+  const other = await page.context().newPage();
+  other.on('pageerror', (e) => problems.push(`JavaScript error (examples tab): ${e.message}`));
+  await other.goto(url + '?mode=local');
+  await other.waitForFunction(() => { const s = document.getElementById('splash'); return !s || s.hidden; }, null, { timeout: 5000 });
+  await other.click('#homeExamples');
+  await other.waitForSelector('#libExamplesBox[open] #libExamples .libcard', { timeout: 10000 });
+  const titles = await other.$$eval('#libExamples .libcard .libinfo b', (bs) => bs.map((b) => b.textContent));
+  assert.ok(titles.includes('Vases'), `examples shown: ${titles}`);
+  const card = other.locator('#libExamples .libcard', { hasText: 'Vases' });
+  await card.locator('button', { hasText: 'Add and open' }).click();
+  await other.waitForURL(/[?&]room=vases/, { timeout: 10000 });
+  await other.waitForFunction(() => window.zibzo && window.zibzo.S.online && Object.keys(window.zibzo.S.doc.objects).length > 0, null, { timeout: 15000 });
+  // a second copy gets a name of its own, and the first one is not touched
+  await other.goto(url + '?mode=local');
+  await other.click('#homeExamples');
+  await other.waitForSelector('#libExamples .libcard', { timeout: 10000 });
+  await other.locator('#libExamples .libcard', { hasText: 'Vases' }).locator('button', { hasText: /^Add$/ }).click();
+  await other.waitForFunction(() => /vases-2/.test(document.getElementById('libStatus').textContent), null, { timeout: 10000 });
+  await other.close();
+});
+
 test('Open, Theme e Background abrem os menus deles', async () => {
   for (const b of ['Open', 'Theme', 'Background']) {
     await closeAll();
@@ -2791,6 +2813,36 @@ test('conversions to shapes keep the pattern noise, the surface and the lens', a
     return out;
   });
   assert.deepEqual(r, { text: true, keeps: ['bezier', 10, 6, 0.5], baked: ['bezier', 0, 6, true], tiling: [true, true] });
+});
+
+test('a .zibzo file opened from the computer (installed app, launchQueue) loads as its own drawing', async () => {
+  // the manifest asks the system to send .zibzo files to the installed app
+  const manifest = await (await fetch(url + 'manifest.webmanifest')).json();
+  const exts = (manifest.file_handlers || []).flatMap((h) => Object.values(h.accept || {}).flat());
+  assert.ok(exts.includes('.zibzo'), 'manifest file_handlers should accept .zibzo');
+  // a drawing file with two rectangles, as "zibzo file (to open again)" writes it
+  const text = await page.evaluate(() => {
+    const doc = structuredClone(window.zibzo.S.doc);
+    const layer = doc.layers[0].id, rect = { type: 'rect', layer, y: 10, w: 50, h: 40, stroke: '#1e1e1e', fill: '#ffd43b', sw: 2 };
+    doc.objects = { la1: { ...rect, id: 'la1', x: 10, z: 1 }, la2: { ...rect, id: 'la2', x: 90, z: 2 } };
+    return JSON.stringify({ format: 'zibzo-drawing', version: 1, doc });
+  });
+  // the page cannot be launched as an installed app here: a stand-in launchQueue (defineProperty, since
+  // Chromium has a built-in one that ignores assignment) hands the file over as the system would
+  const p2 = await page.context().newPage();
+  p2.on('pageerror', (e) => problems.push(`JavaScript error (launch page): ${e.message}`));
+  await p2.addInitScript((t) => {
+    Object.defineProperty(window, 'launchQueue', { configurable: true, value: {
+      setConsumer(fn) {
+        if (location.search.includes('room=')) return; // only the launch page (start screen) gets the file
+        setTimeout(() => fn({ files: [{ kind: 'file', name: 'from-finder.zibzo', getFile: async () => new File([t], 'from-finder.zibzo') }] }), 50);
+      },
+    } });
+  }, text);
+  await p2.goto(url + '?mode=local');
+  await p2.waitForURL(/room=from-finder/, { timeout: 15000 });
+  await p2.waitForFunction(() => window.zibzo && window.zibzo.S.online && Object.keys(window.zibzo.S.doc.objects).length === 2, null, { timeout: 15000 });
+  await p2.close();
 });
 
 test('no console errors from start to finish', () => {
