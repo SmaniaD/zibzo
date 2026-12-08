@@ -19,10 +19,10 @@
 \indexentry{Formula button@\textsf  {Formula} button|hyperpage}{6}
 \indexentry{Text button@\textsf  {Text} button|hyperpage}{6}
 \indexentry{Export button@\textsf  {Export} button|hyperpage}{6}
-\indexentry{help|hyperpage}{6}
-\indexentry{button names|hyperpage}{6}
-\indexentry{Help button@\textsf  {Help} button|hyperpage}{6}
-\indexentry{version of zibzo|hyperpage}{6}
+\indexentry{help|hyperpage}{7}
+\indexentry{button names|hyperpage}{7}
+\indexentry{Help button@\textsf  {Help} button|hyperpage}{7}
+\indexentry{version of zibzo|hyperpage}{7}
 \indexentry{Theme button@\textsf  {Theme} button|hyperpage}{7}
 \indexentry{zoom|hyperpage}{8}
 \indexentry{pan|hyperpage}{8}
@@ -354,6 +354,9 @@
 \indexentry{Open button@\textsf  {Open} button|hyperpage}{56}
 \indexentry{opening a drawing|hyperpage}{56}
 \indexentry{Library button@\textsf  {Library} button|hyperpage}{56}
+\indexentry{double-click a .zibzo file|hyperpage}{57}
+\indexentry{opening a drawing!from the computer|hyperpage}{57}
+\indexentry{Open button@\textsf  {Open} button|hyperpage}{57}
 \indexentry{version of zibzo|hyperpage}{57}
 \indexentry{library|hyperindexformat{\textbf}}{57}
 \indexentry{drawings on this device|hyperpage}{57}
@@ -363,8 +366,8 @@
 \indexentry{GitHub|hyperindexformat{\textbf}}{58}
 \indexentry{cloud saving|hyperpage}{58}
 \indexentry{Cloud button@\textsf  {Cloud} button|hyperpage}{58}
-\indexentry{Cloud button@\textsf  {Cloud} button|hyperpage}{58}
-\indexentry{Cloud button@\textsf  {Cloud} button|hyperpage}{58}
+\indexentry{Cloud button@\textsf  {Cloud} button|hyperpage}{59}
+\indexentry{Cloud button@\textsf  {Cloud} button|hyperpage}{59}
 \indexentry{auto-save|hyperpage}{59}
 \indexentry{versions|hyperpage}{59}
 \indexentry{Dropbox|hyperindexformat{\textbf}}{60}

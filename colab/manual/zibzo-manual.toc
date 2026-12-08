@@ -10,7 +10,7 @@
 \contentsline {section}{\numberline {2.1}Opening zibzo}{4}{section.2.1}%
 \contentsline {section}{\numberline {2.2}Installing it as an app}{6}{section.2.2}%
 \contentsline {section}{\numberline {2.3}Your first figure in five minutes}{6}{section.2.3}%
-\contentsline {section}{\numberline {2.4}Help and button names}{6}{section.2.4}%
+\contentsline {section}{\numberline {2.4}Help and button names}{7}{section.2.4}%
 \contentsline {chapter}{\numberline {3}The workspace}{8}{chapter.3}%
 \contentsline {section}{\numberline {3.1}Moving around the canvas}{8}{section.3.1}%
 \contentsline {section}{\numberline {3.2}The mouse pointer}{8}{section.3.2}%
@@ -101,15 +101,16 @@
 \contentsline {section}{\numberline {10.1}Saving happens by itself}{56}{section.10.1}%
 \contentsline {section}{\numberline {10.2}Buttons travel with the drawing}{56}{section.10.2}%
 \contentsline {section}{\numberline {10.3}The zibzo file}{56}{section.10.3}%
-\contentsline {paragraph}{\nonumberline Version of the file.}{57}{paragraph*.103}%
+\contentsline {paragraph}{\nonumberline Double-clicking a file.}{57}{paragraph*.103}%
+\contentsline {paragraph}{\nonumberline Version of the file.}{57}{paragraph*.105}%
 \contentsline {section}{\numberline {10.4}The library of drawings}{57}{section.10.4}%
 \contentsline {section}{\numberline {10.5}Keep copies elsewhere}{58}{section.10.5}%
 \contentsline {section}{\numberline {10.6}Saving to GitHub}{58}{section.10.6}%
-\contentsline {paragraph}{\nonumberline Set it up once.}{58}{paragraph*.106}%
-\contentsline {paragraph}{\nonumberline The cloud menu.}{58}{paragraph*.109}%
-\contentsline {paragraph}{\nonumberline The status dot.}{59}{paragraph*.111}%
+\contentsline {paragraph}{\nonumberline Set it up once.}{58}{paragraph*.108}%
+\contentsline {paragraph}{\nonumberline The cloud menu.}{59}{paragraph*.111}%
+\contentsline {paragraph}{\nonumberline The status dot.}{60}{paragraph*.113}%
 \contentsline {section}{\numberline {10.7}Saving to Dropbox}{60}{section.10.7}%
-\contentsline {paragraph}{\nonumberline Set it up once.}{60}{paragraph*.113}%
+\contentsline {paragraph}{\nonumberline Set it up once.}{60}{paragraph*.115}%
 \contentsline {chapter}{\numberline {11}Working together}{61}{chapter.11}%
 \contentsline {section}{\numberline {11.1}Several tabs of the same drawing}{61}{section.11.1}%
 \contentsline {section}{\numberline {11.2}Drawing with other people}{61}{section.11.2}%
@@ -131,5 +132,5 @@
 \contentsline {section}{\numberline {C.3}Files of the program}{74}{section.C.3}%
 \contentsline {section}{\numberline {C.4}License}{74}{section.C.4}%
 \contentsline {section}{\numberline {C.5}Licenses of bundled components}{74}{section.C.5}%
-\contentsline {chapter}{Index}{75}{section*.122}%
+\contentsline {chapter}{Index}{75}{section*.124}%
 \providecommand \tocbasic@end@toc@file {}\tocbasic@end@toc@file 
