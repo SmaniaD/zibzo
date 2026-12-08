@@ -1,0 +1,8 @@
+{
+  "examples": [
+    { "file": "vases.zibzo", "title": "Vases", "about": "Five vases, each filled with a tiling of its own." },
+    { "file": "dots.zibzo", "title": "Dots", "about": "Tilings of dots, bent into a sphere by a lens." },
+    { "file": "space.zibzo", "title": "Space", "about": "A small ship and a planet: gradients and patterns." },
+    { "file": "star.zibzo", "title": "Star", "about": "A star filled with a texture." }
+  ]
+}
