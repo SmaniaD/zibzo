@@ -48,6 +48,23 @@
   </tr>
 </table>
 
+<p align="center"><b>Examples made with zibzo</b></p>
+
+<table>
+  <tr>
+    <td width="25%"><img src="docs/examples/dots.jpg" alt="Colored dots on a dark grid, with a round window of stars and crosses"></td>
+    <td width="25%"><img src="docs/examples/space.jpg" alt="A small blue spaceship near a big orange planet with stripes"></td>
+    <td width="25%"><img src="docs/examples/star.jpg" alt="An eight-pointed star with a giraffe-like orange texture"></td>
+    <td width="25%"><img src="docs/examples/vases.jpg" alt="Five tall patterned vases on a flower-patterned box, blue background"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Dots</sub></td>
+    <td align="center"><sub>Space</sub></td>
+    <td align="center"><sub>Star</sub></td>
+    <td align="center"><sub>Vases</sub></td>
+  </tr>
+</table>
+
 <p align="center">
   © 2026 Daniel Smania · <a href="LICENSE">MIT License</a> · <a href="THIRD-PARTY-NOTICES.md">third-party notices</a>
 </p>
