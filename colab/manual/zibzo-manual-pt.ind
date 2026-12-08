@@ -61,7 +61,7 @@
   \item caneta tinteiro\dotfill \hyperpage{14}
   \item cantos arredondados\dotfill \hyperpage{17}
   \item clique duplo num arquivo .zibzo\dotfill \hyperpage{58}
-  \item \textsf  {Cloud} (botão)\dotfill \hyperpage{59--61}, 
+  \item \textsf  {Cloud} (botão)\dotfill \hyperpage{60, 61}, 
 		\hyperpage{71}
   \item colaboração\dotfill \hyperindexformat{\textbf}{62}
   \item colar uma imagem\dotfill \hyperpage{20}
@@ -135,7 +135,7 @@
   \item espelhar\dotfill \hyperpage{27}
   \item espessura\dotfill \hyperpage{35}
   \item estrela\dotfill \hyperpage{18}
-  \item exemplos\dotfill \hyperpage{1}
+  \item exemplos\dotfill \hyperpage{1}, \hyperpage{59}
   \item \textsf  {Export} (botão)\dotfill \hyperpage{iv}, 
 		\hyperpage{6}, \hyperpage{32}, \hyperpage{57}, 
 		\hyperpage{64}, \hyperpage{71}
@@ -172,7 +172,7 @@
 
   \item gestos\dotfill \hyperindexformat{\textbf}{72}
   \item girar\dotfill \hyperpage{22}
-  \item GitHub\dotfill \hyperindexformat{\textbf}{59}
+  \item GitHub\dotfill \hyperindexformat{\textbf}{60}
   \item GitHub Pages\dotfill \hyperpage{74}
   \item grade\dotfill \hyperpage{9}
   \item gravura\dotfill \hyperpage{38}
@@ -278,7 +278,7 @@
   \item nível\dotfill \hyperindexformat{\textbf}{55}
     \subitem destacar\dotfill \hyperpage{55}
   \item nomes dos botões\dotfill \hyperpage{7}
-  \item nuvem\dotfill \hyperpage{59}
+  \item nuvem\dotfill \hyperpage{60}
 
   \indexspace
 
@@ -381,7 +381,7 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large S}\par\nopagebreak
 
   \item sala\dotfill \hyperpage{62}
-  \item salvamento automático\dotfill \hyperpage{60}
+  \item salvamento automático\dotfill \hyperpage{61}
   \item salvar\dotfill \hyperpage{57}
   \item segurar o dedo\dotfill \hyperpage{25}
   \item \textsf  {Select} (botão)\dotfill \hyperpage{iv}, 
