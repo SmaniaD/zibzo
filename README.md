@@ -52,16 +52,18 @@
 
 <table>
   <tr>
-    <td width="25%"><img src="docs/examples/dots.jpg" alt="Colored dots on a dark grid, with a round window of stars and crosses"></td>
-    <td width="25%"><img src="docs/examples/space.jpg" alt="A small blue spaceship near a big orange planet with stripes"></td>
-    <td width="25%"><img src="docs/examples/star.jpg" alt="An eight-pointed star with a giraffe-like orange texture"></td>
-    <td width="25%"><img src="docs/examples/vases.jpg" alt="Five tall patterned vases on a flower-patterned box, blue background"></td>
+    <td width="20%"><img src="docs/examples/dots.jpg" alt="Colored dots on a dark grid, with a round window of stars and crosses"></td>
+    <td width="20%"><img src="docs/examples/space.jpg" alt="A small blue spaceship near a big orange planet with stripes"></td>
+    <td width="20%"><img src="docs/examples/star.jpg" alt="An eight-pointed star with a giraffe-like orange texture"></td>
+    <td width="20%"><img src="docs/examples/vases.jpg" alt="Five tall patterned vases on a flower-patterned box, blue background"></td>
+    <td width="20%"><img src="docs/examples/symbols.jpg" alt="LaTeX symbols with patterns and outlines: an integral, a square root, a big N, over a checkered gradient"></td>
   </tr>
   <tr>
     <td align="center"><sub>Dots</sub></td>
     <td align="center"><sub>Space</sub></td>
     <td align="center"><sub>Star</sub></td>
     <td align="center"><sub>Vases</sub></td>
+    <td align="center"><sub>Symbols</sub></td>
   </tr>
 </table>
 
