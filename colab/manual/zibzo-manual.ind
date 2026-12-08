@@ -26,7 +26,7 @@
   \item Bookman\dotfill \hyperpage{46}
   \item boolean operations\dotfill \hyperindexformat{\textbf}{51}
   \item brush\dotfill \hyperpage{14}
-  \item button names\dotfill \hyperpage{6}
+  \item button names\dotfill \hyperpage{7}
   \item Bézier curve\dotfill \hyperpage{19}
 
   \indexspace
@@ -38,7 +38,7 @@
   \item circle\dotfill \hyperpage{17}
   \item clipboard\dotfill \hyperpage{24}
   \item clipping mask\dotfill \hyperindexformat{\see{mask}}{29}
-  \item \textsf  {Cloud} button\dotfill \hyperpage{58}, \hyperpage{60}, 
+  \item \textsf  {Cloud} button\dotfill \hyperpage{58--60}, 
 		\hyperpage{70}
   \item cloud saving\dotfill \hyperpage{58}
   \item collaboration\dotfill \hyperindexformat{\textbf}{61}
@@ -78,6 +78,7 @@
   \item \textsf  {Delete} button\dotfill \hyperpage{24}, \hyperpage{69}
   \item dew\dotfill \hyperpage{28}
   \item distribute\dotfill \hyperpage{23}
+  \item double-click a .zibzo file\dotfill \hyperpage{57}
   \item Draft\dotfill \hyperpage{38}
   \item \textsf  {Draft} button\dotfill \hyperpage{38}, \hyperpage{70}
   \item drag a button onto the drawing\dotfill \hyperpage{14}
@@ -161,8 +162,8 @@
 
   \item halftone\dotfill \hyperpage{38}
   \item hatching\dotfill \hyperindexformat{\see{pattern}}{37}
-  \item help\dotfill \hyperpage{6}
-  \item \textsf  {Help} button\dotfill \hyperpage{4}, \hyperpage{6}, 
+  \item help\dotfill \hyperpage{7}
+  \item \textsf  {Help} button\dotfill \hyperpage{4}, \hyperpage{7}, 
 		\hyperpage{70}
   \item Helvetica\dotfill \hyperpage{46}
   \item highlighter\dotfill \hyperindexformat{\textbf}{14}
@@ -269,9 +270,10 @@
   \item \textsf  {Open alone} button\dotfill \hyperpage{26}, 
 		\hyperpage{30}, \hyperpage{32}, \hyperpage{39}, 
 		\hyperpage{69}
-  \item \textsf  {Open} button\dotfill \hyperpage{56}, \hyperpage{61}, 
-		\hyperpage{70}
+  \item \textsf  {Open} button\dotfill \hyperpage{56, 57}, 
+		\hyperpage{61}, \hyperpage{70}
   \item opening a drawing\dotfill \hyperpage{56}
+    \subitem from the computer\dotfill \hyperpage{57}
   \item order of the effects\dotfill \hyperpage{29}
   \item outline of letters\dotfill \hyperpage{49}
 
@@ -454,7 +456,7 @@
 \pagebreak[2]\vspace{6pt}{\sffamily\bfseries\color{zorange}\large V}\par\nopagebreak
 
   \item vector graphics\dotfill \hyperpage{1}
-  \item version of zibzo\dotfill \hyperpage{iv}, \hyperpage{6}, 
+  \item version of zibzo\dotfill \hyperpage{iv}, \hyperpage{7}, 
 		\hyperpage{57}
   \item versions\dotfill \hyperpage{59}
 

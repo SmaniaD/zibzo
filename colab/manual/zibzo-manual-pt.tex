@@ -340,6 +340,9 @@ Firefox (computador) & Não instala apps; o zibzo funciona numa aba comum, tamb�
 
 Quando sai uma versão nova do zibzo, a próxima visita com internet a pega sozinha.
 
+Instalado pelo Chrome ou pelo Edge, o zibzo também abre arquivos \file{.zibzo} com um clique duplo
+(Seção~\ref{sec:zibzofile}).
+
 \section{Sua primeira figura em cinco minutos}\label{sec:tour}
 \begin{enumerate}[leftmargin=*,label=\textbf{\arabic*.}]
   \item \textbf{Desenhe um círculo.} Toque em \btn{Ellipse}{Ellipse} (ou aperte \keys{O}) e arraste na tela.
@@ -1738,6 +1741,14 @@ Um arquivo aberto como desenho próprio leva o nome do arquivo (\verb|?room=<nom
 Acrescentar põe o desenho do arquivo por cima do atual, então num desenho vazio você obtém exatamente o desenho do
 arquivo. Tudo recebe identificadores novos (acrescentar duas vezes dá duas cópias), grupos continuam grupos, e o nível $N$
 do arquivo vai para o nível $N$ aqui. Arquivos \file{.mexendo} antigos abrem do mesmo jeito.
+
+\paragraph{Clique duplo num arquivo.}\index{clique duplo num arquivo .zibzo}\index{abrir um desenho!do computador} Com o zibzo
+instalado como app no Chrome ou no Edge (Seção~\ref{sec:install}), um clique duplo num arquivo \file{.zibzo} no Finder,
+no Explorer ou no gerenciador de arquivos do Linux abre uma janela do zibzo com esse arquivo como desenho próprio, como em
+\ui{Open a file}. Na primeira vez, o navegador pergunta se o zibzo pode abrir esses arquivos. Se o arquivo abrir em outro
+programa, use \ui{Abrir com} $\to$ \ui{zibzo} uma vez (no Mac, \ui{Obter Informações} $\to$ \ui{Abrir com} $\to$
+\ui{Alterar Tudo} vira a regra). O Safari (\ui{Adicionar ao Dock}) e o Firefox não fazem isso: neles, abra o arquivo
+por \btn{Open}{Open}.
 
 \paragraph{Versão do arquivo.}\index{versão do zibzo} Todo arquivo \file{.zibzo} (também os de \ui{Download},
 \ui{Back up all}, GitHub e Dropbox) registra a versão do zibzo que o salvou, por exemplo \verb|"app":"0.1"|.

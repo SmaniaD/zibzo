@@ -309,6 +309,44 @@ export function exportMenu() {
   ]);
 }
 
+// opens a .zibzo file as a drawing of its own: 'here' (in place of this page) or 'tab' (a new one)
+export async function openDrawingFile(file, where) {
+  let text = '', raw = null;
+  try { text = await file.text(); raw = JSON.parse(text); } catch { raw = null; }
+  const src = isDrawingFile(raw) ? raw.doc : raw;
+  if (!src || typeof src !== 'object' || !Array.isArray(src.layers) || !src.objects || typeof src.objects !== 'object') return toast(`${file.name} is not a zibzo drawing file`);
+  const base = file.name.replace(/\.(zibzo|mexendo|json)$/i, '');
+  const title = (isDrawingFile(raw) && raw.title) || base;
+  try {
+    let target, big = false;
+    // without a server: becomes a library drawing; with a server: the new room takes the file when it opens (as in ghOpen)
+    if (LOCAL) target = await createDrawing(roomName(base), title, cleanDoc(src));
+    else {
+      target = await freeRoom(roomName(base));
+      const pend = { text, path: null };
+      store.set('pending.' + target, pend);
+      if (!store.get('pending.' + target, null)) { if (!handOver(target, pend)) throw new Error('The drawing is too large to hand over to another page'); big = true; }
+    }
+    const url = pageUrl(big ? { room: target, handoff: 1 } : { room: target });
+    net.flush();
+    // delivery by message needs this page alive: a big drawing opens in a new tab
+    if (where === 'here' && !big) { location.href = url; return; }
+    if (window.open(url, '_blank')) return toast(`"${title}" opened in a new tab`);
+    // the browser blocked the new tab (time passed since the tap): one more tap opens it
+    openPopup(...openSpot(), [[`Open "${title.slice(0, 24)}" in a new tab`, () => { if (!window.open(url, '_blank')) location.href = url; }]], 300);
+  } catch (e) { toast(e && e.message ? e.message : String(e)); }
+}
+// files the system asked zibzo to open (launchQueue, see initFiles): the first one opens in this window,
+// the others in new tabs first (if the browser allows them without a tap), as leaving this page ends the loop
+export async function onLaunch(params) {
+  const handles = [...((params && params.files) || [])];
+  for (const h of handles.slice(1).concat(handles.slice(0, 1))) {
+    let file;
+    try { file = await h.getFile(); } catch { toast('Could not read the file'); continue; }
+    await openDrawingFile(file, h === handles[0] ? 'here' : 'tab');
+  }
+}
+
 // what runs when the page opens (app.js calls this, in the usual order)
 export function initFiles() {
   listenForClose();
@@ -319,35 +357,14 @@ export function initFiles() {
   };
   openpick.style.display = 'none';
   document.body.appendChild(openpick);
-  openpick.onchange = async () => {
+  openpick.onchange = () => {
     const file = openpick.files && openpick.files[0], where = openWhere;
     openpick.value = '';
-    if (!file) return;
-    let text = '', raw = null;
-    try { text = await file.text(); raw = JSON.parse(text); } catch { raw = null; }
-    const src = isDrawingFile(raw) ? raw.doc : raw;
-    if (!src || typeof src !== 'object' || !Array.isArray(src.layers) || !src.objects || typeof src.objects !== 'object') return toast(`${file.name} is not a zibzo drawing file`);
-    const base = file.name.replace(/\.(zibzo|mexendo|json)$/i, '');
-    const title = (isDrawingFile(raw) && raw.title) || base;
-    try {
-      let target, big = false;
-      // without a server: becomes a library drawing; with a server: the new room takes the file when it opens (as in ghOpen)
-      if (LOCAL) target = await createDrawing(roomName(base), title, cleanDoc(src));
-      else {
-        target = await freeRoom(roomName(base));
-        const pend = { text, path: null };
-        store.set('pending.' + target, pend);
-        if (!store.get('pending.' + target, null)) { if (!handOver(target, pend)) throw new Error('The drawing is too large to hand over to another page'); big = true; }
-      }
-      const url = pageUrl(big ? { room: target, handoff: 1 } : { room: target });
-      net.flush();
-      // delivery by message needs this page alive: a big drawing opens in a new tab
-      if (where === 'here' && !big) { location.href = url; return; }
-      if (window.open(url, '_blank')) return toast(`"${title}" opened in a new tab`);
-      // the browser blocked the new tab (time passed since the tap): one more tap opens it
-      openPopup(...openSpot(), [[`Open "${title.slice(0, 24)}" in a new tab`, () => { if (!window.open(url, '_blank')) location.href = url; }]], 300);
-    } catch (e) { toast(e && e.message ? e.message : String(e)); }
+    if (file) openDrawingFile(file, where);
   };
+  // a .zibzo file double-clicked in the computer's file manager, with zibzo installed as an app
+  // (Chrome/Edge): the manifest's file_handlers opens a new zibzo window and hands the file over here
+  if ('launchQueue' in window) window.launchQueue.setConsumer(onLaunch);
   // the file can also be dragged onto the drawing
   window.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
   window.addEventListener('drop', (e) => {

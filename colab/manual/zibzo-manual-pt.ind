@@ -7,6 +7,7 @@
   \item abas do navegador\dotfill \hyperpage{62}
   \item abrir sozinho\dotfill \hyperpage{32}
   \item abrir um desenho\dotfill \hyperpage{57}
+    \subitem do computador\dotfill \hyperpage{58}
   \item ajuda\dotfill \hyperpage{7}
   \item alinhar\dotfill \hyperindexformat{\textbf}{23}
     \subitem com outros objetos\dotfill \hyperpage{9}
@@ -59,6 +60,7 @@
     \subitem pontas\dotfill \hyperindexformat{\textbf}{14}
   \item caneta tinteiro\dotfill \hyperpage{14}
   \item cantos arredondados\dotfill \hyperpage{17}
+  \item clique duplo num arquivo .zibzo\dotfill \hyperpage{58}
   \item \textsf  {Cloud} (botão)\dotfill \hyperpage{59--61}, 
 		\hyperpage{71}
   \item colaboração\dotfill \hyperindexformat{\textbf}{62}
@@ -284,8 +286,8 @@
 
   \item opacidade\dotfill \hyperpage{43}
     \subitem traço, preenchimento, padrão\dotfill \hyperpage{43}
-  \item \textsf  {Open} (botão)\dotfill \hyperpage{57}, \hyperpage{62}, 
-		\hyperpage{71}
+  \item \textsf  {Open} (botão)\dotfill \hyperpage{57, 58}, 
+		\hyperpage{62}, \hyperpage{71}
   \item \textsf  {Open alone} (botão)\dotfill \hyperpage{26}, 
 		\hyperpage{30}, \hyperpage{32}, \hyperpage{39}, 
 		\hyperpage{70}
@@ -471,7 +473,7 @@
 
   \item versão do zibzo\dotfill \hyperpage{iv}, \hyperpage{7}, 
 		\hyperpage{58}
-  \item versões\dotfill \hyperpage{60}
+  \item versões\dotfill \hyperpage{61}
 
   \indexspace
 
