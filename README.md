@@ -6,8 +6,8 @@
 </p>
 
 <p align="center">
-  A vector drawing editor for figures: shapes, arrows, LaTeX formulas, styled text and
-  images, exported to SVG, PDF, EPS, TikZ, LaTeX, PNG and JPG.
+  A vector drawing editor for figures: shapes, arrows, LaTeX formulas, styled text,
+  images, tilings, lenses and masks, exported to SVG, PDF, EPS, TikZ, LaTeX, PNG and JPG.
 </p>
 
 <p align="center">
@@ -36,6 +36,35 @@
     <td align="center"><sub>Pen tips</sub></td>
     <td align="center"><sub>Images and PDF pages</sub></td>
   </tr>
+  <tr>
+    <td width="33%"><img src="docs/screenshots/lens.jpg" alt="A lens bending a hatched rectangle, a dotted ellipse and a text through a violet grid"></td>
+    <td width="33%"><img src="docs/screenshots/tilings.jpg" alt="Shapes filled with a tiling: a bird motif repeated by a wallpaper group, with light and shade"></td>
+    <td width="33%"><img src="docs/screenshots/textures.jpg" alt="The fifteen textures: stippling, halftone, hand-drawn, engraving, weave, wood, marble and others"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Lenses bend anything</sub></td>
+    <td align="center"><sub>Tilings with the 17 wallpaper groups</sub></td>
+    <td align="center"><sub>Textures</sub></td>
+  </tr>
+</table>
+
+<p align="center"><b>Examples made with zibzo</b></p>
+
+<table>
+  <tr>
+    <td width="20%"><img src="docs/examples/dots.jpg" alt="Colored dots on a dark grid, with a round window of stars and crosses"></td>
+    <td width="20%"><img src="docs/examples/space.jpg" alt="A small blue spaceship near a big orange planet with stripes"></td>
+    <td width="20%"><img src="docs/examples/star.jpg" alt="An eight-pointed star with a giraffe-like orange texture"></td>
+    <td width="20%"><img src="docs/examples/vases.jpg" alt="Five tall patterned vases on a flower-patterned box, blue background"></td>
+    <td width="20%"><img src="docs/examples/symbols.jpg" alt="LaTeX symbols with patterns and outlines: an integral, a square root, a big N, over a checkered gradient"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Dots</sub></td>
+    <td align="center"><sub>Space</sub></td>
+    <td align="center"><sub>Star</sub></td>
+    <td align="center"><sub>Vases</sub></td>
+    <td align="center"><sub>Symbols</sub></td>
+  </tr>
 </table>
 
 <p align="center">
@@ -57,16 +86,40 @@ Android):
 - **Several tabs** (or app windows) of the same drawing stay in sync; if the leading tab
   closes, another takes over.
 - **Cloud saving** to **GitHub** and **Dropbox**, with auto-save, straight from the browser.
-- **Exports**: zibzo file, SVG (levels as Inkscape layers), vector PDF, EPS, TikZ, standalone
-  LaTeX, LaTeX + PSfrag, PNG and JPG (1× and 3×, transparent PNG).
+- **Exports**: zibzo file, SVG (levels as Inkscape layers), vector PDF (fonts embedded), EPS,
+  TikZ, standalone LaTeX, LaTeX + PSfrag, PNG and JPG (1× and 3×, transparent PNG). The
+  manual has a table of what each format can and cannot keep.
 - **Drawing tools**: pen with **pen tips** (round, fountain pen, pressure brush, marker,
-  pencil, highlighter), lines, arrows (straight, curved, thick), rectangles, ellipses,
-  polygons, Bézier curves with point editing, text in 11 font families, LaTeX formulas.
-- **Styles**: solid or gradient fills, patterns, outlined and filled text, line types with
-  adjustable dashes, copy style, saved style buttons.
-- **Images**: paste or drop PNG, JPG or the first page of a PDF; they go into every export.
-- **Organizing**: levels, groups, lock, unite / intersect / subtract, align and distribute,
-  smart guides, snap to grid, exact position and size fields.
+  pencil, highlighter), lines and arrows (straight, curved, thick) whose ends **link to
+  shapes** with magnets, rectangles, ellipses, regular polygons and stars, polylines, Bézier
+  curves with point editing and **Simplify** (fewer points, same curve).
+- **Text and formulas**: text in 11 font families, bold and italic, alignment and wrapping,
+  inline `$...$` LaTeX formulas inside a sentence, and LaTeX formulas on their own (MathJax).
+  Texts and formulas take fills, gradients, patterns and outlines, and convert to shapes.
+- **Styles**: solid or gradient fills (with *Reverse colors*), patterns with light and shade,
+  **15 textures** (stippling, halftone, engraving, wood, marble, leather, bark...), pattern
+  noise, separate opacity for stroke, fill and pattern, line types with adjustable dashes,
+  background color of the drawing.
+- **Tilings**: draw one piece and zibzo repeats it with any of the **17 wallpaper groups**
+  (mirrors, turns, glides), live, as the pattern of any shape. *Tiling to shapes* and
+  *Pattern to shapes* turn them into ordinary shapes.
+- **Lenses**: bend any object, group or the whole drawing through a grid (arc, bulge, wave,
+  perspective, or by hand) without changing it; **surface lenses** add noise, dew drops or
+  pores. Lenses go into every export and can be baked into plain curves.
+- **Masks**: show only what is inside a shape (or, inverted, cut a hole), with an optional
+  soft edge and fade; nothing is cut, the objects stay editable underneath.
+- **Your own buttons**: *Copy style* makes style buttons, *Copy object* makes object buttons
+  that stamp copies, tilings get buttons too; new ones go to the *My Stuff* palette, and
+  they are saved inside the drawing.
+- **Images**: paste or drop PNG, JPG or the first page of a PDF; they go into every export
+  (and bend with a lens).
+- **Organizing**: levels, groups inside groups, lock, live unite / intersect / subtract with
+  a construction tree, align and distribute, smart guides, snap to grid, exact position and
+  size fields, open a group alone.
+- **Clipboard and drag-out**: copy and paste with other programs (PNG out, plus SVG in
+  Chrome and Edge; images, PDF pages, SVG and text in; editable objects between drawings and
+  computers); drag a selection out as PDF, EPS, PNG, TikZ, PSfrag and more, straight into
+  another program.
 - **Touch and pen** friendly (two-finger zoom, pen eraser), movable palettes that dock as
   edge tabs, themes, a help page and a user manual
   ([English](https://smaniad.github.io/zibzo/zibzo-manual.pdf), [português](https://smaniad.github.io/zibzo/zibzo-manual-pt.pdf)).

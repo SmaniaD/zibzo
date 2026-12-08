@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.12.8)  8 DEC 2026 16:22
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.12.8)  8 DEC 2026 17:16
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -290,7 +290,7 @@ LaTeX Font Info:    Overwriting math alphabet `\mathfrak' in version `bold'
 Package: babel 2024/01/07 v24.1 The Babel package
 \babel@savecnt=\count278
 \U@D=\dimen151
-\l@unhyphenated=\language10
+\l@unhyphenated=\language6
 
 (/usr/share/texlive/texmf-dist/tex/generic/babel/txtbabel.def)
 \bbl@readstream=\read2
@@ -299,7 +299,7 @@ Package: babel 2024/01/07 v24.1 The Babel package
 (/usr/share/texlive/texmf-dist/tex/generic/babel-portuges/brazil.ldf
 Language: portuges 2021/07/09 v1.2t Portuguese support from the babel system
 Package babel Info: Hyphen rules for 'brazil' set to \l@portuguese
-(babel)             (\language8). Reported on input line 111.
+(babel)             (\language5). Reported on input line 111.
 Package babel Info: Making " an active character on input line 143.
 ))
 (/usr/share/texlive/texmf-dist/tex/latex/xcolor/xcolor.sty
@@ -2465,29 +2465,29 @@ Package pdftex.def Info: icons/Library.png  used on input line 1759.
 <img/library-crop.jpg, id=1244, 1610.015pt x 961.5925pt>
 File: img/library-crop.jpg Graphic file (type jpg)
 <use img/library-crop.jpg>
-Package pdftex.def Info: img/library-crop.jpg  used on input line 1773.
+Package pdftex.def Info: img/library-crop.jpg  used on input line 1779.
 (pdftex.def)             Requested size: 355.09175pt x 212.07922pt.
 <icons/Cloud.png, id=1249, 136.51pt x 140.525pt>
 File: icons/Cloud.png Graphic file (type png)
 <use icons/Cloud.png>
-Package pdftex.def Info: icons/Cloud.png  used on input line 1783.
+Package pdftex.def Info: icons/Cloud.png  used on input line 1789.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
- [59 <./img/library-crop.jpg> <./icons/Cloud.png (PNG copy)>]
+ [59 <./img/library-crop.jpg>]
 File: icons/Cloud.png Graphic file (type png)
 <use icons/Cloud.png>
-Package pdftex.def Info: icons/Cloud.png  used on input line 1792.
+Package pdftex.def Info: icons/Cloud.png  used on input line 1798.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<img/menu-cloud.jpg, id=1255, 947.54pt x 1158.3275pt>
+<img/menu-cloud.jpg, id=1257, 947.54pt x 1158.3275pt>
 File: img/menu-cloud.jpg Graphic file (type jpg)
 <use img/menu-cloud.jpg>
-Package pdftex.def Info: img/menu-cloud.jpg  used on input line 1797.
+Package pdftex.def Info: img/menu-cloud.jpg  used on input line 1803.
 (pdftex.def)             Requested size: 275.19289pt x 336.40126pt.
 File: icons/Cloud.png Graphic file (type png)
 <use icons/Cloud.png>
-Package pdftex.def Info: icons/Cloud.png  used on input line 1801.
+Package pdftex.def Info: icons/Cloud.png  used on input line 1807.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
- [60 <./img/menu-cloud.jpg>]
-Underfull \hbox (badness 5217) in paragraph at lines 1831--1834
+ [60 <./icons/Cloud.png (PNG copy)> <./img/menu-cloud.jpg>]
+Underfull \hbox (badness 5217) in paragraph at lines 1837--1840
 []\T1/qpl/m/n/10.95 (+20) Em []$\T1/lmtt/m/n/10.95 https : / / www . dropbox . 
 com / developers / apps$[]\T1/qpl/m/n/10.95 (+20) , \T1/qhv/b/n/10.95 (+20) Cre
 -ate app\T1/qpl/m/n/10.95 (+20) : \T1/qhv/b/n/10.95 (+20) Sco-ped ac-cess\T1/qp
@@ -2495,7 +2495,7 @@ l/m/n/10.95 (+20) ,
  []
 
 
-Underfull \hbox (badness 1354) in paragraph at lines 1831--1834
+Underfull \hbox (badness 1354) in paragraph at lines 1837--1840
 \T1/qhv/b/n/10.95 (+20) App fol-der\T1/qpl/m/n/10.95 (+20) , qual-quer nome. Em
  \T1/qhv/b/n/10.95 (+20) Per-mis-si-ons\T1/qpl/m/n/10.95 (+20) , mar-que [][]\T
 1/lmtt/m/n/10.95 files.content.write []\T1/qpl/m/n/10.95 (+20) e
@@ -2503,23 +2503,23 @@ Underfull \hbox (badness 1354) in paragraph at lines 1831--1834
 
 File: icons/Cloud.png Graphic file (type png)
 <use icons/Cloud.png>
-Package pdftex.def Info: icons/Cloud.png  used on input line 1834.
+Package pdftex.def Info: icons/Cloud.png  used on input line 1840.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
 [61]
 chapter 11.
 File: icons/Open.png Graphic file (type png)
 <use icons/Open.png>
-Package pdftex.def Info: icons/Open.png  used on input line 1855.
+Package pdftex.def Info: icons/Open.png  used on input line 1861.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<img/collab-crop.jpg, id=1285, 1606.0pt x 1047.915pt>
+<img/collab-crop.jpg, id=1287, 1606.0pt x 1047.915pt>
 File: img/collab-crop.jpg Graphic file (type jpg)
 <use img/collab-crop.jpg>
-Package pdftex.def Info: img/collab-crop.jpg  used on input line 1868.
+Package pdftex.def Info: img/collab-crop.jpg  used on input line 1874.
 (pdftex.def)             Requested size: 275.19289pt x 179.56628pt.
-<img/collab-chip.png, id=1290, 722.7pt x 120.45pt>
+<img/collab-chip.png, id=1292, 722.7pt x 120.45pt>
 File: img/collab-chip.png Graphic file (type png)
 <use img/collab-chip.png>
-Package pdftex.def Info: img/collab-chip.png  used on input line 1869.
+Package pdftex.def Info: img/collab-chip.png  used on input line 1875.
 (pdftex.def)             Requested size: 177.54248pt x 29.59045pt.
 [62
 
@@ -2528,15 +2528,15 @@ Package pdftex.def Info: img/collab-chip.png  used on input line 1869.
 chapter 12.
 File: icons/Export.png Graphic file (type png)
 <use icons/Export.png>
-Package pdftex.def Info: icons/Export.png  used on input line 1891.
+Package pdftex.def Info: icons/Export.png  used on input line 1897.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
-<img/menu-export-crop.jpg, id=1311, 552.0625pt x 1121.18875pt>
+<img/menu-export-crop.jpg, id=1313, 552.0625pt x 1121.18875pt>
 File: img/menu-export-crop.jpg Graphic file (type jpg)
 <use img/menu-export-crop.jpg>
-Package pdftex.def Info: img/menu-export-crop.jpg  used on input line 1895.
+Package pdftex.def Info: img/menu-export-crop.jpg  used on input line 1901.
 (pdftex.def)             Requested size: 150.91179pt x 306.48875pt.
 
-LaTeX Warning: \verb may be unreliable inside tabularx on input line 1910.
+LaTeX Warning: \verb may be unreliable inside tabularx on input line 1916.
 
 [64
 
@@ -2574,15 +2574,15 @@ File: lstmisc.sty 2023/02/27 1.9 (Carsten Heinz)
 )
 File: icons/Text.png Graphic file (type png)
 <use icons/Text.png>
-Package pdftex.def Info: icons/Text.png  used on input line 1985.
+Package pdftex.def Info: icons/Text.png  used on input line 1991.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
 File: icons/Formula.png Graphic file (type png)
 <use icons/Formula.png>
-Package pdftex.def Info: icons/Formula.png  used on input line 1985.
+Package pdftex.def Info: icons/Formula.png  used on input line 1991.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
 File: icons/Formula.png Graphic file (type png)
 <use icons/Formula.png>
-Package pdftex.def Info: icons/Formula.png  used on input line 1993.
+Package pdftex.def Info: icons/Formula.png  used on input line 1999.
 (pdftex.def)             Requested size: 13.29561pt x 13.68748pt.
  [66] [67]
 [68]
@@ -2789,7 +2789,7 @@ Package pdftex.def Info: icons/Theme.png  used on input line 58.
 chapter B.
 File: icons/Finger.png Graphic file (type png)
 <use icons/Finger.png>
-Package pdftex.def Info: icons/Finger.png  used on input line 2108.
+Package pdftex.def Info: icons/Finger.png  used on input line 2114.
 (pdftex.def)             Requested size: 12.14163pt x 12.5pt.
 [72
 
@@ -2803,13 +2803,13 @@ chapter C.
 
 pdfTeX warning: pdflatex (file ./img/zibzo-logo-black.pdf): PDF inclusion: foun
 d PDF version <1.7>, but at most version <1.5> allowed
-<img/zibzo-logo-black.pdf, id=1391, 1311.39937pt x 414.79968pt>
+<img/zibzo-logo-black.pdf, id=1393, 1311.39937pt x 414.79968pt>
 File: img/zibzo-logo-black.pdf Graphic file (type pdf)
 <use img/zibzo-logo-black.pdf>
-Package pdftex.def Info: img/zibzo-logo-black.pdf  used on input line 2147.
+Package pdftex.def Info: img/zibzo-logo-black.pdf  used on input line 2153.
 (pdftex.def)             Requested size: 107.93564pt x 34.14322pt.
 LaTeX Font Info:    Font shape `TS1/qhv/m/n' will be
-(Font)              scaled to size 10.07397pt on input line 2148.
+(Font)              scaled to size 10.07397pt on input line 2154.
 [75 <./img/zibzo-logo-black.pdf>]
 runsystem(makeindex -s zibzo.ist zibzo-manual-pt.idx)...executed safely (allowe
 d).
@@ -2831,12 +2831,12 @@ Package rerunfilecheck Info: File `zibzo-manual-pt.out' has not changed.
 (rerunfilecheck)             Checksum: D41D8CD98F00B204E9800998ECF8427E;0.
  ) 
 Here is how much of TeX's memory you used:
- 43221 strings out of 476089
- 877381 string characters out of 5793232
+ 43223 strings out of 476162
+ 877407 string characters out of 5794814
  2020975 words of memory out of 5000000
- 63760 multiletter control sequences out of 15000+600000
+ 63753 multiletter control sequences out of 15000+600000
  680130 words of font info for 361 fonts, out of 8000000 for 9000
- 61 hyphenation exceptions out of 8191
+ 16 hyphenation exceptions out of 8191
  108i,21n,124p,10906b,2477s stack positions out of 10000i,1000n,20000p,200000b,200000s
 </usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></us
 r/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share
@@ -2851,10 +2851,10 @@ s/symbols/msam10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts
 /public/tex-gyre/qplb.pfb></usr/share/texmf/fonts/type1/public/tex-gyre/qplr.pf
 b></usr/share/texmf/fonts/type1/public/tex-gyre/qplri.pfb></usr/share/texlive/t
 exmf-dist/fonts/type1/urw/zapfding/uzdr.pfb>
-Output written on zibzo-manual-pt.pdf (84 pages, 11500308 bytes).
+Output written on zibzo-manual-pt.pdf (84 pages, 11500858 bytes).
 PDF statistics:
- 2272 PDF objects out of 2487 (max. 8388607)
- 1810 compressed objects within 19 object streams
- 346 named destinations out of 1000 (max. 500000)
+ 2275 PDF objects out of 2487 (max. 8388607)
+ 1813 compressed objects within 19 object streams
+ 348 named destinations out of 1000 (max. 500000)
  72985 words of extra memory for PDF output out of 74296 (max. 10000000)
 

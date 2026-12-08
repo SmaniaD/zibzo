@@ -104,13 +104,14 @@
 \contentsline {paragraph}{\nonumberline Double-clicking a file.}{57}{paragraph*.103}%
 \contentsline {paragraph}{\nonumberline Version of the file.}{57}{paragraph*.105}%
 \contentsline {section}{\numberline {10.4}The library of drawings}{57}{section.10.4}%
+\contentsline {paragraph}{\nonumberline Examples.}{58}{paragraph*.107}%
 \contentsline {section}{\numberline {10.5}Keep copies elsewhere}{58}{section.10.5}%
 \contentsline {section}{\numberline {10.6}Saving to GitHub}{58}{section.10.6}%
-\contentsline {paragraph}{\nonumberline Set it up once.}{58}{paragraph*.108}%
-\contentsline {paragraph}{\nonumberline The cloud menu.}{59}{paragraph*.111}%
-\contentsline {paragraph}{\nonumberline The status dot.}{60}{paragraph*.113}%
+\contentsline {paragraph}{\nonumberline Set it up once.}{58}{paragraph*.110}%
+\contentsline {paragraph}{\nonumberline The cloud menu.}{59}{paragraph*.113}%
+\contentsline {paragraph}{\nonumberline The status dot.}{60}{paragraph*.115}%
 \contentsline {section}{\numberline {10.7}Saving to Dropbox}{60}{section.10.7}%
-\contentsline {paragraph}{\nonumberline Set it up once.}{60}{paragraph*.115}%
+\contentsline {paragraph}{\nonumberline Set it up once.}{60}{paragraph*.117}%
 \contentsline {chapter}{\numberline {11}Working together}{61}{chapter.11}%
 \contentsline {section}{\numberline {11.1}Several tabs of the same drawing}{61}{section.11.1}%
 \contentsline {section}{\numberline {11.2}Drawing with other people}{61}{section.11.2}%
@@ -132,5 +133,5 @@
 \contentsline {section}{\numberline {C.3}Files of the program}{74}{section.C.3}%
 \contentsline {section}{\numberline {C.4}License}{74}{section.C.4}%
 \contentsline {section}{\numberline {C.5}Licenses of bundled components}{74}{section.C.5}%
-\contentsline {chapter}{Index}{75}{section*.124}%
+\contentsline {chapter}{Index}{75}{section*.126}%
 \providecommand \tocbasic@end@toc@file {}\tocbasic@end@toc@file 
