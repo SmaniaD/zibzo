@@ -339,6 +339,8 @@ Firefox (desktop) & Cannot install apps; zibzo works in a normal tab, offline to
 
 When a new version of zibzo is published, the next visit with internet picks it up by itself.
 
+Installed with Chrome or Edge, zibzo also opens \file{.zibzo} files with a double-click (Section~\ref{sec:zibzofile}).
+
 \section{Your first figure in five minutes}\label{sec:tour}
 \begin{enumerate}[leftmargin=*,label=\textbf{\arabic*.}]
   \item \textbf{Draw a circle.} Tap \btn{Ellipse}{Ellipse} (or press \keys{O}) and drag on the canvas.
@@ -1719,6 +1721,13 @@ A file opened as a drawing of its own takes the file's name (\verb|?room=<name>|
 Adding puts the file's drawing on top of the current one, so in an empty drawing you get exactly the drawing of the
 file. Everything gets new identifiers (adding twice gives two copies), groups stay groups, and level $N$ of the file
 goes to level $N$ here. Old \file{.mexendo} files open the same way.
+
+\paragraph{Double-clicking a file.}\index{double-click a .zibzo file}\index{opening a drawing!from the computer} With zibzo
+installed as an app in Chrome or Edge (Section~\ref{sec:install}), double-clicking a \file{.zibzo} file in Finder,
+Explorer or the Linux file manager opens a zibzo window with that file as a drawing of its own, as in \ui{Open a file}.
+The first time, the browser asks whether zibzo may open these files. If the file opens in another program, use
+\ui{Open With} $\to$ \ui{zibzo} once (on a Mac, \ui{Get Info} $\to$ \ui{Open with} $\to$ \ui{Change All} makes it
+the rule). Safari (\ui{Add to Dock}) and Firefox cannot do this: there, open the file with \btn{Open}{Open}.
 
 \paragraph{Version of the file.}\index{version of zibzo} Every \file{.zibzo} file (also those from \ui{Download},
 \ui{Back up all}, GitHub and Dropbox) records the version of zibzo that saved it, for example \verb|"app":"0.1"|.
