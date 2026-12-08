@@ -115,6 +115,85 @@ function libCard(r, trash) {
   return card;
 }
 
+// ---- examples shipped with the site (public/examples/index.json + one .zibzo file each)
+//
+// They are plain files next to the app (the service worker stores them too, so they work offline).
+// "Add" copies one into the library as a new drawing named after it (vases, vases-2, ...); the example never changes.
+
+export const EXAMPLES_INDEX = 'examples/index.json';
+let examples = null; // promise of [{ file, title, about, raw }]
+
+export function loadExamples() {
+  if (!examples) {
+    examples = fetch(EXAMPLES_INDEX).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`examples: ${r.status}`))))
+      .then((list) => Promise.all((list.examples || []).map(async (ex) => {
+        const r = await fetch(`examples/${ex.file}`);
+        const raw = r.ok ? await r.json() : null;
+        return isDrawingFile(raw) ? { ...ex, raw } : null;
+      })))
+      .then((all) => all.filter(Boolean))
+      .catch((e) => { examples = null; throw e; });
+  }
+  return examples;
+}
+
+// copies an example into the library; returns the new drawing's id
+export async function addExample(ex) {
+  return createDrawing(roomName(ex.title || ex.file.replace(/\.zibzo$/i, '')), ex.title, cleanDoc(ex.raw.doc));
+}
+
+function exampleCard(ex) {
+  const r = { id: `example:${ex.file}`, updated: 0, doc: ex.raw.doc };
+  const card = document.createElement('div');
+  card.className = 'libcard';
+  const thumb = document.createElement('button');
+  thumb.type = 'button';
+  thumb.className = 'libthumb';
+  const url = libThumb(r);
+  if (url) thumb.style.backgroundImage = `url("${url}")`; else thumb.classList.add('empty');
+  thumb.title = 'Add to my drawings and open it';
+  const info = document.createElement('div');
+  info.className = 'libinfo';
+  const b = document.createElement('b');
+  b.textContent = ex.title;
+  const span = document.createElement('span');
+  span.className = 'about';
+  span.textContent = ex.about || '';
+  info.append(b, span);
+  const acts = document.createElement('div');
+  acts.className = 'libacts';
+  const add = async (open) => {
+    try {
+      const id = await addExample(ex);
+      if (open) return libGo(id);
+      libRender();
+      libSay(`"${ex.title}" is now among your drawings (${id})`);
+    } catch (e) { libSay(e.message, true); }
+    return null;
+  };
+  thumb.onclick = () => add(true);
+  libButton(acts, 'Add and open', () => add(true));
+  libButton(acts, 'Add', () => add(false), 'Add to my drawings without opening it');
+  card.append(thumb, info, acts);
+  return card;
+}
+
+let examplesShown = null; // the cards are made once per page
+function examplesRender() { return (examplesShown ||= examplesFill()); }
+async function examplesFill() {
+  const box = $('libExamples');
+  box.textContent = 'Loading the examples…';
+  try {
+    const list = await loadExamples();
+    box.textContent = '';
+    for (const ex of list) box.appendChild(exampleCard(ex));
+    if (!list.length) box.textContent = 'No examples here.';
+  } catch {
+    box.textContent = 'The examples could not be loaded (they need the internet the first time).';
+    examplesShown = null; // try again next time
+  }
+}
+
 let libList = [];
 async function libRender() {
   if (!libDialog.open) return;
@@ -126,16 +205,30 @@ async function libRender() {
   trash.textContent = '';
   for (const r of live) list.appendChild(libCard(r, false));
   for (const r of gone) trash.appendChild(libCard(r, true));
-  if (!live.length) list.textContent = 'No drawings yet.';
+  if (!live.length) {
+    const p = document.createElement('p');
+    p.style.gridColumn = '1 / -1'; // the whole width of the grid
+    p.style.margin = '0';
+    p.textContent = 'No drawings yet. Start a new one, or add an example below.';
+    list.appendChild(p);
+  }
+  // with no drawings yet, the examples are open; otherwise they wait folded until tapped
+  const exBox = $('libExamplesBox');
+  if (!live.length && !exBox.dataset.touched) exBox.open = true;
+  if (exBox.open) examplesRender();
   $('libTrashBox').hidden = !gone.length;
   $('libTrashBox').querySelector('summary').textContent = `Trash (${gone.length})`;
 }
 
-export async function openLibrary() {
+// { examples: true } opens it with the examples unfolded and in view (start screen "An example")
+export async function openLibrary({ examples: showExamples = false } = {}) {
   libSay('');
   libForm.elements.title.value = '';
   libDialog.showModal();
-  libRender();
+  const exBox = $('libExamplesBox');
+  if (showExamples) { exBox.open = true; exBox.dataset.touched = '1'; }
+  await libRender();
+  if (showExamples) exBox.scrollIntoView({ block: 'start' });
   const kept = await keepStorage();
   $('libKeep').textContent = kept === true ? 'The drawings are kept in this browser (it will not erase them to free space). Save to the cloud or back up to keep copies elsewhere.'
     : 'The browser may erase these drawings if it runs short of space or, on Safari, after 7 days without a visit. Install zibzo as an app, save to the cloud, or back up.';
@@ -182,6 +275,9 @@ export function initLibrary() {
   libPick = $('libPick');
 
   onLibraryChange(() => libRender());
+  const exBox = $('libExamplesBox');
+  exBox.addEventListener('toggle', () => { if (exBox.open) examplesRender(); });
+  exBox.querySelector('summary').addEventListener('click', () => { exBox.dataset.touched = '1'; });
   libPick.onchange = () => { if (libPick.files?.length) libImport([...libPick.files]); libPick.value = ''; };
 
   libForm.addEventListener('submit', (e) => e.preventDefault());

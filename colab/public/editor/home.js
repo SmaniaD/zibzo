@@ -3,7 +3,7 @@
 // Shows when the address has no ?room (first launch, the installed app, or after "Close this drawing").
 // No drawing is opened behind it (app.js skips net.connect()), so nothing lands in the library until the
 // person picks: a new drawing (with a name; empty = "draw" + 6 random digits), a recent one, the drawings on
-// this device, GitHub / Dropbox (with folders, see cloud.js), or a file from this computer.
+// this device, GitHub / Dropbox (with folders, see cloud.js), a file from this computer, or an example.
 
 import { createDrawing, listDrawings } from '../library.js';
 import { newDoc } from '../shared.js';
@@ -71,6 +71,8 @@ export function initHome() {
   $('homeCreate').onclick = createNew;
   $('homeLibrary').hidden = !LOCAL;
   $('homeLibrary').onclick = () => openLibrary();
+  $('homeExamples').hidden = !LOCAL; // examples go into the library, which only exists without a server
+  $('homeExamples').onclick = () => openLibrary({ examples: true });
   const cloud = $('homeCloud');
   const label = () => { cloud.textContent = ghReady() ? `From ${cloudName()}` : 'From GitHub or Dropbox'; };
   label();

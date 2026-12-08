@@ -203,6 +203,28 @@ test('Library: a biblioteca de desenhos abre', async () => {
   assert.equal(await dialogOpen(), 0);
 });
 
+test('start screen "An example": the library shows the examples, "Add and open" copies one in and opens it', async () => {
+  const other = await page.context().newPage();
+  other.on('pageerror', (e) => problems.push(`JavaScript error (examples tab): ${e.message}`));
+  await other.goto(url + '?mode=local');
+  await other.waitForFunction(() => { const s = document.getElementById('splash'); return !s || s.hidden; }, null, { timeout: 5000 });
+  await other.click('#homeExamples');
+  await other.waitForSelector('#libExamplesBox[open] #libExamples .libcard', { timeout: 10000 });
+  const titles = await other.$$eval('#libExamples .libcard .libinfo b', (bs) => bs.map((b) => b.textContent));
+  assert.ok(titles.includes('Vases'), `examples shown: ${titles}`);
+  const card = other.locator('#libExamples .libcard', { hasText: 'Vases' });
+  await card.locator('button', { hasText: 'Add and open' }).click();
+  await other.waitForURL(/[?&]room=vases/, { timeout: 10000 });
+  await other.waitForFunction(() => window.zibzo && window.zibzo.S.online && Object.keys(window.zibzo.S.doc.objects).length > 0, null, { timeout: 15000 });
+  // a second copy gets a name of its own, and the first one is not touched
+  await other.goto(url + '?mode=local');
+  await other.click('#homeExamples');
+  await other.waitForSelector('#libExamples .libcard', { timeout: 10000 });
+  await other.locator('#libExamples .libcard', { hasText: 'Vases' }).locator('button', { hasText: /^Add$/ }).click();
+  await other.waitForFunction(() => /vases-2/.test(document.getElementById('libStatus').textContent), null, { timeout: 10000 });
+  await other.close();
+});
+
 test('Open, Theme e Background abrem os menus deles', async () => {
   for (const b of ['Open', 'Theme', 'Background']) {
     await closeAll();

@@ -129,8 +129,9 @@
   .libinfo span { font-size: 11.5px; color: #616e7c; }
   .libacts { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 7px 8px; }
   dialog .libacts button { font-size: 11.5px; padding: 4px 7px; border-radius: 6px; }
-  #libTrashBox { margin-top: 14px; font-size: 13px; }
-  #libTrashBox summary { cursor: pointer; font-weight: bold; }
+  #libTrashBox, #libExamplesBox { margin-top: 14px; font-size: 13px; }
+  #libTrashBox summary, #libExamplesBox summary { cursor: pointer; font-weight: bold; }
+  .libinfo .about { display: block; margin-top: 2px; }
   #libStatus.bad { color: #c92a2a; }
   dialog button { font: bold 13px Helvetica, Arial, sans-serif; padding: 8px 12px; border-radius: 7px; border: 1px solid #7b8794; background: #e4e7eb; color: #1f2933; }
   dialog button.main { background: #0667C2; border-color: #0667C2; color: #fff; }
@@ -396,6 +397,11 @@
       <button type="button" data-do="new" class="main">New drawing</button>
     </div>
     <div id="libList" class="libgrid"></div>
+    <details id="libExamplesBox">
+      <summary>Examples</summary>
+      <p>Drawings made with zibzo. <b>Add</b> puts a copy among your drawings (the example itself never changes), so you can open it, take it apart and reuse its tilings, styles and objects.</p>
+      <div id="libExamples" class="libgrid"></div>
+    </details>
     <details id="libTrashBox">
       <summary>Trash</summary>
       <p>Deleted drawings stay here for 30 days.</p>
@@ -453,6 +459,7 @@
       <button type="button" class="hbig" id="homeLibrary">On this device</button>
       <button type="button" class="hbig" id="homeCloud">From GitHub or Dropbox</button>
       <button type="button" class="hbig" id="homeFile">A file from this computer</button>
+      <button type="button" class="hbig" id="homeExamples">An example</button>
     </div>
     <p id="homeStatus"></p>
     <p class="hfoot">Leave the name empty to get one like the grey suggestion. “Close this drawing” (Open menu) brings you back here.</p>
