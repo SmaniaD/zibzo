@@ -1390,7 +1390,8 @@ test('where tabs cannot sync (http outside localhost), a tiling opens in the sam
   await p.goto(url + '?room=solo&mode=local');
   await p.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
   const id = await p.evaluate(async () => (await import('./editor/tiling.js')).newTiling('p1'));
-  await p.evaluate(async (t) => (await import('./editor/tiling.js')).openTileTab(t), id);
+  // (opening it navigates this page: the evaluation may lose its page before it returns)
+  await p.evaluate(async (t) => (await import('./editor/tiling.js')).openTileTab(t), id).catch((e) => { if (!/context was destroyed|navigation/i.test(e.message)) throw e; });
   await p.waitForURL(new RegExp(`tile=${id}`), { timeout: 10000 });
   await p.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
   assert.equal(pages.length, 0, 'no second tab');
@@ -2709,6 +2710,40 @@ test('reshaping a heavy shape never waits for its drawing: the noise slider\'s s
   assert.ok(r.noise < 150 && r.size < 150, `steps don't wait: ${r.noise} ms, ${r.size} ms`);
   assert.deepEqual([r.first, r.redrawn, r.fast, r.pnz, r.w], [true, [true, true, true], false, 0.55, 520], 'the pattern arrived after it was made, and the full drawing after each gesture');
   await page.evaluate(() => window.zibzo.exec([{ k: 'del', id: 'bgD' }]));
+});
+
+test('a big group with surface noise moves, turns and takes a noise slider without stalling (no picture mesh per member)', async () => {
+  const r = await page.evaluate(async () => {
+    const z = window.zibzo, ops = await import('./editor/ops.js'), A = await import('./editor/actions.js'), L = z.S.doc.layers[0].id, ids = [];
+    const add = [];
+    for (let i = 0; i < 40; i++) {
+      const id = 'nzG' + i;
+      ids.push(id);
+      add.push({ k: 'add', o: { id, type: i % 2 ? 'ellipse' : 'rect', layer: L, group: 'nzgrp', x: 20 + (i % 8) * 60, y: 20 + Math.floor(i / 8) * 60, w: 50, h: 50, z: 4e6 + i, stroke: 'none', fill: '#222222', sf: [0, 0.3, 12, 5, (i % 8) * 60, Math.floor(i / 8) * 60] } });
+    }
+    z.exec(add);
+    z.select(ids);
+    await new Promise((ok) => setTimeout(ok, 1200));
+    const frame = () => new Promise((ok) => requestAnimationFrame(ok));
+    const timed = async (step, n) => { let worst = 0; for (let i = 1; i <= n; i++) { const t = performance.now(); step(i); await frame(); worst = Math.max(worst, performance.now() - t); } return worst; };
+    const mv = ops.beginTx(ids), b0 = new Map(ids.map((id) => [id, { ...z.S.doc.objects[id] }]));
+    const move = await timed((i) => ops.transient(ids.map((id) => ({ k: 'set', id, p: { x: b0.get(id).x + 3 * i, y: b0.get(id).y + 2 * i } }))), 8);
+    mv.commit();
+    const rot = A.rotateAction({ clientX: 900, clientY: 300 });
+    const turn = await timed((i) => rot.move({ clientX: 900 - 10 * i, clientY: 300 + 15 * i }), 8);
+    rot.up({});
+    const sl = ops.beginTx(ids, () => ['sf']);
+    const noise = await timed((i) => ops.transient(ids.map((id) => { const s = [...z.S.doc.objects[id].sf]; s[1] = 0.3 + 0.05 * i; return { k: 'set', id, p: { sf: s } }; })), 6);
+    const meshes = document.querySelectorAll('g.fastsnap clipPath').length;
+    sl.commit();
+    await new Promise((ok) => setTimeout(ok, 1500));
+    const o = z.S.doc.objects.nzG0;
+    z.exec(ids.map((id) => ({ k: 'del', id })));
+    return { move, turn, noise, meshes, moved: o.x > 30, turned: Math.abs(o.rot || 0) > 1, s: Math.round(o.sf[1] * 100) / 100 };
+  });
+  assert.equal(r.meshes, 0, 'no bent picture per member');
+  assert.ok(r.move < 120 && r.turn < 120 && r.noise < 120, `steps: move ${r.move} ms, turn ${r.turn} ms, noise ${r.noise} ms`);
+  assert.deepEqual([r.moved, r.turned, r.s], [true, true, 0.6]);
 });
 
 test('Pattern to shapes keeps the pattern\'s noise (in the pieces\' outlines), the lens and a surface noise (on each piece, the same field)', async () => {

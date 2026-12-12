@@ -8,7 +8,7 @@
 //   - Other changes that make the texture again (spacing, line width, shuffle, nodes): drawn with the light
 //     "pre-deploy" detail of the textures (far fewer pieces).
 //   - When the gesture ends and the pointer has been still for a moment, the object is drawn again in full.
-import { GEO, importCaches, isTexture, lensOf, localBox, boxCenter, tonePreview, toSVG, treeText } from '../shared.js';
+import { GEO, arrKey, importCaches, isTexture, lensOf, localBox, boxCenter, setBentStale, tonePreview, toSVG, treeText } from '../shared.js';
 import { hasSurface } from '../surface.js';
 import { onScreen, setTextureDetail, textureDetail } from '../textures.js';
 import { el, setAttrs } from '../ui.js';
@@ -32,6 +32,12 @@ export function heavy(o) {
 const FAST_TYPES = new Set(['rect', 'ellipse', 'bezier', 'path']);
 
 export const inGesture = (id) => active.has(id);
+// Many heavy objects in one lens gesture (a noise slider on a whole group): no bent picture per object (hundreds of
+// meshes, each thousands of clipped triangles, froze the page); their light drawing is made in the background instead,
+// and the selection frame keeps their last bent outline until the gesture ends.
+const MESH_MAX = 4;
+const crowd = () => active.size > MESH_MAX;
+setBentStale((id) => crowd() && active.has(id) && lensOnly(active.get(id), S.doc.objects[id] || {}));
 
 let gestureOn = false;
 const moved = new Set(); // heavy objects only moved during the gesture: shown shifted, drawn again at its end
@@ -64,6 +70,9 @@ function settle() {
   tonePreview.clear();
   for (const id of ids) {
     const o = S.doc.objects[id], g = nodes.get(id), s = snaps.get(id);
+    // only shifted (shown moved as it was drawn), with nothing that stays put on the page (a pattern, a gradient):
+    // its drawing, shifted, is what drawing it again would give (every lens bends in the object's own box)
+    if (o && g && shiftedOnly(o, g)) continue;
     // only moved or turned: its pictures stay for the next gesture (warm puts them at the new place)
     if (s && !s.pending && o && g && s.zoom === S.view.k && typeof o.x === 'number' && s.rest === snapRest(o)) unfast(g);
     // reshaped: its full drawing is made in the background; what shows now stays until then (see bgDraw)
@@ -75,12 +84,19 @@ function settle() {
   queueWarm();
 }
 
+function shiftedOnly(o, g) {
+  if (!g._dr || g._fast || g._bare || g._id !== o.id || typeof o.x !== 'number' || restKey(o) !== g._dr.rest) return false;
+  if (g.getAttribute('clip-path') || g.getAttribute('mask') || unseen(g)) return false;
+  const plain = (c) => c === undefined || c === 'none' || (typeof c === 'string' && c[0] === '#');
+  return (!o.hatch || o.hatch === 'solid') && plain(o.fill) && plain(o.stroke) && (!o.grad || o.grad === 'none') && !o.hlum;
+}
+
 // the picture of an object (as it is drawn now), made in the background
 function warm(o) {
   if (!FAST_TYPES.has(o.type)) return;
   const g = nodes.get(o.id);
   if (!g || g._fast || g._bare) return;
-  const key = JSON.stringify(o) + '|' + S.view.k;
+  const key = JSON.stringify(o, arrKey) + '|' + S.view.k;
   const s = snaps.get(o.id);
   if (s && s.key === key) return;
   // only moved since its picture was made: the same picture, at the new place
@@ -168,7 +184,7 @@ const LENS_KEYS = ['wp', 'gw', 'sf'];
 let flatPrep = ''; // the flat picture whose parts the worker is making, or has just made
 function warmFlat(o) {
   if (!LENS_KEYS.some((k) => k in o) && !o.hatch) return;
-  const key = JSON.stringify(o) + '|' + S.view.k;
+  const key = JSON.stringify(o, arrKey) + '|' + S.view.k;
   const f = flats.get(o.id);
   if (f?.key === key) return;
   if (f && f.zoom === S.view.k && typeof o.x === 'number' && f.rest === snapRest(o)) {
@@ -183,7 +199,7 @@ function warmFlat(o) {
   // (its bent parts, a pattern noise: made in the background first, then this runs again)
   if (flatPrep !== key) {
     const id = o.id;
-    if (bgPrep(flat, () => { const cur = S.doc.objects[id]; if (cur && JSON.stringify(cur) + '|' + S.view.k === key && !active.has(id)) { flatPrep = key; warmFlat(cur); } })) return;
+    if (bgPrep(flat, () => { const cur = S.doc.objects[id]; if (cur && JSON.stringify(cur, arrKey) + '|' + S.view.k === key && !active.has(id)) { flatPrep = key; warmFlat(cur); } })) return;
   }
   let svg;
   try { svg = onScreen(() => toSVG({ ...S.doc, objects: { [o.id]: flat } })); } catch { return; }
@@ -222,7 +238,7 @@ function bgDrawNow(id, p) {
   if (p.detail === 'full') {
     // (changed since, or in a gesture again: asked again at its end)
     if (active.has(id)) return;
-    if (JSON.stringify(cur) !== p.key) { if (g._bare) bgDraw(cur, 'full'); return; } // (still without its pattern: asked again)
+    if (JSON.stringify(cur, arrKey) !== p.key) { if (g._bare) bgDraw(cur, 'full'); return; } // (still without its pattern: asked again)
     done.add(doneKey(cur));
     if (done.size > 2000) done.clear();
     g._bare = false;
@@ -251,8 +267,8 @@ function bgStart() {
     const next = p.next;
     if (next && bgOK) bgSend(data.id, next);
     // (a later request waits: this one is drawn only if it is still what the object is)
-    bgDrawNow(data.id, p);
-    if (next && !bgOK) bgDrawNow(data.id, next);
+    queueDraw(data.id, p);
+    if (next && !bgOK) queueDraw(data.id, next);
   };
   bgWorker.onerror = (e) => {
     bgOK = false;
@@ -264,11 +280,32 @@ function bgStart() {
     for (const cb of cbs) cb();
   };
 }
+// The worker's answers are drawn a few per frame (many objects answered at once, e.g. a whole group after a noise
+// slider, would otherwise draw all in one go and stall the page); an object's latest answer replaces an older one.
+const drawQ = new Map();
+let pumpOn = false;
+function queueDraw(id, p) {
+  drawQ.delete(id);
+  drawQ.set(id, p);
+  if (pumpOn) return;
+  pumpOn = true;
+  requestAnimationFrame(pump);
+}
+function pump() {
+  const t0 = performance.now();
+  for (const [id, p] of drawQ) {
+    drawQ.delete(id);
+    bgDrawNow(id, p);
+    if (performance.now() - t0 > 10) break;
+  }
+  if (drawQ.size) requestAnimationFrame(pump);
+  else pumpOn = false;
+}
 function bgDraw(o, detail) {
   if (!bgOK || !bgCan(o)) return false;
   try {
     bgStart();
-    const key = JSON.stringify(o), p = bg.get(o.id), job = { key, detail, o: { ...o } };
+    const key = JSON.stringify(o, arrKey), p = bg.get(o.id), job = { key, detail, o: { ...o } };
     if (p && p.key === key && p.detail === detail) return true;
     if (p) p.next = job;
     else bgSend(o.id, job);
@@ -290,7 +327,9 @@ function bgPrep(o, cb) {
 
 // what an object's pictures depend on: everything but its place and its turn (the pictures are in its own space,
 // before its rotation)
-const snapRest = (o) => JSON.stringify({ ...o, x: 0, y: 0, rot: 0 });
+const snapRest = (o) => JSON.stringify({ ...o, x: 0, y: 0, rot: 0, grot: 0, grots: 0 }, arrKey); // (grot, grots: the group frame's angles, not drawn)
+// a value unchanged (the same array, or the same contents)
+const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 // the pictures of an object are made again (its drawing changed by itself: a texture made in the background arrived)
 export const dropPictures = (id) => { if (!active.has(id)) drop(id); };
 function drop(id) {
@@ -316,7 +355,7 @@ function changedOnly(a, o, keys) {
   if (!a) return false;
   let any = false;
   for (const k of new Set([...Object.keys(a), ...Object.keys(o)])) {
-    if (JSON.stringify(a[k]) === JSON.stringify(o[k])) continue;
+    if (same(a[k], o[k])) continue;
     if (keys.includes(k)) any = true;
     else return false;
   }
@@ -327,7 +366,7 @@ function lensOnly(a, o) {
   if (!a) return false;
   let lens = false;
   for (const k of new Set([...Object.keys(a), ...Object.keys(o)])) {
-    if (JSON.stringify(a[k]) === JSON.stringify(o[k])) continue;
+    if (same(a[k], o[k])) continue;
     if (LENS_KEYS.includes(k)) lens = true;
     else return false;
   }
@@ -378,13 +417,13 @@ export function queueWarm() {
 
 // the change from the picture's object to o is only a move, a resize or a rotation (and the pattern's size and
 // offset following along): the picture, stretched, shows it
-const MOVE_ONLY = new Set(['hox', 'hoy', 'hgap', 'hw', 'hts']);
+const MOVE_ONLY = new Set(['hox', 'hoy', 'hgap', 'hw', 'hts']), UNDRAWN = new Set(['grot', 'grots']); // (the group frame's angles)
 function affine(a, o) {
   if (a.type !== o.type) return false;
   const geo = new Set(GEO[o.type]);
   let moved = false, pat = false;
   for (const k of new Set([...Object.keys(a), ...Object.keys(o)])) {
-    if (JSON.stringify(a[k]) === JSON.stringify(o[k])) continue;
+    if (same(a[k], o[k]) || UNDRAWN.has(k)) continue;
     if (geo.has(k)) moved = true;
     else if (MOVE_ONLY.has(k)) pat = true;
     else return false;
@@ -398,14 +437,14 @@ function affine(a, o) {
 const RESHAPE = new Set(['wp', 'gw', 'sf', 'pnz', 'png', 'hgap', 'hw', 'hsd', 'nodes', 'sides', 'star', 'rr', 'pts', 'parts']);
 function reshapes(a, o) {
   if (!a || affine(a, o)) return false; // (a move or resize: its picture comes soon)
-  for (const k of new Set([...Object.keys(a), ...Object.keys(o)])) if (RESHAPE.has(k) && JSON.stringify(a[k]) !== JSON.stringify(o[k])) return true;
+  for (const k of new Set([...Object.keys(a), ...Object.keys(o)])) if (RESHAPE.has(k) && !same(a[k], o[k])) return true;
   return false;
 }
 
 // Called by drawObject first: true when the object was drawn here (as its picture). Otherwise, during a gesture,
 // it returns 'lite' (draw it with the light detail) or false (as usual).
 // what an object was drawn as (heavy ones), to know when a change is only a move
-const restKey = (o) => JSON.stringify({ ...o, x: 0, y: 0 });
+const restKey = (o) => JSON.stringify({ ...o, x: 0, y: 0, grot: 0, grots: 0 }, arrKey);
 export function noteDrawn(o, g, full = false) {
   if (full && g._id === o.id && bgOK && bgCan(o)) done.add(doneKey(o)); // (drawn in full: its parts are made)
   if (g._id !== o.id || !heavy(o) || typeof o.x !== 'number') { g._dr = null; return; }
@@ -432,7 +471,7 @@ export function fastDraw(o, g) {
   }
   const start = active.get(o.id);
   if (changedOnly(start, o, LUM_KEYS)) { tonePreview.add(o.id); return false; } // (see tonePreview in shared.js)
-  if (lensOnly(start, o)) {
+  if (lensOnly(start, o) && !crowd()) {
     // lens editing: the flat picture, bent (until it is ready, the drawing stays as it was)
     const f = flats.get(o.id);
     if (!g._fast) { hideKids(g); g._fast = true; }
