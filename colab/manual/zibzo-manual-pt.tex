@@ -727,19 +727,21 @@ estrela, nem numa forma curvada pela própria lente (transforme-a antes em curva
 \btn{Text}{Text} (\keys{T}) e \btn{Formula}{Formula} (\keys{M}) são descritos no Capítulo~\ref{ch:text}.
 
 \section{Imagens}\label{sec:images}\index{imagem|textbf}\index{PNG!como imagem}\index{JPG!como imagem}\index{PDF!como imagem}\index{colar uma imagem}
-Um PNG, JPG, PDF ou SVG vira um objeto \term{imagem} do desenho de três jeitos:\index{SVG!como imagem}
+Um PNG ou JPG vira um objeto \term{imagem} do desenho de três jeitos (um PDF ou SVG também, com o botão):\index{SVG!como imagem}
 \begin{itemize}
   \item \textbf{cole} com \keys{Ctrl+V}: uma captura de tela, uma imagem copiada num navegador ou em outro programa, ou um arquivo
-        de imagem ou PDF copiado no gerenciador de arquivos. Ela vai para o meio da tela;
+        de imagem copiado no gerenciador de arquivos. Ela vai para o meio da tela;
   \item \textbf{solte} arquivos de imagem, vindos da área de trabalho ou do gerenciador de arquivos, em cima do desenho: cada um
         fica onde foi solto;
   \item \btn{Image}{Image} abre a escolha de arquivos (pode ser mais de um). No tablet é o jeito mais fácil.
+        É assim que se traz um \textbf{PDF ou SVG como figura}: colados ou soltos, eles entram como formas editáveis
+        (seção~\ref{sec:import}).
 \end{itemize}
 Tudo acontece no navegador, também sem servidor. Um PDF dá a sua \textbf{primeira página}, pintada a cerca de 300\,dpi, com o
 fundo transparente e do tamanho da página (uma figura feita no \LaTeX, no Matplotlib ou no Inkscape mantém o tamanho). Ela vira
 pixels: os textos e linhas do PDF não ficam editáveis no zibzo. GIF e WebP também funcionam e viram PNG.
-Um \textbf{SVG} (um arquivo, ou um desenho copiado no Inkscape, no Illustrator ou numa página da web) também não vira formas
-editáveis: ele é pintado com até 4 vezes o seu tamanho, para ficar nítido, e entra como uma imagem PNG do seu tamanho natural.
+Um \textbf{SVG} escolhido com \btn{Image}{Image} é pintado com até 4 vezes o seu tamanho, para ficar nítido, e entra como
+uma imagem PNG do seu tamanho natural.
 
 Uma imagem é um objeto como os outros (Figura~\ref{fig:images}): mova, redimensione, gire, espelhe, duplique, copie, agrupe,
 trave e mude de nível como sempre; os campos numéricos do painel \ui{Info} também valem. A imagem nova vem com o \textbf{cadeado das
@@ -767,6 +769,55 @@ um PNG pesado sem transparência. As imagens que não são mais usadas somem qua
 50\,\% de opacidade; e a primeira página de um PDF. O painel \ui{Info} mostra o tamanho guardado da imagem; o \ui{Styles}, a moldura
 e a opacidade dela.}\label{fig:images}
 \end{figure}
+
+\section{Desenhos de outros programas: SVG, PDF, Illustrator e xfig}\label{sec:import}\index{importar|textbf}\index{SVG!importar como formas}\index{PDF!importar como formas}\index{xfig}\index{Illustrator}\index{arquivo fig@arquivo \file{.fig}}
+Um desenho feito em outro programa entra como \textbf{objetos editáveis do zibzo}, não como figura: retângulos, elipses,
+linhas, curvas e textos que você seleciona, muda de estilo e altera como os seus. O zibzo lê:
+\begin{itemize}
+  \item \textbf{SVG} (Inkscape, Illustrator, Matplotlib, páginas da web): caminhos, retângulos (também com cantos
+        arredondados), círculos, elipses, linhas, polilinhas, polígonos, textos, cópias \texttt{<use>}, classes e estilos CSS,
+        grupos, gradientes lineares e radiais, tracejados, opacidades, marcadores de seta e imagens PNG/JPG embutidas;
+  \item \textbf{PDF} e \textbf{Illustrator \file{.ai}} (um PDF por dentro), primeira página: caminhos, cores, espessuras,
+        tracejados, opacidades, gradientes (sombreamentos axiais e radiais) e imagens. \textbf{Os textos continuam editáveis}:
+        cada palavra ou linha vira um Text com a sua fonte, tamanho, cor e ângulo. As \textbf{fórmulas} (do \LaTeX: fontes
+        matemáticas como as do Computer Modern e os símbolos da AMS) entram como os contornos exatos dos seus símbolos, um grupo
+        por fórmula: ficam idênticas, mas são formas, não uma fórmula que se redigita (um PDF não guarda o código \LaTeX; para
+        editar, escreva de novo com \btn{Formula}{Formula});
+  \item \textbf{xfig \file{.fig}} (formatos 3.2, 3.1, 3.0, 2.1 e 2.0; espessuras de linha e tamanhos de texto como o \texttt{fig2dev} desenha): polilinhas, caixas, caixas arredondadas, polígonos, elipses,
+        círculos, arcos, fatias, splines, textos, objetos compostos (grupos), as 32 cores padrão e as cores do próprio arquivo,
+        estilos de linha, pontas de seta e \textbf{profundidades}: cada profundidade usada no arquivo vira um \textbf{nível}
+        do zibzo (\ui{xfig depth 50}, \ui{xfig depth 40}\ldots), logo acima do nível atual, as mais fundas atrás (um arquivo
+        com mais de 24 profundidades divide níveis entre profundidades vizinhas). Os preenchimentos mantêm os seus tons; os
+        \textbf{padrões} de preenchimento do xfig viram o padrão do zibzo mais próximo (diagonais, xadrez de linhas, linhas,
+        grade, pontos\ldots) na cor da linha sobre a cor de preenchimento. Um texto \LaTeX\ (``special'') com \texttt{\$\ldots\$}
+        tem as suas fórmulas desenhadas, como num Text.
+\end{itemize}
+Três jeitos, tudo no navegador: \textbf{solte} os arquivos no desenho (ficam onde você soltou), \textbf{cole} com \keys{Ctrl+V}
+(um arquivo copiado no gerenciador de arquivos, ou um desenho copiado no Inkscape ou no Illustrator, que põem SVG na área de
+transferência), ou \btn{Open}{Open} $\to$ \ui{Import SVG, PDF, AI or xfig (as shapes)}. Cada arquivo entra no seu tamanho
+natural (1\,pt de um PDF = 4/3 px, como nas exportações do zibzo; 1 polegada = 96\,px) como \textbf{um grupo}: mova inteiro, ou
+use \ui{Ungroup} (os grupos do próprio arquivo continuam grupos dentro dele). Um arquivo do xfig com várias profundidades
+entra nos seus níveis, sem o grupo de fora; um composto que atravessa várias profundidades vira um grupo em cada um dos seus
+níveis. \ui{Undo} tira o arquivo inteiro, com os níveis. Uma mensagem diz quantos objetos entraram e o que
+ficou de fora.
+
+O que não entra: caminhos de recorte e máscaras como tais. Em vez disso, o que fica todo fora da página ou do recorte é
+deixado de fora (um PDF recortado em volta de uma equação no TeXShop ou no LaTeXiT traz só a equação), e uma forma que
+atravessa a caixa do recorte é cortada nela (as linhas de um gráfico do matplotlib terminam nos eixos); um recorte que é
+um só polígono inclinado (a face de um cubo do TikZ) corta exatamente, e um sombreado visto por um círculo entra como esse
+círculo. Letras que as fontes de texto do zibzo não mostram (escritas que não são latina, grega ou cirílica) vêm de um PDF
+como contornos, como as fórmulas; o mesmo vale, num SVG feito pelo dvisvgm a partir do \TeX, para as fórmulas e as letras
+inclinadas. As marcas de marca-texto de um PDF ficam atrás do texto que marcam. Também ficam de fora: filtros (desfoque, sombras, mudanças de cor; a mensagem os cita), padrões e gradientes
+em malha do SVG e do PDF (viram cinza ou uma cor sólida; um padrão de linhas ou pontos de um PDF, como os do zibzo, volta
+como o padrão do zibzo: um desenho exportado em PDF e importado de novo mantém padrões, preenchimentos e linhas numa só forma), só a primeira e a última cor de um gradiente entram (os gradientes do
+zibzo têm duas), imagens ligadas (não embutidas) e as figuras do xfig. Uma curva com pontas de seta ganha as pontas como setas
+curtas nas suas pontas. Para ter um PDF ou SVG como \textbf{figura} (pixels, exatamente como aparece), use \btn{Image}{Image}:
+ele continua fazendo imagens.
+
+\shot{import}{Um desenho do xfig (à esquerda: caixa e círculo compostos, polilinha tracejada com seta, padrão xadrez de linhas,
+caixa arredondada com tom, arco, splines, textos girado e \LaTeX), um SVG (em cima, à direita: gradientes, tracejado, seta de
+marcador, furo par-ímpar, estrela \texttt{<use>}, textos) e um PDF do \LaTeX\ (embaixo, à direita: texto editável, fórmulas como
+contornos), cada um solto no desenho.}{fig:import}
 
 % ================================================================ 5
 \chapter{Selecionar e organizar}\label{ch:select}
@@ -1728,6 +1779,8 @@ Para abrir um, toque em \btn{Open}{Open}\index{abrir um desenho} e escolha:
   \item \ui{Open a file in a new tab}: o mesmo, em outra aba do navegador, e os dois desenhos ficam abertos. Se o
         navegador barrar a aba nova, o zibzo oferece mais um toque para abri-la;
   \item \ui{Add a file into this drawing}: o desenho do arquivo é \emph{acrescentado} ao atual (veja abaixo);
+  \item \ui{Import SVG, PDF, AI or xfig (as shapes)}: um desenho de outro programa, acrescentado como formas editáveis
+        (seção~\ref{sec:import});
   \item \ui{Drawings on this device} (no aplicativo) abre a biblioteca, e \ui{Saved on GitHub/Dropbox} (com a nuvem
         configurada) lista as figuras guardadas lá;
   \item \ui{Close this drawing (start screen)} salva o desenho (também no GitHub ou Dropbox, com o salvamento
@@ -2096,7 +2149,7 @@ Dois dedos & Pinçar para dar zoom e arrastar para deslocar \\
 Caneta e dedo & Com caneta, o dedo só desloca; \btn{Finger}{Finger} muda isso \\
 Toque duplo & Num texto ou fórmula: editar. Numa curva, polilinha ou traço livre: editar os pontos \\
 Arrastar um botão de forma & Soltar aquela forma (ou um exemplo) onde você largar \\
-Soltar arquivos de imagem & Arquivos PNG, JPG ou PDF soltos no desenho viram imagens ali (um PDF dá a primeira página) \\
+Soltar arquivos & Arquivos PNG e JPG soltos no desenho viram imagens ali; arquivos SVG, PDF, AI e xfig viram formas editáveis \\
 Segurar um botão & Levantá-lo e arrastá-lo para outra paleta, ou para um lugar vazio para criar uma paleta nova \\
 Segurar o topo de uma paleta & Criar ou apagar paletas, dar nome à aba, restaurar as paletas padrão \\
 Segurar a última tampa e arrastar & Deixar a paleta mais comprida ou mais curta; os botões se rearrumam em mais ou menos colunas \\
@@ -2143,6 +2196,7 @@ public/library.js & os desenhos neste dispositivo (IndexedDB) \\
 public/github.js, dropbox.js & salvar na nuvem \\
 public/tex.js, boolean.js, fit.js & fórmulas (MathJax), combinação de formas (Paper.js), ajuste de curvas \\
 public/images.js & imagens coladas e soltas (PNG, JPG, SVG, primeira página de um PDF) \\
+public/import/ & desenhos SVG, PDF e xfig lidos como formas editáveis \\
 public/sw.js & a cópia offline (service worker) \\
 public/fonts/, vendor/ & fontes incluídas, MathJax 3, Paper.js, opentype.js, pdf.js, fflate \\
 \bottomrule

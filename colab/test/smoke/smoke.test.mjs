@@ -2652,8 +2652,8 @@ test('a big texture is made in the background (the shape shows without it meanwh
   const full = await page.evaluate(() => window.zibzo.toSVG());
   await tap('Draft', { lowest: true });
   assert.equal(await page.evaluate(() => localStorage.getItem('zibzo.draft')), '1');
-  // (drawn again with the light detail: made in the background like any first drawing, so it may take a frame or two)
-  await page.waitForFunction(() => !!document.getElementById('h-bgT'), null, { timeout: 15000 });
+  // the screen is drawn again after the tap: the pattern element can be missing for a moment (slow machines)
+  await page.waitForFunction(() => document.getElementById('h-bgT'), null, { timeout: 15000 });
   const draftShown = await page.evaluate(() => document.getElementById('h-bgT').querySelectorAll('path').length);
   assert.ok(draftShown <= 20, `Draft shows the light texture: ${draftShown} paths`);
   assert.equal(await page.evaluate(() => window.zibzo.toSVG()), full, 'exports are the same in Draft');
@@ -2918,6 +2918,51 @@ test('a .zibzo file opened from the computer (installed app, launchQueue) loads 
   await p2.waitForURL(/room=from-finder/, { timeout: 15000 });
   await p2.waitForFunction(() => window.zibzo && window.zibzo.S.online && Object.keys(window.zibzo.S.doc.objects).length === 2, null, { timeout: 15000 });
   await p2.close();
+});
+
+test('imports SVG, xfig and PDF drawings as editable shapes (bundled pdf.js)', async () => {
+  const fs = await import('node:fs');
+  const dir = new URL('../unit/import/', import.meta.url);
+  const files = ['sample.svg', 'sample.fig', 'latex-formula.pdf', 'shapes-gradient-image.pdf'].map((n) => ({ n, b: fs.readFileSync(new URL(n, dir)).toString('base64') }));
+  await open('?room=smoke-import&mode=local');
+  const got = await page.evaluate(async (list) => {
+    const C = await import('./editor/clipboard.js'), z = window.zibzo, out = {};
+    for (const { n, b } of list) {
+      const before = new Set(Object.keys(z.S.doc.objects)), levels = z.S.doc.layers.length;
+      const bin = atob(b), u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      await C.insertFiles([new File([u], n)], { x: 300, y: 300 });
+      const made = Object.values(z.S.doc.objects).filter((o) => !before.has(o.id));
+      out[n] = { types: made.map((o) => o.type), texts: made.filter((o) => o.type === 'text').map((o) => o.text), grads: made.filter((o) => o.grad && o.grad !== 'none').length, groups: new Set(made.map((o) => (o.group || '').split('/')[0])).size, images: made.filter((o) => o.type === 'image' && z.S.doc.images?.[o.img]).length, newLevels: z.S.doc.layers.slice(levels).length && z.S.doc.layers.filter((l) => /^xfig depth/.test(l.name)).map((l) => l.name), levels: new Set(made.map((o) => o.layer)).size };
+    }
+    // one undo takes the xfig drawing's levels away with its objects
+    const O = await import('./editor/ops.js');
+    const n = z.S.doc.layers.length;
+    for (let i = 0; i < 3; i++) O.undo();
+    out.undone = { levels: n - z.S.doc.layers.length, objects: Object.keys(z.S.doc.objects).length };
+    // zibzo's own PDF (bundled pdf.js 4): background + pattern + line come back as one shape with its hatching
+    const { toPDF } = await import('./export.js'), { cleanDoc } = await import('./shared.js');
+    const pdf = toPDF(cleanDoc({ v: 1, layers: [{ id: 'a', name: 'L', visible: true, locked: false }], objects: { h: { id: 'h', type: 'ellipse', layer: 'a', x: 0, y: 0, w: 90, h: 60, stroke: '#1e1e1e', fill: '#ffd43b', hatch: 'diag1', hcol: '#e03131', hgap: 12, sw: 2, dash: 'solid', z: 1 } } }), {});
+    const before = new Set(Object.keys(z.S.doc.objects));
+    await C.insertFiles([new File([Uint8Array.from(pdf, (c) => c.charCodeAt(0))], 'hatch.pdf')], { x: 300, y: 300 });
+    out.hatch = Object.values(z.S.doc.objects).filter((o) => !before.has(o.id)).map((o) => [o.type, o.fill, o.hatch, o.hcol, o.stroke]);
+    return out;
+  }, files);
+  assert.ok(got['sample.svg'].types.length >= 10 && got['sample.svg'].grads >= 2, JSON.stringify(got['sample.svg']));
+  assert.equal(got['sample.svg'].groups, 1, 'one group');
+  assert.ok(got['sample.fig'].types.length >= 12, JSON.stringify(got['sample.fig']));
+  assert.deepEqual(got['sample.fig'].newLevels, ['xfig depth 50', 'xfig depth 40'], 'xfig depths become levels');
+  assert.equal(got['sample.fig'].levels, 2);
+  assert.equal(got['sample.svg'].levels, 1);
+  assert.deepEqual(got.hatch, [['ellipse', '#ffd43b', 'diag1', '#e03131', '#1e1e1e']], 'zibzo PDF with a pattern comes back as one shape');
+  assert.deepEqual(got.undone, { levels: 2, objects: Object.keys({}).length + got['sample.svg'].types.length }, 'one undo per file, levels included');
+  assert.deepEqual(got['latex-formula.pdf'].texts, ['Text', 'red', 'end']);
+  assert.ok(got['latex-formula.pdf'].types.filter((t) => t === 'bezier').length >= 4, 'formula outlines');
+  const rl = got['shapes-gradient-image.pdf'];
+  assert.ok(rl.types.includes('rect') && rl.types.includes('ellipse') && rl.types.includes('line'), JSON.stringify(rl));
+  assert.equal(rl.grads, 1, 'gradient from a shading');
+  assert.equal(rl.images, 1, 'image');
+  assert.deepEqual(rl.texts, ['Report Lab']);
 });
 
 test('no console errors from start to finish', () => {
