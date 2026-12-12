@@ -19,7 +19,7 @@ const PDFJS = path.dirname(require.resolve('pdfjs-dist/package.json')) + '/';
 const pdfLib = () => import(PDFJS + 'legacy/build/pdf.mjs');
 const fixture = (n) => fs.readFileSync(path.join(HERE, 'import', n));
 // every imported object must survive the document cleaner (the same check the editor and the server make)
-const asDoc = (objs) => cleanDoc({ v: 1, layers: [{ id: LAYER, name: 'L', visible: true, locked: false }], objects: Object.fromEntries(finish(objs).map((o) => [o.id, o])) });
+const asDoc = (objs, levels = null) => cleanDoc({ v: 1, layers: [{ id: LAYER, name: 'L', visible: true, locked: false }, ...(levels || []).map((l) => ({ id: l.key, name: l.name, visible: true, locked: false }))], objects: Object.fromEntries(finish(objs, { wrap: !levels }).map((o) => [o.id, o])) });
 
 test('SVG path data: every command becomes cubic pieces', () => {
   const subs = parsePathData('M10 10 h10 v10 H10 z m30 0 q 5 -10 10 0 t 10 0 c 0 5 5 5 5 0 s 5 -5 5 0 a5 5 0 0 1 10 0');
@@ -106,17 +106,22 @@ test('SVG: an embedded PNG becomes an image placeholder with its placement', () 
 
 test('xfig: objects, colors, fills, patterns, arrows, compounds and depth', () => {
   const r = importFig(fixture('sample.fig').toString('latin1'));
-  const doc = asDoc(r.objs);
+  const doc = asDoc(r.objs, r.levels);
   const objs = Object.values(doc.objects);
   assert.equal(objs.length, r.objs.length, 'all objects valid');
   const K = 96 / 1200;
+  // depths 50 and 40 -> two levels, back to front
+  assert.deepEqual(r.levels.map((l) => l.name), ['xfig depth 50', 'xfig depth 40']);
   // the box in the compound: blue pen, cyan fill, behind the circle (depth 50 > 40)
   const box = objs.find((o) => o.type === 'rect' && o.fill === '#00ffff');
   assert.ok(box && Math.abs(box.x - 600 * K) < 0.01 && Math.abs(box.w - 2400 * K) < 0.01);
   assert.equal(box.stroke, '#0000ff');
   const circle = objs.find((o) => o.type === 'ellipse' && o.fill === 'none');
-  assert.ok(circle.z > box.z, 'smaller depth is drawn in front');
-  assert.ok(box.group && box.group.split('/').length === 2 && circle.group === box.group, 'compound -> a group inside the import group');
+  assert.equal(box.layer, r.levels[0].key);
+  assert.equal(circle.layer, r.levels[1].key, 'smaller depth goes to the level in front');
+  assert.ok(box.group && circle.group && box.group !== circle.group, 'a compound spanning two depths is split, one group per level');
+  const sameLevel = objs.filter((o) => o.group === box.group);
+  assert.ok(sameLevel.every((o) => o.layer === box.layer));
   // user color 32 on a dashed polyline with an arrow
   const dashed = objs.find((o) => o.stroke === '#8e44ad' && o.type === 'bezier');
   assert.ok(/dash/.test(dashed.dash), dashed.dash);
@@ -175,9 +180,13 @@ test('importVector picks the reader by name and content', async () => {
   const file = { name: 'sample.fig', arrayBuffer: async () => fixture('sample.fig') };
   const r = await importVector(file);
   assert.equal(r.kind, 'FIG');
-  const groups = new Set(r.objects.map((o) => o.group.split('/')[0]));
-  assert.equal(groups.size, 1, 'the whole import is one group');
-  assert.ok(r.objects.every((o) => o.layer === LAYER));
+  assert.equal(r.levels.length, 2, 'xfig depths -> levels');
+  assert.ok(r.objects.every((o) => r.levels.some((l) => l.key === o.layer)));
+  const svgFile = { name: 'sample.svg', arrayBuffer: async () => fixture('sample.svg') };
+  const v = await importVector(svgFile);
+  assert.equal(v.levels, null);
+  assert.equal(new Set(v.objects.map((o) => o.group.split('/')[0])).size, 1, 'the whole import is one group');
+  assert.ok(v.objects.every((o) => o.layer === LAYER));
   const pdfFile = { name: 'f.pdf', arrayBuffer: async () => fixture('latex-formula.pdf') };
   const p = await importVector(pdfFile, { pdfjs: async () => ({ lib: await pdfLib(), base: PDFJS }) });
   assert.equal(p.kind, 'PDF');

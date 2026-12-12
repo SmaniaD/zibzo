@@ -780,7 +780,9 @@ curves and texts that you select, restyle and change like your own. zibzo reads:
         are shapes, not a formula you can retype (a PDF keeps no \LaTeX\ code; to edit one, write it again with \btn{Formula}{Formula});
   \item \textbf{xfig \file{.fig}} (format 3.2 and older): polylines, boxes, rounded boxes, polygons, ellipses, circles, arcs,
         pie wedges, splines, texts, compound objects (groups), the 32 standard colors and the file's own colors, line styles,
-        arrow heads and depth (what is in front). Fills keep their shades and tints; xfig's fill \textbf{patterns} become the
+        arrow heads and \textbf{depths}: each depth used in the file becomes a zibzo \textbf{level} (\ui{xfig depth 50},
+        \ui{xfig depth 40}\ldots), placed right above the current level, deeper ones behind (a file with more than 24 depths
+        shares levels between neighboring depths). Fills keep their shades and tints; xfig's fill \textbf{patterns} become the
         nearest zibzo pattern (diagonals, crosshatch, lines, grid, dots\ldots) in the line color over the fill color. A
         \LaTeX\ (``special'') text with \texttt{\$\ldots\$} gets its formulas drawn, as in a Text.
 \end{itemize}
@@ -788,7 +790,9 @@ Three ways, all in the browser: \textbf{drop} the files on the drawing (they lan
 \keys{Ctrl+V} (a file copied in the file manager, or a drawing copied in Inkscape or Illustrator, which puts SVG on the
 clipboard), or \btn{Open}{Open} $\to$ \ui{Import SVG, PDF, AI or xfig (as shapes)}. Each file comes in at its natural size
 (1\,pt of a PDF = 4/3 px, as zibzo's own exports; 1\,inch = 96\,px) as \textbf{one group}: move it whole, or \ui{Ungroup}
-(the file's own groups stay groups inside). A message says how many objects came in and what was left out.
+(the file's own groups stay groups inside). An xfig file with several depths comes in on its levels instead, without the
+outer group; a compound that spans several depths becomes one group in each of its levels. \ui{Undo} takes away the
+whole file, levels included. A message says how many objects came in and what was left out.
 
 What does not come in: clipping paths and masks (the shapes come in whole), filters (blur, shadows), patterns and mesh
 gradients of SVG and PDF (they become a gray or a solid color), only the first and last color of a gradient (zibzo gradients

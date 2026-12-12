@@ -196,6 +196,14 @@ export function pushUndo(entry) {
   redoStack.length = 0;
 }
 
+// several actions in a row become one undo step: the entries pushed since the history had `from` steps
+export const undoSteps = () => undoStack.length;
+export function joinUndo(from) {
+  if (from < 0 || undoStack.length - from < 2) return;
+  const parts = undoStack.splice(from);
+  undoStack.push({ undo: parts.slice().reverse().flatMap((e) => e.undo), redo: parts.flatMap((e) => e.redo) });
+}
+
 // a user action: apply here, send to the server, keep for undo
 // locked object: only the lock can change; any other change to it cancels the whole action
 const touchesLocked = (ops) => ops.some((op) => {

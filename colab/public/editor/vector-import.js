@@ -1,12 +1,14 @@
 // editor/vector-import.js — drawings from other programs (SVG, PDF, Illustrator .ai, xfig .fig) come in as
 // editable zibzo objects: dropped on the drawing, pasted, or picked with Open > "Import SVG, PDF or xfig…".
 // The readers are in public/import/; this module feeds them files and pastes what they make, like a paste
-// from another drawing (one group, at the point where it was dropped or in the middle of the screen).
+// from another drawing (one group, at the point where it was dropped or in the middle of the screen; an xfig file
+// with several depths comes in on new levels, one per depth).
 
-import { MAX_IMAGE_CHARS, MAX_OBJECTS, imageId } from '../shared.js';
+import { MAX_IMAGE_CHARS, MAX_LAYERS, MAX_OBJECTS, imageId, layerIndex } from '../shared.js';
 import { importVector, isVectorName, vectorKind } from '../import/index.js';
 import { loadPdfjs } from '../images.js';
-import { S, focus } from './state.js';
+import { S, focus, panels, tiling, uid } from './state.js';
+import { exec, joinUndo, undoSteps } from './ops.js';
 import { toast } from './chips.js';
 import { activeLayerOK } from './commands.js';
 import { textMath } from './textbox.js';
@@ -66,14 +68,32 @@ export async function importVectorFiles(files, at, paste) {
       continue;
     }
     if (Object.keys(S.doc.objects).length + r.objects.length > MAX_OBJECTS) { toast(`${f.name}: too many objects (${r.objects.length}) for this drawing`); continue; }
+    const n = r.objects.length, from = undoSteps();
+    const made = r.levels && placeLevels(r);
     paste({ format: 'zibzo-clip', room: '#import', objects: r.objects, images: r.images }, at);
-    const n = r.objects.length;
-    const parts = [`${r.kind}: ${n} object${n === 1 ? '' : 's'} added, as one group (Ungroup to edit them one by one)`];
+    joinUndo(from); // the new levels and the objects: one undo step
+    const parts = [made ? `${r.kind}: ${n} object${n === 1 ? '' : 's'} added in ${made} new levels (one per depth)`
+      : `${r.kind}: ${n} object${n === 1 ? '' : 's'} added, as one group (Ungroup to edit them one by one)`];
+    if (r.levels && !made) parts.push('all in this level (no room for more levels)');
     if (r.pages > 1) parts.push(`page 1 of ${r.pages}`);
     if (r.notes.length) parts.push(`left out: ${r.notes.join(', ')}`);
     toast(parts.join('. '));
   }
   return left;
+}
+
+// the file's levels (xfig depths, back to front) become new zibzo levels right above the current one, in the same
+// order; the objects move to them. Returns how many were made (0: no room, the objects stay in the current level).
+function placeLevels(r) {
+  const keys = new Set(r.objects.map((o) => o.layer));
+  const levels = r.levels.filter((l) => keys.has(l.key));
+  const strip = () => { for (const o of r.objects) o.layer = S.layer; return 0; };
+  if (focus || tiling || levels.length < 2 || S.doc.layers.length + levels.length > MAX_LAYERS) return strip();
+  const at = layerIndex(S.doc, S.layer) + 1, id = new Map(levels.map((l) => [l.key, uid()]));
+  if (!exec(levels.map((l, i) => ({ k: 'ladd', l: { id: id.get(l.key), name: l.name, visible: true, locked: false }, at: at + i })))) return strip();
+  for (const o of r.objects) o.layer = id.get(o.layer) || S.layer;
+  panels.layers?.refresh();
+  return levels.length;
 }
 
 // the Open menu's item: pick files

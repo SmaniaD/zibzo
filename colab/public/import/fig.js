@@ -3,7 +3,7 @@
 // Polylines, boxes, rounded boxes, polygons, ellipses and circles, arcs (open and pie wedges), splines
 // (approximated, interpolated and X-splines), texts and compound objects (-> groups). Colors (the 32
 // standard ones and the file's own), fills (shades, tints and patterns -> zibzo hatchings), line styles
-// (-> zibzo line types), arrow heads, depth (-> drawing order). Pictures (linked image files) are left out.
+// (-> zibzo line types), arrow heads, depth (-> zibzo levels, and the order inside each). Pictures (linked image files) are left out.
 // Coordinates: the file's resolution (usually 1200 per inch) -> 96 px per inch, as zibzo's exports.
 
 import { ellipseArc, fontFor, lineSeg, newId, newSub, rgbHex, shapeObjects, textObject } from './common.js';
@@ -31,6 +31,8 @@ const PATTERNS = {
   61: 'zig', 62: 'zig',
 };
 // arrow types -> zibzo heads
+// at most this many zibzo levels from one file's depths (zibzo allows 40 in all)
+const MAX_FIG_LEVELS = 24;
 const HEADS = ['open', 'tri', 'tri', 'tri', 'dot', 'dot', 'diamond', 'diamond', 'bar', 'bar', 'bar', 'bar', 'tri', 'tri', 'open'];
 
 export function importFig(text) {
@@ -235,7 +237,29 @@ export function importFig(text) {
   // deeper objects first (xfig draws depth 999 at the back, 0 in front); the file's order within a depth
   items.forEach((it, i) => { it.i = i; });
   items.sort((a, b) => b.depth - a.depth || a.i - b.i);
-  return { objs: items.flatMap((it) => it.objs), images: {}, notes: [...notes] };
+  // depths -> zibzo levels (back to front). Too many depths share levels (neighbouring depths together).
+  // A compound that spans several depths is split: each level gets its own part of the group.
+  const depths = [...new Set(items.map((it) => it.depth))].sort((a, b) => b - a);
+  let levels = null;
+  if (depths.length > 1) {
+    const n = Math.min(depths.length, MAX_FIG_LEVELS), per = depths.length / n, keyOf = new Map();
+    levels = [];
+    for (let k = 0; k < n; k++) {
+      const ds = depths.slice(Math.round(k * per), Math.round((k + 1) * per));
+      const key = 'figd' + ds[0];
+      for (const d of ds) keyOf.set(d, key);
+      const lo = ds[ds.length - 1], hi = ds[0];
+      levels.push({ key, name: lo === hi ? `xfig depth ${hi}` : `xfig depths ${lo}-${hi}` });
+    }
+    for (const it of items) {
+      const key = keyOf.get(it.depth);
+      for (const o of it.objs) {
+        o.layer = key;
+        if (o.group) o.group = o.group.split('/').map((g) => g + key).join('/');
+      }
+    }
+  }
+  return { objs: items.flatMap((it) => it.objs), images: {}, notes: [...notes], levels };
 }
 
 function nthSpace(s, n) {

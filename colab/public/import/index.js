@@ -1,7 +1,8 @@
 // import/index.js — opens a vector drawing from another program (SVG, PDF, Illustrator .ai, xfig .fig) as
 // editable zibzo objects. The formats' readers are in this folder; this module picks one by the file's name or
 // content, and turns the embedded pictures into zibzo images.
-//   importVector(file, opts) -> { objects (ready for pasteZibzo), images: {id: {d, w, h}}, notes, kind, pages, W, H }
+//   importVector(file, opts) -> { objects (ready for pasteZibzo), images: {id: {d, w, h}}, notes, kind, pages, W, H,
+//                                levels: null | [{ key, name }] back to front (objects' `layer` = key; xfig depths) }
 // opts: page (PDF page, from 1), pdfjs: () => Promise<{ lib, base }> (loads pdf.js), encodeImage (pdf.js image ->
 // data URL; browser only), typeset (text -> its formulas, for xfig's LaTeX texts; browser only).
 
@@ -103,7 +104,9 @@ export async function importVector(file, { page = 1, pdfjs = null, encodeImage =
     const io = imageObject(id, o.M, o.op, o.group ? { group: o.group, grot: 0, ...(o.grots ? { grots: o.grots } : {}) } : {});
     if (io) list.push(io);
   }
-  const objects = finish(list);
+  // with levels (xfig depths), no group around the whole drawing: a zibzo group lives in one level
+  const levels = r.levels && r.levels.length > 1 ? r.levels : null;
+  const objects = finish(list, { wrap: !levels });
   if (!objects.length) throw new Error(notes.size ? `nothing could be read (${[...notes].join(', ')})` : 'the drawing is empty');
-  return { objects, images, notes: [...notes], kind: kind === 'pdf' && ext(file) === 'ai' ? 'AI' : kind.toUpperCase(), pages: r.pages || 1, W: r.W, H: r.H };
+  return { objects, images, notes: [...notes], kind: kind === 'pdf' && ext(file) === 'ai' ? 'AI' : kind.toUpperCase(), pages: r.pages || 1, W: r.W, H: r.H, levels };
 }

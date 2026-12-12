@@ -785,7 +785,9 @@ linhas, curvas e textos que você seleciona, muda de estilo e altera como os seu
         editar, escreva de novo com \btn{Formula}{Formula});
   \item \textbf{xfig \file{.fig}} (formato 3.2 e anteriores): polilinhas, caixas, caixas arredondadas, polígonos, elipses,
         círculos, arcos, fatias, splines, textos, objetos compostos (grupos), as 32 cores padrão e as cores do próprio arquivo,
-        estilos de linha, pontas de seta e profundidade (o que fica na frente). Os preenchimentos mantêm os seus tons; os
+        estilos de linha, pontas de seta e \textbf{profundidades}: cada profundidade usada no arquivo vira um \textbf{nível}
+        do zibzo (\ui{xfig depth 50}, \ui{xfig depth 40}\ldots), logo acima do nível atual, as mais fundas atrás (um arquivo
+        com mais de 24 profundidades divide níveis entre profundidades vizinhas). Os preenchimentos mantêm os seus tons; os
         \textbf{padrões} de preenchimento do xfig viram o padrão do zibzo mais próximo (diagonais, xadrez de linhas, linhas,
         grade, pontos\ldots) na cor da linha sobre a cor de preenchimento. Um texto \LaTeX\ (``special'') com \texttt{\$\ldots\$}
         tem as suas fórmulas desenhadas, como num Text.
@@ -794,7 +796,9 @@ Três jeitos, tudo no navegador: \textbf{solte} os arquivos no desenho (ficam on
 (um arquivo copiado no gerenciador de arquivos, ou um desenho copiado no Inkscape ou no Illustrator, que põem SVG na área de
 transferência), ou \btn{Open}{Open} $\to$ \ui{Import SVG, PDF, AI or xfig (as shapes)}. Cada arquivo entra no seu tamanho
 natural (1\,pt de um PDF = 4/3 px, como nas exportações do zibzo; 1 polegada = 96\,px) como \textbf{um grupo}: mova inteiro, ou
-use \ui{Ungroup} (os grupos do próprio arquivo continuam grupos dentro dele). Uma mensagem diz quantos objetos entraram e o que
+use \ui{Ungroup} (os grupos do próprio arquivo continuam grupos dentro dele). Um arquivo do xfig com várias profundidades
+entra nos seus níveis, sem o grupo de fora; um composto que atravessa várias profundidades vira um grupo em cada um dos seus
+níveis. \ui{Undo} tira o arquivo inteiro, com os níveis. Uma mensagem diz quantos objetos entraram e o que
 ficou de fora.
 
 O que não entra: caminhos de recorte e máscaras (as formas entram inteiras), filtros (desfoque, sombras), padrões e gradientes
