@@ -724,18 +724,20 @@ or a shape bent by its own lens (turn it into a plain curve first, with \ui{Make
 \btn{Text}{Text} (\keys{T}) and \btn{Formula}{Formula} (\keys{M}) are described in Chapter~\ref{ch:text}.
 
 \section{Images}\label{sec:images}\index{image|textbf}\index{PNG!as image}\index{JPG!as image}\index{PDF!as image}\index{paste an image}
-A PNG, JPG, PDF or SVG becomes an \term{image} object of the drawing in three ways:\index{SVG!as image}
+A PNG or JPG becomes an \term{image} object of the drawing in three ways (a PDF or SVG too, with the button):\index{SVG!as image}
 \begin{itemize}
-  \item \textbf{paste} it with \keys{Ctrl+V}: a screenshot, an image copied in a browser or another program, or an image or PDF
+  \item \textbf{paste} it with \keys{Ctrl+V}: a screenshot, an image copied in a browser or another program, or an image
         file copied in the file manager. It goes to the middle of the screen;
   \item \textbf{drop} image files from the desktop or the file manager onto the drawing: each one lands where you let go;
   \item \btn{Image}{Image} opens a file chooser (several files at once are fine). On a tablet this is the easiest way.
+        This is the way to bring a \textbf{PDF or SVG as a picture}: pasted or dropped, they come in as editable shapes
+        instead (section~\ref{sec:import}).
 \end{itemize}
 Everything happens in the browser, also without a server. A PDF gives its \textbf{first page}, drawn at about 300\,dpi with a
 transparent background and placed at the size of the page (a figure made in \LaTeX, Matplotlib or Inkscape keeps its size).
 It becomes pixels: the text and lines of the PDF are no longer editable in zibzo. GIF and WebP work too and become PNG.
-An \textbf{SVG} (a file, or a drawing copied in Inkscape, Illustrator or a web page) is not turned into editable shapes either:
-it is drawn at up to 4 times its size, for sharpness, and comes in as a PNG image of its natural size.
+An \textbf{SVG} picked with \btn{Image}{Image} is drawn at up to 4 times its size, for sharpness, and comes in as a PNG image of
+its natural size.
 
 An image is an object like the others (Figure~\ref{fig:images}): move, resize, rotate, flip, duplicate, copy, group, lock and
 change its level as usual; the number fields of the \ui{Info} panel work too. A new image comes with the \textbf{proportions padlock}
@@ -763,6 +765,52 @@ JPEG. Images no longer used are dropped when the drawing is opened again.
 \caption{Images in a drawing: a PNG with a red frame; a JPG, selected, rotated, flipped, with a dashed frame and at 50\,\%
 opacity; and the first page of a PDF. The \ui{Info} panel shows the stored size of the image; \ui{Styles} the frame and its opacity.}\label{fig:images}
 \end{figure}
+
+\section{Drawings from other programs: SVG, PDF, Illustrator and xfig}\label{sec:import}\index{import|textbf}\index{SVG!import as shapes}\index{PDF!import as shapes}\index{xfig}\index{Illustrator}\index{fig file@\file{.fig} file}
+A drawing made in another program comes in as \textbf{editable zibzo objects}, not as a picture: rectangles, ellipses, lines,
+curves and texts that you select, restyle and change like your own. zibzo reads:
+\begin{itemize}
+  \item \textbf{SVG} (Inkscape, Illustrator, Matplotlib, web pages): paths, rectangles (round corners too), circles, ellipses,
+        lines, polylines, polygons, texts, \texttt{<use>} copies, CSS classes and styles, groups, linear and radial gradients,
+        dashes, opacities, arrow markers and embedded PNG/JPG images;
+  \item \textbf{PDF} and \textbf{Illustrator \file{.ai}} (a PDF inside), first page: paths, colors, line widths, dashes,
+        opacities, gradients (axial and radial shadings) and images. \textbf{Texts stay editable}: each word or line becomes a
+        Text with its font, size, color and angle. \textbf{Formulas} (from \LaTeX: math fonts such as Computer Modern math and
+        the AMS symbols) come in as the exact outlines of their symbols, one group per formula: they look identical, but they
+        are shapes, not a formula you can retype (a PDF keeps no \LaTeX\ code; to edit one, write it again with \btn{Formula}{Formula});
+  \item \textbf{xfig \file{.fig}} (formats 3.2, 3.1, 3.0, 2.1 and 2.0; line widths and text sizes as \texttt{fig2dev} draws them): polylines, boxes, rounded boxes, polygons, ellipses, circles, arcs,
+        pie wedges, splines, texts, compound objects (groups), the 32 standard colors and the file's own colors, line styles,
+        arrow heads and \textbf{depths}: each depth used in the file becomes a zibzo \textbf{level} (\ui{xfig depth 50},
+        \ui{xfig depth 40}\ldots), placed right above the current level, deeper ones behind (a file with more than 24 depths
+        shares levels between neighboring depths). Fills keep their shades and tints; xfig's fill \textbf{patterns} become the
+        nearest zibzo pattern (diagonals, crosshatch, lines, grid, dots\ldots) in the line color over the fill color. A
+        \LaTeX\ (``special'') text with \texttt{\$\ldots\$} gets its formulas drawn, as in a Text.
+\end{itemize}
+Three ways, all in the browser: \textbf{drop} the files on the drawing (they land where you let go), \textbf{paste} them with
+\keys{Ctrl+V} (a file copied in the file manager, or a drawing copied in Inkscape or Illustrator, which puts SVG on the
+clipboard), or \btn{Open}{Open} $\to$ \ui{Import SVG, PDF, AI or xfig (as shapes)}. Each file comes in at its natural size
+(1\,pt of a PDF = 4/3 px, as zibzo's own exports; 1\,inch = 96\,px) as \textbf{one group}: move it whole, or \ui{Ungroup}
+(the file's own groups stay groups inside). An xfig file with several depths comes in on its levels instead, without the
+outer group; a compound that spans several depths becomes one group in each of its levels. \ui{Undo} takes away the
+whole file, levels included. A message says how many objects came in and what was left out.
+
+What does not come in: clipping paths and masks as such. Instead, what lies wholly outside the page or the clip is left
+out (a PDF cropped around an equation in TeXShop or LaTeXiT brings only the equation), and a shape that crosses the
+clip's box is cut at it (the lines of a matplotlib plot end at the axes); a clip that is one slanted polygon (a face of a
+TikZ cube) cuts exactly, and a shading seen through a circle comes in as that circle. Letters that zibzo's text fonts
+cannot show (other scripts than Latin, Greek and Cyrillic) come from a PDF as their outlines, like formulas; so do, in
+an SVG made by dvisvgm from \TeX, the formulas and any slanted letters. PDF highlighter marks go behind the text they
+mark. Also left out: filters
+(blur, shadows, color changes; the message names them), patterns and mesh
+gradients of SVG and PDF (they become a gray or a solid color; a PDF pattern of lines or dots, like zibzo's own, comes back
+as the zibzo pattern: a drawing exported to PDF and imported again keeps its patterns, fills and lines in one shape), only the first and last color of a gradient (zibzo gradients
+have two), linked (not embedded) images, and xfig pictures. A curve with arrow heads gets them as short arrows on its ends.
+To have a PDF or SVG as a \textbf{picture} instead (pixels, exactly as it looks), use \btn{Image}{Image}: it still makes images.
+
+\shot{import}{An xfig drawing (left: compound box and circle, dashed polyline with an arrow, crosshatch pattern, shaded box with
+round corners, arc, splines, rotated and \LaTeX\ texts), an SVG (top right: gradients, dashes, a marker arrow, an even-odd hole,
+a \texttt{<use>} star, texts) and a \LaTeX\ PDF (bottom right: editable text, formulas as outlines), each one dropped on the
+drawing.}{fig:import}
 
 % ================================================================ 5
 \chapter{Selecting and arranging}\label{ch:select}
@@ -1708,6 +1756,8 @@ To open one, tap \btn{Open}{Open}\index{opening a drawing} and choose:
   \item \ui{Open a file in a new tab}: the same, in another browser tab, so both drawings stay open. If the browser
         blocks the new tab, zibzo offers one more tap to open it;
   \item \ui{Add a file into this drawing}: the file's drawing is \emph{added} to the current one (see below);
+  \item \ui{Import SVG, PDF, AI or xfig (as shapes)}: a drawing from another program, added as editable shapes
+        (section~\ref{sec:import});
   \item \ui{Drawings on this device} (in the app) opens the library, and \ui{Saved on GitHub/Dropbox} (when the cloud
         is set up) lists the figures saved there;
   \item \ui{Close this drawing (start screen)} saves the drawing (also to GitHub or Dropbox when autosave is on),
@@ -2075,7 +2125,7 @@ Two fingers & Pinch to zoom and drag to pan \\
 Pen and finger & With a pen, the finger only pans; \btn{Finger}{Finger} changes that \\
 Double tap & On a text or formula: edit it. On a curve, polyline or pen stroke: edit its points \\
 Drag a shape button & Drop that shape (or a sample) where you let go \\
-Drop image files & PNG, JPG or PDF files dropped on the drawing become images there (a PDF gives its first page) \\
+Drop files & PNG and JPG files dropped on the drawing become images there; SVG, PDF, AI and xfig files become editable shapes \\
 Hold a button & Lift it and drag it to another palette, or to an empty spot for a new palette \\
 Hold a palette cap & Create or delete palettes, name its tab, restore the default ones \\
 Hold the last cap and drag & Make a palette longer or shorter; its buttons rearrange in more or fewer columns \\
@@ -2122,6 +2172,7 @@ public/library.js & the drawings on this device (IndexedDB) \\
 public/github.js, dropbox.js & cloud saving \\
 public/tex.js, boolean.js, fit.js & formulas (MathJax), shape combining (Paper.js), curve fitting \\
 public/images.js & pasted and dropped images (PNG, JPG, SVG, first page of a PDF) \\
+public/import/ & SVG, PDF and xfig drawings read as editable shapes \\
 public/sw.js & the offline copy (service worker) \\
 public/fonts/, vendor/ & bundled fonts, MathJax 3, Paper.js, opentype.js, pdf.js, fflate \\
 \bottomrule

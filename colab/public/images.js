@@ -85,7 +85,7 @@ async function encode(c, photo) {
 }
 
 let pdfjs = null;
-async function loadPdfjs() {
+export async function loadPdfjs() {
   if (pdfjs) return pdfjs;
   const base = new URL('./vendor/pdfjs/', import.meta.url).href;
   const lib = await import('./vendor/pdfjs/pdf.min.mjs');

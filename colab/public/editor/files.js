@@ -23,7 +23,8 @@ import { APP_VERSION, APP_VERSION_LABEL, fileAppVersion, isNewerFile } from '../
 import { openPopup } from './palettes.js';
 import { setTool } from './cursor.js';
 import { kitImport } from './kit.js';
-import { insertImages } from './clipboard.js';
+import { insertFiles, pasteZibzo } from './clipboard.js';
+import { isVectorFile, pickVectorFiles } from './vector-import.js';
 
 // ---- download the drawing. All formats have the same box (the SVG one): SVG, PDF and EPS are
 // vector; PNG and JPG are the SVG itself painted by the browser onto a canvas.
@@ -272,6 +273,7 @@ export function openMenu() {
     ['Open a file, closing this drawing', pick('here')],
     ['Open a file in a new tab', pick('tab')],
     ['Add a file into this drawing', () => { filepick.value = ''; filepick.click(); }],
+    ['Import SVG, PDF, AI or xfig (as shapes)…', () => pickVectorFiles(pasteZibzo)],
   ];
   if (LOCAL) items.push(['Drawings on this device…', openLibrary]);
   if (ghReady()) items.push([`Saved on ${cloudName()}…`, ghList]);
@@ -371,9 +373,10 @@ export function initFiles() {
     const files = [...((e.dataTransfer && e.dataTransfer.files) || [])];
     if (!files.length) return;
     e.preventDefault();
-    // images (PNG, JPG, PDF...) go where they were dropped; a drawing (.zibzo) is added
-    const imgs = files.filter(isImageFile);
-    if (imgs.length) return insertImages(imgs, toWorld(e.clientX, e.clientY));
+    // drawings from other programs (SVG, PDF, xfig: as shapes) and images (PNG, JPG...) go where they were dropped;
+    // a zibzo drawing is added
+    const imgs = files.filter((f) => isImageFile(f) || isVectorFile(f));
+    if (imgs.length) return insertFiles(imgs, toWorld(e.clientX, e.clientY));
     files[0].text().then(importDrawing, () => toast('Could not read the file'));
   });
 }
