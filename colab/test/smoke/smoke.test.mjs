@@ -1390,7 +1390,8 @@ test('where tabs cannot sync (http outside localhost), a tiling opens in the sam
   await p.goto(url + '?room=solo&mode=local');
   await p.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
   const id = await p.evaluate(async () => (await import('./editor/tiling.js')).newTiling('p1'));
-  await p.evaluate(async (t) => (await import('./editor/tiling.js')).openTileTab(t), id);
+  // (opening it navigates this page: the evaluation may lose its page before it returns)
+  await p.evaluate(async (t) => (await import('./editor/tiling.js')).openTileTab(t), id).catch((e) => { if (!/context was destroyed|navigation/i.test(e.message)) throw e; });
   await p.waitForURL(new RegExp(`tile=${id}`), { timeout: 10000 });
   await p.waitForFunction(() => window.zibzo && window.zibzo.S.online, null, { timeout: 15000 });
   assert.equal(pages.length, 0, 'no second tab');
