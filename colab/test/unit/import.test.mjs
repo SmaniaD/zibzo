@@ -218,6 +218,38 @@ test('SVG from other programs: clip boxes cut, CSS color names, % positions, <sw
   assert.ok(r.notes.some((n) => /filters/.test(n)));
 });
 
+test('SVG from dvisvgm (TeX): slanted clips cut exactly, shadings fill their clip shape, SVG-font letters as outlines', () => {
+  const src = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="300" height="200" viewBox="0 0 300 200">
+    <defs><font id="cmssbx10" horiz-adv-x="0"><font-face font-family="cmssbx10" units-per-em="1000"/>
+      <glyph unicode="1" horiz-adv-x="550" d="M100 0H400V700H100Z"/></font>
+      <style>text.f0 {font-family:cmssbx10;font-size:10px}</style>
+      <linearGradient id="g"><stop offset="0" stop-color="#00ff00"/><stop offset="1" stop-color="#ffff00"/></linearGradient>
+      <radialGradient id="r"><stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#0000ff"/><stop offset="1" stop-color="#000000"/></radialGradient>
+      <clipPath id="par"><path d="M0 50L100 0L200 50L100 100ZM100 100"/></clipPath>
+      <clipPath id="circ"><circle cx="250" cy="150" r="20"/></clipPath></defs>
+    <g clip-path="url(#par)"><rect x="0" y="0" width="200" height="100" fill="url(#g)"/><line x1="0" y1="50" x2="200" y2="50" stroke="black"/></g>
+    <g clip-path="url(#circ)"><circle cx="250" cy="150" r="40" fill="url(#r)"/></g>
+    <g transform="matrix(1,0.5,0,1,0,100)"><text class="f0" x="10" y="20">11</text></g>
+    <text class="f0" x="10" y="190">11</text>
+  </svg>`;
+  const r = importSVG(src);
+  const objs = Object.values(asDoc(r.objs).objects);
+  const face = objs.find((o) => o.grad === 'linear');
+  assert.ok(face && face.type === 'bezier' && [4, 24].includes(face.nodes.length), 'the shading cut to the parallelogram (4 corners)');
+  const line = objs.find((o) => o.type === 'line' || (o.type === 'bezier' && o.fill === 'none'));
+  const xs = line.type === 'line' ? [line.x1, line.x2] : line.nodes.map((n) => n.x);
+  assert.ok(Math.min(...xs) < 0.5 && Math.max(...xs) > 199.5, 'the line along the diagonal stays whole');
+  const ball = objs.find((o) => o.grad === 'radial');
+  assert.ok(ball && ball.type === 'ellipse' && Math.abs(ball.w - 40) < 0.5, 'the shading takes the clip circle');
+  assert.equal(ball.fill2, '#0000ff', 'its outer color is the one at the clip edge');
+  const glyphs = objs.filter((o) => o.type === 'bezier' && o.fill === '#000000');
+  assert.ok(glyphs.length >= 1, 'the slanted digits as outlines');
+  assert.deepEqual(objs.filter((o) => o.type === 'text').map((o) => o.text), ['11'], 'upright text stays editable');
+  assert.ok(!r.notes.some((n) => /slanted/.test(n)));
+  assert.equal(fontFor('cmtt10').font, 'mono');
+  assert.equal(fontFor('cmss10').font, 'sans');
+});
+
 test('PDF: LaTeX text stays editable, the formula comes as one group of outlines', async () => {
   const lib = await pdfLib();
   const r = await importPDF(new Uint8Array(fixture('latex-formula.pdf')), lib, { base: PDFJS });

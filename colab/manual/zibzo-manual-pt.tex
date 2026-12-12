@@ -803,9 +803,11 @@ ficou de fora.
 
 O que não entra: caminhos de recorte e máscaras como tais. Em vez disso, o que fica todo fora da página ou do recorte é
 deixado de fora (um PDF recortado em volta de uma equação no TeXShop ou no LaTeXiT traz só a equação), e uma forma que
-atravessa a caixa do recorte é cortada nela (as linhas de um gráfico do matplotlib terminam nos eixos). Letras que as
-fontes de texto do zibzo não mostram (escritas que não são latina, grega ou cirílica) vêm de um PDF como contornos, como as
-fórmulas. Também ficam de fora: filtros (desfoque, sombras, mudanças de cor; a mensagem os cita), padrões e gradientes
+atravessa a caixa do recorte é cortada nela (as linhas de um gráfico do matplotlib terminam nos eixos); um recorte que é
+um só polígono inclinado (a face de um cubo do TikZ) corta exatamente, e um sombreado visto por um círculo entra como esse
+círculo. Letras que as fontes de texto do zibzo não mostram (escritas que não são latina, grega ou cirílica) vêm de um PDF
+como contornos, como as fórmulas; o mesmo vale, num SVG feito pelo dvisvgm a partir do \TeX, para as fórmulas e as letras
+inclinadas. As marcas de marca-texto de um PDF ficam atrás do texto que marcam. Também ficam de fora: filtros (desfoque, sombras, mudanças de cor; a mensagem os cita), padrões e gradientes
 em malha do SVG e do PDF (viram cinza ou uma cor sólida; um padrão de linhas ou pontos de um PDF, como os do zibzo, volta
 como o padrão do zibzo: um desenho exportado em PDF e importado de novo mantém padrões, preenchimentos e linhas numa só forma), só a primeira e a última cor de um gradiente entram (os gradientes do
 zibzo têm duas), imagens ligadas (não embutidas) e as figuras do xfig. Uma curva com pontas de seta ganha as pontas como setas

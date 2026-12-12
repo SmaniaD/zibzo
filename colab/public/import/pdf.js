@@ -14,12 +14,8 @@
 // Works with the pdf.js bundled in vendor/pdfjs (4.x) and with newer ones (the tests use 5.x/6.x): the two
 // write paths and some arguments differently.
 
-import { ID, apply, angleOf, clippedShapes, fontFor, subsBox, invert, isConformal, mul, newId, newSub, lineSeg, quadSeg, scaleOf, shapeObjects, textObject } from './common.js';
+import { FOREIGN, MATH_FONT, ID, apply, angleOf, clippedShapes, fontFor, subsBox, invert, isConformal, mul, newId, newSub, lineSeg, quadSeg, scaleOf, shapeObjects, textObject } from './common.js';
 
-// letters outside the scripts zibzo's text fonts cover (Latin, Greek, Cyrillic, punctuation and symbols)
-const FOREIGN = /[^\u0000-\u052f\u1e00-\u1fff\u2000-\u2bff\ufb00-\ufb06]/u;
-// fonts whose glyphs are math: their text becomes outlines
-const MATH_FONT = /^(?:[A-Z]{6}\+)?(?:CMMI|CMSY|CMEX|CMBSY|CMMIB|MSAM|MSBM|EUFM|EUSM|EUEX|RSFS|STMARY|WASY|ESINT|LASY|LMMATH|LMMI|LMSY|LMEX|TXSY|TXEX|TXMI|PXSY|PXEX|PXMI|MTMI|MTSY|MTEX|STIXMath|STIXGeneral-?Italic|CambriaMath|Cambria-Math|LatinModernMath|XITSMath|TeXGyre\w*Math|Asana|Symbol|Mathematica|MT-?Extra|Euclid|NewCM\w*Math)/i;
 const MATH_CHARS = /[Α-ω∀-⋿←-⇿⟀-⟿⦀-⫿\u{1d400}-\u{1d7ff}′-‷⁡-⁤]/u;
 
 // a pdf.js glyph path (pdf.js 4: an SVG path string; 5+: numbers with draw codes) -> sub-paths in glyph units
@@ -100,7 +96,7 @@ export function playPage(ol, ctx) {
     try { ir = Array.isArray(id) ? id : typeof id === 'string' ? (id.startsWith('g_') ? ctx.commonObjs.get(id) : ctx.objs.get(id)) : null; } catch { ir = null; }
     if (!ir || ir[0] !== 'RadialAxial') { notes.add('mesh gradients (made solid)'); return null; }
     // (pdf.js adds 'transparent' stops past the ends of a gradient that doesn't extend)
-    const stops = (ir[3] || []).filter((s) => typeof s[1] === 'string' && /^#[0-9a-f]{6}/i.test(s[1])).map((s) => ({ c: s[1].slice(0, 7).toLowerCase() }));
+    const stops = (ir[3] || []).filter((s) => typeof s[1] === 'string' && /^#[0-9a-f]{6}/i.test(s[1])).map((s) => ({ c: s[1].slice(0, 7).toLowerCase(), o: +s[0] }));
     if (!stops.length) return null;
     if (ir[1] === 'radial') {
       const c = apply(m, ir[5][0], ir[5][1]), e = apply(m, ir[5][0] + ir[7], ir[5][1]);
@@ -157,7 +153,10 @@ export function playPage(ol, ctx) {
       }
     }
     build(it);
-    out.push(it);
+    // a highlighter (Multiply or Darken over the page, as PDF highlight notes) darkens what lies under it: zibzo
+    // has no blend modes, so it goes behind everything painted so far, where it shows the same on white paper
+    if (/^(multiply|darken)$/i.test(st.bm || '') && F && !L) out.unshift(it);
+    else out.push(it);
   };
   const build = (it) => {
     const { F, L } = it;
@@ -214,6 +213,7 @@ export function playPage(ol, ctx) {
     // as the glyphs' outlines, like formulas
     const foreign = gl.length > 0 && (!str.trim() ? !str : FOREIGN.test(str));
     if (!str) str = '\ufffd';
+    str = str.replace(/[\ufb00-\ufb06]/g, (c) => c.normalize('NFKC')); // (ligatures: fi, fl, ffi... as their letters)
     const up = apply([M[0], M[1], M[2], M[3], 0, 0], 0, 1), sizePx = fs * Math.hypot(up[0], up[1]);
     runs.push({
       idx: runs.length, str, at: start, end: endPt, ang: angleOf(M), size: sizePx, font: f, fs, color: st.fillPat?.solid || st.fill, alpha: st.fa,
@@ -243,6 +243,7 @@ export function playPage(ol, ctx) {
           else if (k === 'CA') st.sa = v;
           else if (k === 'Font') { st.font = fontObj(v[0]); st.fs = Math.abs(v[1]); }
           else if (k === 'SMask' && v) notes.add('soft masks');
+          else if (k === 'BM') st.bm = Array.isArray(v) ? v[0] : v;
         }
         break;
       case 'setFillRGBColor': st.fill = hexColor(args); st.fillPat = null; break;

@@ -228,6 +228,12 @@ export function subsToNodes(subs, closed) {
   return { nodes, parts: parts.length > 1 ? parts : undefined };
 }
 
+// ---- fonts that come in as outlines (PDF, SVG fonts)
+// letters outside the scripts zibzo's text fonts cover (Latin, Greek, Cyrillic, punctuation and symbols)
+export const FOREIGN = /[^\u0000-\u052f\u1e00-\u1fff\u2000-\u2bff\ufb00-\ufb06]/u;
+// fonts whose glyphs are math: their text becomes outlines
+export const MATH_FONT = /^(?:[A-Z]{6}\+)?(?:CMMI|CMSY|CMEX|CMBSY|CMMIB|MSAM|MSBM|EUFM|EUSM|EUEX|RSFS|STMARY|WASY|ESINT|LASY|LMMATH|LMMI|LMSY|LMEX|TXSY|TXEX|TXMI|PXSY|PXEX|PXMI|MTMI|MTSY|MTEX|STIXMath|STIXGeneral-?Italic|CambriaMath|Cambria-Math|LatinModernMath|XITSMath|TeXGyre\w*Math|Asana|Symbol|Mathematica|MT-?Extra|Euclid|NewCM\w*Math)/i;
+
 // ---- colors
 // The 148 CSS named colors.
 const NAMED = {
@@ -338,8 +344,9 @@ export function fontFor(name, weight, style) {
   else if (/schoolbook|schola|century|pncr|pncb|pnci/.test(s)) font = 'schoolbook';
   else if (/avant|adventor|pagk|pagd/.test(s)) font = 'avantgarde';
   else if (/chancery|chorus|pzcmi/.test(s)) font = 'chancery';
-  else if (/latin ?modern|lmroman|lmr|^cm[a-z]*\d|computer modern|^sfrm|^ec[a-z]{2}\d|lmsans|lmmono/.test(s)) font = 'lmodern';
-  else if (/courier|mono|typewriter|consol|menlo|cmtt|nimbusmon|lmtt/.test(s)) font = 'mono';
+  else if (/courier|mono|typewriter|consol|menlo|^cmtt|^cmvtt|nimbusmon|lmtt|^ectt|^tctt/.test(s)) font = 'mono';
+  else if (/^cmss|^lmss|lmsans|^ecss|^sfss/.test(s)) font = 'sans'; // (TeX's sans serif)
+  else if (/latin ?modern|lmroman|lmr|^cm[a-z]*\d|computer modern|^sfrm|^ec[a-z]{2}\d/.test(s)) font = 'lmodern';
   else if (/times|serif|roman|georgia|garamond|minion|cambria|nimbusrom|termes|ptmr|utopia|charter|libertine/.test(s) && !/sans/.test(s)) font = 'serif';
   const bold = /bold|black|heavy|semibold|demi|cmbx|bx\d|-b$|,b$|ptmb|phvb/.test(s) || (weight != null && (/bold|bolder/.test(String(weight)) || +weight >= 600));
   const italic = /italic|oblique|cmti|cmsl|cmmi|-i$|-it$|ptmri|phvro/.test(s) || /italic|oblique/.test(String(style || ''));
@@ -361,12 +368,33 @@ export function gradProps(grad, b, rot) {
   const c = boxCenter(b);
   const local = (p) => { const q = rotatePoint({ x: p[0], y: p[1] }, c, -(rot || 0)); return [b.w ? (q.x - b.x) / b.w : 0.5, b.h ? (q.y - b.y) / b.h : 0.5]; };
   const ok = (v) => Math.max(-50, Math.min(50, r4(v)));
+  // zibzo gradients have two colors: take them where the object begins and ends along the gradient, so a big
+  // shading seen through a small shape (TikZ's ball) keeps the colors that show
+  const corners = [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]].map(([x, y]) => { const q = rotatePoint({ x, y }, c, rot || 0); return [q.x, q.y]; });
   if (grad.kind === 'radial') {
-    const p = local(grad.c), e = local([grad.c[0] + grad.r, grad.c[1]]);
-    return { fill: c0, fill2: c1, grad: 'radial', gpts: [p[0], p[1], e[0], e[1]].map(ok) };
+    // (to the middles of the sides: exact for a circle, and a rectangle's corners just keep the last color)
+    const mids = corners.map((q, i) => { const n = corners[[1, 3, 0, 2][i]]; return [(q[0] + n[0]) / 2, (q[1] + n[1]) / 2]; });
+    const t1 = grad.r > 0 ? Math.min(1, Math.max(...mids.map((q) => Math.hypot(q[0] - grad.c[0], q[1] - grad.c[1]))) / grad.r) : 1;
+    const p = local(grad.c), e = local([grad.c[0] + grad.r * t1, grad.c[1]]);
+    return { fill: c0, fill2: t1 < 0.98 ? stopColor(grad.stops, t1) : c1, grad: 'radial', gpts: [p[0], p[1], e[0], e[1]].map(ok) };
   }
-  const p = local(grad.p1), q = local(grad.p2);
-  return { fill: c0, fill2: c1, grad: 'linear', gpts: [p[0], p[1], q[0], q[1]].map(ok) };
+  const dx = grad.p2[0] - grad.p1[0], dy = grad.p2[1] - grad.p1[1], L2 = dx * dx + dy * dy;
+  const ts = L2 > 0 ? corners.map((q) => ((q[0] - grad.p1[0]) * dx + (q[1] - grad.p1[1]) * dy) / L2) : [0, 1];
+  const t0 = Math.max(0, Math.min(...ts)), t1 = Math.min(1, Math.max(...ts));
+  if (!(t1 > t0)) return { fill: stopColor(grad.stops, Math.max(0, Math.min(1, t0))) };
+  const p = local([grad.p1[0] + dx * t0, grad.p1[1] + dy * t0]), q = local([grad.p1[0] + dx * t1, grad.p1[1] + dy * t1]);
+  return { fill: t0 > 0.02 ? stopColor(grad.stops, t0) : c0, fill2: t1 < 0.98 ? stopColor(grad.stops, t1) : c1, grad: 'linear', gpts: [p[0], p[1], q[0], q[1]].map(ok) };
+}
+// the color of a gradient at t (0..1) between its stops ('#rrggbb' colors)
+function stopColor(stops, t) {
+  if (stops.some((s) => !Number.isFinite(s.o))) stops = stops.map((s, i) => ({ ...s, o: stops.length > 1 ? i / (stops.length - 1) : 0 }));
+  let i = 0;
+  while (i < stops.length - 1 && stops[i + 1].o < t) i++;
+  const a = stops[i], z = stops[Math.min(i + 1, stops.length - 1)];
+  if (!z || z === a || !(z.o > a.o)) return a.c;
+  const u = Math.max(0, Math.min(1, (t - a.o) / (z.o - a.o))), A = parseInt(a.c.slice(1), 16), Z = parseInt(z.c.slice(1), 16);
+  const ch = (k) => Math.round(((A >> k) & 255) * (1 - u) + ((Z >> k) & 255) * u);
+  return '#' + ((1 << 24) + (ch(16) << 16) + (ch(8) << 8) + ch(0)).toString(16).slice(1);
 }
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -396,7 +424,7 @@ export function subsBox(subs) {
   return [x1, y1, x2, y2];
 }
 
-// ---- clipping to a box (zibzo has no clip paths: a plot's lines, cut at its frame, are cut here for good)
+// ---- clipping to a box or a convex polygon (zibzo has no clip paths: a plot's lines, cut at its frame, are cut here for good)
 // a sub-path as points (curves in short straight pieces)
 function flatten(sb) {
   const out = [sb.pts[0].slice()];
@@ -414,9 +442,69 @@ function flatten(sb) {
   return out;
 }
 const polySub = (pts, closed) => { const s = newSub(...pts[0]); for (let i = 1; i < pts.length; i++) s.segs.push(lineSeg(...pts[i - 1], ...pts[i])); if (closed) s.closed = true; return s; };
-// an area cut to the box (Sutherland-Hodgman, one edge of the box at a time)
-function clipArea(pts, [x1, y1, x2, y2]) {
-  const edges = [[(p) => p[0] >= x1, (a, b) => [x1, a[1] + (b[1] - a[1]) * (x1 - a[0]) / (b[0] - a[0])]],
+// A clip region: a box [x1, y1, x2, y2], optionally with box.poly = a convex polygon inside it (a slanted face of a
+// TikZ cube, a parallelogram from a PDF), counterclockwise or clockwise.
+const ccw = (P) => { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return a > 0; };
+// side of the polygon's edge i that is inside: > 0
+const edgeSide = (P, i, s, p) => { const a = P[i], b = P[(i + 1) % P.length]; return s * ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])); };
+function polyEdges(P) {
+  const s = ccw(P) ? 1 : -1;
+  return P.map((_, i) => [(p) => edgeSide(P, i, s, p) >= 0, (a, b) => { const da = edgeSide(P, i, s, a), db = edgeSide(P, i, s, b), t = da / (da - db); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }]);
+}
+// is the point inside the clip region?
+export function inClip(p, box, eps = 0.01) {
+  if (p[0] < box[0] - eps || p[0] > box[2] + eps || p[1] < box[1] - eps || p[1] > box[3] + eps) return false;
+  if (!box.poly) return true;
+  const P = box.poly, s = ccw(P) ? 1 : -1;
+  return P.every((_, i) => edgeSide(P, i, s, p) / Math.hypot(P[(i + 1) % P.length][0] - P[i][0], P[(i + 1) % P.length][1] - P[i][1]) >= -eps);
+}
+// a convex polygon as a clip region (its box + the polygon)
+export function polyClip(P) {
+  const xs = P.map((p) => p[0]), ys = P.map((p) => p[1]);
+  const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  box.poly = P;
+  return box;
+}
+// the outline of a clip region
+const clipPoly = (box) => box.poly || [[box[0], box[1]], [box[2], box[1]], [box[2], box[3]], [box[0], box[3]]];
+// two clip regions together: what both show (null = no clip)
+export function meetClips(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  const box = [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
+  if (!a.poly && !b.poly) return box;
+  const P = clipArea(clipPoly(a), b);
+  if (!P) return [box[0], box[1], box[0], box[1]]; // (nothing shows)
+  return polyClip(P);
+}
+// is the sub-path list a convex polygon of straight sides? its points, or null
+export function convexPolygon(subs) {
+  subs = subs.filter((sb) => sb.segs.length); // (dvisvgm ends its clip paths with a lone moveto)
+  if (subs.length !== 1) return null;
+  const sb = subs[0], P = [sb.pts[0].slice()];
+  for (const q of sb.segs) {
+    const a = P[P.length - 1];
+    // a straight piece has its handles on the line
+    const off = (x, y) => Math.abs((q[4] - a[0]) * (y - a[1]) - (q[5] - a[1]) * (x - a[0])) > 1e-3 * (1 + Math.hypot(q[4] - a[0], q[5] - a[1]));
+    if (off(q[0], q[1]) || off(q[2], q[3])) return null;
+    if (Math.hypot(q[4] - a[0], q[5] - a[1]) > 1e-6) P.push([q[4], q[5]]);
+  }
+  if (P.length > 1 && Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]) < 1e-6) P.pop();
+  if (P.length < 3) return null;
+  let sign = 0;
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length], c = P[(i + 2) % P.length];
+    const z = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+    if (Math.abs(z) < 1e-9) continue;
+    if (sign && Math.sign(z) !== sign) return null;
+    sign = Math.sign(z);
+  }
+  return sign ? P : null;
+}
+// an area cut to the clip region (Sutherland-Hodgman, one edge at a time)
+function clipArea(pts, box) {
+  const [x1, y1, x2, y2] = box;
+  const edges = box.poly ? polyEdges(box.poly) : [[(p) => p[0] >= x1, (a, b) => [x1, a[1] + (b[1] - a[1]) * (x1 - a[0]) / (b[0] - a[0])]],
     [(p) => p[0] <= x2, (a, b) => [x2, a[1] + (b[1] - a[1]) * (x2 - a[0]) / (b[0] - a[0])]],
     [(p) => p[1] >= y1, (a, b) => [a[0] + (b[0] - a[0]) * (y1 - a[1]) / (b[1] - a[1]), y1]],
     [(p) => p[1] <= y2, (a, b) => [a[0] + (b[0] - a[0]) * (y2 - a[1]) / (b[1] - a[1]), y2]]];
@@ -432,9 +520,30 @@ function clipArea(pts, [x1, y1, x2, y2]) {
   }
   return poly;
 }
-// a line cut to the box (Liang-Barsky on each piece): the runs inside
-function clipLine(pts, [x1, y1, x2, y2]) {
+// a line cut to the clip region (Liang-Barsky / Cyrus-Beck on each piece): the runs inside
+function clipLine(pts, box) {
+  const [x1, y1, x2, y2] = box;
   const runs = [];
+  if (box.poly) {
+    const P = box.poly, s = ccw(P) ? 1 : -1;
+    let run = null;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      let t0 = 0, t1 = 1, ok = true;
+      for (let e = 0; e < P.length && ok; e++) {
+        const da = edgeSide(P, e, s, a), db = edgeSide(P, e, s, b);
+        if (da < 0 && db < 0) ok = false;
+        else if (da < 0) t0 = Math.max(t0, da / (da - db));
+        else if (db < 0) t1 = Math.min(t1, da / (da - db));
+      }
+      if (!ok || t0 >= t1) { run = null; continue; }
+      const A = [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0], B = [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1];
+      if (!run || t0 > 0) { run = [A]; runs.push(run); }
+      run.push(B);
+      if (t1 < 1) run = null;
+    }
+    return runs.filter((r) => r.length > 1);
+  }
   let run = null;
   for (let i = 1; i < pts.length; i++) {
     const [ax, ay] = pts[i - 1], [bx, by] = pts[i], dx = bx - ax, dy = by - ay;
@@ -456,9 +565,16 @@ function clipLine(pts, [x1, y1, x2, y2]) {
 // cut otherwise (the area and its line apart, so the line doesn't follow the cut)
 export function clippedShapes(subs, paint, base, box) {
   if (!box) return shapeObjects(subs, paint, base);
+  // a fill alone (a TikZ or PDF shading) over a region that holds the whole clip shape: the clip shape with that fill
+  const fillOnly = (paint.fill && paint.fill !== 'none' || !!paint.grad || !!paint.hatch) && !(paint.stroke && paint.stroke !== 'none' && paint.sw > 0);
+  if (box.subs && fillOnly) {
+    const P = convexPolygon(subs) || convexPolygon(subs.filter((sb) => sb.segs.length).map((sb) => polySub(flatten(sb).slice(0, -1), true)));
+    if (P && box.subs.every((sb) => flatten(sb).every((p) => inClip(p, polyClip(P))))) return shapeObjects(box.subs.filter((sb) => sb.segs.length), { ...paint, heads: null }, base);
+  }
   const b = subsBox(subs), pad = paint.stroke && paint.stroke !== 'none' ? (paint.sw || 0) / 2 : 0;
   if (b[0] - pad > box[2] || b[2] + pad < box[0] || b[1] - pad > box[3] || b[3] + pad < box[1]) return [];
-  if (b[0] >= box[0] - 0.01 && b[2] <= box[2] + 0.01 && b[1] >= box[1] - 0.01 && b[3] <= box[3] + 0.01) return shapeObjects(subs, paint, base);
+  if (b[0] >= box[0] - 0.01 && b[2] <= box[2] + 0.01 && b[1] >= box[1] - 0.01 && b[3] <= box[3] + 0.01 &&
+    (!box.poly || subs.every((sb) => flatten(sb).every((p) => inClip(p, box))))) return shapeObjects(subs, paint, base);
   if (box[2] <= box[0] || box[3] <= box[1]) return [];
   const hasFill = paint.fill && paint.fill !== 'none' || !!paint.grad || !!paint.hatch, hasStroke = paint.stroke && paint.stroke !== 'none' && paint.sw > 0;
   const out = [];

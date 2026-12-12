@@ -7,7 +7,7 @@
 // filters and patterns are left out (the shapes come in without them).
 // Pure JavaScript (its own small XML reader), so it runs in the browser and in the tests alike.
 
-import { ID, apply, angleOf, clippedShapes, subsBox, fontFor, isConformal, mirrors, mul, newId, parseColor, parsePathData, scaleOf, shapeObjects, textObject, transformSubs, newSub, lineSeg, ellipseArc } from './common.js';
+import { FOREIGN, MATH_FONT, ID, apply, angleOf, clippedShapes, convexPolygon, meetClips, polyClip, subsBox, fontFor, isConformal, mirrors, mul, newId, parseColor, parsePathData, scaleOf, shapeObjects, textObject, transformSubs, newSub, lineSeg, ellipseArc } from './common.js';
 
 // ---- a small XML reader: { name, attrs, kids, text }
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
@@ -166,6 +166,16 @@ export function importSVG(text) {
   };
   index(svg);
   const notes = new Set(), images = {}, objs = [];
+  // SVG fonts (<font> with <glyph d> outlines; dvisvgm writes TeX fonts this way): family -> { upm, adv, glyphs }
+  const svgFonts = new Map();
+  const findFonts = (f) => {
+    if (local(f.name) !== 'font') { for (const k of kids(f)) findFonts(k); return; }
+    const face = kids(f).find((k) => local(k.name) === 'font-face'), glyphs = new Map();
+    const upm = +(face?.attrs['units-per-em']) || 1000, adv = +f.attrs['horiz-adv-x'] || 0;
+    for (const g of kids(f)) if (local(g.name) === 'glyph' && g.attrs.unicode != null) glyphs.set(String(g.attrs.unicode), { d: g.attrs.d || '', adv: g.attrs['horiz-adv-x'] != null ? +g.attrs['horiz-adv-x'] : adv });
+    for (const name of [face?.attrs['font-family'], f.attrs.id]) if (name) svgFonts.set(String(name).trim().replace(/^['"]|['"]$/g, ''), { upm, glyphs });
+  };
+  findFonts(svg);
 
   // the drawing's size and the viewBox -> pixels
   const vb = nums(svg.attrs.viewBox);
@@ -230,8 +240,10 @@ export function importSVG(text) {
     const stops = stopsEl ? kids(stopsEl).filter((k) => local(k.name) === 'stop').map((s) => {
       const st = styleOf(s, {});
       const c = parseColor(st['stop-color'] || 'black');
-      return { c: c && c.c !== 'none' ? c.c : '#000000', a: (c ? c.a : 1) * (st['stop-opacity'] != null ? +st['stop-opacity'] : 1) };
+      const off = String(s.attrs.offset ?? '0').trim(), o = off.endsWith('%') ? parseFloat(off) / 100 : parseFloat(off);
+      return { c: c && c.c !== 'none' ? c.c : '#000000', a: (c ? c.a : 1) * (st['stop-opacity'] != null ? +st['stop-opacity'] : 1), o: Number.isFinite(o) ? Math.max(0, Math.min(1, o)) : 0 };
     }) : [];
+    for (let i = 1; i < stops.length; i++) stops[i].o = Math.max(stops[i].o, stops[i - 1].o); // (offsets never go back)
     if (!stops.length) return null;
     return { kind, stops, units: attr('gradientUnits') === 'userSpaceOnUse' ? 'user' : 'box', gt: parseTransform(attr('gradientTransform')), m,
       x1: attr('x1'), y1: attr('y1'), x2: attr('x2'), y2: attr('y2'), cx: attr('cx'), cy: attr('cy'), r: attr('r') };
@@ -295,7 +307,7 @@ export function importSVG(text) {
     const id = /url\(\s*['"]?#([^'")\s]+)/.exec(ref || '')?.[1], cp = id && byId.get(id);
     if (!cp || local(cp.name) !== 'clipPath' || cp.attrs.clipPathUnits === 'objectBoundingBox') { notes.add('clipping'); return null; }
     const CM = mul(M, parseTransform(cp.attrs.transform));
-    let box = null, exact = true, n = 0;
+    let box = null, exact = true, n = 0, poly = null, one = null;
     const add = (el, m2, d) => {
       const tag = local(el.name);
       if (d > 8) return;
@@ -305,16 +317,19 @@ export function importSVG(text) {
       if (!subs || !subs.length) { if (tag === 'text') exact = false; return; }
       const w = transformSubs(subs, mul(m2, parseTransform(el.attrs.transform))), b = subsBox(w);
       n++;
+      poly = convexPolygon(w);
+      one = w;
       // exact only for one axis-aligned rectangle
       if (!(subs.length === 1 && w[0].segs.length <= 5 && w[0].segs.every((q, i) => { const a = i ? w[0].segs[i - 1].slice(4, 6) : w[0].pts[0]; return Math.abs(q[4] - a[0]) < 1e-6 || Math.abs(q[5] - a[1]) < 1e-6; }))) exact = false;
       box = box ? [Math.min(box[0], b[0]), Math.min(box[1], b[1]), Math.max(box[2], b[2]), Math.max(box[3], b[3])] : b;
     };
     for (const k of kids(cp)) add(k, CM, 0);
     if (!box) return null;
+    if (n === 1 && poly) { const r = polyClip(poly); r.subs = one; return r; } // one convex polygon: cut exactly to it
+    if (n === 1) box.subs = one; // (a shading filling a circle comes in as the circle: see clippedShapes)
     if (!exact || n > 1) notes.add('clipping (cut to its box)');
     return box;
   };
-  const meet = (a, b) => (!a ? b : !b ? a : [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]);
 
   const visit = (el, m, parentSt, groups, opMul, depth, useDepth = 0, clip = null) => {
     if (depth > 60) return;
@@ -332,7 +347,7 @@ export function importSVG(text) {
     const M = mul(m, parseTransform(el.attrs.transform));
     const cref = el.attrs['clip-path'] || st['clip-path'];
     if (cref && cref !== 'none') {
-      clip = meet(clip, clipBox(cref, M));
+      clip = meetClips(clip, clipBox(cref, M));
       if (clip && (clip[2] <= clip[0] || clip[3] <= clip[1])) return; // nothing shows
     }
     const op = opMul * (st.opacity != null && Number.isFinite(+st.opacity) ? +st.opacity : 1);
@@ -485,7 +500,7 @@ export function importSVG(text) {
       if (xs.length || ys.length || first) {
         if (xs.length) cx = xs[0];
         if (ys.length) cy = ys[0];
-        runs.push({ x: cx, y: cy, st: s, str: '' });
+        runs.push({ x: cx, y: cy, st: s, str: '', noX: !xs.length && !first }); // (noX: goes on after the text before)
       }
       if (dx.length || dy.length) { cx += dx[0] || 0; cy += dy[0] || 0; runs.push({ x: cx, y: cy, st: s, str: '' }); }
       for (const k of node.kids) {
@@ -503,14 +518,35 @@ export function importSVG(text) {
       if (r.x == null) continue;
       lines.push({ ...r, str });
     }
-    const ang = angleOf(M), flip = mirrors(M);
-    if (!isConformal(M)) notes.add('slanted or stretched text (made plain)');
+    const ang = angleOf(M), flip = mirrors(M), plain = isConformal(M);
+    let pen = null; // where the last outlines ended (a <tspan y> without x goes on from there)
     for (const r of lines) {
       const s = r.st, str = r.str.trim();
       if (!str) continue;
       const size = (length(s['font-size'] || '16px', 16) || 16) * scaleOf(M);
       const col = paintOf(s.fill ?? 'black', s);
       const color = col.ref ? (gradient(col.ref, M)?.stops[0].c || '#000000') : col.c === 'none' ? (paintOf(s.stroke, s).c || '#000000') : col.c;
+      // text in an SVG font (dvisvgm) comes as its glyphs' outlines when it is slanted or stretched, or math, as from
+      // a PDF: math fonts, letters zibzo can't show, and short runs in TeX's small sizes (exponents, indices)
+      const fam = String(s['font-family'] || '').split(',')[0].trim().replace(/^['"]|['"]$/g, ''), sf = svgFonts.get(fam);
+      const asOutlines = sf && (!plain || MATH_FONT.test(fam) || FOREIGN.test(str) || (/^cm\w*?[5-9]$/i.test(fam) && str.length <= 4));
+      if (asOutlines && [...r.str].every((c) => sf.glyphs.has(c) || c === ' ') && (s['text-anchor'] || 'start') === 'start') {
+        const fs = length(s['font-size'] || '16px', 16) || 16, k = fs / sf.upm, subs = [];
+        let x = r.noX && pen != null ? pen : r.x;
+        for (const c of r.str.replace(/^\s+/, '')) {
+          const g = sf.glyphs.get(c);
+          if (g?.d) subs.push(...transformSubs(parsePathData(g.d), mul(M, [k, 0, 0, -k, x, r.y])));
+          x += (g ? g.adv : sf.upm / 3) * k;
+        }
+        pen = x;
+        if (subs.length) {
+          const a = (col.a ?? 1) * (s['fill-opacity'] != null ? +s['fill-opacity'] : 1);
+          objs.push(...clippedShapes(subs, { fill: color === 'none' ? '#000000' : color, stroke: 'none', sw: 0, rule: 'nonzero', op: op * (Number.isFinite(a) ? a : 1) }, base, clip));
+          continue;
+        }
+      }
+      pen = null;
+      if (!plain) notes.add('slanted or stretched text (made plain)');
       const props = { ...fontFor(s['font-family'], s['font-weight'], s['font-style']), stroke: color === 'none' ? '#000000' : color, fill: 'none' };
       const at = apply(M, r.x, r.y);
       if (outside([at[0] - size * 0.1, at[1] - size, at[0] + size * 0.1, at[1] + size * 0.3], clip) && outside([at[0] - size * str.length * 0.6, at[1] - size, at[0] + size * str.length * 0.6, at[1] + size * 0.3], clip)) continue; // (wholly outside the clip)

@@ -796,8 +796,11 @@ whole file, levels included. A message says how many objects came in and what wa
 
 What does not come in: clipping paths and masks as such. Instead, what lies wholly outside the page or the clip is left
 out (a PDF cropped around an equation in TeXShop or LaTeXiT brings only the equation), and a shape that crosses the
-clip's box is cut at it (the lines of a matplotlib plot end at the axes). Letters that zibzo's text fonts cannot show
-(other scripts than Latin, Greek and Cyrillic) come from a PDF as their outlines, like formulas. Also left out: filters
+clip's box is cut at it (the lines of a matplotlib plot end at the axes); a clip that is one slanted polygon (a face of a
+TikZ cube) cuts exactly, and a shading seen through a circle comes in as that circle. Letters that zibzo's text fonts
+cannot show (other scripts than Latin, Greek and Cyrillic) come from a PDF as their outlines, like formulas; so do, in
+an SVG made by dvisvgm from \TeX, the formulas and any slanted letters. PDF highlighter marks go behind the text they
+mark. Also left out: filters
 (blur, shadows, color changes; the message names them), patterns and mesh
 gradients of SVG and PDF (they become a gray or a solid color; a PDF pattern of lines or dots, like zibzo's own, comes back
 as the zibzo pattern: a drawing exported to PDF and imported again keeps its patterns, fills and lines in one shape), only the first and last color of a gradient (zibzo gradients
