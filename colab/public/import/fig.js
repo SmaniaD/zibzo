@@ -1,6 +1,6 @@
 // import/fig.js — an xfig drawing (.fig, formats 3.2 and older) as editable zibzo objects.
 //
-// Polylines, boxes, rounded boxes, polygons, ellipses and circles, arcs (open and pie wedges), splines
+// Formats 3.2, 3.1, 3.0 and (rewritten as 3.2) 2.x. Polylines, boxes, rounded boxes, polygons, ellipses and circles, arcs (open and pie wedges), splines
 // (approximated, interpolated and X-splines), texts and compound objects (-> groups). Colors (the 32
 // standard ones and the file's own), fills (shades, tints and patterns -> zibzo hatchings), line styles
 // (-> zibzo line types), arrow heads, depth (-> zibzo levels, and the order inside each). Pictures (linked image files) are left out.
@@ -36,22 +36,34 @@ const MAX_FIG_LEVELS = 24;
 const HEADS = ['open', 'tri', 'tri', 'tri', 'dot', 'dot', 'diamond', 'diamond', 'bar', 'bar', 'bar', 'bar', 'tri', 'tri', 'open'];
 
 export function importFig(text) {
-  const src = String(text).replace(/\r\n?/g, '\n');
+  let src = String(text).replace(/\r\n?/g, '\n');
   if (!/^#FIG\s/.test(src)) throw new Error('not an xfig file');
-  const ver = parseFloat(/^#FIG\s+([\d.]+)/.exec(src)?.[1] || '3.2');
+  let ver = parseFloat(/^#FIG\s+([\d.]+)/.exec(src)?.[1] || '3.2');
+  if (ver < 3) { src = upgradeFig2(src); ver = 3.2; } // formats 2.x: rewritten as 3.2, then read as one
   const lines = src.split('\n');
   let li = 1;
   const notes = new Set();
   // header lines (comments start with #)
   const nextLine = () => { while (li < lines.length && (/^\s*#/.test(lines[li]) || !lines[li].trim())) li++; return li < lines.length ? lines[li++] : null; };
+  // 3.2: orientation, justification, units, paper, magnification, single/multiple, transparent color, resolution.
+  // Some files leave lines out (no justification...): read up to the resolution line ("1200 2"), whatever comes before.
   const head = [];
-  const nHead = ver >= 3.2 ? 8 : ver >= 3 ? 3 : 1;
-  for (let i = 0; i < nHead; i++) head.push(nextLine() || '');
-  const resLine = ver >= 3 ? head[nHead - 1] : head[0];
+  let resLine = '';
+  if (ver >= 3) {
+    for (let i = 0; i < 9; i++) {
+      const l = nextLine();
+      if (l === null) break;
+      if (/^\s*\d+\s+\d+\s*$/.test(l) || (i >= 2 && ver < 3.2 && /^\s*\d+/.test(l))) { resLine = l; break; }
+      head.push(l.trim());
+    }
+  } else resLine = nextLine() || '';
   const res = parseFloat(resLine) || 1200;
-  const mag = ver >= 3.2 ? (parseFloat(head[3]) || 100) / 100 : 1;
+  const magLine = head.find((l, i) => /^[\d.]+$/.test(l) && l.includes('.')) ?? head[head.findIndex((l) => /^(Single|Multiple)/i.test(l)) - 1];
+  const mag = ver >= 3.2 ? (parseFloat(magLine) || 100) / 100 : 1;
   const K = (96 / res) * mag; // file units -> px
   const LW = (96 / 80) * mag; // line thickness unit (1/80") -> px
+  // a line's width as fig2dev draws it (what LaTeX documents show): thickness 1 = half a unit, n > 1 = n - 1 units
+  const lineWidth = (t) => (t <= 1 ? t / 2 : t - 1) * LW;
 
   // numbers read across lines; texts read to their \001
   let toks = [], ti = 0;
@@ -79,7 +91,8 @@ export function importFig(text) {
     return { fill: c, hatch: { hatch: h, hcol: colorOf(penColor), hgap: Math.round(10 * mag) } };
   };
   const dashOf = (style, val) => {
-    const v = Math.max(0.5, val || 4) * LW;
+    if (!(val > 0)) return null; // (no spacing: fig2dev draws it solid)
+    const v = Math.max(0.5, val) * LW;
     switch (style) {
       case 1: return [v, v];
       case 2: return [0, v];
@@ -91,13 +104,31 @@ export function importFig(text) {
   const capOf = (c) => ['butt', 'round', 'square'][c] || 'butt';
   const paintOf = (o) => {
     const p = { op: 1, rule: 'evenodd', cap: o.cap ?? 'butt' };
-    if (o.thickness > 0 && o.pen >= -1) { p.stroke = colorOf(o.pen); p.sw = o.thickness * LW; p.dash = dashOf(o.style, o.styleVal); }
+    if (o.thickness > 0 && o.pen >= -1) { p.stroke = colorOf(o.pen); p.sw = lineWidth(o.thickness); p.dash = dashOf(o.style, o.styleVal); }
     else p.stroke = 'none';
     const f = fillOf(o.fillColor, o.area, o.pen);
     if (f) { p.fill = f.fill; if (f.hatch) p.hatch = f.hatch; } else p.fill = 'none';
     return p;
   };
-  const arrowLine = () => { const t = num(); num(); num(); num(); const h = num(); return [HEADS[t] || 'tri', h * K]; };
+  const arrowLine = () => { const t = num(), st = num(), th = num(), w = num(), h = num(); return { head: HEADS[t] || 'tri', len: h * K, hollow: st === 0 && t >= 1 && t <= 3, w: w * K, th }; };
+  // the arrow lines of an object: [back, forward]
+  const arrowsOf = (fa, ba) => { const f = fa ? arrowLine() : null, b = ba ? arrowLine() : null; return [b, f]; };
+  // zibzo heads for the filled arrows; a hollow triangle (white inside, as xfig draws it) becomes a shape of its own
+  const putArrows = (ar, s, p, depth) => {
+    const heads = ar.map((a) => (a && !a.hollow ? a.head : null)), on = ar.filter((a) => a && !a.hollow);
+    if (heads[0] || heads[1]) Object.assign(p, { heads, headLen: Math.max(...on.map((a) => a.len)) });
+    return () => ar.forEach((a, i) => {
+      if (!a || !a.hollow || !(a.len > 0)) return;
+      const [tip, from] = i ? [lastPoint(s), beforeLast(s)] : [s.pts[0], afterFirst(s)];
+      const dx = tip[0] - from[0], dy = tip[1] - from[1], n = Math.hypot(dx, dy);
+      if (!(n > 0)) return;
+      const ux = dx / n, uy = dy / n, bx = tip[0] - ux * a.len, by = tip[1] - uy * a.len, hw = (a.w || a.len / 2) / 2;
+      const t = newSub(...tip);
+      t.segs.push(lineSeg(...tip, bx - uy * hw, by + ux * hw), lineSeg(bx - uy * hw, by + ux * hw, bx + uy * hw, by - ux * hw), lineSeg(bx + uy * hw, by - ux * hw, ...tip));
+      t.closed = true;
+      add(depth, [t], { op: 1, rule: 'nonzero', stroke: p.stroke === 'none' ? '#000000' : p.stroke, sw: lineWidth(a.th || 1), fill: '#ffffff' });
+    });
+  };
 
   const items = []; // { depth, objs }
   const groupStack = [];
@@ -128,9 +159,7 @@ export function importFig(text) {
       const o = { sub: num(), style: num(), thickness: num(), pen: num(), fillColor: num(), depth: num() }; num();
       o.area = num(); o.styleVal = num(); num(); o.cap = capOf(num()); const radius = num();
       const fa = num(), ba = num(), n = num();
-      const heads = [null, null], hl = [];
-      if (fa) { const a = arrowLine(); heads[1] = a[0]; hl.push(a[1]); }
-      if (ba) { const a = arrowLine(); heads[0] = a[0]; hl.push(a[1]); }
+      const ar = arrowsOf(fa, ba);
       if (o.sub === 5) { more(); restOfLine(); notes.add('pictures (linked image files)'); }
       const pts = [];
       for (let i = 0; i < n; i++) pts.push(P(num(), num()));
@@ -146,21 +175,28 @@ export function importFig(text) {
         items.push({ depth: o.depth, objs });
         continue;
       }
-      if (pts.length === 1) pts.push(pts[0].slice());
+      // a single point (or all at one place): xfig draws a dot (round ends) or a square as wide as the line
+      if (pts.every((q) => Math.abs(q[0] - pts[0][0]) < 1e-9 && Math.abs(q[1] - pts[0][1]) < 1e-9)) {
+        if (p.stroke === 'none') continue;
+        const r = p.sw / 2, [x, y] = pts[0]; // (fig2dev: a stroke as long as the line is wide)
+        const d = o.cap === 'round' ? Object.assign(newSub(x + r, y), { closed: true }) : rectSub(x - r, y - r, 2 * r, 2 * r);
+        if (o.cap === 'round') d.segs.push(...ellipseArc(x, y, r, r, 0, 0, 2 * Math.PI));
+        add(o.depth, [d], { op: 1, rule: 'nonzero', stroke: 'none', fill: p.stroke });
+        continue;
+      }
       const s = newSub(...pts[0]);
       for (let i = 1; i < pts.length; i++) s.segs.push(lineSeg(...pts[i - 1], ...pts[i]));
       if (closed) s.closed = true;
-      if (!closed && (heads[0] || heads[1])) Object.assign(p, { heads, headLen: Math.max(...hl) });
+      const after = closed ? null : putArrows(ar, s, p, o.depth);
       add(o.depth, [s], p);
+      after?.();
       continue;
     }
     if (code === 3) { // spline
       const o = { sub: num(), style: num(), thickness: num(), pen: num(), fillColor: num(), depth: num() }; num();
       o.area = num(); o.styleVal = num(); o.cap = capOf(num());
       const fa = num(), ba = num(), n = num();
-      const heads = [null, null], hl = [];
-      if (fa) { const a = arrowLine(); heads[1] = a[0]; hl.push(a[1]); }
-      if (ba) { const a = arrowLine(); heads[0] = a[0]; hl.push(a[1]); }
+      const ar = arrowsOf(fa, ba);
       const pts = [];
       for (let i = 0; i < n; i++) pts.push(P(num(), num()));
       const closed = o.sub % 2 === 1;
@@ -179,8 +215,9 @@ export function importFig(text) {
       } else s = splineSub(pts, pts.map(() => 1), closed);
       if (!s) continue;
       const p = paintOf(o);
-      if (!closed && (heads[0] || heads[1])) Object.assign(p, { heads, headLen: Math.max(...hl) });
+      const after = closed ? null : putArrows(ar, s, p, o.depth);
       add(o.depth, [s], p);
+      after?.();
       continue;
     }
     if (code === 5) { // arc
@@ -188,9 +225,7 @@ export function importFig(text) {
       o.area = num(); o.styleVal = num(); o.cap = capOf(num()); num();
       const fa = num(), ba = num();
       const cx = num(), cy = num(), q = [P(num(), num()), P(num(), num()), P(num(), num())];
-      const heads = [null, null], hl = [];
-      if (fa) { const a = arrowLine(); heads[1] = a[0]; hl.push(a[1]); }
-      if (ba) { const a = arrowLine(); heads[0] = a[0]; hl.push(a[1]); }
+      const ar = arrowsOf(fa, ba);
       const [x, y] = P(cx, cy), r = Math.hypot(q[0][0] - x, q[0][1] - y);
       if (!(r > 0)) continue;
       const ang = (p) => Math.atan2(p[1] - y, p[0] - x);
@@ -203,8 +238,9 @@ export function importFig(text) {
       s.segs.push(...ellipseArc(x, y, r, r, 0, a1, d));
       if (o.sub === 2) { const e = s.segs[s.segs.length - 1].slice(4, 6); s.segs.push(lineSeg(e[0], e[1], x, y), lineSeg(x, y, ...s.pts[0])); s.closed = true; }
       const p = paintOf(o);
-      if (o.sub !== 2 && (heads[0] || heads[1])) Object.assign(p, { heads, headLen: Math.max(...hl) });
+      const after = o.sub === 2 ? null : putArrows(ar, s, p, o.depth);
       add(o.depth, [s], p);
+      after?.();
       continue;
     }
     if (code === 4) { // text
@@ -226,7 +262,7 @@ export function importFig(text) {
       props.stroke = colorOf(color);
       props.fill = 'none';
       const anchor = ['start', 'middle', 'end'][sub] || 'start';
-      const o = textObject(str, P(x, y), (-angle * 180) / Math.PI, (size * 96) / 72 * mag, props, base(), anchor);
+      const o = textObject(str, P(x, y), (-angle * 180) / Math.PI, (size * 96) / 80 * mag, props, base(), anchor);
       if (o && flags & 2) o._tex = 1; // a LaTeX ("special") text: its $...$ can become formulas
       if (o) items.push({ depth, objs: [o] });
       continue;
@@ -262,12 +298,81 @@ export function importFig(text) {
   return { objs: items.flatMap((it) => it.objs), images: {}, notes: [...notes], levels };
 }
 
+// A format 2.0/2.1 file rewritten in format 3.2. The old objects have one color (no fill color), area fill 0 = none and
+// 1-21 = white to black, points ending in "9999 9999", texts with the font first, and splines with their control points
+// (they become xfig 3.2 X-splines: approximated or interpolated, as they were).
+export function upgradeFig2(src) {
+  const lines = src.split('\n');
+  let li = 1;
+  const nextLine = () => { while (li < lines.length && (/^\s*#/.test(lines[li]) || !lines[li].trim())) li++; return li < lines.length ? lines[li++] : null; };
+  let toks = [], ti = 0;
+  const more = () => { while (ti >= toks.length) { const l = nextLine(); if (l === null) return false; toks = l.trim().split(/\s+/); ti = 0; } return true; };
+  const num = () => (more() ? +toks[ti++] : NaN);
+  const res = parseFloat(nextLine() || '80') || 80;
+  const out = ['#FIG 3.2', 'Landscape', 'Center', 'Inches', 'Letter', '100.00', 'Single', '-2', `${res} 2`];
+  const fill = (area) => (area > 0 ? [0, Math.max(0, Math.min(20, area - 1))] : [7, -1]); // [fill color, area fill]
+  const ls = (v) => Math.max(0, v);
+  const points = () => { const p = []; for (;;) { const x = num(), y = num(); if (!Number.isFinite(x) || x === 9999 && y === 9999) break; p.push(x, y); } return p; };
+  const arrows = (fa, ba) => { const a = []; for (const on of [fa, ba]) if (on) { const v = [num(), num(), num(), num(), num()]; a.push(v.join(' ')); } return a; };
+  while (more()) {
+    const code = num();
+    if (code === 1) {
+      const [sub, style, th, color, depth] = [num(), num(), num(), num(), num()]; num();
+      const [fc, area] = fill(num()), sv = num(), dir = num(), angle = num(), rest = Array.from({ length: 8 }, num);
+      out.push(`1 ${sub} ${ls(style)} ${th} ${color} ${fc} ${depth} 0 ${area} ${sv} ${dir} ${angle} ${rest.join(' ')}`);
+    } else if (code === 2 || code === 3) {
+      const [sub, style, th, color, depth] = [num(), num(), num(), num(), num()]; num();
+      const [fc, area] = fill(num()), sv = num(), radius = code === 2 ? num() : 0, fa = num(), ba = num();
+      const ar = arrows(fa, ba), p = points(), n = p.length / 2;
+      if (code === 2) out.push(`2 ${sub} ${ls(style)} ${th} ${color} ${fc} ${depth} 0 ${area} ${sv} 0 0 ${radius} ${fa} ${ba} ${n}`, ...ar, p.join(' '));
+      else {
+        if (sub >= 2) { ti = toks.length; for (let i = 0; i < n; i++) { /* control points: 4 numbers per knot */ num(); num(); num(); num(); } }
+        const closed = sub % 2 === 1, f = sub >= 2 ? -1 : 1;
+        const sh = Array.from({ length: n }, (_, i) => (!closed && (i === 0 || i === n - 1) ? 0 : f));
+        out.push(`3 ${closed ? (sub >= 2 ? 5 : 1) : (sub >= 2 ? 4 : 0)} ${ls(style)} ${th} ${color} ${fc} ${depth} 0 ${area} ${sv} 0 ${fa} ${ba} ${n}`, ...ar, p.join(' '), sh.join(' '));
+      }
+    } else if (code === 4) {
+      const raw = lines[li - 1];
+      const [sub, font, size] = [num(), num(), num()]; num();
+      const [color, depth, angle, flags, h, len, x, y] = [num(), num(), num(), num(), num(), num(), num(), num()];
+      const at = nthSpace(raw, 13), str = at >= 0 ? raw.slice(at + 1) : '';
+      ti = toks.length;
+      let s = str;
+      while (!s.includes('\x01') && !s.includes('\\001') && li < lines.length) s += '\n' + lines[li++];
+      out.push(`4 ${sub} ${color} ${depth} 0 ${font} ${size} ${angle} ${flags} ${h} ${len} ${x} ${y} ${s.replace(/\x01[\s\S]*$/, '\\001')}`);
+    } else if (code === 5) {
+      const [sub, style, th, color, depth] = [num(), num(), num(), num(), num()]; num();
+      const [fc, area] = fill(num()), sv = num(), dir = num(), fa = num(), ba = num(), rest = Array.from({ length: 8 }, num);
+      out.push(`5 ${sub} ${ls(style)} ${th} ${color} ${fc} ${depth} 0 ${area} ${sv} 0 ${dir} ${fa} ${ba} ${rest.join(' ')}`, ...arrows(fa, ba));
+    } else if (code === 6) out.push(`6 ${[num(), num(), num(), num()].join(' ')}`);
+    else if (code === -6) out.push('-6');
+    else ti = toks.length;
+  }
+  return out.join('\n') + '\n';
+}
+
 function nthSpace(s, n) {
   // the index just past the n-th field (fields split by spaces/tabs)
   const re = /\S+/g;
   let m, k = 0;
   while ((m = re.exec(s))) { k++; if (k === n) return m.index + m[0].length; }
   return -1;
+}
+
+// the ends of a sub-path and the points that give their direction (the control point next to the end)
+const lastPoint = (s) => (s.segs.length ? s.segs[s.segs.length - 1].slice(4, 6) : s.pts[0]);
+function beforeLast(s) {
+  const g = s.segs[s.segs.length - 1];
+  if (!g) return s.pts[0];
+  const e = g.slice(4, 6);
+  for (const k of [2, 0]) if (Math.hypot(g[k] - e[0], g[k + 1] - e[1]) > 1e-6) return g.slice(k, k + 2);
+  return s.segs.length > 1 ? s.segs[s.segs.length - 2].slice(4, 6) : s.pts[0];
+}
+function afterFirst(s) {
+  const g = s.segs[0], p0 = s.pts[0];
+  if (!g) return p0;
+  for (const k of [0, 2, 4]) if (Math.hypot(g[k] - p0[0], g[k + 1] - p0[1]) > 1e-6) return g.slice(k, k + 2);
+  return p0;
 }
 
 function rectSub(x, y, w, h) {

@@ -124,7 +124,7 @@ test('xfig: objects, colors, fills, patterns, arrows, compounds and depth', () =
   assert.ok(sameLevel.every((o) => o.layer === box.layer));
   // user color 32 on a dashed polyline with an arrow
   const dashed = objs.find((o) => o.stroke === '#8e44ad' && o.type === 'bezier');
-  assert.ok(/dash/.test(dashed.dash), dashed.dash);
+  assert.ok(/dash|loose/.test(dashed.dash), dashed.dash);
   assert.ok(objs.some((o) => o.type === 'line' && o.h2 === 'tri' && o.stroke === '#8e44ad'), 'arrow head');
   // pattern 46 (45° crosshatch) in the pen color over a red background
   const tri = objs.find((o) => o.hatch);
@@ -194,6 +194,26 @@ test('PDF: LaTeX text stays editable, the formula comes as one group of outlines
   const glyphs = objs.filter((o) => o.type === 'bezier');
   assert.ok(glyphs.length >= 4, 'x, 2, +, alpha');
   assert.equal(new Set(glyphs.map((o) => o.group)).size, 1, 'one group');
+});
+
+test('xfig: old format 2.1, a header with lines left out, dots, hollow arrows, line widths and text sizes as fig2dev', () => {
+  const old = importFig('#FIG 2.1\n80 2\n2 2 0 1 -1 0 0 11 0.000 0 0 0\n\t 0 0 80 0 80 40 0 40 0 0 9999 9999\n' +
+    '3 0 0 1 -1 0 0 0 0.000 0 0\n\t 0 80 40 120 80 80 9999 9999\n4 0 0 12 0 -1 0 0.00000 4 17 53 10 160 Hello\x01\n');
+  const rect = old.objs.find((o) => o.type === 'rect');
+  assert.ok(rect && rect.w === 96 && rect.fill === '#808080', JSON.stringify(rect)); // 80 px at 80 per inch = 96 px; area 11 = mid gray
+  assert.ok(old.objs.some((o) => o.type === 'bezier'), 'spline');
+  assert.equal(old.objs.find((o) => o.type === 'text').text, 'Hello');
+  // no justification line in the header; a single-point polyline with round ends is a dot; a hollow arrow is a white triangle
+  const r = importFig('#FIG 3.2\nPortrait\nInches\nLetter\n100.00\nSingle\n0\n1200 2\n' +
+    '2 1 0 9 0 7 100 0 -1 0.000 0 1 7 0 0 1\n\t 2400 2400\n' +
+    '2 1 0 1 0 7 50 -1 -1 0.000 0 0 -1 1 0 2\n\t1 0 1.00 60.00 120.00\n\t 0 0 2400 0\n' +
+    '4 0 0 50 -1 0 12 0.0000 4 135 1515 0 1200 Size\\001\n');
+  const dot = r.objs.find((o) => o.type === 'ellipse');
+  assert.ok(dot && Math.abs(dot.w - 9.6) < 0.01 && dot.fill === '#000000', 'dot as wide as the line (thickness 9 -> 8 units)');
+  const line = r.objs.find((o) => o.type === 'line');
+  assert.ok(line && !line.h2 && Math.abs(line.sw - 0.6) < 1e-9, 'thickness 1 = half a unit, no zibzo head for a hollow arrow');
+  assert.ok(r.objs.some((o) => o.type === 'bezier' && o.fill === '#ffffff' && o.closed !== false), 'hollow head shape');
+  assert.ok(Math.abs(r.objs.find((o) => o.type === 'text').size - 14.4) < 0.01, '12 "points" of 1/80 inch');
 });
 
 test('importVector picks the reader by name and content', async () => {

@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.12.12)  12 DEC 2026 20:20
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.12.12)  12 DEC 2026 20:32
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -2855,11 +2855,11 @@ Package rerunfilecheck Info: File `zibzo-manual-pt.out' has not changed.
 (rerunfilecheck)             Checksum: D41D8CD98F00B204E9800998ECF8427E;0.
  ) 
 Here is how much of TeX's memory you used:
- 43260 strings out of 476162
- 878023 string characters out of 5794813
+ 43262 strings out of 476162
+ 878043 string characters out of 5794813
  2020975 words of memory out of 5000000
  63778 multiletter control sequences out of 15000+600000
- 683847 words of font info for 367 fonts, out of 8000000 for 9000
+ 683949 words of font info for 368 fonts, out of 8000000 for 9000
  16 hyphenation exceptions out of 8191
  108i,21n,124p,10906b,2477s stack positions out of 10000i,1000n,20000p,200000b,200000s
 </usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></us
@@ -2875,7 +2875,7 @@ s/symbols/msam10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts
 /public/tex-gyre/qplb.pfb></usr/share/texmf/fonts/type1/public/tex-gyre/qplr.pf
 b></usr/share/texmf/fonts/type1/public/tex-gyre/qplri.pfb></usr/share/texlive/t
 exmf-dist/fonts/type1/urw/zapfding/uzdr.pfb>
-Output written on zibzo-manual-pt.pdf (86 pages, 11628559 bytes).
+Output written on zibzo-manual-pt.pdf (86 pages, 11628564 bytes).
 PDF statistics:
  2307 PDF objects out of 2487 (max. 8388607)
  1840 compressed objects within 19 object streams
