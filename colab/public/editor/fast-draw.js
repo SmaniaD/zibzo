@@ -70,9 +70,6 @@ function settle() {
   tonePreview.clear();
   for (const id of ids) {
     const o = S.doc.objects[id], g = nodes.get(id), s = snaps.get(id);
-    // only shifted (shown moved as it was drawn), with nothing that stays put on the page (a pattern, a gradient):
-    // its drawing, shifted, is what drawing it again would give (every lens bends in the object's own box)
-    if (o && g && shiftedOnly(o, g)) continue;
     // only moved or turned: its pictures stay for the next gesture (warm puts them at the new place)
     if (s && !s.pending && o && g && s.zoom === S.view.k && typeof o.x === 'number' && s.rest === snapRest(o)) unfast(g);
     // reshaped: its full drawing is made in the background; what shows now stays until then (see bgDraw)
@@ -82,13 +79,6 @@ function settle() {
   }
   // the selection's pictures again, for the next gesture
   queueWarm();
-}
-
-function shiftedOnly(o, g) {
-  if (!g._dr || g._fast || g._bare || g._id !== o.id || typeof o.x !== 'number' || restKey(o) !== g._dr.rest) return false;
-  if (g.getAttribute('clip-path') || g.getAttribute('mask') || unseen(g)) return false;
-  const plain = (c) => c === undefined || c === 'none' || (typeof c === 'string' && c[0] === '#');
-  return (!o.hatch || o.hatch === 'solid') && plain(o.fill) && plain(o.stroke) && (!o.grad || o.grad === 'none') && !o.hlum;
 }
 
 // the picture of an object (as it is drawn now), made in the background
