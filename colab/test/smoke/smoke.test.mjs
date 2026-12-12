@@ -2652,6 +2652,8 @@ test('a big texture is made in the background (the shape shows without it meanwh
   const full = await page.evaluate(() => window.zibzo.toSVG());
   await tap('Draft', { lowest: true });
   assert.equal(await page.evaluate(() => localStorage.getItem('zibzo.draft')), '1');
+  // (drawn again with the light detail: made in the background like any first drawing, so it may take a frame or two)
+  await page.waitForFunction(() => !!document.getElementById('h-bgT'), null, { timeout: 15000 });
   const draftShown = await page.evaluate(() => document.getElementById('h-bgT').querySelectorAll('path').length);
   assert.ok(draftShown <= 20, `Draft shows the light texture: ${draftShown} paths`);
   assert.equal(await page.evaluate(() => window.zibzo.toSVG()), full, 'exports are the same in Draft');
