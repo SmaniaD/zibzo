@@ -14,8 +14,10 @@
 // Works with the pdf.js bundled in vendor/pdfjs (4.x) and with newer ones (the tests use 5.x/6.x): the two
 // write paths and some arguments differently.
 
-import { ID, apply, angleOf, fontFor, invert, isConformal, mul, newId, newSub, lineSeg, quadSeg, scaleOf, shapeObjects, textObject } from './common.js';
+import { ID, apply, angleOf, clippedShapes, fontFor, subsBox, invert, isConformal, mul, newId, newSub, lineSeg, quadSeg, scaleOf, shapeObjects, textObject } from './common.js';
 
+// letters outside the scripts zibzo's text fonts cover (Latin, Greek, Cyrillic, punctuation and symbols)
+const FOREIGN = /[^\u0000-\u052f\u1e00-\u1fff\u2000-\u2bff\ufb00-\ufb06]/u;
 // fonts whose glyphs are math: their text becomes outlines
 const MATH_FONT = /^(?:[A-Z]{6}\+)?(?:CMMI|CMSY|CMEX|CMBSY|CMMIB|MSAM|MSBM|EUFM|EUSM|EUEX|RSFS|STMARY|WASY|ESINT|LASY|LMMATH|LMMI|LMSY|LMEX|TXSY|TXEX|TXMI|PXSY|PXEX|PXMI|MTMI|MTSY|MTEX|STIXMath|STIXGeneral-?Italic|CambriaMath|Cambria-Math|LatinModernMath|XITSMath|TeXGyre\w*Math|Asana|Symbol|Mathematica|MT-?Extra|Euclid|NewCM\w*Math)/i;
 const MATH_CHARS = /[Α-ω∀-⋿←-⇿⟀-⟿⦀-⫿\u{1d400}-\u{1d7ff}′-‷⁡-⁤]/u;
@@ -142,7 +144,7 @@ export function playPage(ol, ctx) {
         sw: st.lw > 0 ? st.lw * k : 0.5, so: st.sa }; // (width 0 = the thinnest line the device can draw)
       if (st.dash && st.dash.length) L.dash = st.dash.map((v) => v * k);
     }
-    const it = { subs, flat: flatOf(subs), rule: kind.includes('eo') ? 'evenodd' : 'nonzero', cap: st.cap, F, L };
+    const it = { subs, flat: flatOf(subs), rule: kind.includes('eo') ? 'evenodd' : 'nonzero', cap: st.cap, F, L, box: st.cbox.slice() };
     const last = out[out.length - 1];
     if (last && last.flat && sameFlat(last.flat, it.flat)) {
       // a pattern over the same outline's background (one shape with both), and/or the line after the fill
@@ -170,7 +172,7 @@ export function playPage(ol, ctx) {
     if (fill && stroke && Math.abs(p.fa - p.so) < 1e-3 && p.fa < 1) { p.op = p.fa; p.fa = 1; p.so = 1; }
     else if (fill && !stroke && p.fa < 1) { p.op = p.fa; p.fa = 1; }
     else if (!fill && stroke && p.so < 1) { p.op = p.so; p.so = 1; }
-    it.shape = shapeObjects(it.subs, p, {});
+    it.shape = clippedShapes(it.subs, p, {}, it.box);
   };
 
   // ---- text
@@ -207,11 +209,15 @@ export function playPage(ol, ctx) {
     }
     const endPt = apply(M, st.tx + hs * x, st.ty + st.rise);
     st.tx += x * hs;
-    if (!visible || !str) return;
+    if (!visible || (!str && !gl.length)) return;
+    // letters zibzo's text fonts can't show (other scripts, private-use codes, glyphs with no Unicode at all) come in
+    // as the glyphs' outlines, like formulas
+    const foreign = gl.length > 0 && (!str.trim() ? !str : FOREIGN.test(str));
+    if (!str) str = '\ufffd';
     const up = apply([M[0], M[1], M[2], M[3], 0, 0], 0, 1), sizePx = fs * Math.hypot(up[0], up[1]);
     runs.push({
       idx: runs.length, str, at: start, end: endPt, ang: angleOf(M), size: sizePx, font: f, fs, color: st.fillPat?.solid || st.fill, alpha: st.fa,
-      math: mathFont || MATH_CHARS.test(str), type3: !!f.isType3Font, glyphs: gl.flat(), clipText: st.mode >= 4,
+      math: mathFont || foreign || MATH_CHARS.test(str), type3: !!f.isType3Font, glyphs: gl.flat(), clipText: st.mode >= 4,
     });
     if (!seen(runBox(runs[runs.length - 1]))) { runs.pop(); hidden++; return; }
     out.push({ run: runs.length - 1 }); // (the text goes in the paint order: here)
@@ -331,6 +337,19 @@ export function playPage(ol, ctx) {
         }
         break;
       case 'paintFormXObjectEnd': if (stack.length) st = stack.pop(); break;
+      // annotations drawn on the page (stamps, form fields, drawings made in a PDF reader): their appearance, placed
+      case 'beginAnnotation': {
+        stack.push({ ...st });
+        const [, rect, tr, m] = args;
+        if (rect && rect.length === 4) {
+          const c = [[rect[0], rect[1]], [rect[2], rect[1]], [rect[0], rect[3]], [rect[2], rect[3]]].map(([u, v]) => apply(st.ctm, u, v));
+          cut([Math.min(...c.map((q) => q[0])), Math.min(...c.map((q) => q[1])), Math.max(...c.map((q) => q[0])), Math.max(...c.map((q) => q[1]))]);
+        }
+        if (tr && tr.length === 6) st.ctm = mul(st.ctm, Array.from(tr));
+        if (m && m.length === 6) st.ctm = mul(st.ctm, Array.from(m));
+        break;
+      }
+      case 'endAnnotation': if (stack.length) st = stack.pop(); break;
       // (pdf.js also sends the group's form matrix here, but paintFormXObjectBegin applies it)
       case 'beginGroup': stack.push({ ...st }); break;
       case 'endGroup': if (stack.length) st = stack.pop(); break;
@@ -398,14 +417,6 @@ function hatchOf(args, ctx) {
   return out;
 }
 
-// the box of sub-paths (all their points, handles included: a little larger than the curve at most)
-function subsBox(subs) {
-  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
-  for (const sb of subs) {
-    for (const p of [sb.pts[0], ...sb.segs]) for (let k = 0; k + 1 < p.length; k += 2) { x1 = Math.min(x1, p[k]); y1 = Math.min(y1, p[k + 1]); x2 = Math.max(x2, p[k]); y2 = Math.max(y2, p[k + 1]); }
-  }
-  return [x1, y1, x2, y2];
-}
 
 // ---- runs -> words and lines of editable text; formulas -> outlines
 function sameLine(a, b) {

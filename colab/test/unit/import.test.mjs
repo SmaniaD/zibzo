@@ -183,6 +183,41 @@ test('PDF: what lies wholly outside the page or a clip is left out (cropped PDFs
   assert.deepEqual(objs.filter((o) => o.type === 'rect').map((o) => o.fill).sort(), ['#008000', '#ff0000'], 'the clip ends at restore');
 });
 
+test('PDF: letters zibzo\'s fonts cannot show (here Armenian) come as outlines, Latin text stays editable', async () => {
+  const lib = await pdfLib();
+  const r = await importPDF(new Uint8Array(fixture('scripts.pdf')), lib, { base: PDFJS });
+  const objs = Object.values(asDoc(r.objs).objects);
+  assert.deepEqual(objs.filter((o) => o.type === 'text').map((o) => o.text), ['Hello']);
+  const outl = objs.filter((o) => o.type === 'bezier');
+  assert.ok(outl.length >= 1 && outl.every((o) => o.fill === '#000000'), 'the Armenian word as filled outlines');
+});
+
+test('SVG from other programs: clip boxes cut, CSS color names, % positions, <switch> as browsers, filter notes', () => {
+  const src = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">
+    <defs><clipPath id="c"><rect x="0" y="0" width="100" height="100"/></clipPath></defs>
+    <g clip-path="url(#c)">
+      <rect x="10" y="10" width="20" height="20" fill="paleturquoise"/>
+      <line x1="50" y1="50" x2="150" y2="50" stroke="black"/>
+      <rect x="120" y="10" width="20" height="20" fill="red"/>
+    </g>
+    <switch><g requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility"/><text x="50%" y="100%">fallback</text></switch>
+    <text x="50%" y="90%">middle</text>
+    <path d="M0 0h5v5z" style="filter:url(#f)"/>
+  </svg>`;
+  const r = importSVG(src);
+  const objs = Object.values(asDoc(r.objs).objects);
+  const rects = objs.filter((o) => o.type === 'rect');
+  assert.deepEqual(rects.map((o) => o.fill), ['#afeeee'], 'inside kept whole, outside left out');
+  const cut = objs.find((o) => o.type === 'line' || (o.type === 'bezier' && o.fill === 'none'));
+  assert.ok(cut, 'the crossing line is cut at the clip');
+  const xs = cut.type === 'line' ? [cut.x1, cut.x2] : cut.nodes.map((n) => n.x);
+  assert.ok(Math.max(...xs) <= 100.01 && Math.max(...xs) > 99, 'cut at x = 100');
+  const texts = objs.filter((o) => o.type === 'text');
+  assert.deepEqual(texts.map((o) => o.text), ['middle'], 'requiredFeatures counts as supported, as in browsers');
+  assert.ok(Math.abs(texts[0].x - 100) < 0.5, 'x="50%" of the viewBox');
+  assert.ok(r.notes.some((n) => /filters/.test(n)));
+});
+
 test('PDF: LaTeX text stays editable, the formula comes as one group of outlines', async () => {
   const lib = await pdfLib();
   const r = await importPDF(new Uint8Array(fixture('latex-formula.pdf')), lib, { base: PDFJS });

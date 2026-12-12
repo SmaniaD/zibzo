@@ -7,7 +7,7 @@
 // filters and patterns are left out (the shapes come in without them).
 // Pure JavaScript (its own small XML reader), so it runs in the browser and in the tests alike.
 
-import { ID, apply, angleOf, fontFor, isConformal, mirrors, mul, newId, parseColor, parsePathData, scaleOf, shapeObjects, textObject, transformSubs, newSub, lineSeg, ellipseArc } from './common.js';
+import { ID, apply, angleOf, clippedShapes, subsBox, fontFor, isConformal, mirrors, mul, newId, parseColor, parsePathData, scaleOf, shapeObjects, textObject, transformSubs, newSub, lineSeg, ellipseArc } from './common.js';
 
 // ---- a small XML reader: { name, attrs, kids, text }
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
@@ -120,6 +120,11 @@ function length(v, ref = 0, font = 16) {
   if (u === 'ex') return x * font * 0.5;
   return x * UNITS[u];
 }
+// a list of lengths (x="10 20%"), percentages of ref
+const lens = (v, ref) => {
+  const out = String(v ?? '').trim().split(/[\s,]+/).filter(Boolean).map((t) => length(t, ref));
+  return out.every(Number.isFinite) ? out : nums(v);
+};
 const nums = (v) => (String(v || '').match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) || []).map(Number);
 
 export function parseTransform(t) {
@@ -170,6 +175,8 @@ export function importSVG(text) {
   else if (!(W > 0)) W = hasVb ? (H * vb[2]) / vb[3] : H;
   else if (!(H > 0)) H = hasVb ? (W * vb[3]) / vb[2] : W;
   let root = ID;
+  // percentages in the drawing's own units (the viewBox when there is one)
+  const VW = hasVb ? vb[2] : W, VH = hasVb ? vb[3] : H;
   if (hasVb) {
     const par = String(svg.attrs.preserveAspectRatio || 'xMidYMid meet');
     let sx = W / vb[2], sy = H / vb[3];
@@ -282,7 +289,34 @@ export function importSVG(text) {
   const drawable = new Set(['path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'text', 'use', 'image', 'g', 'a', 'switch']);
   const countDrawn = (el, depth = 0) => (depth > 30 ? 0 : kids(el).reduce((n, k) => n + (local(k.name) === 'g' || local(k.name) === 'a' || local(k.name) === 'switch' ? countDrawn(k, depth + 1) : drawable.has(local(k.name)) ? 1 : 0), 0));
 
-  const visit = (el, m, parentSt, groups, opMul, depth, useDepth = 0) => {
+  // a clip-path (url(#id)) -> the box it lets through, in drawing coordinates (null: none or not understood).
+  // Only a box is kept: a rectangle (plots, cropped pictures) clips exactly; other shapes by their box (noted).
+  const clipBox = (ref, M) => {
+    const id = /url\(\s*['"]?#([^'")\s]+)/.exec(ref || '')?.[1], cp = id && byId.get(id);
+    if (!cp || local(cp.name) !== 'clipPath' || cp.attrs.clipPathUnits === 'objectBoundingBox') { notes.add('clipping'); return null; }
+    const CM = mul(M, parseTransform(cp.attrs.transform));
+    let box = null, exact = true, n = 0;
+    const add = (el, m2, d) => {
+      const tag = local(el.name);
+      if (d > 8) return;
+      if (tag === 'use') { const h = el.attrs.href || el.attrs['xlink:href'], r = h && h[0] === '#' ? byId.get(h.slice(1)) : null; if (r) add(r, mul(mul(m2, parseTransform(el.attrs.transform)), [1, 0, 0, 1, length(el.attrs.x, W) || 0, length(el.attrs.y, H) || 0]), d + 1); return; }
+      if (tag === 'g') { for (const k of kids(el)) add(k, mul(m2, parseTransform(el.attrs.transform)), d + 1); return; }
+      const subs = ['path', 'rect', 'circle', 'ellipse', 'polygon', 'polyline'].includes(tag) ? shapeSubs(el, tag) : null;
+      if (!subs || !subs.length) { if (tag === 'text') exact = false; return; }
+      const w = transformSubs(subs, mul(m2, parseTransform(el.attrs.transform))), b = subsBox(w);
+      n++;
+      // exact only for one axis-aligned rectangle
+      if (!(subs.length === 1 && w[0].segs.length <= 5 && w[0].segs.every((q, i) => { const a = i ? w[0].segs[i - 1].slice(4, 6) : w[0].pts[0]; return Math.abs(q[4] - a[0]) < 1e-6 || Math.abs(q[5] - a[1]) < 1e-6; }))) exact = false;
+      box = box ? [Math.min(box[0], b[0]), Math.min(box[1], b[1]), Math.max(box[2], b[2]), Math.max(box[3], b[3])] : b;
+    };
+    for (const k of kids(cp)) add(k, CM, 0);
+    if (!box) return null;
+    if (!exact || n > 1) notes.add('clipping (cut to its box)');
+    return box;
+  };
+  const meet = (a, b) => (!a ? b : !b ? a : [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]);
+
+  const visit = (el, m, parentSt, groups, opMul, depth, useDepth = 0, clip = null) => {
     if (depth > 60) return;
     const tag = local(el.name);
     if (['defs', 'style', 'title', 'desc', 'metadata', 'symbol', 'marker', 'clipPath', 'mask', 'pattern', 'linearGradient', 'radialGradient', 'filter', 'script', 'foreignObject'].includes(tag) && !(tag === 'symbol' && useDepth)) {
@@ -292,10 +326,15 @@ export function importSVG(text) {
     if (el.attrs['sodipodi:type'] === 'inkscape:offset') { /* still a path: read normally */ }
     const st = styleOf(el, parentSt);
     if (st.display === 'none' || st.visibility === 'hidden' || st.visibility === 'collapse') return;
-    if (el.attrs['clip-path'] || st['clip-path']) notes.add('clipping');
-    if (el.attrs.mask) notes.add('masks');
-    if (el.attrs.filter) notes.add('filters (blur, shadows)');
+    const inStyle = (k) => new RegExp(`(^|;)\\s*${k}\\s*:\\s*url`).test(String(el.attrs.style || ''));
+    if (el.attrs.mask || inStyle('mask')) notes.add('masks');
+    if ((el.attrs.filter && el.attrs.filter !== 'none') || inStyle('filter')) notes.add('filters (blur, shadows, color changes)');
     const M = mul(m, parseTransform(el.attrs.transform));
+    const cref = el.attrs['clip-path'] || st['clip-path'];
+    if (cref && cref !== 'none') {
+      clip = meet(clip, clipBox(cref, M));
+      if (clip && (clip[2] <= clip[0] || clip[3] <= clip[1])) return; // nothing shows
+    }
     const op = opMul * (st.opacity != null && Number.isFinite(+st.opacity) ? +st.opacity : 1);
     if (tag === 'svg' || tag === 'g' || tag === 'a' || tag === 'switch' || tag === 'symbol') {
       let MM = M;
@@ -306,8 +345,10 @@ export function importSVG(text) {
         if (v.length === 4 && v[2] > 0 && v[3] > 0 && w > 0 && h > 0) { const s = Math.min(w / v[2], h / v[3]); MM = mul(MM, [s, 0, 0, s, -v[0] * s, -v[1] * s]); }
       }
       const g = tag !== 'svg' && countDrawn(el) > 1 && groups.length < 14 ? [...groups, newId('g')] : groups;
-      const list = tag === 'switch' ? kids(el).slice(0, 1) : kids(el);
-      for (const k of list) visit(k, MM, st, g, op, depth + 1, useDepth);
+      // <switch>: the first child that can be drawn (draw.io puts its HTML labels first, then a plain <text> for others);
+      // requiredFeatures is ignored, as browsers do (SVG 2)
+      const list = tag === 'switch' ? kids(el).filter((k) => !['foreignObject', 'desc', 'title'].includes(local(k.name)) && !k.attrs.requiredExtensions).slice(0, 1) : kids(el);
+      for (const k of list) visit(k, MM, st, g, op, depth + 1, useDepth, clip);
       return;
     }
     if (tag === 'use') {
@@ -316,12 +357,12 @@ export function importSVG(text) {
       if (!ref || useDepth > 8) return;
       const x = length(el.attrs.x, W) || 0, y = length(el.attrs.y, H) || 0;
       const MM = mul(M, [1, 0, 0, 1, x, y]);
-      visit(ref, MM, st, groups, op, depth + 1, useDepth + 1);
+      visit(ref, MM, st, groups, op, depth + 1, useDepth + 1, clip);
       return;
     }
     const base = groups.length ? { group: groups.join('/'), grot: 0, ...(groups.length > 1 ? { grots: groups.slice(1).map(() => 0) } : {}) } : {};
-    if (tag === 'image') return image(el, M, op, base);
-    if (tag === 'text') return textEl(el, M, st, op, base);
+    if (tag === 'image') return image(el, M, op, base, clip);
+    if (tag === 'text') return textEl(el, M, st, op, base, clip);
     // a rectangle with round corners (the same radius both ways), not slanted: a zibzo rectangle with `rr`
     let rr = 0;
     if (tag === 'rect') {
@@ -364,7 +405,7 @@ export function importSVG(text) {
     if (paint.so > 1) paint.so = 1;
     const h1 = markerHead(st['marker-start'] || st.marker), h2 = markerHead(st['marker-end'] || st.marker);
     if (h1 || h2) paint.heads = [h1, h2];
-    const made = shapeObjects(world, paint, base);
+    const made = clippedShapes(world, paint, base, clip);
     if (rr) for (const o of made) if (o.type === 'rect') o.rr = Math.round(Math.min(rr, o.w / 2, o.h / 2) * 100) / 100;
     objs.push(...made);
   };
@@ -421,23 +462,26 @@ export function importSVG(text) {
     return null;
   };
 
-  const image = (el, M, op, base) => {
+  const outside = (b, clip) => !!clip && (b[0] > clip[2] || b[2] < clip[0] || b[1] > clip[3] || b[3] < clip[1]);
+  const image = (el, M, op, base, clip) => {
     const href = el.attrs.href || el.attrs['xlink:href'] || '';
     const m = /^data:image\/(png|jpe?g);base64,/i.exec(href);
     if (!m) { notes.add(href ? 'linked images (only embedded ones come in)' : 'empty images'); return; }
     const x = length(el.attrs.x, W) || 0, y = length(el.attrs.y, H) || 0, w = length(el.attrs.width, W), h = length(el.attrs.height, H);
     if (!(w > 0 && h > 0)) return;
-    objs.push({ ...base, type: '#image', href, M: mul(M, [w, 0, 0, h, x, y]), op });
+    const IM = mul(M, [w, 0, 0, h, x, y]), c = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([u, v]) => apply(IM, u, v));
+    if (outside([Math.min(...c.map((q) => q[0])), Math.min(...c.map((q) => q[1])), Math.max(...c.map((q) => q[0])), Math.max(...c.map((q) => q[1]))], clip)) return;
+    objs.push({ ...base, type: '#image', href, M: IM, op });
   };
 
-  const textEl = (el, M, st, op, base) => {
+  const textEl = (el, M, st, op, base, clip) => {
     // each run with its own x/y starts a new text object; runs without continue the line
     const runs = [];
     let cx = 0, cy = 0;
     const walk = (node, pst, first) => {
       const s = node === el ? st : styleOf(node, pst);
       if (s.display === 'none') return;
-      const xs = nums(node.attrs.x), ys = nums(node.attrs.y), dx = nums(node.attrs.dx), dy = nums(node.attrs.dy);
+      const xs = lens(node.attrs.x, VW), ys = lens(node.attrs.y, VH), dx = lens(node.attrs.dx, VW), dy = lens(node.attrs.dy, VH);
       if (xs.length || ys.length || first) {
         if (xs.length) cx = xs[0];
         if (ys.length) cy = ys[0];
@@ -469,6 +513,7 @@ export function importSVG(text) {
       const color = col.ref ? (gradient(col.ref, M)?.stops[0].c || '#000000') : col.c === 'none' ? (paintOf(s.stroke, s).c || '#000000') : col.c;
       const props = { ...fontFor(s['font-family'], s['font-weight'], s['font-style']), stroke: color === 'none' ? '#000000' : color, fill: 'none' };
       const at = apply(M, r.x, r.y);
+      if (outside([at[0] - size * 0.1, at[1] - size, at[0] + size * 0.1, at[1] + size * 0.3], clip) && outside([at[0] - size * str.length * 0.6, at[1] - size, at[0] + size * str.length * 0.6, at[1] + size * 0.3], clip)) continue; // (wholly outside the clip)
       const o = textObject(str, at, flip ? ang + 180 : ang, size, props, base, s['text-anchor'] || 'start');
       if (o) { const a = (col.a ?? 1) * (s['fill-opacity'] != null ? +s['fill-opacity'] : 1); o.op = op * (Number.isFinite(a) ? a : 1); objs.push(o); }
     }

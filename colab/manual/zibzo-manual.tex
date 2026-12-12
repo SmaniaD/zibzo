@@ -794,8 +794,11 @@ clipboard), or \btn{Open}{Open} $\to$ \ui{Import SVG, PDF, AI or xfig (as shapes
 outer group; a compound that spans several depths becomes one group in each of its levels. \ui{Undo} takes away the
 whole file, levels included. A message says how many objects came in and what was left out.
 
-What does not come in: clipping paths and masks (the shapes come in whole, but what lies wholly outside the page or the
-clip is left out, so a PDF cropped around an equation in TeXShop or LaTeXiT brings only the equation), filters (blur, shadows), patterns and mesh
+What does not come in: clipping paths and masks as such. Instead, what lies wholly outside the page or the clip is left
+out (a PDF cropped around an equation in TeXShop or LaTeXiT brings only the equation), and a shape that crosses the
+clip's box is cut at it (the lines of a matplotlib plot end at the axes). Letters that zibzo's text fonts cannot show
+(other scripts than Latin, Greek and Cyrillic) come from a PDF as their outlines, like formulas. Also left out: filters
+(blur, shadows, color changes; the message names them), patterns and mesh
 gradients of SVG and PDF (they become a gray or a solid color; a PDF pattern of lines or dots, like zibzo's own, comes back
 as the zibzo pattern: a drawing exported to PDF and imported again keeps its patterns, fills and lines in one shape), only the first and last color of a gradient (zibzo gradients
 have two), linked (not embedded) images, and xfig pictures. A curve with arrow heads gets them as short arrows on its ends.

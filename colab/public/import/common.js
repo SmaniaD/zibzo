@@ -229,19 +229,36 @@ export function subsToNodes(subs, closed) {
 }
 
 // ---- colors
+// The 148 CSS named colors.
 const NAMED = {
-  black: '#000000', white: '#ffffff', red: '#ff0000', green: '#008000', blue: '#0000ff', yellow: '#ffff00', cyan: '#00ffff', aqua: '#00ffff',
-  magenta: '#ff00ff', fuchsia: '#ff00ff', gray: '#808080', grey: '#808080', silver: '#c0c0c0', maroon: '#800000', olive: '#808000',
-  lime: '#00ff00', teal: '#008080', navy: '#000080', purple: '#800080', orange: '#ffa500', brown: '#a52a2a', pink: '#ffc0cb',
-  gold: '#ffd700', darkgray: '#a9a9a9', darkgrey: '#a9a9a9', lightgray: '#d3d3d3', lightgrey: '#d3d3d3', darkred: '#8b0000',
-  darkgreen: '#006400', darkblue: '#00008b', lightblue: '#add8e6', lightgreen: '#90ee90', violet: '#ee82ee', indigo: '#4b0082',
-  orchid: '#da70d6', salmon: '#fa8072', tomato: '#ff6347', coral: '#ff7f50', khaki: '#f0e68c', beige: '#f5f5dc', tan: '#d2b48c',
-  crimson: '#dc143c', turquoise: '#40e0d0', skyblue: '#87ceeb', steelblue: '#4682b4', royalblue: '#4169e1', slategray: '#708090',
-  dimgray: '#696969', dimgrey: '#696969', whitesmoke: '#f5f5f5', gainsboro: '#dcdcdc', ivory: '#fffff0', lavender: '#e6e6fa',
-  chocolate: '#d2691e', sienna: '#a0522d', peru: '#cd853f', firebrick: '#b22222', forestgreen: '#228b22', seagreen: '#2e8b57',
-  darkorange: '#ff8c00', orangered: '#ff4500', deeppink: '#ff1493', hotpink: '#ff69b4', midnightblue: '#191970', darkviolet: '#9400d3',
-  darkcyan: '#008b8b', darkmagenta: '#8b008b', olivedrab: '#6b8e23', yellowgreen: '#9acd32', limegreen: '#32cd32', cornflowerblue: '#6495ed',
-  dodgerblue: '#1e90ff', deepskyblue: '#00bfff', cadetblue: '#5f9ea0', mediumblue: '#0000cd', darkslategray: '#2f4f4f', wheat: '#f5deb3',
+  aliceblue: '#f0f8ff', antiquewhite: '#faebd7', aqua: '#00ffff', aquamarine: '#7fffd4', azure: '#f0ffff', beige: '#f5f5dc',
+  bisque: '#ffe4c4', black: '#000000', blanchedalmond: '#ffebcd', blue: '#0000ff', blueviolet: '#8a2be2', brown: '#a52a2a',
+  burlywood: '#deb887', cadetblue: '#5f9ea0', chartreuse: '#7fff00', chocolate: '#d2691e', coral: '#ff7f50',
+  cornflowerblue: '#6495ed', cornsilk: '#fff8dc', crimson: '#dc143c', cyan: '#00ffff', darkblue: '#00008b', darkcyan: '#008b8b',
+  darkgoldenrod: '#b8860b', darkgray: '#a9a9a9', darkgreen: '#006400', darkgrey: '#a9a9a9', darkkhaki: '#bdb76b',
+  darkmagenta: '#8b008b', darkolivegreen: '#556b2f', darkorange: '#ff8c00', darkorchid: '#9932cc', darkred: '#8b0000',
+  darksalmon: '#e9967a', darkseagreen: '#8fbc8f', darkslateblue: '#483d8b', darkslategray: '#2f4f4f', darkslategrey: '#2f4f4f',
+  darkturquoise: '#00ced1', darkviolet: '#9400d3', deeppink: '#ff1493', deepskyblue: '#00bfff', dimgray: '#696969',
+  dimgrey: '#696969', dodgerblue: '#1e90ff', firebrick: '#b22222', floralwhite: '#fffaf0', forestgreen: '#228b22',
+  fuchsia: '#ff00ff', gainsboro: '#dcdcdc', ghostwhite: '#f8f8ff', gold: '#ffd700', goldenrod: '#daa520', gray: '#808080',
+  grey: '#808080', green: '#008000', greenyellow: '#adff2f', honeydew: '#f0fff0', hotpink: '#ff69b4', indianred: '#cd5c5c',
+  indigo: '#4b0082', ivory: '#fffff0', khaki: '#f0e68c', lavender: '#e6e6fa', lavenderblush: '#fff0f5', lawngreen: '#7cfc00',
+  lemonchiffon: '#fffacd', lightblue: '#add8e6', lightcoral: '#f08080', lightcyan: '#e0ffff', lightgoldenrodyellow: '#fafad2',
+  lightgray: '#d3d3d3', lightgreen: '#90ee90', lightgrey: '#d3d3d3', lightpink: '#ffb6c1', lightsalmon: '#ffa07a',
+  lightseagreen: '#20b2aa', lightskyblue: '#87cefa', lightslategray: '#778899', lightslategrey: '#778899',
+  lightsteelblue: '#b0c4de', lightyellow: '#ffffe0', lime: '#00ff00', limegreen: '#32cd32', linen: '#faf0e6', magenta: '#ff00ff',
+  maroon: '#800000', mediumaquamarine: '#66cdaa', mediumblue: '#0000cd', mediumorchid: '#ba55d3', mediumpurple: '#9370db',
+  mediumseagreen: '#3cb371', mediumslateblue: '#7b68ee', mediumspringgreen: '#00fa9a', mediumturquoise: '#48d1cc',
+  mediumvioletred: '#c71585', midnightblue: '#191970', mintcream: '#f5fffa', mistyrose: '#ffe4e1', moccasin: '#ffe4b5',
+  navajowhite: '#ffdead', navy: '#000080', oldlace: '#fdf5e6', olive: '#808000', olivedrab: '#6b8e23', orange: '#ffa500',
+  orangered: '#ff4500', orchid: '#da70d6', palegoldenrod: '#eee8aa', palegreen: '#98fb98', paleturquoise: '#afeeee',
+  palevioletred: '#db7093', papayawhip: '#ffefd5', peachpuff: '#ffdab9', peru: '#cd853f', pink: '#ffc0cb', plum: '#dda0dd',
+  powderblue: '#b0e0e6', purple: '#800080', rebeccapurple: '#663399', red: '#ff0000', rosybrown: '#bc8f8f', royalblue: '#4169e1',
+  saddlebrown: '#8b4513', salmon: '#fa8072', sandybrown: '#f4a460', seagreen: '#2e8b57', seashell: '#fff5ee', sienna: '#a0522d',
+  silver: '#c0c0c0', skyblue: '#87ceeb', slateblue: '#6a5acd', slategray: '#708090', slategrey: '#708090', snow: '#fffafa',
+  springgreen: '#00ff7f', steelblue: '#4682b4', tan: '#d2b48c', teal: '#008080', thistle: '#d8bfd8', tomato: '#ff6347',
+  turquoise: '#40e0d0', violet: '#ee82ee', wheat: '#f5deb3', white: '#ffffff', whitesmoke: '#f5f5f5', yellow: '#ffff00',
+  yellowgreen: '#9acd32',
 };
 const hex2 = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
 export const rgbHex = (r, g, b) => `#${hex2(r)}${hex2(g)}${hex2(b)}`;
@@ -368,6 +385,92 @@ function paintProps(p, closed) {
   if (p.fa != null && p.fa < 1 && o.fill !== 'none') o.fa = r2(clamp01(p.fa));
   if (closed && p.hatch) Object.assign(o, p.hatch);
   return o;
+}
+
+// the box of sub-paths (all their points, handles included: a little larger than the curve at most)
+export function subsBox(subs) {
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+  for (const sb of subs) {
+    for (const p of [sb.pts[0], ...sb.segs]) for (let k = 0; k + 1 < p.length; k += 2) { x1 = Math.min(x1, p[k]); y1 = Math.min(y1, p[k + 1]); x2 = Math.max(x2, p[k]); y2 = Math.max(y2, p[k + 1]); }
+  }
+  return [x1, y1, x2, y2];
+}
+
+// ---- clipping to a box (zibzo has no clip paths: a plot's lines, cut at its frame, are cut here for good)
+// a sub-path as points (curves in short straight pieces)
+function flatten(sb) {
+  const out = [sb.pts[0].slice()];
+  let [px, py] = sb.pts[0];
+  for (const q of sb.segs) {
+    const straight = Math.abs((q[0] - px) * (q[5] - py) - (q[1] - py) * (q[4] - px)) < 1e-6 && Math.abs((q[2] - px) * (q[5] - py) - (q[3] - py) * (q[4] - px)) < 1e-6;
+    const n = straight ? 1 : 16;
+    for (let i = 1; i <= n; i++) {
+      const t = i / n, u = 1 - t;
+      out.push(straight ? [q[4], q[5]] : [u * u * u * px + 3 * u * u * t * q[0] + 3 * u * t * t * q[2] + t * t * t * q[4], u * u * u * py + 3 * u * u * t * q[1] + 3 * u * t * t * q[3] + t * t * t * q[5]]);
+    }
+    [px, py] = [q[4], q[5]];
+  }
+  if (sb.closed && (out[0][0] !== px || out[0][1] !== py)) out.push(out[0].slice());
+  return out;
+}
+const polySub = (pts, closed) => { const s = newSub(...pts[0]); for (let i = 1; i < pts.length; i++) s.segs.push(lineSeg(...pts[i - 1], ...pts[i])); if (closed) s.closed = true; return s; };
+// an area cut to the box (Sutherland-Hodgman, one edge of the box at a time)
+function clipArea(pts, [x1, y1, x2, y2]) {
+  const edges = [[(p) => p[0] >= x1, (a, b) => [x1, a[1] + (b[1] - a[1]) * (x1 - a[0]) / (b[0] - a[0])]],
+    [(p) => p[0] <= x2, (a, b) => [x2, a[1] + (b[1] - a[1]) * (x2 - a[0]) / (b[0] - a[0])]],
+    [(p) => p[1] >= y1, (a, b) => [a[0] + (b[0] - a[0]) * (y1 - a[1]) / (b[1] - a[1]), y1]],
+    [(p) => p[1] <= y2, (a, b) => [a[0] + (b[0] - a[0]) * (y2 - a[1]) / (b[1] - a[1]), y2]]];
+  let poly = pts;
+  for (const [inside, cross] of edges) {
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length];
+      if (inside(b)) { if (!inside(a)) out.push(cross(a, b)); out.push(b); } else if (inside(a)) out.push(cross(a, b));
+    }
+    poly = out;
+    if (poly.length < 3) return null;
+  }
+  return poly;
+}
+// a line cut to the box (Liang-Barsky on each piece): the runs inside
+function clipLine(pts, [x1, y1, x2, y2]) {
+  const runs = [];
+  let run = null;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1], [bx, by] = pts[i], dx = bx - ax, dy = by - ay;
+    let t0 = 0, t1 = 1, ok = true;
+    for (const [p, q] of [[-dx, ax - x1], [dx, x2 - ax], [-dy, ay - y1], [dy, y2 - ay]]) {
+      if (p === 0) { if (q < 0) { ok = false; break; } continue; }
+      const r = q / p;
+      if (p < 0) { if (r > t1) { ok = false; break; } if (r > t0) t0 = r; } else { if (r < t0) { ok = false; break; } if (r < t1) t1 = r; }
+    }
+    if (!ok) { run = null; continue; }
+    const A = [ax + dx * t0, ay + dy * t0], B = [ax + dx * t1, ay + dy * t1];
+    if (!run || t0 > 0) { run = [A]; runs.push(run); }
+    run.push(B);
+    if (t1 < 1) run = null;
+  }
+  return runs.filter((r) => r.length > 1);
+}
+// zibzo objects for a shape seen only inside `box` (null = no clip): left whole when inside, dropped when outside,
+// cut otherwise (the area and its line apart, so the line doesn't follow the cut)
+export function clippedShapes(subs, paint, base, box) {
+  if (!box) return shapeObjects(subs, paint, base);
+  const b = subsBox(subs), pad = paint.stroke && paint.stroke !== 'none' ? (paint.sw || 0) / 2 : 0;
+  if (b[0] - pad > box[2] || b[2] + pad < box[0] || b[1] - pad > box[3] || b[3] + pad < box[1]) return [];
+  if (b[0] >= box[0] - 0.01 && b[2] <= box[2] + 0.01 && b[1] >= box[1] - 0.01 && b[3] <= box[3] + 0.01) return shapeObjects(subs, paint, base);
+  if (box[2] <= box[0] || box[3] <= box[1]) return [];
+  const hasFill = paint.fill && paint.fill !== 'none' || !!paint.grad || !!paint.hatch, hasStroke = paint.stroke && paint.stroke !== 'none' && paint.sw > 0;
+  const out = [];
+  if (hasFill) {
+    const area = subs.map((sb) => clipArea(flatten({ ...sb, closed: true }).slice(0, -1), box)).filter(Boolean).map((p) => polySub(p, true));
+    if (area.length) out.push(...shapeObjects(area, { ...paint, stroke: 'none', heads: null }, base));
+  }
+  if (hasStroke) {
+    const lines = subs.flatMap((sb) => clipLine(flatten(sb), box).map((r) => polySub(r, false)));
+    if (lines.length) out.push(...shapeObjects(lines, { ...paint, fill: 'none', grad: null, hatch: null, heads: null }, base));
+  }
+  return out;
 }
 
 // one shape (sub-paths + paint) -> zibzo objects (rect, ellipse, line or curve). `base` = shared props (group, z...)
