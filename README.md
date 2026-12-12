@@ -111,13 +111,17 @@ Android):
 - **Your own buttons**: *Copy style* makes style buttons, *Copy object* makes object buttons
   that stamp copies, tilings get buttons too; new ones go to the *My Stuff* palette, and
   they are saved inside the drawing.
-- **Images**: paste or drop PNG, JPG or the first page of a PDF; they go into every export
-  (and bend with a lens).
+- **Images**: paste or drop PNG and JPG (the Image button also takes a PDF page or an SVG as
+  a picture); they go into every export (and bend with a lens).
+- **Import from other programs**: SVG, PDF, Illustrator (.ai) and xfig (.fig) drawings come
+  in as editable shapes, dropped, pasted or from Open: paths, colors, gradients, dashes, arrows,
+  groups and xfig fill patterns; PDF texts stay editable text and LaTeX formulas come in as
+  exact outlines.
 - **Organizing**: levels, groups inside groups, lock, live unite / intersect / subtract with
   a construction tree, align and distribute, smart guides, snap to grid, exact position and
   size fields, open a group alone.
 - **Clipboard and drag-out**: copy and paste with other programs (PNG out, plus SVG in
-  Chrome and Edge; images, PDF pages, SVG and text in; editable objects between drawings and
+  Chrome and Edge; images, SVG and PDF drawings and text in; editable objects between drawings and
   computers); drag a selection out as PDF, EPS, PNG, TikZ, PSfrag and more, straight into
   another program.
 - **Touch and pen** friendly (two-finger zoom, pen eraser), movable palettes that dock as

@@ -23,6 +23,7 @@ import { openPopup } from './palettes.js';
 import { setTool } from './cursor.js';
 import { copyStyleFrom } from './style-buttons.js';
 import { copyObjectFrom } from './object-buttons.js';
+import { importVectorFiles, isVectorFile, svgTextFile } from './vector-import.js';
 
 // ---- images: paste (Ctrl+V), drag files onto the drawing, or the Image button
 
@@ -64,6 +65,15 @@ export async function insertImages(files, at) {
   }
 }
 
+// Dropped or pasted files: drawings (SVG, PDF, Illustrator, xfig) come in as shapes, the rest (and a drawing that
+// could not be read as shapes) as pictures
+export async function insertFiles(files, at) {
+  const vec = files.filter(isVectorFile), rest = files.filter((f) => !isVectorFile(f));
+  const failed = vec.length ? await importVectorFiles(vec, at, pasteZibzo) : [];
+  const pics = [...failed.filter(isImageFile), ...rest.filter(isImageFile)];
+  if (pics.length) return insertImages(pics, at);
+}
+
 // ---- copy and paste with other programs (the system clipboard)
 // Copy (Ctrl+C, or the right-click menu) puts on the clipboard, all at once:
 //   - the objects in zibzo format (JSON, in a comment of the text/html): pasting into another
@@ -72,8 +82,9 @@ export async function insertImages(files, at) {
 //   - the SVG of the selection, where the browser allows (Chrome, Edge);
 //   - as text: the selected texts, or "zibzo: N objects".
 // No browser allows putting a PDF on the clipboard: the menu has "Save selection as PDF".
-// Paste: zibzo objects > images (PNG, JPG, PDF, SVG: become an image) > SVG as text >
-// text (becomes a text object). With none of these, Ctrl+V pastes what was copied here.
+// Paste: zibzo objects > drawings (SVG, PDF, xfig: become editable shapes, see vector-import.js) > images (PNG,
+// JPG) > SVG as text (shapes too) > text (becomes a text object). With none of these, Ctrl+V pastes what was copied here.
+// A drawing that can't be read as shapes comes in as a picture.
 const CLIP_TAG = 'zibzo-clip';
 const b64utf8 = (s) => { const u = new TextEncoder().encode(s); let b = ''; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(b); };
 const utf8b64 = (s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new TextDecoder().decode(u); }; // (a plain loop: Uint8Array.from with a function took ½ s on a big paste)
@@ -199,9 +210,9 @@ function pasteText(text, at) {
 function pasteFrom(src, at) {
   const d = clipPayload(src.html);
   if (d) return pasteZibzo(d, at);
-  if (src.files.length) return insertImages(src.files, at);
+  if (src.files.length) return insertFiles(src.files, at);
   const svgText = src.svg || (looksSvg(src.text) ? src.text : '');
-  if (svgText) return insertImages([new File([svgText], 'pasted.svg', { type: 'image/svg+xml' })], at);
+  if (svgText) return insertFiles([svgTextFile(svgText)], at);
   if (src.text && src.text.trim()) return pasteText(src.text, at);
   if (S.ui.clipboard.length) return addCopies(S.ui.clipboard, 20 / S.view.k, 20 / S.view.k);
   toast('Nothing to paste');
@@ -220,7 +231,7 @@ async function pasteMenu(at) {
         else if (type === 'image/svg+xml') src.svg ||= await (await get()).text();
         else if (/^image\/|^application\/pdf$/.test(type)) {
           const b = await get(), f = new File([b], 'pasted.' + (type.split('/')[1] || 'png'), { type });
-          if (isImageFile(f)) src.files.push(f);
+          if (isImageFile(f) || isVectorFile(f)) src.files.push(f);
         }
       }
     }
@@ -347,8 +358,8 @@ export function initClipboard() {
     const cd = e.clipboardData;
     if (!cd) return;
     const html = cd.getData('text/html'), text = cd.getData('text/plain');
-    const files = clipPayload(html) ? [] : [...(cd.files || [])].filter(isImageFile);
-    if (!files.length && cd.items) for (const it of cd.items) if (it.kind === 'file') { const f = it.getAsFile(); if (f && isImageFile(f)) files.push(f); }
+    const files = clipPayload(html) ? [] : [...(cd.files || [])].filter((f) => isImageFile(f) || isVectorFile(f));
+    if (!files.length && cd.items) for (const it of cd.items) if (it.kind === 'file') { const f = it.getAsFile(); if (f && (isImageFile(f) || isVectorFile(f))) files.push(f); }
     const svgItem = cd.items && [...cd.items].find((it) => it.kind === 'string' && it.type === 'image/svg+xml');
     if (!clipPayload(html) && !files.length && !svgItem && !(text && text.trim())) return; // nothing: Ctrl+V pastes the internal copy
     e.preventDefault();

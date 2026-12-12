@@ -1,0 +1,185 @@
+// Importing drawings from other programs (public/import/): SVG, PDF and xfig become editable zibzo objects.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { cleanDoc, toSVG } from '../../public/shared.js';
+import { toPDF } from '../../public/export.js';
+import { dashFor, finish, fontFor, orientForEvenOdd, parseColor, parsePathData, LAYER } from '../../public/import/common.js';
+import { importSVG, parseXML } from '../../public/import/svg.js';
+import { importFig } from '../../public/import/fig.js';
+import { importPDF } from '../../public/import/pdf.js';
+import { dataURLSize, importVector, vectorKind } from '../../public/import/index.js';
+import { sampleDoc } from './fixtures.mjs';
+
+const require = createRequire(import.meta.url);
+const HERE = path.dirname(new URL(import.meta.url).pathname);
+const PDFJS = path.dirname(require.resolve('pdfjs-dist/package.json')) + '/';
+const pdfLib = () => import(PDFJS + 'legacy/build/pdf.mjs');
+const fixture = (n) => fs.readFileSync(path.join(HERE, 'import', n));
+// every imported object must survive the document cleaner (the same check the editor and the server make)
+const asDoc = (objs) => cleanDoc({ v: 1, layers: [{ id: LAYER, name: 'L', visible: true, locked: false }], objects: Object.fromEntries(finish(objs).map((o) => [o.id, o])) });
+
+test('SVG path data: every command becomes cubic pieces', () => {
+  const subs = parsePathData('M10 10 h10 v10 H10 z m30 0 q 5 -10 10 0 t 10 0 c 0 5 5 5 5 0 s 5 -5 5 0 a5 5 0 0 1 10 0');
+  assert.equal(subs.length, 2);
+  assert.equal(subs[0].closed, true);
+  assert.equal(subs[0].segs.length, 3);
+  assert.deepEqual(subs[1].pts[0], [40, 10]);
+  const end = subs[1].segs.at(-1).slice(4, 6);
+  assert.ok(Math.abs(end[0] - 80) < 1e-9 && Math.abs(end[1] - 10) < 1e-9, `arc ends at ${end}`);
+});
+
+test('colors, dashes and fonts map onto zibzo', () => {
+  assert.deepEqual(parseColor('#abc'), { c: '#aabbcc', a: 1 });
+  assert.equal(parseColor('rgb(255, 0, 0)').c, '#ff0000');
+  assert.equal(parseColor('rgba(0,0,255,0.5)').a, 0.5);
+  assert.equal(parseColor('steelblue').c, '#4682b4');
+  assert.equal(parseColor('hsl(120, 100%, 25%)').c, '#008000');
+  assert.equal(dashFor([6, 6], 2).dash, 'dash');
+  assert.equal(dashFor([0, 2.2], 1, 'round').dash, 'dot');
+  assert.equal(dashFor([8, 4, 0, 4], 1, 'round').dash, 'dashdot');
+  assert.deepEqual(dashFor(null, 2), {});
+  assert.deepEqual(fontFor('Times New Roman', 'bold'), { font: 'serif', bold: true });
+  assert.deepEqual(fontFor('ABCDEF+CMR10'), { font: 'lmodern' });
+  assert.deepEqual(fontFor('Helvetica-Oblique'), { font: 'sans', italic: true });
+  assert.deepEqual(fontFor('Courier'), { font: 'mono' });
+});
+
+test('even-odd holes are turned against their outline (zibzo fills non-zero)', () => {
+  const [outer, hole] = orientForEvenOdd(parsePathData('M0 0h100v100h-100z M25 25h50v50h-50z'));
+  const area = (s) => { let a = 0, [px, py] = s.pts[0]; for (const g of s.segs) { a += px * g[5] - g[4] * py; [px, py] = [g[4], g[5]]; } return a; };
+  assert.ok(Math.sign(area(outer)) !== Math.sign(area(hole)));
+});
+
+test('the small XML reader keeps attributes, entities and CDATA', () => {
+  const r = parseXML('<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY x "y">]><svg a="1&amp;2"><style><![CDATA[.c{fill:red}]]></style><g/></svg>');
+  const svg = r.kids.find((k) => k.name === 'svg');
+  assert.equal(svg.attrs.a, '1&2');
+  assert.equal(svg.kids[0].kids[0].text, '.c{fill:red}');
+});
+
+test('SVG: shapes, gradients, dashes, markers, <use>, text and CSS become zibzo objects', () => {
+  const r = importSVG(fixture('sample.svg').toString('utf8'));
+  const doc = asDoc(r.objs);
+  const objs = Object.values(doc.objects);
+  assert.equal(objs.length, r.objs.length, 'all objects valid');
+  const by = (t) => objs.filter((o) => o.type === t);
+  // 120mm wide: 1 user unit = 96/25.4 px
+  const k = 96 / 25.4;
+  const rect = by('rect')[0];
+  assert.ok(rect && Math.abs(rect.x - 5 * k) < 0.05 && Math.abs(rect.w - 30 * k) < 0.05);
+  assert.equal(rect.grad, 'linear');
+  assert.equal(rect.fill, '#ffd43b');
+  assert.equal(rect.fill2, '#e03131');
+  const ell = by('ellipse');
+  assert.equal(ell.length, 2, 'circle and ellipse');
+  assert.ok(ell.some((o) => o.grad === 'radial'));
+  const rot = ell.find((o) => o.rot);
+  assert.ok(rot && Math.abs(rot.rot - 20) < 0.01 && rot.fill === '#1971c2', 'class style + rotation');
+  const curve = objs.find((o) => o.type === 'bezier' && !o.closed);
+  assert.equal(curve.dash, 'dash');
+  assert.equal(curve.stroke, '#800080');
+  const arrow = by('line').find((o) => o.h2);
+  assert.equal(arrow.h2, 'tri');
+  const frame = objs.find((o) => o.type === 'bezier' && o.parts?.length === 2);
+  assert.equal(frame.fill, '#ffa500', 'even-odd square with a hole');
+  const star = objs.find((o) => o.type === 'bezier' && o.fill === '#ffd700');
+  assert.ok(star && star.x > 90 * k, '<use> placed at its x/y');
+  const texts = by('text');
+  assert.deepEqual(texts.map((t) => t.text).sort(), ['Hello bold world', 'centered']);
+  assert.equal(texts.find((t) => t.text === 'centered').font, 'sans');
+  assert.equal(texts.find((t) => t.text.startsWith('Hello')).font, 'serif');
+  const tri = objs.find((o) => o.fill === '#008080');
+  assert.ok(Math.abs(tri.op - 0.5) < 1e-6, 'group opacity');
+  assert.ok(toSVG(doc).includes('<path'), 'exports');
+});
+
+test('SVG: an embedded PNG becomes an image placeholder with its placement', () => {
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAYAAAC56t6BAAAAEUlEQVR42mP8z8DwnwEIGGEMAD0bA/0jd3NfAAAAAElFTkSuQmCC';
+  assert.deepEqual(dataURLSize(png), { w: 2, h: 3 });
+  const r = importSVG(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100" height="100"><image x="10" y="20" width="40" height="60" xlink:href="${png}"/></svg>`);
+  assert.equal(r.objs[0].type, '#image');
+  assert.deepEqual(r.objs[0].M, [40, 0, 0, 60, 10, 20]);
+});
+
+test('xfig: objects, colors, fills, patterns, arrows, compounds and depth', () => {
+  const r = importFig(fixture('sample.fig').toString('latin1'));
+  const doc = asDoc(r.objs);
+  const objs = Object.values(doc.objects);
+  assert.equal(objs.length, r.objs.length, 'all objects valid');
+  const K = 96 / 1200;
+  // the box in the compound: blue pen, cyan fill, behind the circle (depth 50 > 40)
+  const box = objs.find((o) => o.type === 'rect' && o.fill === '#00ffff');
+  assert.ok(box && Math.abs(box.x - 600 * K) < 0.01 && Math.abs(box.w - 2400 * K) < 0.01);
+  assert.equal(box.stroke, '#0000ff');
+  const circle = objs.find((o) => o.type === 'ellipse' && o.fill === 'none');
+  assert.ok(circle.z > box.z, 'smaller depth is drawn in front');
+  assert.ok(box.group && box.group.split('/').length === 2 && circle.group === box.group, 'compound -> a group inside the import group');
+  // user color 32 on a dashed polyline with an arrow
+  const dashed = objs.find((o) => o.stroke === '#8e44ad' && o.type === 'bezier');
+  assert.ok(/dash/.test(dashed.dash), dashed.dash);
+  assert.ok(objs.some((o) => o.type === 'line' && o.h2 === 'tri' && o.stroke === '#8e44ad'), 'arrow head');
+  // pattern 46 (45° crosshatch) in the pen color over a red background
+  const tri = objs.find((o) => o.hatch);
+  assert.equal(tri.hatch, 'cross');
+  assert.equal(tri.fill, '#ff0000');
+  assert.equal(tri.hcol, '#000000');
+  // area 30 on yellow: halfway to white
+  const tint = objs.find((o) => o.type === 'rect' && o.rr > 0);
+  assert.equal(tint.fill, '#ffff80');
+  const texts = objs.filter((o) => o.type === 'text');
+  assert.equal(texts.length, 3);
+  assert.equal(texts.find((t) => t.text === 'Hello xfig').font, 'serif');
+  const rotated = texts.find((t) => t.text === 'rotated center');
+  assert.ok(Math.abs(rotated.rot + 30) < 0.01, 'xfig angles turn counterclockwise');
+  assert.equal(rotated.font, 'sans');
+  assert.ok(r.objs.some((o) => o._tex), 'LaTeX text marked for formulas');
+});
+
+test('PDF: zibzo\'s own PDF comes back as the same kinds of objects', async () => {
+  const lib = await pdfLib();
+  const pdf = toPDF(sampleDoc(), {});
+  const r = await importPDF(new Uint8Array(Buffer.from(pdf)), lib, { base: PDFJS });
+  const objs = Object.values(asDoc(r.objs).objects);
+  const types = objs.map((o) => o.type);
+  assert.ok(types.includes('rect'), 'rectangle (rounded corners as a curve or rect)');
+  assert.ok(types.includes('ellipse'), 'rotated ellipse');
+  assert.ok(objs.some((o) => o.type === 'text' && o.text === 'Hello zibzo' && o.stroke === '#e03131'), 'text with its color');
+  const ell = objs.find((o) => o.type === 'ellipse');
+  assert.ok(Math.abs(Math.abs(ell.rot) - 30) < 0.5 || Math.abs(Math.abs(ell.rot) - 60) < 0.5, `rotation kept (${ell.rot})`);
+  assert.equal(ell.dash, 'dash');
+});
+
+test('PDF: LaTeX text stays editable, the formula comes as one group of outlines', async () => {
+  const lib = await pdfLib();
+  const r = await importPDF(new Uint8Array(fixture('latex-formula.pdf')), lib, { base: PDFJS });
+  const objs = Object.values(asDoc(r.objs).objects);
+  const texts = objs.filter((o) => o.type === 'text').map((o) => o.text);
+  assert.deepEqual(texts, ['Text', 'red', 'end']);
+  assert.equal(objs.find((o) => o.text === 'red').stroke, '#ff0000');
+  assert.equal(objs.find((o) => o.text === 'Text').font, 'lmodern');
+  const glyphs = objs.filter((o) => o.type === 'bezier');
+  assert.ok(glyphs.length >= 4, 'x, 2, +, alpha');
+  assert.equal(new Set(glyphs.map((o) => o.group)).size, 1, 'one group');
+});
+
+test('importVector picks the reader by name and content', async () => {
+  assert.equal(vectorKind('a.svg', '<?xml version="1.0"?><svg>'), 'svg');
+  assert.equal(vectorKind('x', '%PDF-1.5'), 'pdf');
+  assert.equal(vectorKind('a.ai', '%PDF-1.5'), 'pdf');
+  assert.equal(vectorKind('a.ai', '%!PS-Adobe'), null);
+  assert.equal(vectorKind('a.fig', '#FIG 3.2'), 'fig');
+  assert.equal(vectorKind('a.png', '\x89PNG'), null);
+  const file = { name: 'sample.fig', arrayBuffer: async () => fixture('sample.fig') };
+  const r = await importVector(file);
+  assert.equal(r.kind, 'FIG');
+  const groups = new Set(r.objects.map((o) => o.group.split('/')[0]));
+  assert.equal(groups.size, 1, 'the whole import is one group');
+  assert.ok(r.objects.every((o) => o.layer === LAYER));
+  const pdfFile = { name: 'f.pdf', arrayBuffer: async () => fixture('latex-formula.pdf') };
+  const p = await importVector(pdfFile, { pdfjs: async () => ({ lib: await pdfLib(), base: PDFJS }) });
+  assert.equal(p.kind, 'PDF');
+  assert.ok(p.objects.length >= 7);
+});

@@ -2845,6 +2845,35 @@ test('a .zibzo file opened from the computer (installed app, launchQueue) loads 
   await p2.close();
 });
 
+test('imports SVG, xfig and PDF drawings as editable shapes (bundled pdf.js)', async () => {
+  const fs = await import('node:fs');
+  const dir = new URL('../unit/import/', import.meta.url);
+  const files = ['sample.svg', 'sample.fig', 'latex-formula.pdf', 'shapes-gradient-image.pdf'].map((n) => ({ n, b: fs.readFileSync(new URL(n, dir)).toString('base64') }));
+  await open('?room=smoke-import&mode=local');
+  const got = await page.evaluate(async (list) => {
+    const C = await import('./editor/clipboard.js'), z = window.zibzo, out = {};
+    for (const { n, b } of list) {
+      const before = new Set(Object.keys(z.S.doc.objects));
+      const bin = atob(b), u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      await C.insertFiles([new File([u], n)], { x: 300, y: 300 });
+      const made = Object.values(z.S.doc.objects).filter((o) => !before.has(o.id));
+      out[n] = { types: made.map((o) => o.type), texts: made.filter((o) => o.type === 'text').map((o) => o.text), grads: made.filter((o) => o.grad && o.grad !== 'none').length, groups: new Set(made.map((o) => (o.group || '').split('/')[0])).size, images: made.filter((o) => o.type === 'image' && z.S.doc.images?.[o.img]).length };
+    }
+    return out;
+  }, files);
+  assert.ok(got['sample.svg'].types.length >= 10 && got['sample.svg'].grads >= 2, JSON.stringify(got['sample.svg']));
+  assert.equal(got['sample.svg'].groups, 1, 'one group');
+  assert.ok(got['sample.fig'].types.length >= 12, JSON.stringify(got['sample.fig']));
+  assert.deepEqual(got['latex-formula.pdf'].texts, ['Text', 'red', 'end']);
+  assert.ok(got['latex-formula.pdf'].types.filter((t) => t === 'bezier').length >= 4, 'formula outlines');
+  const rl = got['shapes-gradient-image.pdf'];
+  assert.ok(rl.types.includes('rect') && rl.types.includes('ellipse') && rl.types.includes('line'), JSON.stringify(rl));
+  assert.equal(rl.grads, 1, 'gradient from a shading');
+  assert.equal(rl.images, 1, 'image');
+  assert.deepEqual(rl.texts, ['Report Lab']);
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });
