@@ -1583,20 +1583,77 @@ export const boxCenter = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 // ---- the drawing as a lens shows it: points along its bent outline, in the object's own space (before its
 // rotation), as a flat list [x, y, x, y...]; null = no lens bends it. Taken from the bent drawing itself (the
 // main outline, without the pattern), so the selection frame, the alignment guides and the page box hug what is
-// seen. Kept per shape (its rotation and pattern don't change it).
-const bentCache = new Map();
+// seen. Kept per shape: its rotation and pattern don't change it, and a move only shifts it (every lens bends in
+// the object's own box), so the points are kept relative to the object's corner and a move costs nothing.
+const bentCache = new Map(), bentLast = new Map();
+// a cheap key for a long array (nodes, parts...): arrays in objects never change in place (see ptsBox); as a
+// JSON.stringify replacer it keys a heavy object without writing out its points
+const arrIds = new WeakMap();
+let arrSeq = 0;
+export const arrKey = (_k, v) => {
+  if (!Array.isArray(v) || v.length < 64) return v;
+  let n = arrIds.get(v);
+  if (!n) arrIds.set(v, (n = ++arrSeq));
+  return '#' + n;
+};
+// While a gesture reshapes an object's lens (a noise slider, a lens handle), bentStale(id) may say so: then its
+// last bent outline is used as is (shifted to its place) instead of bending it again at every step; the frame is
+// exact again when the gesture ends (fast-draw.js sets it).
+let bentStale = () => false;
+export const setBentStale = (f) => { bentStale = f; };
+function bentShape(o) {
+  if (!bentByLens(o) || o.type === 'line') return null;
+  const ox = typeof o.x === 'number' ? o.x : 0, oy = typeof o.y === 'number' ? o.y : 0;
+  const key = JSON.stringify({ ...o, x: 0, y: 0, rot: 0, grot: 0, grots: 0, hatch: '', htl: '', id: '' }, arrKey); // (the group's frame angles draw nothing)
+  let e = bentCache.get(key);
+  if (!e && o.id && bentStale(o.id)) e = bentLast.get(o.id);
+  if (!e) {
+    const P = bentRaw(o);
+    if (!P.keep) return { P, box: ptsBox(P), hull: P, ox: 0, oy: 0, tmp: true };
+    const R = new Float64Array(P.length);
+    for (let i = 0; i < P.length; i += 2) { R[i] = P[i] - ox; R[i + 1] = P[i + 1] - oy; }
+    e = { R, box: ptsBox(R), hull: hullOf(R) };
+    if (bentCache.size > 600) bentCache.clear();
+    bentCache.set(key, e);
+  }
+  if (o.id) { if (bentLast.size > 2000) bentLast.clear(); bentLast.set(o.id, e); }
+  return { e, ox, oy };
+}
 export function bentPts(o) {
   if (!bentByLens(o)) return null;
   if (o.type === 'line') return linePts(o, lensOf(o).map);
-  const key = JSON.stringify({ ...o, rot: 0, hatch: '', htl: '', id: '' });
-  const had = bentCache.get(key);
-  if (had) return had;
+  const s = bentShape(o);
+  if (s.tmp) return s.P;
+  const { e, ox, oy } = s;
+  if (e.at && e.at.x === ox && e.at.y === oy) return e.at.P;
+  const P = new Array(e.R.length);
+  for (let i = 0; i < P.length; i += 2) { P[i] = e.R[i] + ox; P[i + 1] = e.R[i + 1] + oy; }
+  e.at = { x: ox, y: oy, P };
+  return P;
+}
+// the convex hull of the points (flat list), as a flat list: enough for the boxes of the turned outline
+function hullOf(R) {
+  const n = R.length / 2;
+  if (n < 16) return Array.from(R);
+  const idx = Array.from({ length: n }, (_, i) => i).sort((a, b) => R[2 * a] - R[2 * b] || R[2 * a + 1] - R[2 * b + 1]);
+  const cross = (o, a, b) => (R[2 * a] - R[2 * o]) * (R[2 * b + 1] - R[2 * o + 1]) - (R[2 * a + 1] - R[2 * o + 1]) * (R[2 * b] - R[2 * o]);
+  const lo = [], up = [];
+  for (const i of idx) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], i) <= 0) lo.pop(); lo.push(i); }
+  for (let k = idx.length - 1; k >= 0; k--) { const i = idx[k]; while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], i) <= 0) up.pop(); up.push(i); }
   const out = [];
+  for (const i of [...lo.slice(0, -1), ...up.slice(0, -1)]) out.push(R[2 * i], R[2 * i + 1]);
+  return out;
+}
+// the bent outline's points, computed (keep: false when they may still change by themselves: letters not read yet)
+function bentRaw(o) {
+  const out = [];
+  out.keep = true;
   const mesh = o.type === 'image' ? imageMesh(o) : null;
   if (mesh) for (const t of mesh) for (const q of t.tri) out.push(q[0], q[1]);
   else if (o.type !== 'tex') {
-    // the main outline (not the background, pattern or light and shade copies; a text: its letters)
-    const els = spec({ ...o, hatch: '', htl: '' }).els.filter((e) => e.tag === 'path' && !e.defs && !e.under && !e.lum && e.a?.d);
+    // the main outline (not the background, pattern or light and shade copies, nor a surface's drops or pores, which
+    // lie inside it; a text: its letters)
+    const els = spec({ ...o, hatch: '', htl: '' }).els.filter((e) => e.tag === 'path' && !e.defs && !e.under && !e.lum && !e.deco && e.a?.d);
     for (const e of els) {
       let x = 0, y = 0;
       for (const sg of parsePath(e.a.d)) {
@@ -1618,10 +1675,8 @@ export function bentPts(o) {
       const t = i / 16;
       for (const [x, y] of [[b.x + t * b.w, b.y], [b.x + t * b.w, b.y + b.h], [b.x, b.y + t * b.h], [b.x + b.w, b.y + t * b.h]]) out.push(...m(x, y));
     }
-    return out; // (not kept: the letters may arrive)
+    out.keep = false; // (not kept: the letters may arrive)
   }
-  if (bentCache.size > 300) bentCache.clear();
-  bentCache.set(key, out);
   return out;
 }
 // a line/arrow: points along both sides of its body (half width lineMargin), taken through `map` when given
@@ -1640,9 +1695,10 @@ function linePts(o, map) {
 // the object's box as it is seen, before its rotation: with a lens, around the bent drawing (it may stick out
 // of the straight box, or sit off its center); without, localBox
 export function shownBox(o) {
-  const P = bentPts(o);
-  if (!P) return localBox(o);
-  const b = ptsBox(P);
+  const s = bentByLens(o) && o.type !== 'line' ? bentShape(o) : null;
+  const P = s ? null : bentPts(o);
+  if (!s && !P) return localBox(o);
+  const b = s ? (s.tmp ? s.box : { x: s.e.box.x + s.ox, y: s.e.box.y + s.oy, w: s.e.box.w, h: s.e.box.h }) : ptsBox(P);
   return { x: b.x, y: b.y, w: Math.max(b.w, 1e-6), h: Math.max(b.h, 1e-6) };
 }
 
@@ -1660,6 +1716,19 @@ export function corners(o) {
 
 // axis-aligned box containing the rotated object (with a lens: around the bent drawing)
 export function aabb(o) {
+  if (bentByLens(o) && o.type !== 'line') {
+    // (the turned outline's box is its turned hull's box)
+    const s = bentShape(o);
+    if (!o.rot) return s.tmp ? { ...s.box } : { x: s.e.box.x + s.ox, y: s.e.box.y + s.oy, w: s.e.box.w, h: s.e.box.h };
+    const H = s.tmp ? s.hull : s.e.hull, dx = s.tmp ? 0 : s.ox, dy = s.tmp ? 0 : s.oy;
+    const c = boxCenter(localBox(o)), a = (o.rot * Math.PI) / 180, sn = Math.sin(a), cs = Math.cos(a);
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+    for (let i = 0; i < H.length; i += 2) {
+      const px = H[i] + dx - c.x, py = H[i + 1] + dy - c.y, x = c.x + px * cs - py * sn, y = c.y + px * sn + py * cs;
+      if (x < x1) x1 = x; if (x > x2) x2 = x; if (y < y1) y1 = y; if (y > y2) y2 = y;
+    }
+    return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+  }
   const P = bentPts(o);
   if (!P) return o.rot ? ptsBoxOf(corners(o)) : localBox(o);
   if (!o.rot || o.type === 'line') return { ...ptsBox(P) };

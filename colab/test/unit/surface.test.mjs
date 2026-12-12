@@ -67,3 +67,30 @@ test('objects with surface lenses export in every format with no broken numbers'
     assert.ok(out.length < 3e6, `${name}: ${(out.length / 1e6).toFixed(2)} MB`);
   }
 });
+
+test('the bent outline of a moved object is its old one shifted (kept, not bent again), and its turned box hugs it', async () => {
+  const { aabb, bentPts, rotatePoint, boxCenter, localBox } = await import('../../public/shared.js');
+  const nodes = [];
+  for (let i = 0; i < 40; i++) { const a = (i / 40) * 2 * Math.PI, r = 100 + 30 * Math.sin(5 * a); nodes.push(r * Math.cos(a), r * Math.sin(a), 0, 0, 0, 0); }
+  const shapes = [
+    { id: 'r1', type: 'rect', x: 10, y: 20, w: 300, h: 200, sf: [0, 0.4, 30, 7, 3, 5] },
+    { id: 'e1', type: 'ellipse', x: -40, y: 5, w: 220, h: 140, sf: [1, 0.5, 20, 9, 0, 0], wp: [2, 2, 0, 0, 0.3, 0.1, 0, 0, 0.1, 0.2] },
+    { id: 'b1', type: 'bezier', x: 0, y: 0, w: 260, h: 260, nodes, closed: true, sf: [0, 0.3, 25, 3, 40, 12] },
+  ];
+  for (const o of shapes) {
+    const moved = { ...o, x: o.x + 123.4, y: o.y - 56.7 };
+    // (a fresh bend at the new place: another stroke color makes it a new entry, with the same outline)
+    const fresh = [...bentPts({ ...moved, stroke: '#123456' })];
+    bentPts(o);
+    const shifted = bentPts(moved);
+    assert.equal(shifted.length, fresh.length, o.type);
+    let worst = 0;
+    for (let i = 0; i < fresh.length; i++) worst = Math.max(worst, Math.abs(fresh[i] - shifted[i]));
+    assert.ok(worst < 0.02, `${o.type}: ${worst}`);
+    const t = { ...moved, rot: 33 }, c = boxCenter(localBox(t));
+    let x1 = Infinity, x2 = -Infinity, y1 = Infinity, y2 = -Infinity;
+    for (let i = 0; i < fresh.length; i += 2) { const q = rotatePoint({ x: fresh[i], y: fresh[i + 1] }, c, 33); x1 = Math.min(x1, q.x); x2 = Math.max(x2, q.x); y1 = Math.min(y1, q.y); y2 = Math.max(y2, q.y); }
+    const b = aabb(t);
+    for (const [u, v] of [[b.x, x1], [b.y, y1], [b.x + b.w, x2], [b.y + b.h, y2]]) assert.ok(Math.abs(u - v) < 0.05, `${o.type} turned box ${u} vs ${v}`);
+  }
+});
