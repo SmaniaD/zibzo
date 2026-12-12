@@ -801,7 +801,8 @@ entra nos seus níveis, sem o grupo de fora; um composto que atravessa várias p
 níveis. \ui{Undo} tira o arquivo inteiro, com os níveis. Uma mensagem diz quantos objetos entraram e o que
 ficou de fora.
 
-O que não entra: caminhos de recorte e máscaras (as formas entram inteiras), filtros (desfoque, sombras), padrões e gradientes
+O que não entra: caminhos de recorte e máscaras (as formas entram inteiras, mas o que fica todo fora da página ou do recorte
+é deixado de fora, então um PDF recortado em volta de uma equação no TeXShop ou no LaTeXiT traz só a equação), filtros (desfoque, sombras), padrões e gradientes
 em malha do SVG e do PDF (viram cinza ou uma cor sólida), só a primeira e a última cor de um gradiente entram (os gradientes do
 zibzo têm duas), imagens ligadas (não embutidas) e as figuras do xfig. Uma curva com pontas de seta ganha as pontas como setas
 curtas nas suas pontas. Para ter um PDF ou SVG como \textbf{figura} (pixels, exatamente como aparece), use \btn{Image}{Image}:

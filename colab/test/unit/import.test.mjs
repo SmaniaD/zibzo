@@ -157,6 +157,14 @@ test('PDF: zibzo\'s own PDF comes back as the same kinds of objects', async () =
   assert.equal(ell.dash, 'dash');
 });
 
+test('PDF: what lies wholly outside the page or a clip is left out (cropped PDFs bring only what shows)', async () => {
+  const lib = await pdfLib();
+  const r = await importPDF(new Uint8Array(fixture('clipped.pdf')), lib, { base: PDFJS });
+  const objs = Object.values(asDoc(r.objs).objects);
+  assert.deepEqual(objs.filter((o) => o.type === 'text').map((o) => o.text), ['Shown']);
+  assert.deepEqual(objs.filter((o) => o.type === 'rect').map((o) => o.fill).sort(), ['#008000', '#ff0000'], 'the clip ends at restore');
+});
+
 test('PDF: LaTeX text stays editable, the formula comes as one group of outlines', async () => {
   const lib = await pdfLib();
   const r = await importPDF(new Uint8Array(fixture('latex-formula.pdf')), lib, { base: PDFJS });

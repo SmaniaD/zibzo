@@ -73,14 +73,19 @@ export function playPage(ol, ctx) {
     fillPat: null, strokePat: null,
     font: null, fs: 0, fm: [0.001, 0, 0, 0.001, 0, 0], dir: 1, tc: 0, tw: 0, th: 1, tl: 0, rise: 0, mode: 0,
     tm: ID, lm: [0, 0], tx: 0, ty: 0, clip: null,
+    cbox: [0, 0, ctx.viewport.width, ctx.viewport.height], // what can be seen: the page and the clips, as one box
   });
   let st = st0();
   const stack = [];
   let path = []; // sub-paths in drawing pixels
   let cur = null, px = 0, py = 0; // (user space)
-  let pendingClip = null;
+  let pendingClip = null, hidden = 0;
 
   const P = (x, y) => apply(st.ctm, x, y);
+  // Clipping is not reproduced, but what lies wholly outside the visible region (the page, cut down by each clip)
+  // is left out: a PDF cropped by clipping (TeXShop, Preview, LaTeXiT) brings only what shows, not the whole page.
+  const seen = (b, pad = 0) => b[0] - pad <= st.cbox[2] && b[2] + pad >= st.cbox[0] && b[1] - pad <= st.cbox[3] && b[3] + pad >= st.cbox[1];
+  const cut = (b) => { st.cbox = [Math.max(st.cbox[0], b[0]), Math.max(st.cbox[1], b[1]), Math.min(st.cbox[2], b[2]), Math.min(st.cbox[3], b[3])]; };
   const moveTo = (x, y) => { cur = newSub(...P(x, y)); cur.user = [x, y]; path.push(cur); px = x; py = y; };
   const lineTo = (x, y) => { if (!cur) moveTo(px, py); const a = P(px, py), b = P(x, y); cur.segs.push(lineSeg(a[0], a[1], b[0], b[1])); px = x; py = y; };
   const curveTo = (a, b, c, d, e, f) => { if (!cur) moveTo(px, py); cur.segs.push([...P(a, b), ...P(c, d), ...P(e, f)]); px = e; py = f; };
@@ -114,8 +119,9 @@ export function playPage(ol, ctx) {
   const paintPath = (kind) => {
     const subs = path.filter((s) => s.segs.length || s.closed);
     path = []; cur = null;
-    if (pendingClip) { st.clip = { subs, rule: pendingClip }; pendingClip = null; }
+    if (pendingClip) { st.clip = { subs, rule: pendingClip }; pendingClip = null; cut(subsBox(subs)); }
     if (!subs.length || kind === 'none') return;
+    if (!seen(subsBox(subs), kind.includes('stroke') ? st.lw * scaleOf(st.ctm) : 0)) { hidden++; return; }
     const fill = kind.includes('fill'), stroke = kind.includes('stroke');
     const k = scaleOf(st.ctm);
     const p = { op: 1, rule: kind.includes('eo') ? 'evenodd' : 'nonzero', cap: st.cap };
@@ -176,6 +182,8 @@ export function playPage(ol, ctx) {
       idx: runs.length, str, at: start, end: endPt, ang: angleOf(M), size: sizePx, font: f, fs, color: st.fillPat?.solid || st.fill, alpha: st.fa,
       math: mathFont || MATH_CHARS.test(str), type3: !!f.isType3Font, glyphs: gl.flat(), clipText: st.mode >= 4,
     });
+    if (!seen(runBox(runs[runs.length - 1]))) { runs.pop(); hidden++; return; }
+    out.push({ run: runs.length - 1 }); // (the text goes in the paint order: here)
   };
 
   const fnName = Object.fromEntries(Object.entries(OPS).map(([k, v]) => [v, k]));
@@ -243,7 +251,7 @@ export function playPage(ol, ctx) {
       case 'shadingFill': {
         // a gradient painted over the clip region: the clip's outline gets the gradient
         const g = shading(args[0], st.ctm);
-        if (g && st.clip && st.clip.subs.length) out.push({ shape: shapeObjects(st.clip.subs, { fill: g.stops[0].c, grad: g, stroke: 'none', rule: st.clip.rule, op: st.fa }, {}) });
+        if (g && st.clip && st.clip.subs.length && st.cbox[0] <= st.cbox[2] && st.cbox[1] <= st.cbox[3]) out.push({ shape: shapeObjects(st.clip.subs, { fill: g.stops[0].c, grad: g, stroke: 'none', rule: st.clip.rule, op: st.fa }, {}) });
         else if (g) notes.add('gradients without a shape');
         break;
       }
@@ -267,7 +275,6 @@ export function playPage(ol, ctx) {
       case 'nextLine': st.lm = [st.lm[0], st.lm[1] + st.tl]; st.tx = st.lm[0]; st.ty = st.lm[1]; break;
       case 'showText': case 'showSpacedText': {
         const list = args[0] || [];
-        out.push({ run: runs.length }); // (the text goes in the paint order: here)
         showText(list);
         break;
       }
@@ -279,12 +286,18 @@ export function playPage(ol, ctx) {
         if (!img) break;
         if (!ctx.encodeImage) { notes.add('images (only in the browser)'); break; }
         // the image fills the unit square of user space; its first row is at the top (y = 1)
+        const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([u, v]) => apply(st.ctm, u, v));
+        if (!seen([Math.min(...corners.map((c) => c[0])), Math.min(...corners.map((c) => c[1])), Math.max(...corners.map((c) => c[0])), Math.max(...corners.map((c) => c[1]))])) { hidden++; break; }
         out.push({ image: img, M: mul(st.ctm, [1, 0, 0, -1, 0, 1]), op: st.fa });
         break;
       }
       case 'paintFormXObjectBegin':
         stack.push({ ...st });
         if (args[0] && args[0].length === 6) st.ctm = mul(st.ctm, Array.from(args[0]));
+        if (args[1] && args[1].length === 4) { // the form's own box clips it
+          const c = [[args[1][0], args[1][1]], [args[1][2], args[1][1]], [args[1][0], args[1][3]], [args[1][2], args[1][3]]].map(([u, v]) => apply(st.ctm, u, v));
+          cut([Math.min(...c.map((q) => q[0])), Math.min(...c.map((q) => q[1])), Math.max(...c.map((q) => q[0])), Math.max(...c.map((q) => q[1]))]);
+        }
         break;
       case 'paintFormXObjectEnd': if (stack.length) st = stack.pop(); break;
       case 'beginGroup': stack.push({ ...st }); if (args[0]?.matrix) st.ctm = mul(st.ctm, Array.from(args[0].matrix)); break;
@@ -296,7 +309,16 @@ export function playPage(ol, ctx) {
     if (name === 'closeStroke' || name === 'closeFillStroke' || name === 'closeEOFillStroke') closePath();
     paintPath(map[name] || 'none');
   }
-  return { items: out, runs, images, notes };
+  return { items: out, runs, images, notes, hidden };
+}
+
+// the box of sub-paths (all their points, handles included: a little larger than the curve at most)
+function subsBox(subs) {
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+  for (const sb of subs) {
+    for (const p of [sb.pts[0], ...sb.segs]) for (let k = 0; k + 1 < p.length; k += 2) { x1 = Math.min(x1, p[k]); y1 = Math.min(y1, p[k + 1]); x2 = Math.max(x2, p[k]); y2 = Math.max(y2, p[k + 1]); }
+  }
+  return [x1, y1, x2, y2];
 }
 
 // ---- runs -> words and lines of editable text; formulas -> outlines

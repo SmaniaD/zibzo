@@ -794,7 +794,8 @@ clipboard), or \btn{Open}{Open} $\to$ \ui{Import SVG, PDF, AI or xfig (as shapes
 outer group; a compound that spans several depths becomes one group in each of its levels. \ui{Undo} takes away the
 whole file, levels included. A message says how many objects came in and what was left out.
 
-What does not come in: clipping paths and masks (the shapes come in whole), filters (blur, shadows), patterns and mesh
+What does not come in: clipping paths and masks (the shapes come in whole, but what lies wholly outside the page or the
+clip is left out, so a PDF cropped around an equation in TeXShop or LaTeXiT brings only the equation), filters (blur, shadows), patterns and mesh
 gradients of SVG and PDF (they become a gray or a solid color), only the first and last color of a gradient (zibzo gradients
 have two), linked (not embedded) images, and xfig pictures. A curve with arrow heads gets them as short arrows on its ends.
 To have a PDF or SVG as a \textbf{picture} instead (pixels, exactly as it looks), use \btn{Image}{Image}: it still makes images.
