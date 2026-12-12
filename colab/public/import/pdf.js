@@ -14,7 +14,7 @@
 // Works with the pdf.js bundled in vendor/pdfjs (4.x) and with newer ones (the tests use 5.x/6.x): the two
 // write paths and some arguments differently.
 
-import { ID, apply, angleOf, fontFor, invert, mul, newId, newSub, lineSeg, quadSeg, scaleOf, shapeObjects, textObject } from './common.js';
+import { ID, apply, angleOf, fontFor, invert, isConformal, mul, newId, newSub, lineSeg, quadSeg, scaleOf, shapeObjects, textObject } from './common.js';
 
 // fonts whose glyphs are math: their text becomes outlines
 const MATH_FONT = /^(?:[A-Z]{6}\+)?(?:CMMI|CMSY|CMEX|CMBSY|CMMIB|MSAM|MSBM|EUFM|EUSM|EUEX|RSFS|STMARY|WASY|ESINT|LASY|LMMATH|LMMI|LMSY|LMEX|TXSY|TXEX|TXMI|PXSY|PXEX|PXMI|MTMI|MTSY|MTEX|STIXMath|STIXGeneral-?Italic|CambriaMath|Cambria-Math|LatinModernMath|XITSMath|TeXGyre\w*Math|Asana|Symbol|Mathematica|MT-?Extra|Euclid|NewCM\w*Math)/i;
@@ -73,7 +73,7 @@ export function playPage(ol, ctx) {
     fillPat: null, strokePat: null,
     font: null, fs: 0, fm: [0.001, 0, 0, 0.001, 0, 0], dir: 1, tc: 0, tw: 0, th: 1, tl: 0, rise: 0, mode: 0,
     tm: ID, lm: [0, 0], tx: 0, ty: 0, clip: null,
-    cbox: [0, 0, ctx.viewport.width, ctx.viewport.height], // what can be seen: the page and the clips, as one box
+    cbox: ctx.viewport.cbox || [0, 0, ctx.viewport.width, ctx.viewport.height], // what can be seen: the page and the clips, as one box
   });
   let st = st0();
   const stack = [];
@@ -107,7 +107,12 @@ export function playPage(ol, ctx) {
     return { kind: 'linear', stops, p1: apply(m, ir[4][0], ir[4][1]), p2: apply(m, ir[5][0], ir[5][1]) };
   };
   const patternOf = (args) => {
-    if (args[0] === 'TilingPattern') { notes.add('tiling patterns (made gray)'); return { solid: '#808080' }; }
+    if (args[0] === 'TilingPattern') {
+      const h = hatchOf(args, ctx);
+      if (h) return { hatch: h };
+      notes.add('tiling patterns (made gray)');
+      return { solid: '#808080' };
+    }
     if (args[0] === 'Shading') {
       const mm = args[2] ? mul(V, Array.from(args[2])) : V;
       const g = shading(args[1], mm);
@@ -116,6 +121,9 @@ export function playPage(ol, ctx) {
     return { solid: '#808080' };
   };
 
+  // A painted path. PDFs (zibzo's own, Illustrator's...) often paint one outline several times: a solid fill, then a
+  // pattern over it, then its line (zibzo: the line inside a transparency group). The same outline painted again
+  // right after is joined into one zibzo shape: background + pattern + line, as it was drawn.
   const paintPath = (kind) => {
     const subs = path.filter((s) => s.segs.length || s.closed);
     path = []; cur = null;
@@ -124,22 +132,45 @@ export function playPage(ol, ctx) {
     if (!seen(subsBox(subs), kind.includes('stroke') ? st.lw * scaleOf(st.ctm) : 0)) { hidden++; return; }
     const fill = kind.includes('fill'), stroke = kind.includes('stroke');
     const k = scaleOf(st.ctm);
-    const p = { op: 1, rule: kind.includes('eo') ? 'evenodd' : 'nonzero', cap: st.cap };
+    let F = null, L = null;
     if (fill) {
-      if (st.fillPat?.grad) { p.grad = st.fillPat.grad; p.fill = p.grad.stops[0].c; }
-      else p.fill = st.fillPat?.solid || st.fill;
-      p.fa = st.fa;
-    } else p.fill = 'none';
+      const fp = st.fillPat;
+      F = fp?.grad ? { fill: fp.grad.stops[0].c, grad: fp.grad, fa: st.fa } : fp?.hatch ? { fill: 'none', hatch: fp.hatch, fa: st.fa } : { fill: fp?.solid || st.fill, fa: st.fa };
+    }
     if (stroke) {
-      p.stroke = st.strokePat ? (st.strokePat.grad ? st.strokePat.grad.stops[0].c : st.strokePat.solid) : st.stroke;
-      p.sw = st.lw > 0 ? st.lw * k : 0.5; // (width 0 = the thinnest line the device can draw)
-      p.so = st.sa;
-      if (st.dash && st.dash.length) p.dash = st.dash.map((v) => v * k);
-    } else p.stroke = 'none';
+      L = { stroke: st.strokePat ? (st.strokePat.grad ? st.strokePat.grad.stops[0].c : st.strokePat.solid || st.strokePat.hatch?.hcol || '#808080') : st.stroke,
+        sw: st.lw > 0 ? st.lw * k : 0.5, so: st.sa }; // (width 0 = the thinnest line the device can draw)
+      if (st.dash && st.dash.length) L.dash = st.dash.map((v) => v * k);
+    }
+    const it = { subs, flat: flatOf(subs), rule: kind.includes('eo') ? 'evenodd' : 'nonzero', cap: st.cap, F, L };
+    const last = out[out.length - 1];
+    if (last && last.flat && sameFlat(last.flat, it.flat)) {
+      // a pattern over the same outline's background (one shape with both), and/or the line after the fill
+      const hatchOver = F && F.hatch && last.F && !last.F.hatch;
+      if (!last.L && (F ? hatchOver : L)) {
+        if (F) last.F = { ...last.F, hatch: F.hatch, pa: F.fa };
+        if (L) last.L = L;
+        build(last);
+        return;
+      }
+    }
+    build(it);
+    out.push(it);
+  };
+  const build = (it) => {
+    const { F, L } = it;
+    const p = { op: 1, rule: it.rule, cap: it.cap, fill: 'none', stroke: 'none' };
+    if (F) {
+      Object.assign(p, { fill: F.fill, fa: F.fa });
+      if (F.grad) p.grad = F.grad;
+      if (F.hatch) p.hatch = { ...F.hatch, ...(F.pa != null && F.pa < 1 ? { pa: Math.round(F.pa * 100) / 100 } : {}) };
+    }
+    if (L) Object.assign(p, L);
+    const fill = !!F, stroke = !!L;
     if (fill && stroke && Math.abs(p.fa - p.so) < 1e-3 && p.fa < 1) { p.op = p.fa; p.fa = 1; p.so = 1; }
     else if (fill && !stroke && p.fa < 1) { p.op = p.fa; p.fa = 1; }
     else if (!fill && stroke && p.so < 1) { p.op = p.so; p.so = 1; }
-    out.push({ shape: shapeObjects(subs, p, {}) });
+    it.shape = shapeObjects(it.subs, p, {});
   };
 
   // ---- text
@@ -300,7 +331,8 @@ export function playPage(ol, ctx) {
         }
         break;
       case 'paintFormXObjectEnd': if (stack.length) st = stack.pop(); break;
-      case 'beginGroup': stack.push({ ...st }); if (args[0]?.matrix) st.ctm = mul(st.ctm, Array.from(args[0].matrix)); break;
+      // (pdf.js also sends the group's form matrix here, but paintFormXObjectBegin applies it)
+      case 'beginGroup': stack.push({ ...st }); break;
       case 'endGroup': if (stack.length) st = stack.pop(); break;
     }
   }
@@ -310,6 +342,60 @@ export function playPage(ol, ctx) {
     paintPath(map[name] || 'none');
   }
   return { items: out, runs, images, notes, hidden };
+}
+
+// an outline as a flat list of numbers, to tell the same outline painted twice (a little rounding apart)
+function flatOf(subs) {
+  const f = [];
+  for (const sb of subs) { f.push(sb.closed ? 1 : 0, ...sb.pts[0]); for (const q of sb.segs) f.push(...q); }
+  return f;
+}
+const sameFlat = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 0.05);
+
+// A tiling pattern made of straight lines in a row (zibzo's hatchings, Illustrator's and others' line patterns) or dots
+// -> a zibzo hatching { hatch, hcol, hgap, hw }; null = some other picture (it becomes gray).
+// args: pdf.js's ['TilingPattern', color, operatorList, matrix, bbox, xstep, ystep, paintType]
+function hatchOf(args, ctx) {
+  const [, , ol, matrix, , xstep, ystep] = args;
+  if (!ol || !ol.fnArray || !(xstep > 0) || !(ystep > 0)) return null;
+  const V = Array.from(ctx.viewport.transform), M = mul(V, Array.isArray(matrix) || matrix?.length === 6 ? Array.from(matrix) : [1, 0, 0, 1, 0, 0]);
+  if (!isConformal(M)) return null;
+  const k = scaleOf(M);
+  if (Math.abs(xstep - ystep) > 1e-6 * xstep) return null;
+  const inner = playPage(ol, { ...ctx, viewport: { transform: [1, 0, 0, 1, 0, 0], cbox: [-1e9, -1e9, 1e9, 1e9] } });
+  const shapes = inner.items.filter((it) => it.subs);
+  if (!shapes.length || inner.runs.length) return null;
+  const dirs = new Set();
+  let color = null, lw = 0, dots = 0;
+  for (const it of shapes) {
+    if (it.L && !it.F) {
+      for (const sb of it.subs) {
+        let [px, py] = sb.pts[0];
+        for (const q of sb.segs) {
+          const straight = Math.abs((q[0] - px) * (q[5] - py) - (q[1] - py) * (q[4] - px)) < 1e-3 * (Math.hypot(q[4] - px, q[5] - py) ** 2 + 1e-9) && Math.abs((q[2] - px) * (q[5] - py) - (q[3] - py) * (q[4] - px)) < 1e-3 * (Math.hypot(q[4] - px, q[5] - py) ** 2 + 1e-9);
+          if (!straight) return null;
+          const a = apply([M[0], M[1], M[2], M[3], 0, 0], q[4] - px, q[5] - py), len = Math.hypot(a[0], a[1]);
+          if (len > 1e-6) {
+            const ang = ((Math.atan2(a[1], a[0]) * 180) / Math.PI + 360) % 180;
+            const d = Math.abs(ang) < 3 || Math.abs(ang - 180) < 3 ? 'h' : Math.abs(ang - 90) < 3 ? 'v' : Math.abs(ang - 45) < 3 ? 'down' : Math.abs(ang - 135) < 3 ? 'up' : null;
+            if (!d) return null;
+            dirs.add(d);
+          }
+          [px, py] = q.slice(4, 6);
+        }
+      }
+      color = color || it.L.stroke; lw = lw || it.L.sw;
+    } else if (it.F && !it.L && it.subs.length === 1 && it.subs[0].segs.length >= 4 && it.subs[0].segs.some((q) => Math.abs(q[0] - q[2]) + Math.abs(q[1] - q[3]) > 1e-6)) {
+      dots++; color = color || it.F.fill;
+    } else return null;
+  }
+  if (dots && dirs.size) return null;
+  const has = (d) => dirs.has(d);
+  const hatch = dots ? 'dots' : has('up') && has('down') ? 'cross' : has('h') && has('v') ? 'grid' : dirs.size !== 1 ? null : has('up') ? 'diag1' : has('down') ? 'diag2' : has('h') ? 'horiz' : 'vert';
+  if (!hatch || !/^#[0-9a-f]{6}$/.test(color || '')) return null;
+  const out = { hatch, hcol: color, hgap: Math.round(xstep * k * 100) / 100 };
+  if (lw && !dots) out.hw = Math.round(lw * k * 100) / 100;
+  return out;
 }
 
 // the box of sub-paths (all their points, handles included: a little larger than the curve at most)

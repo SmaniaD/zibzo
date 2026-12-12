@@ -2867,6 +2867,12 @@ test('imports SVG, xfig and PDF drawings as editable shapes (bundled pdf.js)', a
     const n = z.S.doc.layers.length;
     for (let i = 0; i < 3; i++) O.undo();
     out.undone = { levels: n - z.S.doc.layers.length, objects: Object.keys(z.S.doc.objects).length };
+    // zibzo's own PDF (bundled pdf.js 4): background + pattern + line come back as one shape with its hatching
+    const { toPDF } = await import('./export.js'), { cleanDoc } = await import('./shared.js');
+    const pdf = toPDF(cleanDoc({ v: 1, layers: [{ id: 'a', name: 'L', visible: true, locked: false }], objects: { h: { id: 'h', type: 'ellipse', layer: 'a', x: 0, y: 0, w: 90, h: 60, stroke: '#1e1e1e', fill: '#ffd43b', hatch: 'diag1', hcol: '#e03131', hgap: 12, sw: 2, dash: 'solid', z: 1 } } }), {});
+    const before = new Set(Object.keys(z.S.doc.objects));
+    await C.insertFiles([new File([Uint8Array.from(pdf, (c) => c.charCodeAt(0))], 'hatch.pdf')], { x: 300, y: 300 });
+    out.hatch = Object.values(z.S.doc.objects).filter((o) => !before.has(o.id)).map((o) => [o.type, o.fill, o.hatch, o.hcol, o.stroke]);
     return out;
   }, files);
   assert.ok(got['sample.svg'].types.length >= 10 && got['sample.svg'].grads >= 2, JSON.stringify(got['sample.svg']));
@@ -2875,6 +2881,7 @@ test('imports SVG, xfig and PDF drawings as editable shapes (bundled pdf.js)', a
   assert.deepEqual(got['sample.fig'].newLevels, ['xfig depth 50', 'xfig depth 40'], 'xfig depths become levels');
   assert.equal(got['sample.fig'].levels, 2);
   assert.equal(got['sample.svg'].levels, 1);
+  assert.deepEqual(got.hatch, [['ellipse', '#ffd43b', 'diag1', '#e03131', '#1e1e1e']], 'zibzo PDF with a pattern comes back as one shape');
   assert.deepEqual(got.undone, { levels: 2, objects: Object.keys({}).length + got['sample.svg'].types.length }, 'one undo per file, levels included');
   assert.deepEqual(got['latex-formula.pdf'].texts, ['Text', 'red', 'end']);
   assert.ok(got['latex-formula.pdf'].types.filter((t) => t === 'bezier').length >= 4, 'formula outlines');

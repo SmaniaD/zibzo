@@ -157,6 +157,24 @@ test('PDF: zibzo\'s own PDF comes back as the same kinds of objects', async () =
   assert.equal(ell.dash, 'dash');
 });
 
+test('PDF: an outline painted as background, pattern and line comes back as one shape with a zibzo hatching', async () => {
+  const lib = await pdfLib();
+  const doc = sampleDoc();
+  const L = doc.layers[0].id;
+  delete doc.bg;
+  doc.objects = {
+    h1: { id: 'h1', type: 'ellipse', layer: L, x: 10, y: 10, w: 90, h: 60, stroke: '#1e1e1e', fill: '#ffd43b', hatch: 'diag1', hcol: '#e03131', hgap: 12, sw: 2, dash: 'solid', z: 1 },
+    h2: { id: 'h2', type: 'rect', layer: L, x: 150, y: 10, w: 80, h: 60, stroke: '#1e1e1e', fill: '#ffffff', hatch: 'grid', hcol: '#1971c2', hgap: 10, sw: 2, dash: 'solid', z: 2 },
+  };
+  const r = await importPDF(new Uint8Array(Buffer.from(toPDF(cleanDoc(doc), {}))), lib, { base: PDFJS });
+  const objs = Object.values(asDoc(r.objs).objects);
+  const ell = objs.find((o) => o.type === 'ellipse'), rect = objs.find((o) => o.type === 'rect');
+  assert.equal(objs.length, 2, objs.map((o) => o.type).join());
+  assert.deepEqual([ell.fill, ell.hatch, ell.hcol, ell.stroke], ['#ffd43b', 'diag1', '#e03131', '#1e1e1e']);
+  assert.ok(Math.abs(ell.hgap - 12) < 0.1, `spacing ${ell.hgap}`);
+  assert.deepEqual([rect.fill, rect.hatch, rect.hcol], ['#ffffff', 'grid', '#1971c2']);
+});
+
 test('PDF: what lies wholly outside the page or a clip is left out (cropped PDFs bring only what shows)', async () => {
   const lib = await pdfLib();
   const r = await importPDF(new Uint8Array(fixture('clipped.pdf')), lib, { base: PDFJS });
