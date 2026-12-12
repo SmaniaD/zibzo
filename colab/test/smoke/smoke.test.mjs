@@ -2746,6 +2746,44 @@ test('a big group with surface noise moves, turns and takes a noise slider witho
   assert.deepEqual([r.moved, r.turned, r.s], [true, true, 0.6]);
 });
 
+test('a noisy group moved, then zoomed, turns around its own middle (its pictures are made from where it really is)', async () => {
+  const r = await page.evaluate(async () => {
+    const z = window.zibzo, ops = await import('./editor/ops.js'), A = await import('./editor/actions.js'), st = await import('./editor/state.js'), L = z.S.doc.layers[0].id, ids = [];
+    const add = [];
+    for (let i = 0; i < 8; i++) { const id = 'rcG' + i; ids.push(id); add.push({ k: 'add', o: { id, type: 'rect', layer: L, group: 'rcgrp', x: 100 + i * 40, y: 120 + (i % 3) * 30, w: 60, h: 90, z: 5e6 + i, stroke: 'none', fill: '#222222', sf: [0, 0.3, 14, 5, i * 40, (i % 3) * 30] } }); }
+    z.exec(add);
+    z.select(ids);
+    const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    await wait(1000);
+    const mv = ops.beginTx(ids), b0 = new Map(ids.map((id) => [id, { ...z.S.doc.objects[id] }]));
+    for (let i = 1; i <= 5; i++) { ops.transient(ids.map((id) => ({ k: 'set', id, p: { x: b0.get(id).x + 30 * i, y: b0.get(id).y + 12 * i } }))); await new Promise((ok) => requestAnimationFrame(ok)); }
+    mv.commit();
+    await wait(800);
+    const v = z.S.view;
+    st.setView({ x: v.x, y: v.y, k: v.k * 1.25 });
+    (await import('./editor/fast-draw.js')).queueWarm(); // (its pictures, made again for the new zoom)
+    await wait(1200);
+    const F = A.selFrame(ids.map((id) => z.S.doc.objects[id])), c = st.toScreen(F.c);
+    const rot = A.rotateAction({ clientX: c.x + 200, clientY: c.y });
+    let worst = 0;
+    for (let i = 1; i <= 6; i++) {
+      const a = (i * 25 * Math.PI) / 180;
+      rot.move({ clientX: c.x + 200 * Math.cos(a), clientY: c.y + 200 * Math.sin(a) });
+      await new Promise((ok) => requestAnimationFrame(ok));
+      // each member drawn where it is: its picture's middle on the screen vs its box's middle
+      for (const id of ids) {
+        const q = document.querySelector(`[data-id="${id}"]`).getBoundingClientRect(), o = z.S.doc.objects[id], lb = { x: o.x + o.w / 2, y: o.y + o.h / 2 }, m = st.toScreen(lb);
+        worst = Math.max(worst, Math.hypot(q.left + q.width / 2 - m.x, q.top + q.height / 2 - m.y));
+      }
+    }
+    rot.up({});
+    st.setView(v);
+    z.exec(ids.map((id) => ({ k: 'del', id })));
+    return worst;
+  });
+  assert.ok(r < 6, `the drawing stays around the frame's middle while it turns: ${r} px off`);
+});
+
 test('Pattern to shapes keeps the pattern\'s noise (in the pieces\' outlines), the lens and a surface noise (on each piece, the same field)', async () => {
   const r = await page.evaluate(async () => {
     const z = window.zibzo, PS = await import('./editor/pattern-shapes.js'), Sh = await import('./shared.js'), B = await import('./boolean.js'), L = z.S.doc.layers[0].id;
