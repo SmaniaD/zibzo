@@ -22,6 +22,7 @@ import { addNode, canSimplify, cancelBezier, enterNodeEdit, finishBezier, leaveN
 import { openEditor } from './textbox.js';
 import { gapFromT, label, tFromGap } from './object-buttons.js';
 import { surfaceSection } from './surface-ui.js';
+import { openVectorize } from './vectorize-ui.js';
 import { cycleMaskFade, deleteMask, doneMask, editMask, invertMask, maskOfSel, maskOutline, setMaskSoft, stepMaskSoft } from './mask.js';
 
 // ---- painel Info (setas)
@@ -147,6 +148,8 @@ function buildImagePanel(body, width) {
   }, 'Make the height match the width as in the original image (the center stays)');
   y += 40;
   if (one) {
+    textButton(body, pad, y, inner, 'Vectorize…', () => openVectorize(list[0]), 'Trace the image into editable shapes (black and white, colors or center lines), with filters and a preview');
+    y += 40;
     textButton(body, pad, y, inner, 'Save image file', () => {
       const f = imageFile(one);
       saveFile([dataURLBlob(one.d)], f.kind === 'jpeg' ? 'image/jpeg' : 'image/png', f.kind === 'jpeg' ? 'jpg' : 'png');
