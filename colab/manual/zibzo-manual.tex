@@ -772,27 +772,37 @@ logo, an ink drawing, a flat illustration or a pencil sketch becomes curves that
 and stay sharp at any size and in every export. A window shows the image on the left and the options on the right
 (Figure~\ref{fig:vectorize}); every change redraws the \textbf{preview} at once (on a smaller copy of big images; the result
 uses every pixel). \ui{Result}, \ui{Filtered} and \ui{Original} switch between the traced shapes, the image as the tracer sees
-it after the filters, and the image itself. There are three ways to trace:
+it after the filters, and the image itself.
+
+Four \textbf{presets} set every option for a kind of picture, and zibzo picks one by looking at the image when the window
+opens: \ui{Logo} (black and white), \ui{Drawing} (flat colors, as many as the picture needs), \ui{Photo} (16 colors after
+a smoothing that keeps the edges, specks merged into their neighbours) and \ui{Sketch} (center lines). Start from the preset
+and change what you like. There are three ways to trace:
 \begin{itemize}
   \item \ui{Black and white}: the dark parts become filled shapes, with their holes (logos, ink drawings, text). The outlines
         are smooth curves with sharp corners where the image has them, made by zibzo's own tracer, which follows the method of
         Potrace (P.~Selinger, 2003): it finds the polygon with fewest sides that stays within a pixel of the edge, rounds it
         into Bézier curves and joins neighbouring curves where the shape allows it. The shapes take the mean color of the ink.
-  \item \ui{Colors}: the image is reduced to a few colors (\ui{Colors}, 2 to 16, the most used first) and each color becomes
+  \item \ui{Colors}: the image is reduced to a few colors (\ui{Colors}, 2 to 16, or \ui{auto}: as few as describe the picture,
+        a small patch of its own color included) and each color becomes
         shapes. They are \textbf{stacked}: a patch of color also lies under the patches it holds (a red ring under a yellow
         disk is a whole red disk), so no gaps open between the shapes, and the soft edges between two colors are not taken for
-        a third one. The most used color, usually the paper, is left out unless you tick \ui{Keep the background color as a shape}.
+        a third one. Colors are compared as the eye sees them (in the OKLab color space), and patches smaller than \ui{Ignore spots
+        up to} join the neighbouring color, so a photo gives clean areas instead of dust. With \ui{Keep the background color
+        as a shape} the most used color becomes shapes too; the presets tick it, except for a drawing on white paper or on a
+        see-through image.
   \item \ui{Center lines}: lines become \textbf{strokes along their middle}, as wide as the ink, instead of outlines
         (pencil sketches, handwriting, diagrams). The ink is thinned to one-pixel lines, which are followed from end to end
-        or from crossing to crossing and fitted with curves, as the \btn{Pen}{Pen} does.
+        or from crossing to crossing and fitted with curves, as the \btn{Pen}{Pen} does. Ink much thicker than a line (a
+        filled area, a big dot) becomes a filled shape under the strokes.
 \end{itemize}
 The \textbf{filters} come first: \ui{Threshold} (the gray level between ink and paper; \ui{Automatic threshold} picks it from
-the image), \ui{Brightness}, \ui{Contrast}, \ui{Blur} (smooths the noise of a scan or a photo before tracing) and
+the image), \ui{Brightness}, \ui{Contrast}, \ui{Blur} (smooths the noise of a scan or a photo before tracing), \ui{Smooth, keeping edges}
+(smooths skin, sky and walls but keeps the edges between different colors sharp: best for photos) and
 \ui{Invert} (light lines on a dark ground). Then the shape of the result: \ui{Ignore spots up to} drops specks and holes of at
 most that many pixels (dust of a scan); \ui{Corners} goes from \textbf{all sharp} (0: polygons) to \textbf{all round} (1.34),
 1 being a good balance; \ui{Fewer points} is how far, in pixels, joined curves may stray from the edge: more gives fewer
-points, \ui{off} keeps every curve. The \ui{Defaults} button brings the defaults back; the options are remembered for the
-next time.
+points, \ui{off} keeps every curve. A preset button brings its options back.
 
 \ui{Vectorize} traces the whole image and puts the shapes \textbf{exactly over it}, as \textbf{one group} (rotated and
 flipped with the image), selected. With \ui{Keep the image under the shapes} ticked (the default) the image stays below,
@@ -802,8 +812,8 @@ further, select a shape and use \ui{Simplify}; to edit them, \ui{Ungroup} and \u
 
 \begin{figure}[!htbp]\centering
 \framed{width=0.92\linewidth}{vectorize}
-\caption{The \ui{Vectorize} window: an image traced in six colors (five become shapes; the paper is left out); on the right
-the mode, the view and the options.}\label{fig:vectorize}
+\caption{The \ui{Vectorize} window: zibzo chose the \ui{Drawing} preset for this image and found the colors it needs
+by itself (the paper is left out); on the right the presets, the mode, the view and the options.}\label{fig:vectorize}
 \end{figure}
 
 \section{Drawings from other programs: SVG, PDF, Illustrator and xfig}\label{sec:import}\index{import|textbf}\index{SVG!import as shapes}\index{PDF!import as shapes}\index{xfig}\index{Illustrator}\index{fig file@\file{.fig} file}

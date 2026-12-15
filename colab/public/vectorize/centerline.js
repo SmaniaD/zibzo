@@ -1,7 +1,8 @@
 // vectorize/centerline.js — strokes along the middle of the lines of a black-and-white bitmap (pencil sketches,
 // handwriting): the ink is thinned to one-pixel lines (Zhang–Suen), the lines are followed from end to end
 // (or from crossing to crossing), and each one becomes a smooth curve (fit.js, the same fitting as the Pen).
-// The width of each stroke is twice the mean distance from its middle line to the paper.
+// The width of each stroke is twice the mean distance from its middle line to the paper. Ink too thick to be a line
+// is handed back as a bitmap, to be traced as filled shapes.
 
 import { strokeToNodes } from '../fit.js';
 
@@ -23,24 +24,47 @@ function ringParts(p) {
 export function thin(bm) {
   const { w, h } = bm, a = Uint8Array.from(bm.data);
   const at = (x, y) => (x >= 0 && y >= 0 && x < w && y < h ? a[y * w + x] : 0);
+  // only pixels on the edge of the ink can go: start with those, then the neighbors of each pixel that went
+  let edge = [];
+  const queued = new Uint8Array(w * h);
+  const p = new Uint8Array(8);
+  const look = (x, y) => { for (let k = 0; k < 8; k++) p[k] = at(x + N8[k][0], y + N8[k][1]); };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (!a[y * w + x]) continue;
+    look(x, y);
+    if (p.includes(0)) { edge.push(y * w + x); queued[y * w + x] = 1; }
+  }
   const kill = [];
   for (let changed = true; changed;) {
     changed = false;
     for (let step = 0; step < 2; step++) {
       kill.length = 0;
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        if (!a[y * w + x]) continue;
-        const p = N8.map(([dx, dy]) => at(x + dx, y + dy)); // p2..p9 of the usual description
-        const b = p.reduce((s, v) => s + v, 0);
+      for (const i of edge) {
+        if (!a[i]) continue;
+        const x = i % w, y = (i - x) / w;
+        look(x, y); // p2..p9 of the usual description
+        const b = p[0] + p[1] + p[2] + p[3] + p[4] + p[5] + p[6] + p[7];
         if (b < 2 || b > 6) continue;
         let t = 0;
-        for (let k = 0; k < 8; k++) if (!p[k] && p[(k + 1) % 8]) t++;
+        for (let k = 0; k < 8; k++) if (!p[k] && p[(k + 1) & 7]) t++;
         if (t !== 1) continue;
         if (step === 0 ? p[0] * p[2] * p[4] || p[2] * p[4] * p[6] : p[0] * p[2] * p[6] || p[0] * p[4] * p[6]) continue;
-        kill.push(y * w + x);
+        kill.push(i);
       }
+      if (!kill.length) continue;
+      changed = true;
       for (const i of kill) a[i] = 0;
-      if (kill.length) changed = true;
+      // the next round looks at the pixels left on the edge and the newly uncovered ones
+      const next = [];
+      for (const i of edge) { queued[i] = 0; if (a[i]) { next.push(i); queued[i] = 1; } }
+      for (const i of kill) {
+        const x = i % w, y = (i - x) / w;
+        for (const [dx, dy] of N8) {
+          const xx = x + dx, yy = y + dy, j = yy * w + xx;
+          if (xx >= 0 && yy >= 0 && xx < w && yy < h && a[j] && !queued[j]) { queued[j] = 1; next.push(j); }
+        }
+      }
+      edge = next;
     }
   }
   // the thinned lines can still be two pixels wide at diagonal steps; remove every pixel that sits in the inner
@@ -164,9 +188,25 @@ function ease(P, closed) {
 
 // the bitmap -> strokes { nodes (bezier nodes, pixel coordinates), closed, width }. minLen: shorter lines are dropped;
 // tol: how far (px) the curve may stray from the thin line
-export function centerlines(bm, { minLen = 4, tol = 1 } = {}) {
-  const D = distances(bm), sk = thin(bm), out = [];
-  const all = lines(sk, D);
+export function centerlines(bm, { minLen = 4, tol = 1, maxWidth = Infinity } = {}) {
+  const D = distances(bm), out = [];
+  // ink thicker than maxWidth is no line (a dark area of a photo, a filled shape): it is left to be traced as a filled
+  // outline (`thick`), with everything within that half width of its core, and the lines stop at its edge
+  let lineInk = bm, thick = null;
+  const R = maxWidth / 2;
+  if (Number.isFinite(R)) {
+    const core = { w: bm.w, h: bm.h, data: new Uint8Array(bm.data.length) };
+    let any = false;
+    for (let i = 0; i < D.length; i++) if (D[i] >= R) { core.data[i] = 1; any = true; }
+    if (any) {
+      // distance from the core (through anything), by the same chamfer transform on the inverted core
+      const notCore = { w: bm.w, h: bm.h, data: core.data.map((v) => 1 - v) }, Dc = distances(notCore);
+      thick = { w: bm.w, h: bm.h, data: new Uint8Array(bm.data.length) };
+      lineInk = { w: bm.w, h: bm.h, data: Uint8Array.from(bm.data) };
+      for (let i = 0; i < D.length; i++) if (bm.data[i] && Dc[i] <= R + 1) { thick.data[i] = 1; lineInk.data[i] = 0; }
+    }
+  }
+  const sk = thin(lineInk), all = lines(sk, D);
   // one width for lines of about the same thickness: the middle of them all (a thicker line keeps its own)
   const rs = all.map((l) => l.r).sort((a, b) => a - b), mid = rs.length ? rs[rs.length >> 1] : 1;
   for (const l of all) {
@@ -187,5 +227,6 @@ export function centerlines(bm, { minLen = 4, tol = 1 } = {}) {
     } else closed = false;
     out.push({ nodes, closed, width: Math.max(1, 2 * r - 1) });
   }
+  out.thick = thick;
   return out;
 }

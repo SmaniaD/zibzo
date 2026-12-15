@@ -5,14 +5,15 @@
 import { MAX_OBJECTS, imageOf } from '../shared.js';
 import { store } from '../ui.js';
 import { vectorObjects } from '../vectorize/objects.js';
-import { DEFAULTS } from '../vectorize/vectorize.js';
+import { DEFAULTS, PRESETS, suggest } from '../vectorize/vectorize.js';
+import { shrink } from '../vectorize/filters.js';
 import { S } from './state.js';
 import { exec, joinUndo, undoSteps } from './ops.js';
 import { addCopies } from './commands.js';
 import { toast } from './chips.js';
 
 const PREVIEW_SIDE = 800; // the preview works on a copy at most this big (the final tracing uses every pixel)
-const KEY = 'vectorize'; // localStorage: the last options
+const KEY = 'vectorize'; // localStorage: whether to keep the image
 
 // ---- the worker: one job at a time; while it works only the newest request waits
 let worker = null, busy = false, waiting = null, seq = 0;
@@ -66,15 +67,20 @@ function pixelsOf(im) {
 // ---- the dialog
 const CONTROLS = [
   // key, label, min, max, step, modes (b = black and white, c = colors, l = center lines), text of the value
-  ['colors', 'Colors', 2, 16, 1, 'c', (v) => String(v)],
+  ['colors', 'Colors', 1, 16, 1, 'c', (v) => (v < 2 ? 'auto' : String(v))],
   ['threshold', 'Threshold', 1, 255, 1, 'bl', (v) => String(v)],
   ['brightness', 'Brightness', -100, 100, 1, 'bcl', (v) => (v > 0 ? `+${v}` : String(v))],
   ['contrast', 'Contrast', -100, 100, 1, 'bcl', (v) => (v > 0 ? `+${v}` : String(v))],
   ['blur', 'Blur (smooths noise)', 0, 10, 0.5, 'bcl', (v) => (v ? `${v} px` : 'off')],
+  ['smooth', 'Smooth, keeping edges', 0, 8, 1, 'bcl', (v) => (v ? `${v} px` : 'off')],
   ['turdsize', 'Ignore spots up to', 0, 400, 1, 'bcl', (v) => `${v} px²`],
   ['alphamax', 'Corners', 0, 1.34, 0.01, 'bc', (v) => (v <= 0.05 ? 'all sharp (polygon)' : v >= 1.33 ? 'all round' : v.toFixed(2))],
   ['opttolerance', 'Fewer points', 0, 1.5, 0.05, 'bcl', (v) => (v ? v.toFixed(2) : 'off')],
 ];
+const PRESET_BUTTONS = [['logo', 'Logo', 'Black and white shapes (logos, ink drawings, scanned text)'],
+  ['drawing', 'Drawing', 'Flat colors, as many as needed, background kept (illustrations, diagrams, screenshots)'],
+  ['photo', 'Photo', '16 colors after an edge-keeping smoothing, specks merged (photos)'],
+  ['sketch', 'Sketch', 'Strokes along the middle of the lines (pencil sketches, handwriting)']];
 const MODES = [['bw', 'Black and white', 'One color: the dark parts become shapes (logos, ink drawings, scans of text)'],
   ['color', 'Colors', 'A few colors, one stack of shapes for each (posters, flat illustrations)'],
   ['center', 'Center lines', 'Lines become strokes along their middle (pencil sketches, handwriting)']];
@@ -90,6 +96,7 @@ function build() {
     <div class="vecbody">
       <div class="vecview"><div class="vecstage"><img alt="" data-v="original"><canvas data-v="filtered"></canvas><svg data-v="result" xmlns="http://www.w3.org/2000/svg"></svg></div></div>
       <div class="vecside">
+        <div class="vecseg" data-g="preset">${PRESET_BUTTONS.map(([k, t, tip]) => `<button type="button" data-preset="${k}" title="${tip}">${t}</button>`).join('')}</div>
         <div class="vecseg" data-g="mode">${MODES.map(([k, t, tip]) => `<button type="button" data-mode="${k}" title="${tip}">${t}</button>`).join('')}</div>
         <div class="vecseg" data-g="view"><button type="button" data-view="result">Result</button><button type="button" data-view="filtered">Filtered</button><button type="button" data-view="original">Original</button></div>
         ${CONTROLS.map(([k, t, min, max, step]) => `<label class="vecrange" data-k="${k}"><span>${t}<b></b></span><input type="range" min="${min}" max="${max}" step="${step}"></label>`).join('')}
@@ -100,16 +107,16 @@ function build() {
         <p class="vecinfo"></p>
       </div>
     </div>
-    <div class="row"><button type="button" data-do="reset">Defaults</button><span class="gap"></span><button type="button" data-do="cancel">Cancel</button><button type="button" data-do="ok" class="main">Vectorize</button></div>
+    <div class="row"><span class="gap"></span><button type="button" data-do="cancel">Cancel</button><button type="button" data-do="ok" class="main">Vectorize</button></div>
   </form>`;
   document.body.appendChild(dlg);
   dlg.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.mode) { state.opts.mode = b.dataset.mode; refresh(true); }
+    if (b.dataset.preset) { usePreset(b.dataset.preset); refresh(true); }
+    else if (b.dataset.mode) { state.opts.mode = b.dataset.mode; state.preset = null; refresh(true); }
     else if (b.dataset.view) { state.view = b.dataset.view; refresh(false); }
     else if (b.dataset.do === 'cancel') dlg.close();
-    else if (b.dataset.do === 'reset') { state.opts = { ...DEFAULTS, auto: true, threshold: 128, mode: state.opts.mode }; refresh(true); }
     else if (b.dataset.do === 'ok') finish();
   });
   for (const lab of dlg.querySelectorAll('.vecrange')) {
@@ -117,23 +124,32 @@ function build() {
     inp.addEventListener('input', () => {
       state.opts[k] = +inp.value;
       if (k === 'threshold') state.opts.auto = false;
+      state.preset = null;
       refresh(true);
     });
   }
   for (const c of dlg.querySelectorAll('input[type=checkbox]')) {
     c.addEventListener('change', () => {
       const k = c.dataset.c;
-      if (k === 'keep') state.keep = c.checked; else state.opts[k] = c.checked;
+      if (k === 'keep') state.keep = c.checked; else { state.opts[k] = c.checked; state.preset = null; }
       refresh(k !== 'keep');
     });
   }
-  dlg.addEventListener('close', () => { if (state) { store.set(KEY, { ...state.opts, keep: state.keep }); state = null; } });
+  dlg.addEventListener('close', () => { if (state) { store.set(KEY, { keep: state.keep }); state = null; } });
+}
+
+// a preset's options over the defaults (the threshold goes back to automatic)
+function usePreset(name) {
+  const p = PRESETS[name];
+  state.opts = { ...DEFAULTS, ...p, threshold: 128, auto: true };
+  state.preset = name;
 }
 
 // the controls show the options; `again` = run the preview
 let timer = 0;
 function refresh(again) {
   const o = state.opts, mode = o.mode === 'color' ? 'c' : o.mode === 'center' ? 'l' : 'b';
+  for (const b of dlg.querySelectorAll('[data-preset]')) b.classList.toggle('on', b.dataset.preset === state.preset);
   for (const b of dlg.querySelectorAll('[data-mode]')) b.classList.toggle('on', b.dataset.mode === o.mode);
   for (const b of dlg.querySelectorAll('[data-view]')) b.classList.toggle('on', b.dataset.view === state.view);
   for (const v of dlg.querySelectorAll('[data-v]')) v.style.display = v.dataset.v === state.view ? '' : 'none';
@@ -226,11 +242,11 @@ export async function openVectorize(o) {
   try { px = await pixelsOf(im); } catch (e) { return toast(`Vectorize: ${e.message}`); }
   if (!dlg) build();
   const saved = store.get(KEY, {});
-  const opts = { ...DEFAULTS, auto: true, threshold: 128 };
-  for (const k of Object.keys(opts)) if (saved && saved[k] !== undefined && typeof saved[k] === typeof opts[k]) opts[k] = saved[k];
-  if (saved && saved.threshold != null) opts.threshold = saved.threshold;
-  opts.color = null;
-  state = { id: o.id, px, opts, keep: saved?.keep !== false, view: 'result', k: Math.min(1, PREVIEW_SIDE / Math.max(px.w, px.h)), autoT: null };
+  state = { id: o.id, px, opts: null, preset: null, keep: saved?.keep !== false, view: 'result', k: Math.min(1, PREVIEW_SIDE / Math.max(px.w, px.h)), autoT: null };
+  // the preset that suits this picture (a photo, a logo or a drawing; see suggest)
+  const s = suggest(shrink(px, Math.min(1, 600 / Math.max(px.w, px.h))));
+  usePreset(s.preset);
+  state.opts.background = s.opts.background ?? state.opts.background;
   const stage = dlg.querySelector('.vecstage');
   stage.style.aspectRatio = `${px.w} / ${px.h}`;
   dlg.querySelector('img').src = im.d;

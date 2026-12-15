@@ -9,9 +9,9 @@ import path from 'node:path';
 import { cleanDoc } from '../../public/shared.js';
 import { LAYER, parsePathData, transformSubs } from '../../public/import/common.js';
 import { decompose, reverseSub, traceBitmap } from '../../public/vectorize/trace.js';
-import { adjust, blur, grayOf, otsu, posterize, threshold } from '../../public/vectorize/filters.js';
+import { adjust, blur, grayOf, otsu, posterize, smoothEdges, threshold } from '../../public/vectorize/filters.js';
 import { centerlines } from '../../public/vectorize/centerline.js';
-import { vectorize } from '../../public/vectorize/vectorize.js';
+import { PRESETS, suggest, vectorize } from '../../public/vectorize/vectorize.js';
 import { imageMatrix, vectorObjects } from '../../public/vectorize/objects.js';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
@@ -201,6 +201,57 @@ test('posterize: the main colors, most used first, the same every time', () => {
   assert.deepEqual(posterize({ w, h, data }, 3).colors, q.colors);
 });
 
+test('posterize with no color count: as many colors as the picture needs, a small patch of its own color included', () => {
+  // cream paper, a red disk holding a small yellow one (2% of the picture), a dark bar; soft (mixed) edges
+  const w = 100, h = 100, data = new Uint8ClampedArray(w * h * 4);
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const r = Math.hypot(x + 0.5 - 40, y + 0.5 - 40);
+    let c = [248, 244, 232];
+    c = mix(c, [220, 40, 40], Math.max(0, Math.min(1, 30 - r)));
+    c = mix(c, [250, 210, 30], Math.max(0, Math.min(1, 8 - r)));
+    if (y > 85 && x > 10 && x < 90) c = [30, 30, 30];
+    data.set([...c, 255], 4 * (y * w + x));
+  }
+  const q = posterize({ w, h, data }, 0);
+  assert.ok(q.colors.length >= 4 && q.colors.length <= 6, `${q.colors.length} colors`);
+  assert.ok(q.colors.some(([r, g, b]) => r > 230 && g > 190 && b < 80), 'the yellow disk has its own color');
+  // a flat two-color picture needs two
+  const flat = new Uint8ClampedArray(w * h * 4);
+  for (let p = 0; p < w * h; p++) flat.set(p % w < 50 ? [255, 255, 255, 255] : [0, 0, 128, 255], 4 * p);
+  assert.equal(posterize({ w, h, data: flat }, 0).colors.length, 2);
+});
+
+test('smoothing keeps edges: noise goes, a sharp edge between two colors stays sharp', () => {
+  const w = 40, h = 20, data = new Uint8ClampedArray(w * h * 4);
+  for (let p = 0; p < w * h; p++) {
+    const n = ((p * 37) % 11) - 5, v = p % w < 20 ? 60 : 200;
+    data.set([v + n, v + n, v + n, 255], 4 * p);
+  }
+  const out = smoothEdges({ w, h, data }, 3).data;
+  const spread = (x0, x1) => { let lo = 255, hi = 0; for (let y = 3; y < h - 3; y++) for (let x = x0; x < x1; x++) { const v = out[4 * (y * w + x)]; lo = Math.min(lo, v); hi = Math.max(hi, v); } return hi - lo; };
+  assert.ok(spread(2, 16) < 6 && spread(24, 38) < 6, 'flat areas smoothed');
+  for (let y = 0; y < h; y++) assert.ok(out[4 * (y * w + 19)] < 75 && out[4 * (y * w + 20)] > 185, 'the edge stays where it was');
+});
+
+test('suggest: photo, logo or drawing; a drawing on white paper leaves the paper out', () => {
+  const make = (w, h, f) => { const data = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data.set([...f(x, y), 255], 4 * (y * w + x)); return { w, h, data }; };
+  // grain everywhere: a photo
+  let seed = 1;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const photo = make(120, 90, (x, y) => [100 + x / 2 + rnd() * 20, 120 + rnd() * 20, 90 + y / 2 + rnd() * 20]);
+  assert.equal(suggest(photo).preset, 'photo');
+  // black letters on white: a logo (black and white)
+  const ink = make(120, 90, (x, y) => ((x % 20 < 6 && y > 20 && y < 70) ? [20, 20, 20] : [255, 255, 255]));
+  assert.equal(suggest(ink).preset, 'logo');
+  // flat colors on white paper: a drawing, paper left out; on a dark background: kept
+  const shapes = (bg) => make(120, 90, (x, y) => (Math.hypot(x - 40, y - 45) < 25 ? [220, 40, 40] : x > 80 && y > 20 && y < 70 ? [30, 90, 200] : bg));
+  const onWhite = suggest(shapes([255, 255, 255])), onDark = suggest(shapes([30, 30, 30]));
+  assert.deepEqual([onWhite.preset, onWhite.opts.background], ['drawing', false]);
+  assert.deepEqual([onDark.preset, onDark.opts.background], ['drawing', true]);
+  assert.equal(PRESETS.drawing.colors, 0, 'drawings take as many colors as they need');
+});
+
 // ---- the three modes
 
 test('colors: stacked layers leave no gaps and no seams of a third color', () => {
@@ -267,6 +318,15 @@ test('center lines: one stroke per line, as wide as the ink', () => {
   const r = vectorize({ w: 200, h: 120, data }, { mode: 'center' });
   assert.equal(r.items.length, 2);
   assert.ok(r.items.every((i) => i.kind === 'stroke' && i.color === '#3c3c3c'));
+  // ink much thicker than maxWidth (a filled blob on a thin line) is a filled shape under the strokes
+  const blob = bitmap(200, 120, (x, y) => (Math.abs(y - 30) < 2 && x > 20 && x < 180) || Math.hypot(x - 100, y - 80) < 25);
+  const bd = new Uint8ClampedArray(200 * 120 * 4);
+  for (let p = 0; p < blob.data.length; p++) bd.set(blob.data[p] ? [0, 0, 0, 255] : [255, 255, 255, 255], 4 * p);
+  const rb = vectorize({ w: 200, h: 120, data: bd }, { mode: 'center', maxWidth: 12 });
+  const fills = rb.items.filter((i) => i.kind === 'fill'), strokes = rb.items.filter((i) => i.kind === 'stroke');
+  assert.equal(fills.length, 1, 'the blob is one filled shape');
+  assert.ok(strokes.length >= 1 && strokes.every((i) => i.width < 12), 'the line stays a stroke');
+  assert.ok(rb.items.indexOf(fills[0]) < rb.items.indexOf(strokes[0]), 'fills come first (under the strokes)');
 });
 
 // ---- into the drawing

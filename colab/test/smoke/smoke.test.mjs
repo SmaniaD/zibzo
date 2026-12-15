@@ -2992,7 +2992,9 @@ test('Vectorize: an image becomes a group of shapes over it, in a Web Worker, wi
   await settle();
   const made = await page.evaluate(() => Object.values(window.zibzo.S.doc.objects).filter((o) => o.id !== 'vecI' && o.group && o.grot === 10));
   assert.equal(made.length, 2, JSON.stringify(made.map((o) => o.type)));
-  assert.deepEqual(made.map((o) => o.fill).sort(), ['#1864ab', '#c92a2a']);
+  const near = (a, b) => [1, 3, 5].every((i) => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) <= 4);
+  const fills = made.map((o) => o.fill).sort();
+  assert.ok(near(fills[0], '#1864ab') && near(fills[1], '#c92a2a'), `the picture's colors: ${fills}`);
   assert.ok(made.some((o) => o.type === 'rect'), 'the rectangle stays a rectangle');
   assert.equal(await count(), before + 3, 'the image is kept under them');
   await page.keyboard.press('Control+z');
