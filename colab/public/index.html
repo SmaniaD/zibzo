@@ -169,6 +169,26 @@
   #helpDialog td { padding: 3px 8px 3px 0; vertical-align: top; color: #3e4c59; }
   #helpDialog td:first-child { white-space: nowrap; font-weight: bold; color: #1f2933; width: 1%; }
   #ghStatus.bad { color: #c92a2a; }
+  /* Vectorize (image -> shapes): preview on the left, options on the right */
+  #vecDialog { width: min(980px, calc(100vw - 32px)); max-height: calc(100vh - 40px); }
+  #vecDialog .vecbody { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+  #vecDialog .vecview { flex: 1 1 420px; min-width: 260px; display: flex; justify-content: center; align-items: center;
+    background: repeating-conic-gradient(#e4e7eb 0% 25%, #fff 0% 50%) 0 0 / 16px 16px; border: 1px solid #cbd2d9; border-radius: 8px; padding: 6px; box-sizing: border-box; }
+  #vecDialog .vecstage { position: relative; width: 100%; max-height: min(62vh, 640px); max-width: 100%; }
+  #vecDialog .vecstage > * { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: auto; }
+  #vecDialog .vecstage svg { background: #fff; }
+  #vecDialog .vecside { flex: 0 1 300px; min-width: 240px; }
+  #vecDialog .vecseg { display: flex; gap: 0; margin: 0 0 8px; }
+  #vecDialog .vecseg button { flex: 1; border-radius: 0; padding: 6px 4px; font-size: 12px; font-weight: normal; margin-left: -1px; }
+  #vecDialog .vecseg button:first-child { border-radius: 7px 0 0 7px; margin-left: 0; }
+  #vecDialog .vecseg button:last-child { border-radius: 0 7px 7px 0; }
+  #vecDialog .vecseg button.on { background: #0667C2; border-color: #0667C2; color: #fff; font-weight: bold; }
+  #vecDialog .vecrange { margin: 6px 0 0; }
+  #vecDialog .vecrange span { display: flex; justify-content: space-between; }
+  #vecDialog .vecrange b { font-weight: normal; color: #52606d; }
+  #vecDialog .vecrange input { width: 100%; margin: 2px 0 0; }
+  #vecDialog label.check { margin-top: 6px; font-size: 12.5px; }
+  #vecDialog .vecinfo { min-height: 2.8em; overflow-wrap: anywhere; }
   /* GitHub / Dropbox folder browser (cloud.js) */
   #cloudDialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 40px); }
   #cbPath { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 4px 0 8px; font-size: 13px; color: #7b8794; }

@@ -2965,6 +2965,43 @@ test('imports SVG, xfig and PDF drawings as editable shapes (bundled pdf.js)', a
   assert.deepEqual(rl.texts, ['Report Lab']);
 });
 
+test('Vectorize: an image becomes a group of shapes over it, in a Web Worker, with one undo', async () => {
+  await closeAll();
+  await page.keyboard.press('v');
+  const before = await count();
+  await page.evaluate(async () => {
+    const z = window.zibzo, layer = z.S.doc.layers[z.S.doc.layers.length - 1].id;
+    const c = document.createElement('canvas'); c.width = 160; c.height = 100;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fafafa'; g.fillRect(0, 0, 160, 100);
+    g.fillStyle = '#c92a2a'; g.beginPath(); g.arc(50, 50, 35, 0, 7); g.fill();
+    g.fillStyle = '#1864ab'; g.fillRect(100, 20, 45, 60);
+    z.exec([{ k: 'img', id: 'vecimg1', im: { d: c.toDataURL('image/png'), w: 160, h: 100 } },
+      { k: 'add', o: { id: 'vecI', type: 'image', layer, img: 'vecimg1', x: -600, y: -400, w: 320, h: 200, rot: 10, stroke: 'none', sw: 2, z: 5e6 } }]);
+    z.select([]); z.select(['vecI']);
+    const st = await import('/editor/state.js'); st.fitView();
+  });
+  await settle();
+  await tap('Vectorize…');
+  await page.waitForSelector('#vecDialog[open]');
+  await page.click('#vecDialog [data-mode="color"]');
+  await page.waitForFunction(() => /2 shapes/.test(document.querySelector('#vecDialog .vecinfo').textContent), null, { timeout: 15000 });
+  assert.equal(await page.locator('#vecDialog svg path').count(), 2, 'preview: the disk and the rectangle');
+  await page.click('#vecDialog [data-do="ok"]');
+  await page.waitForFunction(() => !document.querySelector('#vecDialog[open]'), null, { timeout: 15000 });
+  await settle();
+  const made = await page.evaluate(() => Object.values(window.zibzo.S.doc.objects).filter((o) => o.id !== 'vecI' && o.group && o.grot === 10));
+  assert.equal(made.length, 2, JSON.stringify(made.map((o) => o.type)));
+  const near = (a, b) => [1, 3, 5].every((i) => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) <= 4);
+  const fills = made.map((o) => o.fill).sort();
+  assert.ok(near(fills[0], '#1864ab') && near(fills[1], '#c92a2a'), `the picture's colors: ${fills}`);
+  assert.ok(made.some((o) => o.type === 'rect'), 'the rectangle stays a rectangle');
+  assert.equal(await count(), before + 3, 'the image is kept under them');
+  await page.keyboard.press('Control+z');
+  await settle();
+  assert.equal(await count(), before + 1, 'one undo takes the shapes away');
+});
+
 test('no console errors from start to finish', () => {
   assert.deepEqual(problems, []);
 });

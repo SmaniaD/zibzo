@@ -113,6 +113,9 @@ Android):
   they are saved inside the drawing.
 - **Images**: paste or drop PNG and JPG (the Image button also takes a PDF page or an SVG as
   a picture); they go into every export (and bend with a lens).
+- **Vectorize**: trace an image into editable shapes (black and white, stacked colors, or
+  center-line strokes for sketches), with brightness, contrast, blur and threshold filters and
+  a live preview; zibzo's own tracer follows Potrace's method and runs in the browser.
 - **Import from other programs**: SVG, PDF, Illustrator (.ai) and xfig (.fig) drawings come
   in as editable shapes, dropped, pasted or from Open: paths, colors, gradients, dashes, arrows,
   groups and xfig fill patterns; PDF texts stay editable text and LaTeX formulas come in as

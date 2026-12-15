@@ -755,8 +755,8 @@ cor (a amostra riscada tira a moldura), \ui{Width}, tipo de linha (\ui{Line}) e 
 têm preenchimento, então os cartões \ui{Fill} e \ui{Pattern} somem enquanto só há imagens selecionadas. \btn{Copy_style}{Copy style} copia a moldura e as duas opacidades.
 
 \paragraph{Painel Info.} Com imagens selecionadas, o painel \ui{Info} mostra o tamanho da imagem guardada, em pixels, e oferece
-\ui{Original proportions} (a altura volta a seguir a largura, o centro fica) e \ui{Save image file}, que baixa a imagem como ela
-está guardada no desenho.
+\ui{Original proportions} (a altura volta a seguir a largura, o centro fica), \ui{Vectorize\ldots} (seção~\ref{sec:vectorize})
+e \ui{Save image file}, que baixa a imagem como ela está guardada no desenho.
 
 \paragraph{Tamanho do arquivo do desenho.}\index{imagem!tamanho} As imagens ficam dentro do desenho (arquivo \file{.zibzo},
 biblioteca, GitHub ou Dropbox) e o deixam maior. Para ele continuar leve, o zibzo guarda cada imagem uma vez só, por mais cópias
@@ -768,6 +768,58 @@ um PNG pesado sem transparência. As imagens que não são mais usadas somem qua
 \caption{Imagens num desenho: um PNG com moldura vermelha; um JPG, selecionado, girado, espelhado, com moldura tracejada e a
 50\,\% de opacidade; e a primeira página de um PDF. O painel \ui{Info} mostra o tamanho guardado da imagem; o \ui{Styles}, a moldura
 e a opacidade dela.}\label{fig:images}
+\end{figure}
+
+\section{Vetorizar: uma imagem vira formas}\label{sec:vectorize}\index{vetorizar|textbf}\index{traçar uma imagem}\index{imagem!vetorizar}\index{potrace}
+\ui{Vectorize\ldots}, no painel \ui{Info} de uma imagem selecionada, traça a imagem em \textbf{formas editáveis}: um logotipo
+escaneado, um desenho a nanquim, uma ilustração de cores chapadas ou um esboço a lápis viram curvas que aceitam estilos,
+padrões, azulejamentos e lentes, e ficam nítidas em qualquer tamanho e em toda exportação. Uma janela mostra a imagem à
+esquerda e as opções à direita (Figura~\ref{fig:vectorize}); cada mudança redesenha a \textbf{pré-visualização} na hora (numa
+cópia menor das imagens grandes; o resultado usa todos os pixels). \ui{Result}, \ui{Filtered} e \ui{Original} alternam entre
+as formas traçadas, a imagem como o traçador a vê depois dos filtros e a própria imagem.
+
+Quatro \textbf{predefinições} ajustam todas as opções para um tipo de imagem, e o zibzo escolhe uma olhando a imagem quando a
+janela abre: \ui{Logo} (preto e branco), \ui{Drawing} (desenho: cores chapadas, quantas a imagem pedir), \ui{Photo} (foto:
+16 cores depois de uma suavização que preserva as bordas, pontinhos fundidos aos vizinhos) e \ui{Sketch} (esboço: linhas
+centrais). Comece pela predefinição e mude o que quiser. Há três maneiras de traçar:
+\begin{itemize}
+  \item \ui{Black and white} (preto e branco): as partes escuras viram formas preenchidas, com seus furos (logotipos,
+        desenhos a nanquim, texto). Os contornos são curvas suaves, com cantos vivos onde a imagem os tem, feitas pelo traçador
+        do próprio zibzo, que segue o método do Potrace (P.~Selinger, 2003): acha o polígono com menos lados que fica a menos
+        de um pixel da borda, arredonda-o em curvas de Bézier e junta curvas vizinhas onde a forma permite. As formas recebem
+        a cor média da tinta.
+  \item \ui{Colors} (cores): a imagem é reduzida a poucas cores (\ui{Colors}, de 2 a 16, ou \ui{auto}: tão poucas quanto
+        descrevem a imagem, incluindo uma manchinha de cor própria) e cada cor
+        vira formas. Elas são \textbf{empilhadas}: uma mancha de cor também fica embaixo das manchas que ela contém (um anel
+        vermelho em volta de um disco amarelo vira um disco vermelho inteiro), então não abrem frestas entre as formas, e as
+        bordas suaves entre duas cores não são tomadas por uma terceira. As cores são comparadas como o olho as vê (no espaço
+        de cores OKLab), e manchas menores que \ui{Ignore spots up to} se juntam à cor vizinha, então uma foto dá áreas
+        limpas em vez de poeira. Com \ui{Keep the background color as a shape} a cor mais usada também vira formas; as
+        predefinições marcam essa opção, menos para um desenho em papel branco ou numa imagem transparente.
+  \item \ui{Center lines} (linhas centrais): as linhas viram \textbf{traços pelo meio delas}, da largura da tinta, em vez de
+        contornos (esboços a lápis, letra de mão, diagramas). A tinta é afinada até linhas de um pixel, que são seguidas de
+        ponta a ponta ou de cruzamento a cruzamento e ajustadas com curvas, como faz a \btn{Pen}{Pen}. Tinta bem mais grossa
+        que uma linha (uma área pintada, um ponto grande) vira uma forma preenchida embaixo dos traços.
+\end{itemize}
+Os \textbf{filtros} vêm antes: \ui{Threshold} (o nível de cinza entre tinta e papel; \ui{Automatic threshold} o escolhe pela
+imagem), \ui{Brightness} (brilho), \ui{Contrast} (contraste), \ui{Blur} (desfoque: suaviza o ruído de um scan ou de uma foto
+antes de traçar), \ui{Smooth, keeping edges} (suaviza pele, céu e paredes mas mantém nítidas as bordas entre cores
+diferentes: o melhor para fotos) e \ui{Invert} (linhas claras sobre fundo escuro). Depois, o jeito do resultado: \ui{Ignore spots up to}
+descarta pontinhos e furos de até tantos pixels (poeira do scan); \ui{Corners} vai de \textbf{todos vivos} (0: polígonos) a
+\textbf{todos redondos} (1,34), sendo 1 um bom equilíbrio; \ui{Fewer points} é quanto, em pixels, as curvas juntadas podem se
+afastar da borda: mais dá menos pontos, \ui{off} mantém todas as curvas. Um botão de predefinição traz de volta as opções
+dela.
+
+\ui{Vectorize} traça a imagem inteira e põe as formas \textbf{exatamente em cima dela}, como \textbf{um grupo} (girado e
+espelhado junto com a imagem), selecionado. Com \ui{Keep the image under the shapes} marcado (o padrão), a imagem fica
+embaixo, para comparar: esconda-a ou apague-a quando terminar. \ui{Undo} tira o resultado inteiro de uma vez. O traçado roda
+em segundo plano (um Web Worker), então o desenho não trava, e tudo acontece no navegador. Para ter ainda menos pontos,
+selecione uma forma e use \ui{Simplify}; para editá-los, \ui{Ungroup} e \ui{Edit points}.
+
+\begin{figure}[!htbp]\centering
+\framed{width=0.92\linewidth}{vectorize}
+\caption{A janela \ui{Vectorize}: o zibzo escolheu a predefinição \ui{Drawing} para esta imagem e achou sozinho as cores
+de que ela precisa (o papel fica de fora); à direita, as predefinições, o modo, a vista e as opções.}\label{fig:vectorize}
 \end{figure}
 
 \section{Desenhos de outros programas: SVG, PDF, Illustrator e xfig}\label{sec:import}\index{importar|textbf}\index{SVG!importar como formas}\index{PDF!importar como formas}\index{xfig}\index{Illustrator}\index{arquivo fig@arquivo \file{.fig}}
